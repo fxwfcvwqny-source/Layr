@@ -8,7 +8,8 @@
 //   geo : rounded (4 decimals) numbers of the docking/placement geometry on fixed scenes: template boxes (orgBBox, orgFit,
 //         insertOrgTemplate), table grid, dock anchors of tables and symbols, pickAnchor, orgRelink of linked boxes, tblFit
 // Output is independent of clock, window size and zoom (fixed viewport override, S.zoom pinned). Own debug port 9340
-// (smoke-test.mjs uses 9339). Reference for a release: check out the release tag and run `write` there.
+// (smoke-test.mjs uses 9339). Reference for a release: check out the shipped release commit and run `write` there.
+// Current reference: build/fingerprint-ref-3.10.0-main.json, written from 5ffaacc (merge of feature/3.10 = shipped 3.10.0; local tag v3.10.0 pointed to a version-bump commit and is wrong).
 // Exit codes: 0 ok, 1 differences or error, 2 usage.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
