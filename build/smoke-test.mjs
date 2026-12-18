@@ -3639,6 +3639,46 @@ else {
     ok('Hold to confirm: englische Texte (Really delete? / Really reset?)', /^Really delete\?/.test(en1.t) && /^Really reset\?/.test(en2.t), { en1, en2 });
     await E(`(()=>{animHide($('#lkDlg'));const D=lkData();D.own=[];D.st={};D.box={};D.log={};return true})()`);
   }
+  // 3a button to progress: the trigger itself shows the progress (aria-busy, disabled, label), restores after success, error and cancel; reduced motion keeps the label but drops the transition
+  {
+    const E = async (x, t = 60000) => await ev(x, t);
+    await E(`design.motion='on';applyDesign(true);true`);
+    const bp = await E(`(async()=>{const sleep=ms=>new Promise(r=>setTimeout(r,ms)),out={};
+      const snap=b=>({busy:b.getAttribute('aria-busy'),dis:b.disabled,t:b.textContent.trim(),p:b.style.getPropertyValue('--p'),ind:b.hasAttribute('data-ind')});
+      // helper contract
+      const b=document.createElement('button');b.className='btn';b.textContent='Speichern';document.body.appendChild(b);
+      out.idle=snap(b);btnProg(b,'Lädt … 40 %',.4);out.prog=snap(b);btnProg(b,'Lädt … 80 %',.8);out.prog2=snap(b);btnProg(b,'Entpackt …',null);out.ind=snap(b);btnProgEnd(b);out.end=snap(b);
+      // reduced motion: no transition, label still visible
+      btnProg(b,'Lädt … 10 %',.1);const tOn=getComputedStyle(b,'::before').transitionDuration;
+      design.motion='off';applyDesign(true);await sleep(50);out.trOff=getComputedStyle(b,'::before').transitionDuration;out.tOn=tOn;out.labelOff=b.textContent.trim();
+      design.motion='on';applyDesign(true);btnProgEnd(b);b.remove();
+      // export dialog: idle -> progress -> restored; Doherty: progress state is set synchronously on click
+      const d=await PDFLib.PDFDocument.create();for(let k=0;k<3;k++)d.addPage([595,842]);await openPdf(await d.save(),'bp.pdf');await sleep(600);
+      const go=$('#exGo'),lab=go.textContent.trim(),oBytes=exBytes,oBuild=buildOutput;let seen=[];exBytes=async()=>true;
+      EX.which='all';EX.marks=false;exUI();out.exIdle=snap(go);
+      const pr=exRun();out.exSync=snap(go);const iv=setInterval(()=>seen.push(snap(go)),20);await pr;clearInterval(iv);out.exSeen=seen.filter(x=>x.busy==='true').length;out.exLabels=[...new Set(seen.map(x=>x.t))];
+      out.exEnd=snap(go);out.exLab=lab;
+      // error path restores
+      EX.marks=true;exUI();buildOutput=async()=>{throw new Error('boom')};await exRun();out.exErr=snap(go);buildOutput=oBuild;exBytes=oBytes;animHide($('#exDlg'));
+      // OCR: cancel restores
+      const oW=ocrWorker;ocrWorker=async()=>({recognize:()=>new Promise(()=>{}),terminate:async()=>{}});
+      OCR.which='cur';OCR.langs='eng';showEl($('#ocrDlg'));ocrUI();const og=$('#ocrGo');out.ocrIdle=snap(og);
+      const rp=ocrRun();out.ocrSync=snap(og);await sleep(500);out.ocrRun=snap(og);ocrClose();await rp;await sleep(100);out.ocrEnd=snap(og);
+      ocrWorker=oW;animHide($('#ocrDlg'));
+      // dictation download: percent label on the settings button, restored when done
+      const as=$('#asrSet'),was=asrBusy;asrBusy=true;asrProg('dl',50,100);out.asr=snap(as);asrProg('unpack',1,2);out.asrU=snap(as);asrBusy=false;btnProgEnd(as);out.asrEnd=snap(as);asrBusy=was;
+      return out})()`, 120000);
+    ok('Button to progress: Hilfsfunktion (idle -> Fortschritt mit %, unbestimmt -> zurück, aria-busy, disabled)', bp && bp.idle.busy === null && !bp.idle.dis && bp.prog.busy === 'true' && bp.prog.dis && bp.prog.t === 'Lädt … 40 %' && bp.prog.p === '0.4' && bp.prog2.p === '0.8' && bp.ind.ind && bp.ind.t === 'Entpackt …' && bp.end.busy === null && !bp.end.dis && bp.end.t === 'Speichern' && bp.end.p === '', bp);
+    ok('Button to progress: reduzierte Bewegung (in-app) ohne Übergang, Beschriftung bleibt', bp && bp.tOn !== '0s' && bp.trOff === '0s' && bp.labelOff === 'Lädt … 10 %', bp);
+    ok('Button to progress: Bild-Export idle -> Fortschritt (sofort beim Klick) -> wiederhergestellt; Fehler stellt wieder her', bp && !bp.exIdle.dis && bp.exSync.busy === 'true' && bp.exSync.dis && bp.exSeen > 0 && bp.exLabels.some(t => /\d+ \/ 3/.test(t)) && bp.exEnd.busy === null && bp.exEnd.t === bp.exLab && bp.exErr.busy === null && bp.exErr.t === bp.exLab, bp);
+    ok('Button to progress: OCR-Knopf zeigt Prozent, Abbrechen stellt ihn wieder her', bp && bp.ocrIdle.busy === null && bp.ocrSync.busy === 'true' && bp.ocrSync.dis && bp.ocrRun.busy === 'true' && /Erkenne/.test(bp.ocrRun.t) && bp.ocrEnd.busy === null && !bp.ocrEnd.dis, bp);
+    ok('Button to progress: Diktier-Modell zeigt Prozent / unbestimmt und wird wiederhergestellt', bp && bp.asr.busy === 'true' && /50 %/.test(bp.asr.t) && bp.asr.p === '0.5' && bp.asrU.ind && bp.asrEnd.busy === null && !bp.asrEnd.ind, bp);
+    // forced-colors + prefers-reduced-motion media: still readable / still labelled
+    await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }, { name: 'forced-colors', value: 'active' }] });
+    const fc = await E(`(()=>{const b=document.createElement('button');b.className='btn';b.textContent='Speichern';document.body.appendChild(b);btnProg(b,'Lädt … 30 %',.3);const cs=getComputedStyle(b),ps=getComputedStyle(b,'::before');const r={t:b.textContent,col:cs.color,tr:ps.transitionDuration,h:ps.height,op:ps.opacity};btnProgEnd(b);b.remove();return r})()`);
+    await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }, { name: 'forced-colors', value: 'none' }] });
+    ok('Button to progress: forced-colors + reduced-motion: Text lesbar (nicht GrayText), Balken 4 px, kein Übergang', fc && fc.t === 'Lädt … 30 %' && fc.tr === '0s' && fc.h === '4px' && fc.op === '1', fc);
+  }
   await cdp('Emulation.clearDeviceMetricsOverride', {});
   ws.close();
   console.log(failed ?`${failed} Prüfung(en) fehlgeschlagen` : 'Alles in Ordnung');

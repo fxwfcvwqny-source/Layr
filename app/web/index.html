@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-C+xKDJLRSob+jcSHxCr+omCRAJdB9e8Ek+q6iX4zK40=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-SLjChf1J/R2L6+tSCRhAnSBd34TZ8hmMvZ/NnNmEgag=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -1289,6 +1289,15 @@ select.fm{padding:0 .1em;background-color:rgba(66,133,244,.11)}
 .hc.hc-armed{color:var(--danger);border-color:var(--danger);font-weight:600}
 @media (prefers-reduced-motion:reduce){.hc-fill{transition:none}}
 @media (forced-colors:active){.hc-fill{forced-color-adjust:none;top:auto;height:4px;background:Highlight}.hc.hc-hold{outline:2px solid Highlight;outline-offset:-2px}.hc.hc-armed{forced-color-adjust:none;color:ButtonText;border:2px solid Highlight;outline:2px solid Highlight;outline-offset:-2px}}
+/* button to progress (btnProg): the trigger itself shows label + percent; fill grows with transform only, indeterminate pulses opacity only */
+.btn-prog{isolation:isolate}
+.btn-prog::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:currentColor;opacity:.22;transform:scaleX(var(--p,0));transform-origin:0 50%;transition:transform .2s ease-out}
+.btn-prog[data-ind]::before{transform:none;animation:lyr-btn-ind 1.1s ease-in-out infinite}
+@keyframes lyr-btn-ind{0%,100%{opacity:.08}50%{opacity:.3}}
+.btn.btn-prog:disabled{opacity:1;cursor:progress}
+@media (prefers-reduced-motion:reduce){.btn-prog::before{transition:none}.btn-prog[data-ind]::before{animation:none;opacity:.2}}
+:root[data-motion=off] .btn-prog::before{transition:none}:root[data-motion=off] .btn-prog[data-ind]::before{animation:none;opacity:.2}
+@media (forced-colors:active){.btn-prog:disabled{color:ButtonText}.btn-prog::before{forced-color-adjust:none;top:auto;height:4px;background:Highlight;opacity:1}.btn-prog[data-ind]::before{animation:none}}
 .lk-add{display:grid;grid-template-columns:1.4fr 1fr auto;gap:8px}
 .lk-add input{height:34px;border:1px solid transparent;border-radius:8px;padding:0 10px;background:var(--fill);color:var(--ink);min-width:0}
 .lk-sp{flex:1}
@@ -7389,6 +7398,7 @@ function ganttPlace(rows,opt){const res=ganttCalc(rows);if(res.err||!S.pages.len
 
 /* ---------- Gantt-Diagramm: Dialog ---------- */
 const GT_KEY='pdfwerkbank:gantt',GTD={rows:[],u:'d',sd:'',st:'',tt:'',o:{...GT_DEF},edit:null,res:null};
+Object.assign(I18N_EN,{'Erkenne …':'Recognizing …','Lädt …':'Downloading …','Installiert …':'Installing …','Entpackt …':'Unpacking …','Prüft …':'Checking …'});
 Object.assign(I18N_EN,{'Gantt-Diagramm':'Gantt chart','Balkenplan mit Zeitachse':'Bar plan with time axis','Balkenplan: Vorgänge mit Dauer, Vorgängern, Meilensteinen und Fortschritt eintragen, Zeitplan berechnen und als Balken auf einer Zeitachse aufs Blatt setzen. Danach über „Gantt bearbeiten“ wieder änderbar.':'Bar plan: enter tasks with duration, predecessors, milestones and progress, calculate the schedule and place it on the sheet as bars on a time axis. Editable again via "Edit Gantt chart".',
   'Vorgänge mit Dauer und Vorgängern eintragen. Der Zeitplan wird berechnet und als Balken auf einer Zeitachse aufs Blatt gesetzt.':'Enter the tasks with duration and predecessors. The schedule is calculated and placed on the sheet as bars on a time axis.',
   'Titel':'Title','Perioden':'Periods','Wochen':'Weeks','Monate':'Months','Startdatum':'Start date','Stichtag':'Cut-off date','Stichtag (Zeiteinheiten ab Start)':'Cut-off date (time units from start)','Anzeige':'Display','Dauer-Spalte':'Duration column','Pfeile':'Arrows','Kritischer Pfad rot':'Critical path in red','Freier Puffer':'Free float','Raster':'Grid','Legende':'Legend',
@@ -7782,11 +7792,12 @@ function asrDlgOpen(v,auto){const d=document.getElementById('asrDlg');if(!d)retu
     werkbank.asrState().then(st=>{if(st){$('#asrSz').textContent=asrMB(st.download);$('#asrSz2').textContent=asrMB(st.unpacked)}}).catch(()=>{});
     showEl(d);setTimeout(()=>(asrBusy?$('#asrCancel'):$('#asrYes')).focus(),0)}
   else animHide(d)}
-function asrProg(ph,got,total){const p=total>0?Math.max(0,Math.min(1,got/total)):0;$('#asrBar').style.width=(ph==='check'?100:p*100).toFixed(1)+'%';
+function asrProg(ph,got,total){const p=total>0?Math.max(0,Math.min(1,got/total)):0;{const b=$('#asrSet');if(b&&asrBusy){const pc=Math.round(p*100)+' %';btnProg(b,ph==='dl'?tr('Lädt …')+' '+pc:ph==='imp'?tr('Installiert …')+' '+pc:ph==='unpack'?tr('Entpackt …'):tr('Prüft …'),ph==='dl'||ph==='imp'?p:null)}}
+  $('#asrBar').style.width=(ph==='check'?100:p*100).toFixed(1)+'%';
   $('#asrPh').textContent=ph==='dl'?tr('Lädt das Sprachmodell herunter …'):ph==='imp'?tr('Prüft und installiert das Sprachmodell …'):ph==='unpack'?tr('Entpackt (kann eine Minute dauern) …'):ph==='check'?tr('Prüft die Dateien …'):tr('Fertig.');
   $('#asrN').textContent=ph==='dl'||ph==='imp'||ph==='unpack'?asrMB(got)+' / '+asrMB(total):''}
 async function asrInstall(fromFile){if(asrBusy)return;asrBusy=true;$('#asrAsk').hidden=true;$('#asrRun').hidden=false;$('#asrErr').hidden=true;asrProg(fromFile===true?'imp':'dl',0,1);
-  let r=null;try{r=await (fromFile===true?werkbank.asrImport():werkbank.asrInstall())}catch(e){r={error:'ipc'}}asrBusy=false;asrSecUpd();
+  let r=null;try{r=await (fromFile===true?werkbank.asrImport():werkbank.asrInstall())}catch(e){r={error:'ipc'}}asrBusy=false;btnProgEnd($('#asrSet'));asrSecUpd();
   if(r&&r.ok){const d=$('#asrDlg'),vis=!d.hidden&&!d._ah;asrDlgOpen(false);toast(tr('Diktieren ist eingerichtet. Einfach sprechen.'));if(vis&&DICT.after&&dictTarget())dictStart();return}
   $('#asrRun').hidden=true;$('#asrAsk').hidden=false;
   if(r&&r.error==='canceled')return;$('#asrErr').textContent=asrErrText(r);$('#asrErr').hidden=false}
@@ -7812,6 +7823,10 @@ function studioOpen(v){if(v){showEl(studio);showEl(studioBg)}else{animHide(studi
 $('#stClose').onclick=()=>studioOpen(false);studioBg.onclick=()=>studioOpen(false);
 studio.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape')studioOpen(false)});
 // kleine Einblend-Animation für neu entstandene Elemente
+// Button to progress: the trigger itself becomes the progress indicator (label + fill); frac null = indeterminate. Caller re-applies its own disabled state after btnProgEnd.
+function btnProg(btn,label,frac){if(!btn)return;if(!btn.hasAttribute('aria-busy')){btn._pl=btn.innerHTML;btn.classList.add('btn-prog');btn.setAttribute('aria-busy','true');btn.disabled=true}
+  if(btn.textContent!==label)btn.textContent=label;if(isNum(frac)){btn.removeAttribute('data-ind');btn.style.setProperty('--p',String(Math.max(0,Math.min(1,frac))))}else btn.setAttribute('data-ind','')}
+function btnProgEnd(btn){if(!btn||!btn.hasAttribute('aria-busy'))return;btn.removeAttribute('aria-busy');btn.removeAttribute('data-ind');btn.classList.remove('btn-prog');btn.style.removeProperty('--p');btn.disabled=false;if(btn._pl!=null){btn.innerHTML=btn._pl;btn._pl=null}}
 function popEl(el){if(!el)return;el.classList.remove('pop');void el.offsetWidth;el.classList.add('pop');setTimeout(()=>el.classList.remove('pop'),700)}
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{_acc='';if(S.pages)redrawAll()});
 $('#bDesign').onclick=()=>studioOpen(!studioIsOpen());
@@ -8526,18 +8541,18 @@ function exUI(){const sp=(id,v)=>document.querySelectorAll('#'+id+' button').for
   $('#exGo').disabled=!P||EX.busy}
 function exOpen(){if(!S.doc||!S.pages.length){toast(tr('Erst eine PDF öffnen.'));return}closeEditor();if(EX.which==='sel'&&!$('#exRange').value)EX.which='cur';exUI();showEl($('#exDlg'));setTimeout(()=>$('#exGo').focus(),0)}
 function exClose(){if(!EX.busy)animHide($('#exDlg'))}
-async function exRun(){const P=exPages();if(!P||EX.busy)return;EX.busy=true;exUI();const go=$('#exGo');let doc=S.doc,own=false;const files=[],b=exBase(),ext=EX.fmt==='jpg'?'jpg':'png',mime=EX.fmt==='jpg'?'image/jpeg':'image/png';
-  try{if(EX.marks){go.textContent=tr('Bereitet vor');const out=await buildOutput();doc=await pdfOpen(out.slice());own=true}
+async function exRun(){const P=exPages();if(!P||EX.busy)return;EX.busy=true;exUI();const go=$('#exGo');btnProg(go,tr('Bereitet vor'),null);let doc=S.doc,own=false;const files=[],b=exBase(),ext=EX.fmt==='jpg'?'jpg':'png',mime=EX.fmt==='jpg'?'image/jpeg':'image/png';
+  try{if(EX.marks){const out=await buildOutput();doc=await pdfOpen(out.slice());own=true}
     const w=String(S.pages.length).length;
-    for(let n=0;n<P.length;n++){go.textContent=tr('Seite ')+(n+1)+' / '+P.length;await ovYield();
+    for(let n=0;n<P.length;n++){btnProg(go,tr('Seite ')+(n+1)+' / '+P.length,n/P.length);await ovYield();
       const pg=await doc.getPage(P[n]+1),v1=pg.getViewport({scale:1}),sc=Math.min(EX.dpi/72,8000/Math.max(v1.width,v1.height)),vp=pg.getViewport({scale:sc});
       const cv=document.createElement('canvas');cv.width=Math.ceil(vp.width);cv.height=Math.ceil(vp.height);const c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,cv.width,cv.height);
       await pg.render({canvasContext:c,viewport:vp,intent:'print',annotationMode:pdfjsLib.AnnotationMode.ENABLE}).promise;
       const bl=await new Promise(r=>cv.toBlob(r,mime,.9));cv.width=cv.height=0;files.push({name:`${b}-${tr('Seite')}-${String(P[n]+1).padStart(w,'0')}.${ext}`,data:new Uint8Array(await bl.arrayBuffer())})}
-    EX.busy=false;go.textContent=tr('Speichern');animHide($('#exDlg'));
+    EX.busy=false;btnProgEnd(go);animHide($('#exDlg'));
     if(files.length===1)await exBytes(files[0].name,files[0].data,mime);else await exBytes(`${b}-${tr('Seiten')}.zip`,zipStore(files),'application/zip')}
   catch(e){console.error(e);toast(tr('Exportieren hat nicht geklappt: ')+(e&&e.message||e),1)}
-  finally{EX.busy=false;go.textContent=tr('Speichern');exUI();if(own)pdfClose(doc)}}
+  finally{EX.busy=false;btnProgEnd(go);exUI();if(own)pdfClose(doc)}}
 {const d=$('#exDlg');$('#exX').onclick=exClose;$('#exNo').onclick=exClose;$('#exGo').onclick=exRun;
   d.addEventListener('pointerdown',e=>{if(e.target===d)exClose()});d.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();exClose()}else if(e.key==='Enter'&&e.target.id==='exRange'){e.preventDefault();exRun()}});
   const save=()=>{try{localStorage.setItem('pdfwerkbank:eximg',JSON.stringify({fmt:EX.fmt,dpi:EX.dpi,marks:EX.marks}))}catch(e){}};
@@ -8585,7 +8600,7 @@ async function shImage(ctx,ref,st,skip,cfg){const{PDFName,PDFRawStream,PDFNumber
   for(const k of['Interpolate','Intent','OC','Metadata','Name','StructParent','ID'])if(g(k))nd.set(N(k),g(k));
   ctx.assign(ref,PDFRawStream.of(nd,jb));if(dropMask instanceof PDFRef)ctx.delete(dropMask);return old-jb.length}
 async function shRun(){if(SH.busy)return;SH.busy=true;shUI();const go=$('#shGo');
-  try{go.textContent=tr('Bereitet vor');const out=await buildOutput(),before=out.length;const{PDFName,PDFRawStream,PDFRef,PDFDict}=PDFLib,N=n=>PDFName.of(n);
+  try{btnProg(go,tr('Bereitet vor'),null);const out=await buildOutput(),before=out.length;const{PDFName,PDFRawStream,PDFRef,PDFDict}=PDFLib,N=n=>PDFName.of(n);
     const pdf=await PDFLib.PDFDocument.load(out,{ignoreEncryption:true}),ctx=pdf.context;
     if(!SH.keep){const nm=pdf.catalog.lookupMaybe(N('Names'),PDFDict),mine=new Set([LAYR_ORIG,LAYR_DATA,'Notes.txt','Notizen.txt']);
       // nur Layrs eigene Anhänge entfernen – samt Inhalt, sonst bleibt die Datei groß; fremde Anhänge bleiben
@@ -8601,14 +8616,14 @@ async function shRun(){if(SH.busy)return;SH.busy=true;shUI();const go=$('#shGo')
     const skip=new Set(),imgs=[];
     for(const[ref,o]of ctx.enumerateIndirectObjects()){if(!(o instanceof PDFRawStream))continue;const sm=o.dict.get(N('SMask'));if(sm instanceof PDFRef)skip.add(sm.toString());
       if(o.dict.get(N('Subtype'))===N('Image'))imgs.push([ref,o])}
-    let saved=0,n=0;for(const[ref,o]of imgs){n++;go.textContent=tr('Bild ')+n+' / '+imgs.length;await ovYield();try{saved+=await shImage(ctx,ref,o,skip,SH_LVL[SH.lvl])}catch(e){console.warn(e)}}
-    go.textContent=tr('Speichert');const res=await crSeal(await pdf.save({useObjectStreams:true}),S.crypt),after=res.length;
-    SH.busy=false;go.textContent=tr('Speichern');animHide($('#shDlg'));
+    let saved=0,n=0;for(const[ref,o]of imgs){n++;btnProg(go,tr('Bild ')+n+' / '+imgs.length,(n-1)/imgs.length);await ovYield();try{saved+=await shImage(ctx,ref,o,skip,SH_LVL[SH.lvl])}catch(e){console.warn(e)}}
+    btnProg(go,tr('Speichert'),null);const res=await crSeal(await pdf.save({useObjectStreams:true}),S.crypt),after=res.length;
+    SH.busy=false;btnProgEnd(go);animHide($('#shDlg'));
     if(after>=before*.97&&!(!SH.keep&&after<before)){toast(tr('Die Datei lässt sich kaum verkleinern (')+shMB(before)+').');return}
     const nameNew=exBase()+(LANG==='en'?' (small).pdf':' (klein).pdf');
     if(await exBytes(nameNew,res,'application/pdf'))setTimeout(()=>toast(tr('Von ')+shMB(before)+tr(' auf ')+shMB(after)+tr(' verkleinert.')),1600)}
   catch(e){console.error(e);toast(tr('Verkleinern hat nicht geklappt: ')+(e&&e.message||e))}
-  finally{SH.busy=false;go.textContent=tr('Speichern');shUI()}}
+  finally{SH.busy=false;btnProgEnd(go);shUI()}}
 function shUI(){document.querySelectorAll('#shLvl button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===SH.lvl)));$('#shKeep').checked=SH.keep;$('#shGo').disabled=SH.busy}
 function shOpen(){if(!S.doc||!S.pages.length){toast(tr('Erst eine PDF öffnen.'));return}closeEditor();shUI();showEl($('#shDlg'));setTimeout(()=>$('#shGo').focus(),0)}
 function shClose(){if(!SH.busy)animHide($('#shDlg'))}
@@ -8641,8 +8656,9 @@ function ocrWords(data,k){const out=[];
     for(let q=0;q<line.length;q++){const a=line[q],n=line[q+1];if(n&&n.x>a.x+a.w){a.t+=' ';a.w=n.x-a.x}out.push(a)}}
   return out}
 function ocrUI(){const d=$('#ocrDlg');if(!d)return;const sp=(id,v)=>d.querySelectorAll('#'+id+' button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===v)));
-  sp('ocrWhich',OCR.which);sp('ocrLang',OCR.langs);$('#ocrRange').hidden=OCR.which!=='sel';$('#ocrGo').disabled=OCR.busy||OCR.which==='sel'&&!prParse($('#ocrRange').value,S.pages.length);
-  $('#ocrOpts').hidden=OCR.busy;$('#ocrProg').hidden=!OCR.busy;$('#ocrGo').hidden=OCR.busy;$('#ocrNo').textContent=tr(OCR.busy?'Abbrechen':'Schließen')}
+  sp('ocrWhich',OCR.which);sp('ocrLang',OCR.langs);$('#ocrRange').hidden=OCR.which!=='sel';if(OCR.busy){if(!$('#ocrGo').hasAttribute('aria-busy'))btnProg($('#ocrGo'),tr('Erkenne …'),0)}else btnProgEnd($('#ocrGo'));
+  $('#ocrGo').disabled=OCR.busy||OCR.which==='sel'&&!prParse($('#ocrRange').value,S.pages.length);
+  $('#ocrOpts').hidden=OCR.busy;$('#ocrProg').hidden=!OCR.busy;$('#ocrNo').textContent=tr(OCR.busy?'Abbrechen':'Schließen')}
 async function ocrOpen(){if(!S.doc||!S.pages.length){toast(tr('Erst eine PDF öffnen.'));return}if(!ocrAvail()){toast(tr('Texterkennung gibt es in der Desktop-App.'));return}closeEditor();
   const empty=await ocrEmptyPages();OCR.which=empty.length?'all':'cur';$('#ocrHint').textContent=empty.length===S.pages.length?tr('Keine Seite hat bisher Text – ideal für die Texterkennung.')
     :empty.length?(empty.length===1?tr('1 Seite hat noch keinen Text. Seiten mit Text werden übersprungen.'):empty.length+tr(' Seiten haben noch keinen Text. Seiten mit Text werden übersprungen.'))
@@ -8651,7 +8667,7 @@ function ocrClose(){if(OCR.busy){OCR.stop=true;try{OCR.worker&&OCR.worker.termin
 async function ocrRun(){if(OCR.busy)return;const n=S.pages.length;let P=OCR.which==='cur'?[curPage()]:OCR.which==='sel'?prParse($('#ocrRange').value,n):S.pages.map((_,i)=>i);if(!P)return;
   if(OCR.which==='all'){const e=new Set(OCR.empty||[]);P=P.filter(i=>e.has(i));if(!P.length){toast(tr('Alle Seiten haben schon Text.'));return}}
   OCR.busy=true;OCR.stop=false;ocrUI();const tok=OCR.tok=(OCR.tok||0)+1,stopP=new Promise((_,rej)=>{OCR.cancel=()=>rej(new Error('stop'))}),wr=p=>Promise.race([p,stopP]);stopP.catch(()=>{}); // a terminated worker never answers: cancel must not wait for it
-  const bar=$('#ocrBar'),st=$('#ocrSt');let cur=0;const set=(p,t)=>{bar.style.width=Math.round(p*100)+'%';st.textContent=t};
+  const bar=$('#ocrBar'),st=$('#ocrSt');let cur=0;const set=(p,t)=>{bar.style.width=Math.round(p*100)+'%';st.textContent=t;btnProg($('#ocrGo'),tr('Erkenne …')+' '+Math.round(p*100)+' %',p)};
   const doc=S.doc,bytes=S.bytes,res=new Map();let words=0;
   try{set(0,tr('Texterkennung wird gestartet'));
     const w=await wr(ocrWorker(OCR.langs,m=>{if(m&&m.status==='recognizing text'&&isNum(m.progress))set((cur+m.progress)/P.length,tr('Seite ')+(P[cur]+1)+' ('+(cur+1)+' / '+P.length+') · '+Math.round(m.progress*100)+' %')},tok));
@@ -9220,7 +9236,7 @@ async function sxSubset(bytes,list){const src=await PDFLib.PDFDocument.load(byte
 const sxName=(l,k)=>`${exBase()} (${tr(l.length===1?'Seite':'Seiten')} ${sxLabel(l)}).pdf`;
 async function sxRun(asFile){const p=sxPlan();if(!p)return;const go=$('#sxGo'),sv=$('#sxSave');if(go.disabled)return;
   SX.n=clamp(parseInt($('#sxN').value)||1,1,999);try{localStorage.setItem('pdfwerkbank:split',JSON.stringify({mode:SX.mode,n:SX.n,marks:SX.marks}))}catch(e){}
-  go.disabled=sv.disabled=true;const t0=go.textContent;go.textContent=tr('Bereitet vor');
+  sv.disabled=true;btnProg(go,tr('Bereitet vor'),null);
   try{const cr=S.crypt;
     if(SX.mode==='sel'&&!asFile){const l=p[0];
       const bytes=await sxSubset(S.bytes,l),objs=l.map(i=>SX.marks?JSON.parse(JSON.stringify(S.pages[i].objs,(k,v)=>k==='_editing'?undefined:v)):[]);
@@ -9230,10 +9246,10 @@ async function sxRun(asFile){const p=sxPlan();if(!p)return;const go=$('#sxGo'),s
       let cut=false;if(ok_&&del&&srcTab!==TAB&&TABS.includes(srcTab)){const nt=TAB;await tabSwitch(srcTab);if(TAB===srcTab&&S.bytes===srcBytes)cut=await rebuildPages(idx(n).filter(i=>!l.includes(i)).map(i=>({i})),null,Math.max(0,Math.min(l[0],n-l.length-1)));await tabSwitch(nt)}
       if(ok_)toast(tr('„')+name+tr(!del?'“ ist in einem neuen Tab offen.':cut?noMarks?'“ ist herausgelöst und in einem neuen Tab offen. Die Beschriftungen dieser Seiten wurden aus der Datei entfernt. In der Datei rückgängig mit Strg+Z.':'“ ist herausgelöst und in einem neuen Tab offen. In der Datei rückgängig mit Strg+Z.':'“ ist in einem neuen Tab offen. Aus der Originaldatei wurde nichts entfernt.'));return}
     const base=SX.marks?await buildOutput():S.bytes;const files=[];
-    for(let k=0;k<p.length;k++){go.textContent=tr('Speichert')+(p.length>1?` ${k+1}/${p.length}`:'');files.push({name:sxName(p[k]),data:await crSeal(await sxSubset(base,p[k]),cr)});await new Promise(r=>setTimeout(r,0))}
+    for(let k=0;k<p.length;k++){btnProg(go,tr('Speichert')+(p.length>1?` ${k+1}/${p.length}`:''),k/p.length);files.push({name:sxName(p[k]),data:await crSeal(await sxSubset(base,p[k]),cr)});await new Promise(r=>setTimeout(r,0))}
     sxClose();if(files.length===1)await exBytes(files[0].name,files[0].data,'application/pdf');else await exBytes(`${exBase()}-${tr('Teile')}.zip`,zipStore(files),'application/zip')}
   catch(e){console.error(e);toast(tr('Herauslösen hat nicht geklappt: ')+(e&&e.message||e))}
-  finally{go.textContent=t0;sxUI()}}
+  finally{btnProgEnd(go);sxUI()}}
 {const d=$('#sxDlg');segBind('sxMode',v=>{SX.mode=v;sxUI();setTimeout(()=>{const f=v==='sel'?$('#sxRange'):v==='every'?$('#sxN'):$('#sxGroups');f.focus()},0)});
   for(const id of['#sxRange','#sxN','#sxGroups'])$(id).addEventListener('input',sxUI);
   $('#sxMarks').onchange=e=>{SX.marks=e.target.checked;sxUI()};$('#sxDel').onchange=e=>{SX.del=e.target.checked;sxUI()};
@@ -9324,10 +9340,10 @@ async function imPreview(){const g=++IM.gen,i=clamp(IM.pv|0,0,S.pages.length-1);
   const a=$('#imBefore'),b=$('#imAfter');a.width=c.width;a.height=c.height;a.getContext('2d').drawImage(c,0,0);
   const p=imProcess(c,0,imOpts(),1400);b.width=c.width;b.height=c.height;b.getContext('2d').drawImage(p,0,0,c.width,c.height);$('#imPvL').textContent=tr('Seite ')+(i+1)}
 function imPageDims(c){const a=c.width/c.height;if(IM.fmt==='img')return a>=1?[841.89,841.89/a]:[841.89*a,841.89];return a>1.05?[841.89,595.28]:[595.28,841.89]}
-async function imRun(){if(IM.busy)return;const go=$('#imGo'),t0=go.textContent;IM.busy=true;imUI();imSave();const o=imOpts();
+async function imRun(){if(IM.busy)return;const go=$('#imGo');IM.busy=true;imUI();imSave();btnProg(go,tr('Bereitet vor'),null);const o=imOpts();
   try{if(IM.mode==='pages'){await imPagesRun(o);return}
     const pdf=await PDFLib.PDFDocument.create(),mg={none:0,s:14,m:36}[IM.margin]||0;let k=0;
-    for(const it of IM.items){go.textContent=tr('Bereitet vor')+` ${++k}/${IM.items.length}`;await new Promise(r=>setTimeout(r,0));
+    for(const it of IM.items){btnProg(go,tr('Bereitet vor')+` ${++k}/${IM.items.length}`,(k)/IM.items.length);await new Promise(r=>setTimeout(r,0));
       const c=imProcess(it.bmp,it.rot,o,imMAX),im=await imEmbed(pdf,c,o.fx),[W,H]=imPageDims(c),pg=pdf.addPage([W,H]),s=Math.min((W-2*mg)/c.width,(H-2*mg)/c.height),w=c.width*s,h=c.height*s;
       pg.drawImage(im,{x:(W-w)/2,y:(H-h)/2,width:w,height:h})}
     const bytes=await pdf.save();
@@ -9339,11 +9355,11 @@ async function imRun(){if(IM.busy)return;const go=$('#imGo'),t0=go.textContent;I
     IM.busy=false;imClose();
     if(await tabGate(()=>tabOpenWith(async()=>{window.werkbank&&werkbank.newDoc&&werkbank.newDoc();const r=await tabLoad(bytes,name,{isNew:true,objs:[]});if(r)markDirty();return r})))toast(tr('„')+name+tr('“ ist erstellt. Tipp: Mit „Text erkennen“ wird sie durchsuchbar.'))}
   catch(e){console.error(e);toast(tr('Das hat nicht geklappt: ')+(e&&e.message||e))}
-  finally{IM.busy=false;go.textContent=t0;if(!$('#imDlg').hidden)imUI()}}
+  finally{IM.busy=false;btnProgEnd(go);if(!$('#imDlg').hidden)imUI()}}
 async function imPagesRun(o){const list=prParse($('#imRange').value,S.pages.length);if(!list)return;const go=$('#imGo'),set=new Set(list);
   const src=await PDFLib.PDFDocument.load(S.bytes.slice(),{ignoreEncryption:true}),out=await PDFLib.PDFDocument.create();let k=0;
   for(let i=0;i<S.pages.length;i++){if(!set.has(i)){const[cp]=await out.copyPages(src,[i]);out.addPage(cp);continue}
-    go.textContent=tr('Bereitet vor')+` ${++k}/${list.length}`;await new Promise(r=>setTimeout(r,0));const P=S.pages[i],c=imProcess(await imPage(i,2.5),0,o,imMAX),im=await imEmbed(out,c,o.fx),pg=out.addPage([P.w,P.h]);
+    btnProg(go,tr('Bereitet vor')+` ${++k}/${list.length}`,(k-1)/list.length);await new Promise(r=>setTimeout(r,0));const P=S.pages[i],c=imProcess(await imPage(i,2.5),0,o,imMAX),im=await imEmbed(out,c,o.fx),pg=out.addPage([P.w,P.h]);
     pg.drawImage(im,{x:0,y:0,width:P.w,height:P.h})}
   fixAcroForm(src,out);pdfPrune(out);const objs=S.pages.map(P=>JSON.parse(JSON.stringify(P.objs,(k,v)=>k==='_editing'?undefined:v)));
   H.u.push(docSnap());capDocHist();H.r=[];IM.busy=false;imClose();await openPdf(await out.save(),S.name,{isNew:S.isNew,bg:S.bg,paper:S.paper,sample:S.sample,objs,keepHist:true});updUndo();markDirty();
@@ -10461,11 +10477,11 @@ function prCleanup(){document.documentElement.classList.remove('printing');const
 async function prRun(){const P=prPages();if(!P||PR.busy)return;PR.busy=true;prUI();const go=$('#prGo');
   let doc=S.doc,own=false;
   try{
-    if(PR.marks){go.textContent=tr('Bereitet vor …');const out=await buildOutput();doc=await pdfOpen(out.slice());own=true}
+    btnProg(go,tr('Bereitet vor …'),null);if(PR.marks){const out=await buildOutput();doc=await pdfOpen(out.slice());own=true}
     let root=document.getElementById('lpRoot');if(!root){root=document.createElement('div');root.id='lpRoot';root.setAttribute('aria-hidden','true');document.body.appendChild(root)}
     let st=document.getElementById('lpStyle');if(!st){st=document.createElement('style');st.id='lpStyle';document.head.appendChild(st)}
     prCleanup();let css='';const imgs=[];
-    for(let n=0;n<P.length;n++){go.textContent=tr('Seite ')+(n+1)+' / '+P.length+' …';
+    for(let n=0;n<P.length;n++){btnProg(go,tr('Seite ')+(n+1)+' / '+P.length+' …',n/P.length);
       const pg=await doc.getPage(P[n]+1),v1=pg.getViewport({scale:1}),sc=Math.min(PR.dpi/72,6000/Math.max(v1.width,v1.height)),vp=pg.getViewport({scale:sc});
       const cv=document.createElement('canvas');cv.width=Math.ceil(vp.width);cv.height=Math.ceil(vp.height);const c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,cv.width,cv.height);
       await pg.render({canvasContext:c,viewport:vp,intent:'print',annotationMode:pdfjsLib.AnnotationMode.ENABLE}).promise;
@@ -10476,11 +10492,11 @@ async function prRun(){const P=prPages();if(!P||PR.busy)return;PR.busy=true;prUI
       const h=document.createElement('h1');h.textContent=tr('Notizen')+' – '+String(S.name||'').replace(/\.pdf$/i,'');const pre=document.createElement('div');pre.className='lp-nt';pre.textContent=prNotesText();d.append(h,pre);root.appendChild(d)}
     // erste Seite: dieselbe Seitengröße schon für body, sonst entsteht vorne eine leere Seite in Standardgröße
     css+=`@page{size:auto;margin:0}html.printing body,html.printing #lpRoot{page:${P.length?'lp0':'lpn'}}`;st.textContent=css;await Promise.all(imgs.map(im=>im.decode().catch(()=>{})));
-    PR.busy=false;go.textContent=tr('Drucken');animHide($('#prDlg'));await new Promise(r=>setTimeout(r,60));
+    PR.busy=false;btnProgEnd(go);animHide($('#prDlg'));await new Promise(r=>setTimeout(r,60));
     document.documentElement.classList.add('printing');
     const inFrame=window.self!==window.top;window.print();
     if(inFrame)setTimeout(()=>toast(tr('Falls kein Druckfenster erschienen ist: PDF speichern und von dort drucken.')),400);
-  }catch(e){console.error(e);toast(tr('Drucken hat nicht geklappt: ')+(e&&e.message||e));PR.busy=false;go.textContent=tr('Drucken');prUI();prCleanup()}
+  }catch(e){console.error(e);toast(tr('Drucken hat nicht geklappt: ')+(e&&e.message||e));PR.busy=false;btnProgEnd(go);prUI();prCleanup()}
   finally{if(own)pdfClose(doc)}}
 // Nach dem Druckfenster aufräumen
 addEventListener('afterprint',()=>{if(document.documentElement.classList.contains('printing'))setTimeout(prCleanup,300)});
