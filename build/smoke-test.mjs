@@ -3551,14 +3551,15 @@ else {
       animHide($('#ocrDlg'));S.pages.forEach(P=>P.objs=[]);return out})()`, 90000);
     ok('S7-02: OCR abbrechen (laufend, beim Starten, erneut starten) gibt den Dialog wieder frei', o && o.started && o.settled1 && o.usable1 && o.settled2 && o.usable2 && o.busy3 && o.settled3 && o.usable3, o);
     // S7-02: cancel while the worker starts, start again at once; the late first start must not overwrite/leak the second run's worker
+    // recognize() is stubbed to never answer so run 2 is deterministically still recognising at ocrClose (a finished run keeps its worker cached by design)
     const o2 = await ev(`(async()=>{const sleep=ms=>new Promise(r=>setTimeout(r,ms)),out={};
       const wait=async f=>{for(let i=0;i<100&&!f();i++)await sleep(100);return f()};
       const orig=Tesseract.createWorker,live=new Set();let n=0,late=false;
-      Tesseract.createWorker=async(...a)=>{const k=++n,w=await orig(...a);live.add(w);const t=w.terminate.bind(w);w.terminate=async()=>{live.delete(w);return t()};if(k===1){await sleep(2500);late=true}return w};
+      Tesseract.createWorker=async(...a)=>{const k=++n,w=await orig(...a);live.add(w);const t=w.terminate.bind(w);w.terminate=async()=>{live.delete(w);return t()};w.recognize=()=>new Promise(()=>{});if(k===1){await sleep(2500);late=true}return w};
       try{OCR.which='cur';OCR.langs='eng';showEl($('#ocrDlg'));ocrUI();
         let d1=false,d2=false;const p1=ocrRun().then(()=>{d1=true});await sleep(50);ocrClose();out.settled1=await wait(()=>d1);
-        const p2=ocrRun().then(()=>{d2=true});out.busy2=OCR.busy;out.rec=await wait(()=>$('#ocrSt').textContent.includes('1 / 1'));out.late=await wait(()=>late);await sleep(1500);
-        out.liveRun=live.size;ocrClose();out.settled2=await wait(()=>d2);await sleep(1000);out.liveAfter=live.size;out.created=n;
+        const p2=ocrRun().then(()=>{d2=true});out.busy2=OCR.busy;out.rec=await wait(()=>$('#ocrSt').textContent.includes('1 / 1'));out.late=await wait(()=>late);await wait(()=>live.size<=1);await sleep(500);
+        out.liveRun=live.size;ocrClose();out.settled2=await wait(()=>d2);await wait(()=>live.size===0);out.liveAfter=live.size;out.created=n;
       }finally{Tesseract.createWorker=orig;for(const w of live)try{await w.terminate()}catch(e){}OCR.worker=null;animHide($('#ocrDlg'));S.pages.forEach(P=>P.objs=[])}
       return out})()`, 90000);
     ok('S7-02: OCR abbrechen beim Starten und sofort neu starten hinterlässt genau einen Worker, nach dem Schließen keinen', o2 && o2.created === 2 && o2.rec && o2.late && o2.settled1 && o2.settled2 && o2.liveRun === 1 && o2.liveAfter === 0, o2);
