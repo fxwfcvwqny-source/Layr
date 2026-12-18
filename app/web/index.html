@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-5FDrDTaSXS5uJQx28TJjGBaJfhQI3OH+odz79eIE6Sk=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-kWEu51CG/hr9pem4PFhwaNY0/ycPYTNgCAdlcIESRlw=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -2542,7 +2542,7 @@ const I18N_EN={'12,5':'12.5','Passt nicht auf die Seite':'Does not fit on the pa
 'Der Server hat den Download abgelehnt (':'The server refused the download (',
 '). Bitte später noch einmal versuchen.':'). Please try again later.',
 'Modell aus Datei laden …':'Load model from file …','Das Modellpaket (.tar.bz2) von dieser Layr-Version von der Festplatte laden, ganz ohne Internet':'Load the model package (.tar.bz2) for this Layr version from disk, without any internet',
-'Die Einrichtung läuft schon.':'Setup is already running.','Das Entpacken hat nicht geklappt.':'Unpacking failed.',
+'Die Einrichtung läuft schon.':'Setup is already running.','Diese Datei ist nicht das erwartete Modellpaket (Größe oder Prüfsumme stimmt nicht). Es wurde nichts installiert.':'This file is not the expected model package (size or checksum does not match). Nothing was installed.','Die Datei konnte nicht gelesen werden.':'The file could not be read.','Prüft und installiert das Sprachmodell …':'Checking and installing the speech model …','Das Entpacken hat nicht geklappt.':'Unpacking failed.',
 'Der Download hat nicht geklappt. Keine Verbindung. Bitte Internet prüfen.':'The download failed. No connection. Please check the internet.',
 'Diktieren ist eingerichtet. Einfach sprechen – Strg+Umschalt+D beendet.':'Dictation is set up. Just speak – Ctrl+Shift+D stops.',
 'Sprachmodell NVIDIA Parakeet v3 ist eingerichtet (belegt ':'Speech model NVIDIA Parakeet v3 is set up (uses ','). Erkannt wird nur auf diesem Rechner.':'). Recognition runs only on this computer.',
@@ -7303,6 +7303,8 @@ function asrErrText(r){const e=String(r&&r.error||'');
     :e==='bzip2'?tr('Zum Entpacken fehlt das Programm „bzip2“. Im Terminal installieren: sudo apt install bzip2')
     :e==='hash'?tr('Das Modell auf dem Server stimmt nicht mehr mit der in Layr gespeicherten Prüfsumme überein (der Anbieter hat die Datei geändert). Es wurde nichts installiert. Bitte Layr aktualisieren.')
     :e==='size'?tr('Die Datei ist größer als erwartet und wurde verworfen. Es wurde nichts installiert. Bitte Layr aktualisieren.')
+    :e==='import-bad'?tr('Diese Datei ist nicht das erwartete Modellpaket (Größe oder Prüfsumme stimmt nicht). Es wurde nichts installiert.')
+    :e==='import-read'?tr('Die Datei konnte nicht gelesen werden.')
     :e==='busy'?tr('Die Einrichtung läuft schon.')
     :e==='unpack'?tr('Das Entpacken hat nicht geklappt.')
     :/^http \d+$/.test(e)?tr('Der Server hat den Download abgelehnt (')+e.slice(5)+tr('). Bitte später noch einmal versuchen.')
@@ -7313,9 +7315,9 @@ function asrDlgOpen(v,auto){const d=document.getElementById('asrDlg');if(!d)retu
     showEl(d);setTimeout(()=>(asrBusy?$('#asrCancel'):$('#asrYes')).focus(),0)}
   else animHide(d)}
 function asrProg(ph,got,total){const p=total>0?Math.max(0,Math.min(1,got/total)):0;$('#asrBar').style.width=(ph==='check'?100:p*100).toFixed(1)+'%';
-  $('#asrPh').textContent=ph==='dl'?tr('Lädt das Sprachmodell herunter …'):ph==='unpack'?tr('Entpackt (kann eine Minute dauern) …'):ph==='check'?tr('Prüft die Dateien …'):tr('Fertig.');
-  $('#asrN').textContent=ph==='dl'||ph==='unpack'?asrMB(got)+' / '+asrMB(total):''}
-async function asrInstall(fromFile){if(asrBusy)return;asrBusy=true;$('#asrAsk').hidden=true;$('#asrRun').hidden=false;$('#asrErr').hidden=true;asrProg('dl',0,1);
+  $('#asrPh').textContent=ph==='dl'?tr('Lädt das Sprachmodell herunter …'):ph==='imp'?tr('Prüft und installiert das Sprachmodell …'):ph==='unpack'?tr('Entpackt (kann eine Minute dauern) …'):ph==='check'?tr('Prüft die Dateien …'):tr('Fertig.');
+  $('#asrN').textContent=ph==='dl'||ph==='imp'||ph==='unpack'?asrMB(got)+' / '+asrMB(total):''}
+async function asrInstall(fromFile){if(asrBusy)return;asrBusy=true;$('#asrAsk').hidden=true;$('#asrRun').hidden=false;$('#asrErr').hidden=true;asrProg(fromFile===true?'imp':'dl',0,1);
   let r=null;try{r=await (fromFile===true?werkbank.asrImport():werkbank.asrInstall())}catch(e){r={error:'ipc'}}asrBusy=false;asrSecUpd();
   if(r&&r.ok){const d=$('#asrDlg'),vis=!d.hidden&&!d._ah;asrDlgOpen(false);toast(tr('Diktieren ist eingerichtet. Einfach sprechen.'));if(vis&&DICT.after&&dictTarget())dictStart();return}
   $('#asrRun').hidden=true;$('#asrAsk').hidden=false;

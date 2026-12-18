@@ -62,7 +62,7 @@ const DLG_EN = { 'Ohne Speichern schließen': 'Close without saving', 'Abbrechen
   'Speichern unter': 'Save as', 'Speichern': 'Save', 'Nicht speichern': "Don't save", 'Änderungen speichern?': 'Save changes?',
   'Deine Beschriftungen sind noch nicht in der PDF gespeichert.': 'Your annotations are not saved in the PDF yet.',
   'Diese Datei ist in einem anderen Tab geöffnet. Bitte einen anderen Namen wählen.': 'This file is open in another tab. Please choose a different name.', 'Überschreiben': 'Overwrite', 'Die Datei existiert bereits. Überschreiben?': 'The file already exists. Overwrite it?',
-  'Exportieren': 'Export', 'PNG-Bild': 'PNG image', 'JPEG-Bild': 'JPEG image', 'ZIP-Archiv': 'ZIP archive', 'CSV-Tabelle': 'CSV table', 'Markdown-Text': 'Markdown text' };
+  'Exportieren': 'Export', 'Modell aus Datei laden': 'Load model from file', 'Parakeet-Modellpaket': 'Parakeet model package', 'PNG-Bild': 'PNG image', 'JPEG-Bild': 'JPEG image', 'ZIP-Archiv': 'ZIP archive', 'CSV-Tabelle': 'CSV table', 'Markdown-Text': 'Markdown text' };
 const installLang = () => { try { const v = fs.readFileSync(path.join(process.resourcesPath, 'install-language.txt'), 'utf8').replace(/\0/g, '').trim(); return v === '1031' ? 'de' : v === '1033' ? 'en' : null; } catch (e) { return null; } };
 let uiLang = null;
 const langFile = () => path.join(app.getPath('userData'), 'lang.txt');
@@ -710,10 +710,10 @@ function tarPath() {
   return c.find(p => { try { return fs.statSync(p).isFile(); } catch (e) { return false; } }) || null;
 }
 function freeBytes(dir) { try { const s = fs.statfsSync(dir); return s.bavail * s.bsize; } catch (e) { return Infinity; } }
-handle('asr-state', () => ({ installed: asrInstalled(), busy: !!asrJob, download: ASR_PKG.size, unpacked: ASR_UNPACKED, loaded: !!(asrW && asrReady), testImport: !!ASR_IMPORT_TEST }));
 const ASR_IMPORT_TEST = !app.isPackaged && process.env.LAYR_ASR_IMPORT_FILE ? process.env.LAYR_ASR_IMPORT_FILE : null; // test hook (unpackaged only): skips the native dialog
+handle('asr-state', () => ({ installed: asrInstalled(), busy: !!asrJob, download: ASR_PKG.size, unpacked: ASR_UNPACKED, loaded: !!(asrW && asrReady), testImport: !!ASR_IMPORT_TEST }));
 // Common frame of "download" and "import from file": checks, job bookkeeping, error mapping and cleanup. `fill(job, part)` puts the package at `part` and returns { got, hex }.
-async function asrRunJob(fill) {
+async function asrRunJob(fill, imp) {
   if (asrJob) return { error: 'busy' };
   if (asrInstalled()) return { ok: true };
   const job = asrJob = { ac: new AbortController(), child: null, canceled: false };
@@ -727,7 +727,14 @@ async function asrRunJob(fill) {
     await asrVerifyInstall(job, tar, root, part, pkg);
     return { ok: true };
   } catch (e) {
-    const m = job.canceled ? 'canceled' : String((e && e.message) || e);
+    if (job.canceled || (e && e.canceled)) return { error: 'canceled' };
+    const m = String((e && e.message) || e);
+    if (imp) { // import: map by error code/name, never by matching text (messages can contain file paths)
+      if (e && e.name === 'AbortError') return { error: 'canceled' };
+      if (e && e.importRead || (e && typeof e.code === 'string' && /^(ENOENT|EACCES|EPERM|EISDIR|ENOTDIR|ELOOP|EIO|ENXIO|EMFILE|ENFILE|ENAMETOOLONG)$/.test(e.code))) return { error: 'import-read' };
+      if (m === 'hash' || m === 'size') return { error: 'import-bad' };
+      return { error: /^(space|tar|bzip2|unpack|busy)$/.test(m) ? m : 'unpack' };
+    }
     return { error: /abort/i.test(m) ? 'canceled' : m };
   } finally {
     try { fs.rmSync(part, { force: true }); } catch (e) {}
@@ -778,26 +785,31 @@ handle('asr-install', () => asrRunJob(async (job, part) => {
 }));
 // Offline import: the user picks a local .tar.bz2; it is copied (and hashed while copying) into the private part file, so nothing can change between check and unpacking.
 handle('asr-import', () => asrRunJob(async (job, part) => {
+  const bad = code => Object.assign(new Error(code), { importRead: code === 'read' });
   let src = ASR_IMPORT_TEST;
   if (!src) {
-    const r = await dialog.showOpenDialog(win && !win.isDestroyed() ? win : undefined, { title: 'Parakeet', properties: ['openFile'], filters: [{ name: 'Parakeet (*.tar.bz2)', extensions: ['bz2'] }] });
-    if (r.canceled || !r.filePaths || !r.filePaths[0]) throw new Error('canceled');
+    const r = await dialog.showOpenDialog(win && !win.isDestroyed() ? win : undefined, { title: T('Modell aus Datei laden'), properties: ['openFile'], filters: [{ name: T('Parakeet-Modellpaket') + ' (*.tar.bz2)', extensions: ['bz2'] }] });
+    if (r.canceled || !r.filePaths || !r.filePaths[0]) throw Object.assign(new Error('canceled'), { canceled: true });
     src = r.filePaths[0];
   }
-  const sfd = fs.openSync(src, 'r');
+  // a FIFO or device must never be opened blocking: check the type first, then open non-blocking (fstat below re-checks the opened file)
+  if (!fs.statSync(src).isFile()) throw bad('read');
+  const sfh = await fs.promises.open(src, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
   try {
-    const st = fs.fstatSync(sfd);
-    if (!st.isFile() || st.size !== ASR_PKG.size) throw new Error(st.isFile() && st.size > ASR_PKG.size ? 'size' : 'hash');
-    const h = crypto.createHash('sha256'), fd = fs.openSync(part, 'wx', 0o600), buf = Buffer.allocUnsafe(1 << 20); let got = 0, last = 0;
+    const st = await sfh.stat();
+    if (!st.isFile()) throw bad('read');
+    if (st.size !== ASR_PKG.size) throw new Error(st.size > ASR_PKG.size ? 'size' : 'hash');
+    const h = crypto.createHash('sha256'), dfh = await fs.promises.open(part, 'wx', 0o600), buf = Buffer.allocUnsafe(1 << 20); let got = 0, last = 0;
     try {
-      for (;;) { if (job.canceled) throw new Error('canceled');
-        const n = fs.readSync(sfd, buf, 0, buf.length, null); if (n <= 0) break; got += n; if (got > ASR_PKG.size) throw new Error('size');
-        const c = buf.subarray(0, n); h.update(c); fs.writeSync(fd, c);
-        if (Date.now() - last > 200) { last = Date.now(); asrSend('dl', got, ASR_PKG.size); await new Promise(r => setImmediate(r)); } }
-    } finally { fs.closeSync(fd); }
+      for (;;) { if (job.canceled) throw Object.assign(new Error('canceled'), { canceled: true });
+        const { bytesRead: n } = await sfh.read(buf, 0, buf.length, null); if (n <= 0) break; got += n; if (got > ASR_PKG.size) throw new Error('size');
+        const c = buf.subarray(0, n); h.update(c);
+        for (let o = 0; o < n;) o += (await dfh.write(c, o, n - o)).bytesWritten;
+        if (Date.now() - last > 200) { last = Date.now(); asrSend('imp', got, ASR_PKG.size); } }
+    } finally { await dfh.close(); }
     return { got, hex: h.digest('hex') };
-  } finally { fs.closeSync(sfd); }
-}));
+  } finally { await sfh.close(); }
+}, true));
 listen('asr-cancel', () => { const j = asrJob; if (!j) return; j.canceled = true; try { j.ac.abort(); } catch (e) {} try { if (j.child) j.child.kill(); } catch (e) {} });
 handle('asr-remove', () => { asrKill(); if (asrJob) return { error: 'busy' }; try { fs.rmSync(ASR_DIR(), { recursive: true, force: true }); return { ok: true }; } catch (e) { return { error: 'rm' }; } });
 // Hilfsprozess: wird erst beim Diktieren gestartet und nach 5 Minuten ohne Diktat wieder beendet (gibt ca. 1 GB Speicher frei)
