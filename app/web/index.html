@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-kWEu51CG/hr9pem4PFhwaNY0/ycPYTNgCAdlcIESRlw=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-jEtL4UlKfCdm15hzxRBaGQyb56jZmn9qlVgocqsyZgY=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -1488,6 +1488,22 @@ th .dg-gi{font-weight:600;width:calc(100% - 26px)}
 .calc-steps b{font-size:12.5px}
 .calc-steps pre{margin:6px 0 0;font:12px/1.55 var(--f-mono);white-space:pre-wrap;max-height:24vh;overflow:auto}
 .calc-note{margin:0;font-size:12px;color:var(--muted);line-height:1.45}
+/* Netzplan-Dialog */
+.npcard{width:min(760px,100%)}
+.np-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.np-bar>span{flex:1}
+.np-u{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted)}.np-u input{width:96px;height:30px}
+.np-tw{overflow:auto;max-height:42vh;border:1px solid var(--line);border-radius:var(--r)}
+.np-t{border-collapse:collapse;width:100%;font-size:12.5px}
+.np-t th{position:sticky;top:0;z-index:1;background:color-mix(in srgb,var(--accent) 10%,var(--panel));text-align:left;font-weight:600;padding:6px 8px;border-bottom:1px solid var(--line)}
+.np-t td{padding:3px 4px;border-bottom:1px solid color-mix(in srgb,var(--line) 60%,transparent)}
+.np-t tr:last-child td{border-bottom:0}
+.np-t input{width:100%;height:30px;border:1px solid transparent;border-radius:6px;padding:0 8px;background:var(--fill);color:var(--ink);font:500 13px var(--f-ui)}
+.np-t input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.np-t input[aria-invalid=true]{border-color:var(--danger);box-shadow:0 0 0 1px var(--danger)}
+.np-t col.c1{width:70px}.np-t col.c3{width:84px}.np-t col.c4{width:150px}
+.np-res{font-size:13.5px;font-weight:600;min-height:1.5em;line-height:1.45;overflow-wrap:anywhere}
+.np-res.err{color:var(--danger);font-weight:500}
+@media (forced-colors:active){.np-t input{border-color:ButtonText}.np-t input[aria-invalid=true]{border-width:2px}.np-res.err{color:Mark}}
 /* Tabelle & Subnetzrechner */
 .panel .sec[hidden]{display:none}
 .tblrow label{width:58px}.tblrow .btn{width:30px;height:28px;padding:0;justify-content:center;font-size:16px}.tblrow .val{min-width:26px;text-align:center}
@@ -1830,6 +1846,20 @@ header,.file{min-width:0}
     <div class="calc-steps" id="calcSteps" hidden></div>
     <p class="calc-note" id="calcNote" hidden></p>
     <div class="ip-btns"><button class="btn" id="calcCopy">Kopieren</button><span class="hint">Strg+Enter fügt ein</span><button class="btn primary" id="calcPlace">Als Tabelle aufs Blatt</button></div>
+  </div>
+</div>
+<div class="modal" id="npDlg" hidden role="dialog" aria-modal="true" aria-labelledby="npT">
+  <div class="card ipcard npcard">
+    <div class="ip-h"><h2 id="npT">Netzplan</h2><button class="ib" id="npX" title="Schließen (Esc)"><svg class="ph" aria-hidden="true"><use href="#ph-x"/></svg></button></div>
+    <p class="hint" id="npNote">Vorgänge mit Dauer und Vorgängern eintragen. Der Plan wird nach IHK-Schreibweise berechnet und als Knoten mit Pfeilen aufs Blatt gesetzt.</p>
+    <div class="np-bar">
+      <button class="btn" id="npAdd" type="button">Zeile +</button><button class="btn" id="npDel" type="button">Zeile −</button><button class="btn" id="npEx" type="button">Beispiel laden</button><button class="btn" id="npPaste" type="button" title="Tabelle aus der Zwischenablage einfügen (Strg+V in der Tabelle geht auch)">Einfügen</button><button class="btn" id="npCsv" type="button">Als CSV kopieren</button>
+      <span></span><label class="np-u">Zeiteinheit<input id="npUnit" type="text" maxlength="20" spellcheck="false" autocomplete="off"></label>
+    </div>
+    <div class="np-tw"><table class="np-t"><thead><tr><th>Nr.</th><th>Bezeichnung</th><th>Dauer</th><th>Vorgänger</th></tr></thead><tbody id="npBody"></tbody></table></div>
+    <div class="np-res" id="npRes" role="status" aria-live="polite"></div>
+    <p class="hint" id="npHint" hidden></p>
+    <div class="ip-btns"><span></span><button class="btn" id="npNo" type="button">Abbrechen</button><button class="btn primary" id="npOk" type="button">Aufs Blatt</button></div>
   </div>
 </div>
 <div class="modal" id="abDlg" hidden role="dialog" aria-modal="true" aria-labelledby="abT">
@@ -2191,7 +2221,7 @@ header,.file{min-width:0}
 </aside>
 <div class="ctx" id="ctx" role="menu" hidden></div>
 <div id="selLive" class="sr-live" role="status" aria-live="polite"></div>
-<div id="obBar" role="toolbar" aria-label="Objektleiste" hidden><button class="ib" id="obDup" type="button" title="Duplizieren (Strg+D)" aria-label="Duplizieren"><svg class="ph" aria-hidden="true"><use href="#ph-copy"/></svg></button><button class="ib" id="obDel" type="button" title="Löschen (Entf)" aria-label="Löschen"><svg class="ph" aria-hidden="true"><use href="#ph-trash"/></svg></button><button class="ib" id="obLock" type="button" title="Sperren" aria-label="Sperren"><svg class="ph" aria-hidden="true"><use href="#ph-lock"/></svg></button><button class="ib" id="obCol" type="button" title="Farbe" aria-label="Farbe" aria-haspopup="true" aria-expanded="false"><svg class="ph" aria-hidden="true"><use href="#ph-palette"/></svg></button><button class="ib" id="obCrop" type="button" title="Zuschneiden" aria-label="Zuschneiden" hidden><svg class="ph" aria-hidden="true"><use href="#ph-crop"/></svg></button><span class="ob-sep" role="separator"></span><button class="ib" id="obFront" type="button" title="Nach vorne" aria-label="Nach vorne"><svg class="ph" aria-hidden="true"><use href="#ph-arrow-up"/></svg></button><button class="ib" id="obBack" type="button" title="Nach hinten" aria-label="Nach hinten"><svg class="ph" aria-hidden="true"><use href="#ph-arrow-down"/></svg></button><span class="ob-al" id="obAl" hidden><span class="ob-sep" role="separator"></span><button class="ib" type="button" data-a="l" title="Links ausrichten" aria-label="Links ausrichten"><svg class="ph" aria-hidden="true"><use href="#ph-align-left"/></svg></button><button class="ib" type="button" data-a="ch" title="Waagerecht zentrieren" aria-label="Waagerecht zentrieren"><svg class="ph" aria-hidden="true"><use href="#ph-align-center-horizontal"/></svg></button><button class="ib" type="button" data-a="r" title="Rechts ausrichten" aria-label="Rechts ausrichten"><svg class="ph" aria-hidden="true"><use href="#ph-align-right"/></svg></button><button class="ib" type="button" data-a="t" title="Oben ausrichten" aria-label="Oben ausrichten"><svg class="ph" aria-hidden="true"><use href="#ph-align-top"/></svg></button><button class="ib" type="button" data-a="cv" title="Senkrecht zentrieren" aria-label="Senkrecht zentrieren"><svg class="ph" aria-hidden="true"><use href="#ph-align-center-vertical"/></svg></button><button class="ib" type="button" data-a="b" title="Unten ausrichten" aria-label="Unten ausrichten"><svg class="ph" aria-hidden="true"><use href="#ph-align-bottom"/></svg></button><button class="ib" type="button" data-a="dh" title="Waagerecht verteilen" aria-label="Waagerecht verteilen"><svg class="ph" aria-hidden="true"><use href="#ph-columns"/></svg></button><button class="ib" type="button" data-a="dv" title="Senkrecht verteilen" aria-label="Senkrecht verteilen"><svg class="ph" aria-hidden="true"><use href="#ph-rows"/></svg></button></span><div class="ob-pal" id="obPal" role="group" aria-label="Farbe" hidden></div></div>
+<div id="obBar" role="toolbar" aria-label="Objektleiste" hidden><button class="ib" id="obDup" type="button" title="Duplizieren (Strg+D)" aria-label="Duplizieren"><svg class="ph" aria-hidden="true"><use href="#ph-copy"/></svg></button><button class="ib" id="obDel" type="button" title="Löschen (Entf)" aria-label="Löschen"><svg class="ph" aria-hidden="true"><use href="#ph-trash"/></svg></button><button class="ib" id="obLock" type="button" title="Sperren" aria-label="Sperren"><svg class="ph" aria-hidden="true"><use href="#ph-lock"/></svg></button><button class="ib" id="obCol" type="button" title="Farbe" aria-label="Farbe" aria-haspopup="true" aria-expanded="false"><svg class="ph" aria-hidden="true"><use href="#ph-palette"/></svg></button><button class="ib" id="obCrop" type="button" title="Zuschneiden" aria-label="Zuschneiden" hidden><svg class="ph" aria-hidden="true"><use href="#ph-crop"/></svg></button><button class="ib" id="obNp" type="button" title="Netzplan bearbeiten" aria-label="Netzplan bearbeiten" hidden><svg class="ph" aria-hidden="true"><use href="#ph-arrows-merge"/></svg></button><span class="ob-sep" role="separator"></span><button class="ib" id="obFront" type="button" title="Nach vorne" aria-label="Nach vorne"><svg class="ph" aria-hidden="true"><use href="#ph-arrow-up"/></svg></button><button class="ib" id="obBack" type="button" title="Nach hinten" aria-label="Nach hinten"><svg class="ph" aria-hidden="true"><use href="#ph-arrow-down"/></svg></button><span class="ob-al" id="obAl" hidden><span class="ob-sep" role="separator"></span><button class="ib" type="button" data-a="l" title="Links ausrichten" aria-label="Links ausrichten"><svg class="ph" aria-hidden="true"><use href="#ph-align-left"/></svg></button><button class="ib" type="button" data-a="ch" title="Waagerecht zentrieren" aria-label="Waagerecht zentrieren"><svg class="ph" aria-hidden="true"><use href="#ph-align-center-horizontal"/></svg></button><button class="ib" type="button" data-a="r" title="Rechts ausrichten" aria-label="Rechts ausrichten"><svg class="ph" aria-hidden="true"><use href="#ph-align-right"/></svg></button><button class="ib" type="button" data-a="t" title="Oben ausrichten" aria-label="Oben ausrichten"><svg class="ph" aria-hidden="true"><use href="#ph-align-top"/></svg></button><button class="ib" type="button" data-a="cv" title="Senkrecht zentrieren" aria-label="Senkrecht zentrieren"><svg class="ph" aria-hidden="true"><use href="#ph-align-center-vertical"/></svg></button><button class="ib" type="button" data-a="b" title="Unten ausrichten" aria-label="Unten ausrichten"><svg class="ph" aria-hidden="true"><use href="#ph-align-bottom"/></svg></button><button class="ib" type="button" data-a="dh" title="Waagerecht verteilen" aria-label="Waagerecht verteilen"><svg class="ph" aria-hidden="true"><use href="#ph-columns"/></svg></button><button class="ib" type="button" data-a="dv" title="Senkrecht verteilen" aria-label="Senkrecht verteilen"><svg class="ph" aria-hidden="true"><use href="#ph-rows"/></svg></button></span><div class="ob-pal" id="obPal" role="group" aria-label="Farbe" hidden></div></div>
 <div id="tsBar" role="toolbar" aria-label="Textauswahl" hidden><button class="ib" id="tsHl" type="button" title="Markieren (zuletzt gewählte Farbe)" aria-label="Markieren"><svg class="ph" aria-hidden="true"><use href="#ph-highlighter"/></svg></button><button class="ib" id="tsCopy" type="button" title="Kopieren" aria-label="Kopieren"><svg class="ph" aria-hidden="true"><use href="#ph-copy"/></svg></button><span class="tsSw" role="group" aria-label="Farbe"></span><input type="color" id="tsColor" title="Eigene Farbe" aria-label="Eigene Farbe" value="#ffd60a"></div>
 <div class="modal" id="newDlg" data-mode="doc" hidden>
   <div class="card wide" role="dialog" aria-modal="true" aria-labelledby="newT">
@@ -2872,6 +2902,7 @@ const TOOLS=[
   '-',
   {id:'subnet',k:'I',n:'Subnetzrechner',i:PH('network'),h:'IPv4-Netze berechnen: Netzadresse, Broadcast, Hosts, Aufteilen in Subnetze und VLSM. Ergebnis als Tabelle aufs Blatt.',action:()=>openIpDlg()},
   {id:'calc',k:'C',n:'IT-Rechner',i:PH('calculator'),h:'Zahlensysteme (binär, hexadezimal, dezimal) mit Rechenweg, Datenmengen (GB/GiB), Übertragungszeit, USV-Größe und Laufzeit, Stromkosten.',action:()=>openCalcDlg()},
+  {id:'netzplan',k:'',n:'Netzplan',bar:false,i:PH('arrows-merge'),h:'Projekt-Netzplan nach IHK-Schreibweise: Vorgänge mit Dauer und Vorgängern eintragen, FAZ, FEZ, SAZ, SEZ, Puffer und kritischen Pfad berechnen und als Knoten aufs Blatt setzen. Danach über „Netzplan bearbeiten“ wieder änderbar.',action:()=>npdOpen()},
   {id:'ruler',k:'U',n:'Lineal ein/aus',i:PH('ruler'),h:'',toggle:true},
   {id:'redact',k:'X',n:'Schwärzen',bar:false,i:PH('eye-slash'),h:'Bereiche aufziehen, die unkenntlich werden sollen. Danach „Schwärzen anwenden“: Der Inhalt dort wird dauerhaft aus der PDF entfernt.'},
   {id:'rack',k:'H',n:'Rack-Planer',bar:false,action:()=>rkOpen(),i:PH('hard-drives'),h:'19-Zoll-Schrank planen: Patchpanel, Switch, Server, USV … mit Höheneinheiten. Doppelklick auf den Schrank öffnet ihn wieder.'},
@@ -2901,7 +2932,7 @@ function tipFor(b,t){
 addEventListener('scroll',tipHide,true);addEventListener('keydown',e=>{if(e.key==='Escape')tipHide()},true);
 for(const t of TOOLS){
   if(t==='-'){const hr=document.createElement('hr');hr.style.setProperty('--i',toolN++);tb.appendChild(hr);continue}
-  const b=document.createElement('button');b.className='tool';b.dataset.t=t.id;b.setAttribute('aria-label',t.n+' ('+t.k+')');tipFor(b,t);
+  const b=document.createElement('button');b.className='tool';b.dataset.t=t.id;b.setAttribute('aria-label',t.k?t.n+' ('+t.k+')':t.n);tipFor(b,t);
   b.innerHTML=t.i+`<span class="k">${t.k}</span>`+(t.id==='symbol'?'<svg class="dd ph" aria-hidden="true"><use href="#ph-caret-down"/></svg>':'');b.setAttribute('aria-pressed','false');
   if(t.id==='symbol'){b.setAttribute('aria-haspopup','true');b.setAttribute('aria-expanded','false')}
   b.style.setProperty('--i',toolN++);b.onclick=()=>{if(t.action)return t.action();if(t.toggle)return toggleRuler();if(t.id==='symbol'){const open=symPop&&!symPop.hidden&&!symPop._ah;setTool('symbol');if(open)closeSymPop();else openSymPop(b)}else{closeSymPop();setTool(t.id)}};tb.appendChild(b);
@@ -2918,7 +2949,7 @@ var TB_KEY='pdfwerkbank:toolbar',TB_HID=new Set(),TB_KNOWN=new Set(),tbMore=null
 var TB_DESC={select:'Markieren, verschieben, Größe ändern',pen:'Freihand zeichnen',marker:'Durchsichtig hervorheben',eraser:'Beschriftungen wegwischen',
   text:'Klicken und tippen',line:'Gerade Linien, docken an Symbolen an',arrow:'Pfeile, auch für UML',rect:'Rechtecke und Quadrate',ellipse:'Ellipsen und Kreise',
   table:'Tabelle aufziehen',symbol:'UML, Netzwerk, Flussdiagramme',image:'PNG, JPG oder SVG einfügen',sign:'Zeichnen, tippen oder als Bild',
-  subnet:'IPv4-Netze berechnen',calc:'Zahlensysteme, Datenmengen, USV',ruler:'Lineal am Rand ein/aus'};
+  subnet:'IPv4-Netze berechnen',calc:'Zahlensysteme, Datenmengen, USV',netzplan:'Projektplan mit kritischem Pfad',ruler:'Lineal am Rand ein/aus'};
 var TB_GRP=['Auswählen','Zeichnen & Schreiben','Formen & Einfügen','Messen & IT'];
 var TB_HDR=[
   {id:'hdr:undo',n:'Rückgängig & Wiederholen',d:'Pfeile oben links',els:['bUndo','bRedo'],ic:'arrow-u-up-left'},
@@ -4455,7 +4486,7 @@ function obUpdate(){const sel=S.sel,P=sel&&S.pages[sel.p];
   if(!obBarOn||!P||!P.ink||obBusy||CRP||editorEl||ED||!OB_TOOLS.includes(S.tool)||S.draft||!tsBar.hidden||sel.o===editingObj||document.querySelector('.modal:not([hidden])')){obHide();return}
   const T=selItems();if(!T.length){obHide();return}
   const lk=T.some(o=>!o.locked),L=$('#obLock'),lt=tr(lk?'Sperren':'Entsperren');L.title=lt;L.setAttribute('aria-label',lt);
-  $('#obAl').hidden=alUnits(T.filter(o=>!alFixed(o))).length<2;$('#obCrop').hidden=!(T.length===1&&T[0].type==='image'&&!T[0].locked);
+  $('#obAl').hidden=alUnits(T.filter(o=>!alFixed(o))).length<2;$('#obCrop').hidden=!(T.length===1&&T[0].type==='image'&&!T[0].locked);$('#obNp').hidden=!npEditGid(P,T);
   const was=obBar.hidden;obBar.hidden=false;
   const z=S.zoom,r=P.ink.getBoundingClientRect(),b=bbox(sel.o),vr=viewer.getBoundingClientRect(),w=obBar.offsetWidth,h=obBar.offsetHeight,pg=document.querySelector('.pager'),vb=vr.bottom-(pg&&pg.getClientRects().length?pg.offsetHeight+8:0); // keep clear of the page pager pill when present
   const top=r.top+b.y*z,bot=top+b.h*z,left=r.left+b.x*z,wid=b.w*z;
@@ -4476,7 +4507,7 @@ function obUpdate(){const sel=S.sel,P=sel&&S.pages[sel.p];
 viewer.addEventListener('scroll',obSoon);addEventListener('resize',obSoon);
 for(const[c,n]of COLORS){const b=document.createElement('button');b.type='button';b.className='tsw';b.style.background=c;b.title=n;b.setAttribute('aria-label',tr(n));b.dataset.c=c;b.onclick=()=>{setColor(c);obPalOpen(false);$('#obCol').focus()};$('#obPal').appendChild(b)}
 $('#obCol').onclick=()=>{const v=$('#obPal').hidden;obPalOpen(v);if(v){const c=S.sel&&selItems()[0]&&selItems()[0].color;$('#obPal').querySelectorAll('.tsw').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c===c))}};
-$('#obCrop').onclick=()=>{const o=imgTarget();if(o)cropStart(S.sel.p,o)};$('#obDup').onclick=dupSel;$('#obDel').onclick=delSel;$('#obFront').onclick=()=>orderSel(true);$('#obBack').onclick=()=>orderSel(false);
+$('#obCrop').onclick=()=>{const o=imgTarget();if(o)cropStart(S.sel.p,o)};$('#obNp').onclick=()=>{const g=S.sel&&npEditGid(S.pages[S.sel.p],selItems());if(g)npdEdit(S.sel.p,g)};$('#obDup').onclick=dupSel;$('#obDel').onclick=delSel;$('#obFront').onclick=()=>orderSel(true);$('#obBack').onclick=()=>orderSel(false);
 $('#obLock').onclick=()=>{if(!S.sel)return;const T=selItems(),lk=T.some(o=>!o.locked);pushHist();T.forEach(o=>{if(lk)o.locked=true;else delete o.locked});redraw(S.sel.p);markDirty();obSoon()};
 $('#obAl').addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(b)alignSel(b.dataset.a)});
 obBar.addEventListener('mousedown',e=>e.preventDefault());obBar.addEventListener('pointerdown',e=>e.preventDefault());
@@ -6722,6 +6753,9 @@ function sanObj(o){
   if(typeof r.hbg!=='string'||!COL_RX.test(r.hbg)||(typeof CSS!=='undefined'&&CSS.supports&&!CSS.supports('color',r.hbg))||r.orient==='stack')delete r.hbg;
   if(r.font!=null&&!own(FONT_MAP,r.font))delete r.font;
   if(r.fs!=null&&!(isNum(r.fs)&&r.fs>=2&&r.fs<=400))r.fs=11;
+  { // network plan source data of a node (tables only): rebuilt field by field, anything invalid is dropped
+    const q=r.np;delete r.np;
+    if(r.type==='table'&&q&&typeof q==='object'&&!Array.isArray(q)&&typeof q.n==='string'&&q.n&&q.n.length<=12&&isNum(q.d)&&q.d>=0&&q.d<=1e6&&Array.isArray(q.p)&&q.p.length<=60&&q.p.every(t=>typeof t==='string'&&t.length<=12))r.np={n:q.n,d:q.d,p:q.p.slice()}}
   const box=()=>isNum(r.x)&&isNum(r.y)&&isNum(r.w)&&isNum(r.h);
   switch(r.type){
     case'pen':if(!Array.isArray(r.pts))return null;r.pts=r.pts.filter(p=>Array.isArray(p)&&isNum(p[0])&&isNum(p[1])).map(p=>[p[0],p[1]]);return r.pts.length?r:null;
@@ -7032,6 +7066,179 @@ function calcPlace(){if(!CALC.res||!S.pages.length)return;const i=curPage(),P=S.
   $('#calcPlace').onclick=calcPlace;
   $('#calcCopy').onclick=async()=>{if(!CALC.res)return;let t=[CALC.res.head,...CALC.res.rows].map(r=>r.join('\t')).join('\n');if(CALC.res.steps.length)t+='\n\n'+tr('Rechenweg')+'\n'+CALC.res.steps.join('\n');
     try{await navigator.clipboard.writeText(t)}catch(e){}toast(tr('Ergebnis kopiert.'))}}
+/* ---------- Netzplan (Vorgangsknoten, IHK-Schreibweise): Berechnung, Layout, Platzieren ---------- */
+const NP_MAX=60,NP_EPS=1e-9,npR2=v=>Math.round(v*100)/100;
+/* Dauer aus Zahl oder Text; Dezimalkomma erlaubt, sonst NaN */
+function npParseD(v){if(typeof v==='number')return Number.isFinite(v)?v:NaN;const s=String(v==null?'':v).trim().replace(',','.');return /^[+-]?(\d+\.?\d*|\.\d+)$/.test(s)?Number(s):NaN}
+/* rows: [{n:'A',name:'Text',d:'3,5'|3,p:['A','B']}] -> {err} oder {nodes,T,crit,edges} */
+function npCalc(rows){
+  if(!Array.isArray(rows)||!rows.length)return{err:'Keine Vorgänge.'};
+  if(rows.length>NP_MAX)return{err:'Höchstens '+NP_MAX+' Vorgänge.'};
+  const idx=new Map(),N=[];
+  for(let i=0;i<rows.length;i++){const r=rows[i]||{},n=String(r.n==null?'':r.n).trim(),k=n.toLowerCase(),at='Zeile '+(i+1)+': ';
+    if(!n)return{err:at+'Nr fehlt.'};if(n.length>12)return{err:at+'Nr ist zu lang (höchstens 12 Zeichen).'};
+    if(idx.has(k))return{err:at+'Nr "'+n+'" kommt doppelt vor.'};
+    const d=npParseD(r.d);if(Number.isNaN(d))return{err:at+'Dauer ist keine Zahl.'};if(d<0)return{err:at+'Dauer ist negativ.'};if(d>1e6)return{err:at+'Dauer ist zu groß.'};
+    idx.set(k,i);N.push({i,n,name:String(r.name==null?'':r.name),d:npR2(d),p:[],s:[]})}
+  for(let i=0;i<rows.length;i++){const at='Zeile '+(i+1)+': ',raw=rows[i].p,list=Array.isArray(raw)?raw:[];
+    if(list.length>NP_MAX)return{err:at+'Zu viele Vorgänger.'};
+    for(const q of list){const t=String(q==null?'':q).trim();if(!t)continue;const j=idx.get(t.toLowerCase());
+      if(j===undefined)return{err:at+'Vorgänger "'+t+'" gibt es nicht.'};if(j===i)return{err:at+'Vorgang "'+N[i].n+'" kann nicht sein eigener Vorgänger sein.'};
+      if(!N[i].p.includes(j))N[i].p.push(j)}}
+  for(const v of N)for(const j of v.p)N[j].s.push(v.i);
+  /* Kahn: topological order, leftover nodes mean a cycle */
+  const deg=N.map(v=>v.p.length),ord=[],q=N.filter(v=>!deg[v.i]).map(v=>v.i);
+  for(let h=0;h<q.length;h++){const a=q[h];ord.push(a);for(const b of N[a].s)if(--deg[b]===0)q.push(b)}
+  if(ord.length<N.length){const bad=N.filter(v=>!ord.includes(v.i)).map(v=>v.n);return{err:'Zyklus zwischen den Vorgängen '+bad.join(', ')+'.'}}
+  for(const a of ord){const v=N[a];v.faz=v.p.length?npR2(Math.max(...v.p.map(j=>N[j].fez))):0;v.fez=npR2(v.faz+v.d);v.depth=v.p.length?Math.max(...v.p.map(j=>N[j].depth))+1:0}
+  const T=npR2(Math.max(...N.map(v=>v.fez)));
+  for(let h=ord.length-1;h>=0;h--){const v=N[ord[h]];v.sez=v.s.length?npR2(Math.min(...v.s.map(j=>N[j].saz))):T;v.saz=npR2(v.sez-v.d);
+    v.gp=npR2(v.saz-v.faz);v.fp=npR2((v.s.length?Math.min(...v.s.map(j=>N[j].faz)):T)-v.fez);v.crit=Math.abs(v.gp)<NP_EPS}
+  const edges=[];for(const v of N)for(const j of v.p)edges.push({a:j,b:v.i,crit:N[j].crit&&v.crit&&Math.abs(N[j].fez-v.faz)<NP_EPS});
+  return{nodes:N,T,crit:ord.filter(a=>N[a].crit).map(a=>N[a].n),edges}}
+/* Layout: Spalte = längster Weg, Reihenfolge je Spalte per Schwerpunkt (2 Durchgänge), Gleichstand nach Eingabe.
+   Kanten über mehr als eine Spalte bekommen je übersprungener Spalte einen Platzhalter (Id >= N.length) mit eigenem Reihenplatz, damit sie keinen Knoten kreuzen */
+const NP_W=110,NP_H=54,NP_GX=46,NP_GY=26,NP_CW=[.25,.5,.25];
+function npLayout(res){const N=res.nodes,nc=Math.max(...N.map(v=>v.depth))+1,cols=Array.from({length:nc},()=>[]);
+  const pr=N.map(v=>v.p.slice()),su=N.map(v=>v.s.slice()),chain=new Map(),dep=N.map(v=>v.depth);
+  for(const v of N)cols[v.depth].push(v.i);
+  for(const v of N)for(const j of v.p){const ch=[];let prev=j;
+    for(let d=N[j].depth+1;d<v.depth;d++){const k=dep.length;dep.push(d);pr.push([prev]);su.push([]);su[prev]=prev===j?su[prev].map(x=>x===v.i?k:x):[k];cols[d].push(k);ch.push(k);prev=k}
+    if(ch.length){su[prev]=[v.i];pr[v.i]=pr[v.i].map(x=>x===j?prev:x);chain.set(j+'>'+v.i,ch)}}
+  const pos=new Array(dep.length),setPos=()=>cols.forEach(c=>c.forEach((i,r)=>pos[i]=r));setPos();
+  const sort=(c,nb)=>{const key=new Map(c.map(i=>{const l=nb(i).map(j=>pos[j]);return[i,l.length?l.reduce((a,b)=>a+b,0)/l.length:pos[i]]}));c.sort((a,b)=>key.get(a)-key.get(b)||a-b);setPos()};
+  for(let pass=0;pass<2;pass++){for(let c=1;c<nc;c++)sort(cols[c],i=>pr[i]);for(let c=nc-2;c>=0;c--)sort(cols[c],i=>su[i])}
+  return{cols,nc,maxRows:Math.max(...cols.map(c=>c.length)),dep,chain}}
+/* Objekte für das Blatt; pg={w,h,top}. Rückgabe {objs,sc,hint}.
+   Lange Kanten: eine Kette von Linien (nur die letzte mit Pfeil), dazwischen je Platzhalter ein Rechteck der Spaltenbreite und Höhe 0 (zeichnet die Strecke durch die Spalte, Verbinder docken links/rechts an) */
+function npBuild(res,pg){
+  const L=npLayout(res),N=res.nodes,Wt=L.nc*NP_W+(L.nc-1)*NP_GX,Ht=L.maxRows*NP_H+(L.maxRows-1)*NP_GY;
+  const sc=Math.min(1.4,(pg.w-60)/Wt,(pg.h-60)/Ht),W=NP_W*sc,Hn=NP_H*sc,gx=NP_GX*sc,gy=NP_GY*sc,bw=Wt*sc,bh=Ht*sc;
+  const x0=(pg.w-bw)/2,y0=Math.min(Math.max(30,pg.top),Math.max(30,pg.h-bh-30)),fs=Math.max(5,9*sc),gid=newGid(),fmt=npFmt;
+  const slot=i=>{const c=L.cols[L.dep[i]];return[x0+L.dep[i]*(W+gx),y0+(bh-(c.length*Hn+(c.length-1)*gy))/2+c.indexOf(i)*(Hn+gy)]};
+  const nodes=N.map(v=>{const[x,y]=slot(v.i),t=newTable(x,y,3,3);
+    t.cells=[[fmt(v.faz),fmt(v.d),fmt(v.fez)],[v.n,v.name,''],[fmt(v.saz),fmt(v.gp),fmt(v.sez)]];
+    t.w=W;t.h=Hn;t.cw=NP_CW.slice();t.rh=[.28,.44,.28];t.fs=fs;t.head=false;t.fill='white';t.color=v.crit?'#c62828':'#1b2a3a';t.lw=v.crit?2.2:1;t.gid=gid;t.oid=newOid();
+    t.np={n:v.n,d:v.d,p:v.p.map(j=>N[j].n)};return t});
+  const anchors=[],lines=[];
+  for(const e of res.edges){const col=e.crit?'#c62828':'#1b2a3a',lw=e.crit?2.2:1,seq=[nodes[e.a]];
+    for(const k of L.chain.get(e.a+'>'+e.b)||[]){const[x,y]=slot(k),r={type:'rect',x,y:y+Hn/2,w:W,h:0,color:col,lw,dash:false,gid,oid:newOid()};anchors.push(r);seq.push(r)}
+    seq.push(nodes[e.b]);
+    for(let i=1;i<seq.length;i++){const A=seq[i-1],B=seq[i];
+      lines.push({type:'line',x1:A.x+A.w,y1:A.y+A.h/2,x2:B.x,y2:B.y+B.h/2,color:col,lw,dash:false,elbow:'h',start:'none',end:i===seq.length-1?'arrow':'none',link:{a:A.oid,b:B.oid,ta:'r',tb:'l'},gid})}}
+  const objs=[...lines,...anchors,...nodes];orgRelink({objs});
+  return{objs,sc,hint:N.length>25&&sc<.45}}
+/* Platziert den Netzplan oben mittig auf der aktuellen Seite (ein Verlaufsschritt); Rückgabe {res,sc,hint} oder {err} */
+function npPlace(rows){const res=npCalc(rows);if(res.err||!S.pages.length)return{err:res.err||'Keine Seite.'};
+  const i=curPage(),P=S.pages[i],vr=viewer.getBoundingClientRect(),pr=P.el.getBoundingClientRect();
+  const b=npBuild(res,{w:P.w,h:P.h,top:(vr.top-pr.top)/S.zoom+40});
+  pushHist();P.objs.push(...b.objs);setTool('select');selectItems(i,b.objs);redraw(i);markDirty();return{res,sc:b.sc,hint:b.hint}}
+
+/* ---------- Netzplan: Dialog ---------- */
+const NP_KEY='pdfwerkbank:netzplan',NP_NAME=40,NPD={rows:[],unit:'',edit:null,res:null};
+/* Dezimalkomma in der deutschen Oberfläche, Punkt in der englischen; gespeichert bleibt die Zahl */
+const npFmt=v=>LANG==='en'?String(v):String(v).replace('.',',');
+const npParseP=s=>String(s==null?'':s).split(/[,;]/).map(x=>x.trim()).filter(x=>x&&x!=='-'&&x!=='–');
+const npS=(v,n)=>typeof v==='string'?v.slice(0,n):'';
+const npDefUnit=()=>tr('Tage');
+const npUnit=()=>{const v=$('#npUnit').value.trim();return!v||v==='Tage'||v==='days'?npDefUnit():v};
+/* Fehlertexte aus npCalc: "Zeile N: " + Text, beides übersetzt */
+const npErrTr=e=>{const m=/^Zeile (\d+): (.*)$/.exec(e);return m?(LANG==='en'?'Row ':'Zeile ')+m[1]+': '+tr(m[2]):tr(e)};
+Object.assign(I18N_EN,{'Netzplan':'Network plan','Projektplan mit kritischem Pfad':'Project plan with critical path','Projekt-Netzplan nach IHK-Schreibweise: Vorgänge mit Dauer und Vorgängern eintragen, FAZ, FEZ, SAZ, SEZ, Puffer und kritischen Pfad berechnen und als Knoten aufs Blatt setzen. Danach über „Netzplan bearbeiten“ wieder änderbar.':'Project network plan in IHK notation: enter activities with duration and predecessors, calculate earliest/latest start and end, floats and the critical path, and place them as nodes on the sheet. Editable again via "Edit network plan".','Vorgänge mit Dauer und Vorgängern eintragen. Der Plan wird nach IHK-Schreibweise berechnet und als Knoten mit Pfeilen aufs Blatt gesetzt.':'Enter the activities with duration and predecessors. The plan is calculated in the IHK notation and placed on the sheet as nodes with arrows.',
+  'Zeile +':'Add row','Zeile −':'Remove row','Beispiel laden':'Load example','Zeiteinheit':'Time unit','Bezeichnung':'Name','Vorgänger':'Predecessors','Tage':'days','Projektdauer':'Project duration','Kritischer Pfad':'Critical path',
+  'Trage die Vorgänge mit Dauer und Vorgängern ein.':'Enter the activities with duration and predecessors.','Mehr als 25 Vorgänge: Der Plan wird auf dem Blatt sehr klein.':'More than 25 activities: the plan becomes very small on the sheet.','Netzplan eingefügt.':'Network plan inserted.','Netzplan aktualisiert.':'Network plan updated.','Zeilen eingefügt.':'rows inserted.','Einfügen':'Paste','Als CSV kopieren':'Copy as CSV','Tabelle aus der Zwischenablage einfügen (Strg+V in der Tabelle geht auch)':'Paste a table from the clipboard (Ctrl+V in the table works too)','Die Zwischenablage ist leer oder nicht lesbar. Mit Strg+V in die Tabelle einfügen.':'The clipboard is empty or not readable. Paste into the table with Ctrl+V.','Tabelle als CSV kopiert.':'Table copied as CSV.','Kopieren nicht möglich.':'Copying is not possible.','Jede Zeile braucht mindestens Nr, Bezeichnung und Dauer.':'Each row needs at least No., name and duration.','Netzplan bearbeiten':'Edit network plan','Der Netzplan ist gesperrt. Zuerst entsperren.':'The network plan is locked. Unlock it first.','Beim Übernehmen wird der Plan neu angeordnet: von Hand verschobene Knoten gehen dabei verloren.':'Applying re-arranges the plan: nodes you moved by hand are reset.',' Einzelne Vorgänge wurden gelöscht oder fehlen, angezeigt werden die vorhandenen.':' Some activities were deleted or are missing; the remaining ones are shown.',
+  'Keine Vorgänge.':'No activities.','Nr fehlt.':'No. is missing.','Nr ist zu lang (höchstens 12 Zeichen).':'No. is too long (at most 12 characters).','Dauer ist keine Zahl.':'Duration is not a number.','Dauer ist negativ.':'Duration is negative.','Dauer ist zu groß.':'Duration is too large.','Zu viele Vorgänger.':'Too many predecessors.',
+  'Anforderungen klären':'Clarify requirements','Konzept erstellen':'Create concept','Hardware bestellen':'Order hardware','Server einrichten':'Set up server','Netzwerk verkabeln':'Cable network','Lizenzen beschaffen':'Obtain licences','Systemtest':'System test','Übergabe':'Handover',...I18N_EN});
+I18N_RX.push([/^Höchstens (\d+) Vorgänge\.$/,'At most $1 activities.'],[/^Nr "(.+)" kommt doppelt vor\.$/,'No. "$1" appears twice.'],[/^Vorgänger "(.+)" gibt es nicht\.$/,'Predecessor "$1" does not exist.'],
+  [/^Vorgang "(.+)" kann nicht sein eigener Vorgänger sein\.$/,'Activity "$1" cannot be its own predecessor.'],[/^Zyklus zwischen den Vorgängen (.+)\.$/,'Cycle between the activities $1.']);
+const NP_EXAMPLE=[['A','Anforderungen klären',3,''],['B','Konzept erstellen',4,'A'],['C','Hardware bestellen',2,'A'],['D','Server einrichten',5,'B'],['E','Netzwerk verkabeln',3,'B, C'],['F','Lizenzen beschaffen',4,'C'],['G','Systemtest',2,'D, E'],['H','Übergabe',3,'F, G']];
+function npLoad(){let j=null;try{j=JSON.parse(localStorage.getItem(NP_KEY)||'null')}catch(e){}
+  const rows=j&&Array.isArray(j.rows)?j.rows.slice(0,NP_MAX+1).filter(r=>r&&typeof r==='object').map(r=>({n:npS(r.n,12),name:npS(r.name,NP_NAME),d:npS(r.d,20),p:npS(r.p,120)})):[];
+  const u=j&&npS(j.unit,20);NPD.unit=u==='Tage'||u==='days'?'':u||'';
+  NPD.rows=rows.length?rows:['A','B','C'].map(n=>({n,name:'',d:'',p:''}))}
+function npSave(){if(NPD.edit)return;try{localStorage.setItem(NP_KEY,JSON.stringify({rows:NPD.rows,unit:NPD.unit}))}catch(e){}}
+const npRowsCalc=()=>NPD.rows.map(r=>({n:r.n,name:r.name,d:r.d,p:npParseP(r.p)}));
+const npBlank=()=>NPD.rows.every(r=>!r.name&&!r.d&&!r.p.trim());
+const npNext=()=>{const used=new Set(NPD.rows.map(r=>r.n.trim().toLowerCase()));for(let i=0;i<200;i++){const c=i<26?String.fromCharCode(65+i):String(i-25);if(!used.has(c.toLowerCase()))return c}return ''};
+function npdRun(){const out=$('#npRes'),ok=$('#npOk'),hint=$('#npHint'),res=npCalc(npRowsCalc());NPD.res=res;
+  const inp=[...document.querySelectorAll('#npBody input')];inp.forEach(x=>x.removeAttribute('aria-invalid'));hint.hidden=true;
+  if(res.err&&npBlank()){out.className='np-res';out.textContent=tr('Trage die Vorgänge mit Dauer und Vorgängern ein.');ok.disabled=true;return}
+  if(res.err){out.className='np-res err';out.textContent=npErrTr(res.err);ok.disabled=true;
+    const m=/^Zeile (\d+): (Nr|Dauer|Vorgänger|Vorgang)/.exec(res.err);
+    if(m){const k={Nr:'n',Dauer:'d'}[m[2]]||'p',el=inp.find(x=>+x.dataset.r===+m[1]-1&&x.dataset.k===k);if(el)el.setAttribute('aria-invalid','true')}return}
+  out.className='np-res';ok.disabled=false;
+  out.textContent=tr('Projektdauer')+' '+npFmt(res.T)+' '+npUnit()+' · '+tr('Kritischer Pfad')+': '+res.crit.join(' → ');
+  if(res.nodes.length>25){hint.textContent=tr('Mehr als 25 Vorgänge: Der Plan wird auf dem Blatt sehr klein.');hint.hidden=false}}
+function npdRender(){const B=$('#npBody');B.textContent='';
+  NPD.rows.forEach((r,i)=>{const row=document.createElement('tr');
+    for(const[k,l,max]of[['n','Nr.',12],['name','Bezeichnung',NP_NAME],['d','Dauer',20],['p','Vorgänger',120]]){const td=document.createElement('td'),inp=document.createElement('input');
+      inp.type='text';inp.value=r[k];inp.maxLength=max;inp.dataset.k=k;inp.dataset.r=i;inp.spellcheck=false;inp.autocomplete='off';inp.setAttribute('aria-label',tr(l)+' '+(i+1));
+      if(k==='d')inp.inputMode='decimal';if(k==='p')inp.placeholder='-';
+      inp.addEventListener('input',()=>{r[k]=inp.value;npdRun();npSave()});td.appendChild(inp);row.appendChild(td)}
+    B.appendChild(row)});npdRun()}
+function npdFocus(r,k){const el=document.querySelector(`#npBody input[data-r="${r}"][data-k="${k}"]`);if(el){el.focus();el.select&&el.select();el.scrollIntoView&&el.scrollIntoView({block:'nearest'})}}
+const NP_NOTE='Vorgänge mit Dauer und Vorgängern eintragen. Der Plan wird nach IHK-Schreibweise berechnet und als Knoten mit Pfeilen aufs Blatt gesetzt.',
+  NP_NOTE_EDIT='Beim Übernehmen wird der Plan neu angeordnet: von Hand verschobene Knoten gehen dabei verloren.',NP_NOTE_LOST=' Einzelne Vorgänge wurden gelöscht oder fehlen, angezeigt werden die vorhandenen.';
+/* Gruppen-Kennung, wenn die Auswahl genau ein Netzplan (alle Objekte einer gid mit Knoten) ist */
+function npEditGid(P,T){const g=T.length&&T[0].gid;return g&&T.every(o=>o.gid===g)&&P.objs.some(q=>q.gid===g&&q.type==='table'&&q.np)?g:null}
+function npdEdit(i,gid){const P=S.pages[i];if(!P)return;const E=P.objs.filter(o=>o.gid===gid),N=E.filter(o=>o.type==='table'&&o.np);if(!N.length)return;
+  if(E.some(o=>o.locked)){toast(tr('Der Netzplan ist gesperrt. Zuerst entsperren.'));return}
+  const have=new Set(N.map(o=>o.np.n.toLowerCase())),lost=N.some(o=>o.np.p.some(q=>!have.has(q.toLowerCase())));
+  const rows=N.map(o=>({n:o.np.n,name:npS(o.cells&&o.cells[1]&&o.cells[1][1],NP_NAME),d:npFmt(o.np.d),p:o.np.p.filter(q=>have.has(q.toLowerCase())).join(', ')}));
+  npdOpen({p:i,P,E,rows,lost})}
+function npdOpen(edit){npLoad();NPD.edit=edit||null;if(edit)NPD.rows=edit.rows;$('#npUnit').value=NPD.unit||npDefUnit();$('#npOk').textContent=tr(edit?'Übernehmen':'Aufs Blatt');
+  $('#npNote').textContent=tr(edit?NP_NOTE_EDIT+(edit.lost?NP_NOTE_LOST:''):NP_NOTE);npdRender();showEl($('#npDlg'));
+  setTimeout(()=>{const r=NPD.rows.findIndex(x=>!x.name);npdFocus(Math.max(0,r),'name')},60)}
+function npdClose(){animHide($('#npDlg'))}
+function npdApply(){const ed=NPD.edit,P=ed.P;if(S.pages[ed.p]!==P||!ed.E.every(o=>P.objs.includes(o))){npdClose();return}
+  const res=npCalc(npRowsCalc());if(res.err)return;const b=npBuild(res,{w:P.w,h:P.h,top:0});
+  const box=L=>{let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const o of L){const q=bbox(o);x0=Math.min(x0,q.x);y0=Math.min(y0,q.y);x1=Math.max(x1,q.x+q.w);y1=Math.max(y1,q.y+q.h)}return{x:x0,y:y0,w:x1-x0,h:y1-y0}};
+  const o=box(ed.E),n=box(b.objs),dx=Math.min(o.x,Math.max(10,P.w-n.w-10))-n.x,dy=Math.min(o.y,Math.max(10,P.h-n.h-10))-n.y;
+  for(const q of b.objs){if(q.type==='line'){q.x1+=dx;q.x2+=dx;q.y1+=dy;q.y2+=dy}else{q.x+=dx;q.y+=dy}}
+  const at=Math.min(...ed.E.map(q=>P.objs.indexOf(q)));pushHist();P.objs=P.objs.filter(q=>!ed.E.includes(q));P.objs.splice(at,0,...b.objs);
+  npdClose();setTool('select');selectItems(ed.p,b.objs);redraw(ed.p);markDirty();toast(tr('Netzplan aktualisiert.')+(b.hint?' '+tr('Mehr als 25 Vorgänge: Der Plan wird auf dem Blatt sehr klein.'):''))}
+function npdPlace(){if(!NPD.res||NPD.res.err)return;if(NPD.edit){npdApply();return}const r=npPlace(npRowsCalc());if(r.err){npdRun();return}
+  npSave();npdClose();toast(tr('Netzplan eingefügt.')+(r.hint?' '+tr('Mehr als 25 Vorgänge: Der Plan wird auf dem Blatt sehr klein.'):''))}
+/* CSV/Zwischenablage: Tabulator, Semikolon oder Komma; Anführungszeichen, Leerzeilen, Kopfzeile (Nr/Vorgang/Dauer/Vorgänger) */
+function npSplitLine(line,d){const out=[];let cur='',q=false;
+  for(let i=0;i<line.length;i++){const c=line[i];
+    if(q){if(c==='"'){if(line[i+1]==='"'){cur+='"';i++}else q=false}else cur+=c}
+    else if(c==='"'&&!cur.trim()){q=true;cur=''}else if(c===d){out.push(cur);cur=''}else cur+=c}
+  out.push(cur);return out.map(x=>x.trim())}
+const NP_HEAD=/^(nr\.?|nummer|vorgang|bezeichnung|name|dauer|duration|vorg(ä|ae)nger|predecessors?|no\.?)$/i;
+/* Rückgabe {rows:[{n,name,d,p}]} oder {err} (Fehlertext deutsch, über npErrTr übersetzbar) */
+function npParseTable(text){const lines=String(text==null?'':text).replace(/^﻿/,'').split(/\r\n|\r|\n/).filter(l=>l.trim());
+  if(!lines.length)return{err:'Keine Vorgänge.'};
+  const d=lines.some(l=>l.includes('\t'))?'\t':lines.some(l=>l.includes(';'))?';':',';
+  let rows=lines.map(l=>npSplitLine(l,d));
+  if(rows[0].some(c=>NP_HEAD.test(c)))rows=rows.slice(1);
+  if(!rows.length)return{err:'Keine Vorgänge.'};
+  if(rows.length>NP_MAX)return{err:'Höchstens '+NP_MAX+' Vorgänge.'};
+  if(rows.some(r=>r.length<3))return{err:'Jede Zeile braucht mindestens Nr, Bezeichnung und Dauer.'};
+  return{rows:rows.map(r=>({n:npS(r[0],12),name:npS(r[1],NP_NAME),d:npS(r[2],20),p:npS((r[3]||'').replace(/\s*;\s*/g,', '),120)}))}}
+const npQuote=v=>/[;"\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;
+function npFormatCsv(rows){return['Nr;Bezeichnung;Dauer;Vorgänger',...rows.map(r=>[r.n,r.name,r.d,r.p].map(x=>npQuote(String(x==null?'':x))).join(';'))].join('\n')}
+function npdTake(text){const r=npParseTable(text);if(r.err){toast(npErrTr(r.err),true);return false}
+  NPD.rows=r.rows;npdRender();npSave();npdFocus(0,'name');toast(r.rows.length+' '+tr('Zeilen eingefügt.'));return true}
+{const d=$('#npDlg'),add=()=>{if(NPD.rows.length>NP_MAX)return false;NPD.rows.push({n:npNext(),name:'',d:'',p:''});npdRender();npSave();return true};
+  $('#npX').onclick=$('#npNo').onclick=npdClose;$('#npOk').onclick=npdPlace;
+  $('#npAdd').onclick=()=>{if(add())npdFocus(NPD.rows.length-1,'name')};
+  $('#npDel').onclick=()=>{if(NPD.rows.length<2)return;const a=document.activeElement,i=a&&a.dataset&&a.dataset.r!==undefined&&d.contains(a)?+a.dataset.r:NPD.rows.length-1;
+    NPD.rows.splice(i,1);npdRender();npSave();npdFocus(Math.min(i,NPD.rows.length-1),'name')};
+  $('#npPaste').onclick=async()=>{let t='';try{t=await navigator.clipboard.readText()}catch(e){}if(!t.trim()){toast(tr('Die Zwischenablage ist leer oder nicht lesbar. Mit Strg+V in die Tabelle einfügen.'),true);return}npdTake(t)};
+  $('#npCsv').onclick=async()=>{try{await navigator.clipboard.writeText(npFormatCsv(NPD.rows));toast(tr('Tabelle als CSV kopiert.'))}catch(e){toast(tr('Kopieren nicht möglich.'),true)}};
+  d.addEventListener('paste',e=>{if(!e.target.matches||!e.target.matches('#npBody input'))return;const t=(e.clipboardData&&e.clipboardData.getData('text/plain'))||'';if(/[\t\r\n]/.test(t.trim())){e.preventDefault();npdTake(t)}});
+  $('#npEx').onclick=()=>{NPD.rows=NP_EXAMPLE.map(([n,name,dd,p])=>({n,name:tr(name),d:String(dd),p}));npdRender();npSave();npdFocus(0,'name')};
+  $('#npUnit').addEventListener('input',()=>{const v=$('#npUnit').value.trim();NPD.unit=v===npDefUnit()||v==='Tage'||v==='days'?'':v;npdRun();npSave()});
+  d.addEventListener('pointerdown',e=>{if(e.target===d&&!NPD.edit&&npBlank())npdClose()});
+  d.addEventListener('keydown',e=>{e.stopPropagation();
+    if(e.key==='Escape'){e.preventDefault();npdClose();return}
+    if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();npdPlace();return}
+    const t=e.target;if(!t.matches||!t.matches('#npBody input'))return;const r=+t.dataset.r,cols=['n','name','d','p'];
+    if(e.key==='ArrowUp'||e.key==='ArrowDown'){const n=r+(e.key==='ArrowUp'?-1:1);if(n>=0&&n<NPD.rows.length){e.preventDefault();npdFocus(n,t.dataset.k)}}
+    else if(e.key==='Enter'){e.preventDefault();const c=cols.indexOf(t.dataset.k);
+      if(c<3)npdFocus(r,cols[c+1]);else if(r<NPD.rows.length-1)npdFocus(r+1,'name');else if(add())npdFocus(NPD.rows.length-1,'name')}})}
+
 
 /* Layr & Updates: eigenes Fenster */
 function abOpen(v){const d=$('#abDlg');if(v){if(studioIsOpen&&studioIsOpen())studioOpen(false);showEl(d);setTimeout(()=>$('#abX').focus(),0)}else animHide(d)}
@@ -7063,6 +7270,7 @@ function objMenu(i,o,x,y){const P=S.pages[i];
   ctx.innerHTML='';const T=selItems().includes(o)?selItems():[o];
   const add=(t,f,dis)=>{const b=document.createElement('button');b.setAttribute('role','menuitem');b.textContent=tr(t);b.disabled=!!dis;b.onclick=()=>{closeMenu();f()};ctx.appendChild(b)};
   const sep=()=>ctx.appendChild(document.createElement('hr'));
+  {const g=npEditGid(P,T);if(g){add('Netzplan bearbeiten',()=>npdEdit(i,g));sep()}}
   add('Gruppieren (Strg+G)',groupSel,alUnits(T).length<2);add('Gruppierung aufheben (Strg+Umschalt+G)',ungroupSel,!T.some(q=>q.gg));sep();
   const nu=alUnits(T.filter(q=>!alFixed(q))).length;
   if(nu>=2){for(const[a,t]of[['l','Links ausrichten'],['ch','Waagerecht zentrieren'],['r','Rechts ausrichten'],['t','Oben ausrichten'],['cv','Senkrecht zentrieren'],['b','Unten ausrichten']])add(t,()=>alignSel(a));
@@ -9889,6 +10097,7 @@ const FN_SYN={'Passwortschutz':'passwort kennwort verschlüsseln sperren schütz
   'Formularfeld':'formular feld ausfüllen textfeld checkbox kästchen dropdown form','Diagramm aus Text':'mindmap chart diagramm logik schaltung struktogramm nassi wahrheitstabelle',
   'Schwärzen':'redact zensieren unkenntlich entfernen anonymisieren','Rack-Planer':'rack schrank serverschrank patchpanel patchliste','Codeblock':'code quellcode syntax programm',
   'Unterschrift':'signatur unterschreiben signature','Notizen ein/aus':'notizen notes aufgaben todo','Hilfslinien (beim Verschieben und Größe ändern)':'raster ausrichten snap guides','Design anpassen':'farbe theme dunkel hell aussehen'};
+FN_SYN['Netzplan']='projekt vorgang vorgänge kritischer pfad pert cpm faz fez saz sez puffer projektplan network plan critical path';
 FN_SYN['IT-Rechner']=(FN_SYN['IT-Rechner']||'')+' rechner logik logikrechner gatter xor and or nand nor schaltung wahrheitstabelle binär hex zahlensystem subnetz';
 const fnNorm=s=>String(s||'').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g,'').replace(/ß/g,'ss');
 // alle Befehle einsammeln: Menüs (über hmOpen abgefangen), Werkzeuge, Tastenkürzel-Aktionen

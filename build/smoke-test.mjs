@@ -3085,6 +3085,210 @@ else {
       document.querySelectorAll('.modal').forEach(m=>{m.hidden=true;m._ah=null});return bad})()`);
     ok('Dialogs fit a 683x400 viewport (1024x600 at 150 %): card, close and buttons in view, no sideways overflow', Array.isArray(bad) && bad.length === 0, bad);
   }
+  // Netzplan 3.11 step 1: npCalc with both plan vectors (every number) and the error cases
+  {
+    const mk = s => s.split('|').map(x => { const m = /^(\S+)\((\S+)\)\s*(.*)$/.exec(x.trim()); return { n: m[1], name: 'V' + m[1], d: m[2], p: m[3] && m[3] !== '-' ? m[3].split(',') : [] }; });
+    const v1 = mk('A(3) -|B(4) A|C(2) A|D(5) B|E(3) B,C|F(4) C|G(2) D,E|H(3) F,G');
+    const e1 = 'A 0 3 0 3 0 0|B 3 7 3 7 0 0|C 3 5 7 9 4 0|D 7 12 7 12 0 0|E 7 10 9 12 2 2|F 5 9 10 14 5 5|G 12 14 12 14 0 0|H 14 17 14 17 0 0';
+    const v2 = mk('1(2) -|2(5) 1|3(4) -|4(3) 2|5(2) 2,3|6(4) 4|7(2) 4,5|8(2) 4|9(3) 6,7,8|10(1) 9');
+    const e2 = '1 0 2 0 2 0 0|2 2 7 2 7 0 0|3 0 4 6 10 6 3|4 7 10 7 10 0 0|5 7 9 10 12 3 1|6 10 14 10 14 0 0|7 10 12 12 14 2 2|8 10 12 12 14 2 2|9 14 17 14 17 0 0|10 17 18 17 18 0 0';
+    const run = async (rows, exp, T, crit) => ev(`(()=>{const r=npCalc(${JSON.stringify(rows)});if(r.err)return r.err;return JSON.stringify({t:r.nodes.map(v=>[v.n,v.faz,v.fez,v.saz,v.sez,v.gp,v.fp].join(' ')).join('|'),T:r.T,c:r.crit.join('-')})})()`).then(s => { try { const j = JSON.parse(s); return j.t === exp && j.T === T && j.c === crit; } catch (e) { return s; } });
+    ok('NP-01: Vektor 1 (alle Zahlen, T=17, kritisch A-B-D-G-H)', await run(v1, e1, 17, 'A-B-D-G-H') === true);
+    ok('NP-02: Vektor 2 (alle Zahlen, T=18, kritisch 1-2-4-6-9-10)', await run(v2, e2, 18, '1-2-4-6-9-10') === true);
+    const err = async (rows, rx) => { const r = await ev(`npCalc(${JSON.stringify(rows)}).err||''`); return rx.test(String(r)) || r; };
+    ok('NP-03: Zyklus', await err([{ n: '1', d: 1, p: ['2'] }, { n: '2', d: 1, p: ['1'] }], /Zyklus/) === true);
+    ok('NP-03: unbekannter Vorgaenger', await err([{ n: '1', d: 1, p: ['9'] }], /gibt es nicht/) === true);
+    ok('NP-03: Selbst-Vorgaenger', await err([{ n: '1', d: 1, p: ['1'] }], /eigener Vorgänger/) === true);
+    ok('NP-03: doppelte Nr, auch ohne Gross-/Kleinschreibung', await err([{ n: 'a', d: 1, p: [] }, { n: 'A', d: 1, p: [] }], /doppelt/) === true);
+    ok('NP-03: Dauer -1 / "abc" / leer', await err([{ n: '1', d: -1, p: [] }], /negativ/) === true && await err([{ n: '1', d: 'abc', p: [] }], /keine Zahl/) === true && await err([{ n: '1', d: '', p: [] }], /keine Zahl/) === true);
+    ok('NP-03: Nr fehlt / zu lang / 61 Zeilen / leer', await err([{ n: ' ', d: 1, p: [] }], /Nr fehlt/) === true && await err([{ n: 'x'.repeat(13), d: 1, p: [] }], /zu lang/) === true
+      && await err(Array.from({ length: 61 }, (_, i) => ({ n: 'n' + i, d: 1, p: [] })), /Höchstens 60/) === true && await err([], /Keine/) === true);
+    ok('NP-04: Dezimalkomma, Nr ohne Gross-/Kleinschreibung bei Vorgaengern, Dauer 0, 60 Zeilen ok', await ev(`(()=>{const r=npCalc([{n:'A',d:'1,5',p:[]},{n:'b',d:'0',p:['a']}]);const q=npCalc(Array.from({length:60},(_,i)=>({n:'n'+i,d:1,p:i?['N'+(i-1)]:[]})));return !r.err&&r.T===1.5&&r.nodes[1].faz===1.5&&r.nodes[1].d===0&&!q.err&&q.T===60&&npCalc([{n:'A',d:0.1+0.2,p:[]}]).T===0.3&&Number.isNaN(npParseD('1,2,3'))&&npParseD(' 2,5 ')===2.5})()`) === true);
+  }
+  // Netzplan 3.11 step 2: npBuild geometry, links, styling, page bounds, npPlace undo, save/reopen
+  {
+    const B = `(()=>{const mk=s=>s.split('|').map(x=>{const m=/^(\\S+)\\((\\S+)\\)\\s*(.*)$/.exec(x.trim());return{n:m[1],name:'V'+m[1],d:m[2],p:m[3]&&m[3]!=='-'?m[3].split(','):[]}});window.__npR=mk('A(3) -|B(4) A|C(2) A|D(5) B|E(3) B,C|F(4) C|G(2) D,E|H(3) F,G');window.__npW=mk(Array.from({length:30},(_,i)=>'w'+i+'(1) -').join('|'));return true})()`;
+    await ev(B);
+    const chk = await ev(`(()=>{const res=npCalc(__npR),b=npBuild(res,{w:595,h:842,top:40}),T=b.objs.filter(o=>o.type==='table'),Ln=b.objs.filter(o=>o.type==='line'),An=b.objs.filter(o=>o.type==='rect'),by={};b.objs.forEach(t=>{if(t.oid)by[t.oid]=t});
+      const ov=(a,c)=>a.x<c.x+c.w-1e-6&&c.x<a.x+a.w-1e-6&&a.y<c.y+c.h-1e-6&&c.y<a.y+a.h-1e-6;let over=0;for(let i=0;i<T.length;i++)for(let j=i+1;j<T.length;j++)if(ov(T[i],T[j]))over++;
+      const inside=b.objs.every(o=>o.type==='table'||o.type==='rect'?o.x>=0&&o.y>=0&&o.x+o.w<=595&&o.y+o.h<=842:Math.min(o.x1,o.x2)>=0&&Math.max(o.x1,o.x2)<=595&&Math.min(o.y1,o.y2)>=0&&Math.max(o.y1,o.y2)<=842);
+      const links=Ln.every(l=>by[l.link.a]&&by[l.link.b]&&l.link.ta==='r'&&l.link.tb==='l'&&l.elbow==='h'&&l.start==='none'&&l.end===(by[l.link.b].type==='table'?'arrow':'none')&&Math.abs(l.x1-(by[l.link.a].x+by[l.link.a].w))<1e-6&&Math.abs(l.x2-by[l.link.b].x)<1e-6&&by[l.link.a].x<by[l.link.b].x);
+      const row=n=>T.find(t=>t.np.n===n).cells.map(r=>r.join('|')).join('/');
+      const crit=T.every(t=>{const c=res.nodes.find(v=>v.n===t.np.n).crit;return t.color===(c?'#c62828':'#1b2a3a')&&t.lw===(c?2.2:1)&&t.fill==='white'&&t.head===false&&t.rows===3&&t.cols===3})
+        &&Ln.every(l=>{const nm=x=>x.np?x.np.n:'~',a=nm(by[l.link.a]),c=nm(by[l.link.b]),k=(a+c)==='AB'||(a+c)==='BD'||(a+c)==='DG'||(a+c)==='GH';return l.color===(k?'#c62828':'#1b2a3a')&&l.lw===(k?2.2:1)});
+      const w=npBuild(npCalc(__npW),{w:595,h:842,top:40}),wi=w.objs.every(o=>o.x>=0&&o.y>=0&&o.x+o.w<=595&&o.y+o.h<=842);
+      const ch=npBuild(npCalc(Array.from({length:60},(_,i)=>({n:'n'+i,d:1,p:i?['n'+(i-1)]:[]}))),{w:595,h:842,top:40});
+      return JSON.stringify({nT:T.length,nL:Ln.length,nA:An.length,over,inside,links,crit,gids:new Set(b.objs.map(o=>o.gid)).size,oids:new Set(T.map(t=>t.oid)).size,A:row('A'),E:row('E'),sc:b.sc,hint:b.hint,wideHint:w.hint,wideInside:wi,wideSc:w.sc,chainInside:ch.objs.every(o=>o.type!=='table'||(o.x>=0&&o.x+o.w<=595&&o.y>=0&&o.y+o.h<=842)),chainSc:ch.sc})})()`).then(JSON.parse);
+    ok('NP-05: 8 Knoten, 11 Linien (F-H laeuft ueber einen Platzhalter), 1 Platzhalter, keine Ueberlappung, alles auf dem Blatt, eine gid, eindeutige oids', chk.nT === 8 && chk.nL === 11 && chk.nA === 1 && chk.over === 0 && chk.inside === true && chk.gids === 1 && chk.oids === 8, chk);
+    ok('NP-05: Links gueltig (oid, r->l, Ellbogen h, Pfeilspitze, Endpunkte am Knotenrand), Spalten wachsen mit der Tiefe', chk.links === true, chk);
+    ok('NP-05: kritisch rot+dick (#c62828, 2.2), sonst #1b2a3a/1; weiss, 3x3, ohne Kopfzeile', chk.crit === true, chk);
+    ok('NP-05: IHK-Zellen (Zeile 1 FAZ|Dauer|FEZ, 2 Nr|Bezeichnung|leer, 3 SAZ|GP|SEZ)', chk.A === '0|3|3/A|VA|/0|0|3' && chk.E === '7|3|10/E|VE|/9|2|12', chk);
+    ok('NP-05: 30 Knoten in einer Spalte: Hinweis (>25, Faktor <.45), trotzdem auf dem Blatt; 60er Kette auf dem Blatt', chk.wideHint === true && chk.wideSc < .45 && chk.wideInside === true && chk.hint === false && chk.chainInside === true, chk);
+    const pl = await ev(`(async()=>{const P=S.pages[0];P.objs=[];H.u=[];H.r=[];S.dirty=false;const r=npPlace(__npR);const n=P.objs.length,hist=H.u.length,sel=S.sel&&S.sel.o.type==='group'?S.sel.o.items.length:-1,dirty=S.dirty;
+      undo();const afterUndo=P.objs.length;redo();const afterRedo=P.objs.length;
+      const js=JSON.stringify(P.objs),re=sanPages([JSON.parse(js)],1)[0],keep=re.length===20&&re.filter(o=>o.link).length===11&&re.every(o=>o.gid===P.objs[0].gid)&&re.filter(o=>o.oid).length===9;
+      await openPdf(await buildOutput(),'np.pdf');const Q=S.pages[0].objs,T=Q.filter(o=>o.type==='table'),Ln=Q.filter(o=>o.type==='line'),by={};T.forEach(t=>by[t.oid]=t);
+      const reopen=Q.length===20&&T.length===8&&Ln.length===11&&Ln.every(l=>l.link&&Q.some(x=>x.oid===l.link.a)&&Q.some(x=>x.oid===l.link.b)&&l.gid===T[0].gid)&&T.every(t=>t.cells.length===3&&t.color!==undefined);
+      return JSON.stringify({err:r.err||null,n,hist,sel,dirty,afterUndo,afterRedo,keep,reopen,tbl:T.length})})()`, 60000).then(JSON.parse);
+    ok('NP-06: npPlace legt 20 Objekte als eine Gruppe an, ein Verlaufsschritt, Undo entfernt alle, Redo bringt sie zurueck', pl.err === null && pl.n === 20 && pl.hist === 1 && pl.sel === 20 && pl.dirty === true && pl.afterUndo === 0 && pl.afterRedo === 20, pl);
+    ok('NP-06: Knoten und Linien (oid, gid, link) ueberstehen sanPages und buildOutput + Wiederoeffnen', pl.keep === true && pl.reopen === true, pl);
+  }
+  // Netzplan 3.11 step 3: sanObj keeps np on tables only when valid; hostile values; full save/reopen round trip
+  {
+    const r = await ev(`(async()=>{const T=(np,extra)=>({type:'table',x:10,y:10,w:100,h:50,rows:1,cols:1,cells:[['x']],color:'#000000',lw:1,...(np===undefined?{}:{np}),...extra});
+      const s=o=>sanObj(JSON.parse(JSON.stringify(o)));
+      const good=s(T({n:'A',d:3.5,p:['B','C']})).np;
+      const bad=[[],'x',7,null,{n:'',d:1,p:[]},{n:'A'.repeat(13),d:1,p:[]},{n:'A',d:-1,p:[]},{n:'A',d:1e6+1,p:[]},{n:'A',d:'3',p:[]},{n:'A',d:1,p:'B'},{n:'A',d:1,p:[1]},{n:'A',d:1,p:['x'.repeat(13)]},{n:'A',d:1,p:Array(61).fill('b')},{n:'A',p:[]},{d:1,p:[]},{n:['A'],d:1,p:[]}].map(np=>s(T(np)).np===undefined);
+      const huge=s(T({n:'A',d:1,p:Array(200000).fill('b')})).np===undefined;
+      const proto=JSON.parse('{"type":"table","x":1,"y":1,"w":9,"h":9,"rows":1,"cols":1,"cells":[[""]],"np":{"n":"A","d":1,"p":["B"],"__proto__":{"evil":1},"constructor":{"x":1}}}');const pr=sanObj(proto);
+      const pk=JSON.parse('{"type":"table","x":1,"y":1,"w":9,"h":9,"rows":1,"cols":1,"cells":[[""]],"__proto__":{"np":{"n":"Z","d":1,"p":[]}}}');const pk2=sanObj(pk);
+      const other=sanObj({type:'rect',x:1,y:1,w:9,h:9,np:{n:'A',d:1,p:[]}});
+      const noisy=s(T({n:'A',d:0,p:[],extra:'zz'})).np;
+      // full round trip: place, save like the user does (buildOutput), reopen, np survives and links still resolve
+      const P=S.pages[0];P.objs=[];npPlace(__npR);const before=JSON.stringify(P.objs.filter(o=>o.type==='table').map(t=>[t.oid,t.np]));
+      await openPdf(await buildOutput(),'np3.pdf');const Q=S.pages[0].objs,Tb=Q.filter(o=>o.type==='table');
+      const after=JSON.stringify(Tb.map(t=>[t.oid,t.np])),by={};Q.forEach(t=>{if(t.oid)by[t.oid]=t});
+      const rt=before===after&&Tb.length===8&&Tb.every(t=>t.np&&t.np.n===t.cells[1][0])&&Q.filter(o=>o.type==='line').every(l=>l.link&&by[l.link.a]&&by[l.link.b]&&l.gid&&l.gid===Tb[0].gid);
+      return JSON.stringify({good:JSON.stringify(good),bad,huge,protoOk:JSON.stringify(pr.np)==='{"n":"A","d":1,"p":["B"]}'&&pr.np.evil===undefined&&({}).evil===undefined,pk:pk2&&pk2.np===undefined&&({}).np===undefined,other:other&&other.np===undefined,noisy:JSON.stringify(noisy),rt,keepKeys:Object.keys(good).join()})})()`, 60000).then(JSON.parse);
+    ok('NP-07: gueltiges np (n, d, p) bleibt auf Tabellen erhalten, Fremdfelder fallen weg', r.good === '{"n":"A","d":3.5,"p":["B","C"]}' && r.noisy === '{"n":"A","d":0,"p":[]}' && r.keepKeys === 'n,d,p', r);
+    ok('NP-07: ungueltiges np (Typ, Laenge, Bereich, Array 61 / 200000 Eintraege) wird verworfen', r.bad.every(Boolean) && r.huge === true, r);
+    ok('NP-07: feindliche Schluessel (__proto__, constructor) ohne Wirkung, np nur auf Tabellen', r.protoOk === true && r.pk === true && r.other === true, r);
+    ok('NP-07: Netzplan speichern (buildOutput) und wieder oeffnen: np, oid, gid und Links bleiben', r.rt === true, r);
+  }
+  // Netzplan 3.11 step 4: dialog (real table, live result, errors, place + one undo step, keyboard, backdrop, English UI)
+  {
+    const r = await ev(`(async()=>{const P=S.pages[0],q=s=>document.querySelector(s),key=(el,k,o)=>el.dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true,cancelable:true,...(o||{})}));
+      const setv=(el,v)=>{el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}))};
+      P.objs=[];H.u=[];H.r=[];S.dirty=false;try{localStorage.removeItem('pdfwerkbank:netzplan')}catch(e){}
+      npdOpen();await new Promise(r=>setTimeout(r,150));
+      const o={};o.vis=!q('#npDlg').hidden;o.tbl=!!q('#npDlg table.np-t')&&q('#npBody').rows.length===3;o.nr=[...document.querySelectorAll('#npBody tr')].map(t=>t.cells[0].firstChild.value).join('');
+      o.labels=[...document.querySelectorAll('#npBody tr:first-child input')].map(i=>i.getAttribute('aria-label')).join('|');
+      o.blankDis=q('#npOk').disabled===true&&q('#npRes').textContent.length>5&&!/err/.test(q('#npRes').className);
+      q('#npEx').click();o.rows=q('#npBody').rows.length;o.res=q('#npRes').textContent;o.dis=q('#npOk').disabled;o.live=q('#npRes').getAttribute('aria-live');
+      o.saved=(JSON.parse(localStorage.getItem('pdfwerkbank:netzplan')||'null')||{rows:[]}).rows.length;
+      const f=(r,k)=>q('#npBody input[data-r="'+r+'"][data-k="'+k+'"]');f(0,'d').focus();key(f(0,'d'),'ArrowDown');o.arrow=document.activeElement===f(1,'d');
+      key(f(0,'n'),'Enter');o.enterNext=document.activeElement===f(0,'name');
+      f(7,'p').focus();key(f(7,'p'),'Enter');o.added=q('#npBody').rows.length===9&&document.activeElement===f(8,'name')&&f(8,'n').value==='I';
+      q('#npDel').click();o.removed=q('#npBody').rows.length===8;
+      q('#npDlg').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));o.keepOpen=!q('#npDlg').hidden;
+      setv(f(0,'p'),'H');o.cyc=q('#npRes').textContent;o.cycDis=q('#npOk').disabled;setv(f(0,'p'),'');
+      setv(f(2,'p'),'Q');o.unk=q('#npRes').textContent;o.inv=f(2,'p').getAttribute('aria-invalid')==='true'&&q('#npBody [aria-invalid]')===f(2,'p');setv(f(2,'p'),'A');
+      setv(f(3,'d'),'abc');o.dur=q('#npRes').textContent;o.durInv=f(3,'d').getAttribute('aria-invalid')==='true';setv(f(3,'d'),'5');o.okAgain=q('#npOk').disabled===false&&!q('#npBody [aria-invalid]');
+      setLang('en');await new Promise(r=>setTimeout(r,100));npdOpen();await new Promise(r=>setTimeout(r,100));o.en=q('#npRes').textContent;o.enHead=[...document.querySelectorAll('#npDlg th')].map(t=>t.textContent).join('|');o.enBtn=q('#npAdd').textContent+'|'+q('#npEx').textContent;o.enUnit=q('#npUnit').value;
+      setv(f(1,'d'),'x');o.enErr=q('#npRes').textContent;setv(f(1,'d'),'4.5');o.enDec=q('#npRes').textContent;
+      setLang('de');await new Promise(r=>setTimeout(r,100));npdOpen();await new Promise(r=>setTimeout(r,100));setv(f(1,'d'),'4');o.de=q('#npRes').textContent;
+      key(f(0,'name'),'Enter',{ctrlKey:true});await new Promise(r=>setTimeout(r,500));
+      o.closed=q('#npDlg').hidden;o.n=P.objs.length;o.hist=H.u.length;undo();o.undoN=P.objs.length;
+      localStorage.removeItem('pdfwerkbank:netzplan');npdOpen();await new Promise(r=>setTimeout(r,100));q('#npDlg').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));await new Promise(r=>setTimeout(r,400));o.blankClose=q('#npDlg').hidden;
+      localStorage.setItem('pdfwerkbank:netzplan',JSON.stringify({rows:Array.from({length:61},(_,i)=>({n:'n'+i,name:'x',d:'1',p:''})),unit:'Wochen'}));npdOpen();await new Promise(r=>setTimeout(r,100));o.r61=q('#npRes').textContent;o.unit=q('#npUnit').value;
+      localStorage.setItem('pdfwerkbank:netzplan','{"rows":[{"n":5,"name":{"x":1},"d":"1","p":"a"},null,"x"],"unit":7}');npdOpen();o.hostile=q('#npBody').rows.length===1&&q('#npDlg').hidden===false;
+      localStorage.removeItem('pdfwerkbank:netzplan');npdClose();
+      return JSON.stringify(o)})()`, 60000).then(x => { try { return JSON.parse(x); } catch (e) { return { err: x }; } });
+    ok('NP-08: Dialog offen, echte Tabelle mit 3 Zeilen A,B,C, aria-label je Feld, leer = Hinweis + Button gesperrt', r.vis === true && r.tbl === true && r.nr === 'ABC' && r.labels === 'Nr. 1|Bezeichnung 1|Dauer 1|Vorgänger 1' && r.blankDis === true, r);
+    ok('NP-08: Beispiel laden -> 8 Zeilen, Ergebnis mit Dauer und kritischem Pfad (aria-live), gespeichert', r.rows === 8 && r.res === 'Projektdauer 17 Tage · Kritischer Pfad: A → B → D → G → H' && r.dis === false && r.live === 'polite' && r.saved === 8, r);
+    ok('NP-08: Tastatur (Pfeil runter, Enter weiter, Enter im letzten Feld neue Zeile mit naechster Nr, Zeile -)', r.arrow === true && r.enterNext === true && r.added === true && r.removed === true, r);
+    ok('NP-08: Zyklus/unbekannter Vorgaenger/Dauer: Fehlertext, Button gesperrt, aria-invalid am Feld der Zeile, danach wieder frei', /Zyklus/.test(r.cyc) && r.cycDis === true && r.unk === 'Zeile 3: Vorgänger "Q" gibt es nicht.' && r.inv === true && r.dur === 'Zeile 4: Dauer ist keine Zahl.' && r.durInv === true && r.okAgain === true, r);
+    ok('NP-08: Englische Oberflaeche: Ergebnis, Kopf, Buttons, Einheit, Fehler, Dezimalpunkt; Deutsch danach wieder deutsch', r.en === 'Project duration 17 days · Critical path: A → B → D → G → H' && r.enHead === 'No.|Label|Duration|Predecessors' && r.enBtn === 'Add row|Load example' && r.enUnit === 'days' && r.enErr === 'Row 2: Duration is not a number.' && r.enDec === 'Project duration 17.5 days · Critical path: A → B → D → G → H' && r.de === 'Projektdauer 17 Tage · Kritischer Pfad: A → B → D → G → H', r);
+    ok('NP-08: Klick auf den Hintergrund verwirft eine ausgefuellte Tabelle nicht, auf leere schon; Ctrl+Enter setzt', r.keepOpen === true && r.blankClose === true && r.closed === true, r);
+    ok('NP-08: Aufs Blatt legt die Objekte an (ein Verlaufsschritt), Undo entfernt alle', r.n > 8 && r.hist === 1 && r.undoN === 0, r);
+    ok('NP-08: 61 Zeilen -> Fehler, Einheit aus dem Speicher, feindlicher Speicher wird bereinigt', /Höchstens 60 Vorgänge/.test(r.r61) && r.unit === 'Wochen' && r.hostile === true, r);
+  }
+  // Netzplan 3.11 step 5: tool entry after calc (Mehr menu, toolbar settings, command palette incl. keywords), opens the dialog
+  {
+    const r = await ev(`(async()=>{const o={},T=TOOLS.filter(t=>t!=='-'),i=T.findIndex(t=>t.id==='netzplan');o.after=T[i-1]&&T[i-1].id;o.noKey=T[i].k==='';o.known=tbIsHid('netzplan')===true;
+      o.icon=!!document.querySelector('#ph-'+T[i].i.match(/#ph-([a-z-]+)/)[1]);
+      tbRender();o.row=[...document.querySelectorAll('#tbList .tb-r b')].some(b=>b.textContent==='Netzplan');tbClose();
+      FN.list=null;for(const q of ['netzplan','kritischer pfad','pert','cpm','projekt','vorgang'])o['f_'+q]=fnFind(q).some(x=>x.t==='Netzplan');
+      const it=fnFind('netzplan').find(x=>x.t==='Netzplan');it.run();await new Promise(r=>setTimeout(r,200));o.open=!document.getElementById('npDlg').hidden;npdClose();await new Promise(r=>setTimeout(r,400));
+      tbRunTool(T[i]);await new Promise(r=>setTimeout(r,200));o.open2=!document.getElementById('npDlg').hidden;npdClose();
+      return JSON.stringify(o)})()`).then(x => { try { return JSON.parse(x); } catch (e) { return { err: x }; } });
+    ok('NP-09: Eintrag Netzplan nach IT-Rechner, ohne Kuerzel, Symbol im Sprite, in Mehr/Werkzeugleiste anpassen', r.after === 'calc' && r.noKey === true && r.icon === true && r.known === true && r.row === true, r);
+    ok('NP-09: Suche (Werkzeug-/Befehlssuche) findet Netzplan per Name und Stichwort, oeffnet den Dialog', ['netzplan', 'kritischer pfad', 'pert', 'cpm', 'projekt', 'vorgang'].every(q => r['f_' + q] === true) && r.open === true && r.open2 === true, r);
+  }
+  // Netzplan 3.11 step 6: edit again (object bar button, context menu, replace group in one undo step, duplicate keeps np)
+  {
+    const r = await ev(`(async()=>{const P=S.pages[0],q=s=>document.querySelector(s),wait=ms=>new Promise(r=>setTimeout(r,ms)),o={};
+      const canon=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.entries(x).sort()):x);
+      const setv=(el,v)=>{el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}))},f=(r,k)=>q('#npBody input[data-r="'+r+'"][data-k="'+k+'"]');
+      P.objs=[];H.u=[];H.r=[];S.tool='select';try{localStorage.removeItem('pdfwerkbank:netzplan')}catch(e){}
+      const R=[['A','Anforderungen',3,''],['B','Konzept',4,'A'],['C','Hardware',2,'A'],['D','Server',5,'B'],['E','Netz',3,'B,C'],['F','Lizenzen',4,'C'],['G','Test',2,'D,E'],['H','Uebergabe',3,'F,G']].map(([n,name,d,p])=>({n,name,d,p:p?p.split(','):[]}));
+      const rect={type:'rect',x:420,y:520,w:60,h:40,color:'#1b2a3a',lw:1};P.objs.push(rect);npPlace(R);const rect2={type:'rect',x:300,y:600,w:30,h:30,color:'#1b2a3a',lw:1};P.objs.push(rect2);
+      const grp=P.objs.filter(x=>x.gid);o.n=grp.length;const gid=grp[0].gid;
+      selectItems(0,[rect]);obUpdate();o.btnRect=q('#obNp').hidden;
+      selectItems(0,grp);obUpdate();o.btn=q('#obNp').hidden===false&&q('#obBar').hidden===false;
+      const node=P.objs.find(x=>x.np&&x.np.n==='D');objMenu(0,node,200,200);o.ctx=[...document.querySelectorAll('#ctx button')].some(b=>b.textContent==='Netzplan bearbeiten');closeMenu();
+      const before=canon(P.objs),others=[P.objs[0],rect2],bb=bbox(grp[0]),minOf=L=>[Math.min(...L.map(x=>bbox(x).x)),Math.min(...L.map(x=>bbox(x).y))];const tl0=minOf(P.objs.filter(x=>x.gid));
+      selectItems(0,grp);obUpdate();q('#obNp').click();await wait(200);
+      o.open=!q('#npDlg').hidden;o.rows=q('#npBody').rows.length;o.r3=[f(3,'n').value,f(3,'name').value,f(3,'d').value,f(3,'p').value].join('|');o.r4=f(4,'p').value;o.ok=q('#npOk').textContent;o.note=/von Hand/.test(q('#npNote').textContent)&&!/gelöscht/.test(q('#npNote').textContent);
+      o.res0=q('#npRes').textContent;o.ls=localStorage.getItem('pdfwerkbank:netzplan');
+      setv(f(3,'d'),'7');o.res1=q('#npRes').textContent;
+      H.u=[];q('#npOk').click();await wait(500);
+      const Hc=P.objs.find(x=>x.np&&x.np.n==='H');o.hcell=Hc.cells[0][2];o.cnt=P.objs.length;o.hist=H.u.length;o.sameOthers=P.objs[0]===rect&&P.objs.includes(rect2)&&rect.x===420&&rect2.y===600;
+      const tl1=minOf(P.objs.filter(x=>x.gid));o.anchor=Math.abs(tl0[0]-tl1[0])<.01&&Math.abs(tl0[1]-tl1[1])<.01;o.newGid=P.objs.find(x=>x.np).gid!==gid&&new Set(P.objs.filter(x=>x.np).map(x=>x.gid)).size===1;
+      o.at=P.objs.indexOf(rect)===0&&P.objs.indexOf(rect2)===P.objs.length-1;o.sel=selItems().length===20;o.dis=q('#npDlg').hidden;
+      undo();o.undo=canon(P.objs)===before;redo();o.redoHc=P.objs.find(x=>x.np&&x.np.n==='H').cells[0][2];undo();
+      // duplicate: the copy is its own plan; editing it leaves the original untouched
+      const g0=P.objs.filter(x=>x.gid===gid);selectItems(0,g0);dupSel();const copy=selItems(),cg=copy[0].gid;
+      o.dup=cg&&cg!==gid&&copy.length===20&&copy.every(x=>x.gid===cg)&&copy.filter(x=>x.np).length===8&&copy.filter(x=>x.link).every(l=>copy.some(x=>x.oid===l.link.a)&&copy.some(x=>x.oid===l.link.b));
+      const orig=canon(P.objs.filter(x=>x.gid===gid));selectItems(0,copy);obUpdate();o.btnCopy=q('#obNp').hidden===false;q('#obNp').click();await wait(200);setv(f(0,'d'),'10');q('#npOk').click();await wait(400);
+      o.origSame=canon(P.objs.filter(x=>x.gid===gid))===orig;o.copyNew=P.objs.filter(x=>x.np&&x.gid!==gid).find(x=>x.np.n==='A').np.d===10&&P.objs.filter(x=>x.gid===gid).find(x=>x.np&&x.np.n==='A').np.d===3;
+      // deleted node: dialog shows the remaining ones and says so
+      const g1=P.objs.filter(x=>x.gid===gid);P.objs=P.objs.filter(x=>!(x.gid!==gid&&x.np));const nd=P.objs.find(x=>x.gid===gid&&x.np&&x.np.n==='D');P.objs=P.objs.filter(x=>x!==nd&&!(x.link&&(x.link.a===nd.oid||x.link.b===nd.oid)));
+      selectItems(0,P.objs.filter(x=>x.gid===gid));npdEdit(0,gid);await wait(200);o.lostRows=q('#npBody').rows.length;o.lostNote=/gelöscht/.test(q('#npNote').textContent);o.lostP=[...document.querySelectorAll('#npBody tr')].map(t=>t.cells[3].firstChild.value).join(';');
+      o.lostOk=q('#npOk').disabled===false;npdClose();await wait(300);
+      return JSON.stringify(o)})()`, 60000).then(x => { try { return JSON.parse(x); } catch (e) { return { err: x }; } });
+    ok('NP-10: Knopf "Netzplan bearbeiten" in der Objektleiste nur bei einem Netzplan, auch im Kontextmenue', r.n === 20 && r.btnRect === true && r.btn === true && r.ctx === true, r);
+    ok('NP-10: Dialog gefuellt aus np + Zellentext (Nr, Name, Dauer, Vorgaenger), Hinweis zu verschobenen Knoten, nichts im Speicher abgelegt', r.open === true && r.rows === 8 && r.r3 === 'D|Server|5|B' && r.r4 === 'B, C' && r.ok === 'Übernehmen' && r.note === true && r.res0 === 'Projektdauer 17 Tage · Kritischer Pfad: A → B → D → G → H' && r.ls === null, r);
+    ok('NP-10: Uebernehmen: Zahlen aktualisiert, 20 Objekte an gleicher Stelle in P.objs, andere Objekte unberuehrt, links oben verankert, eine Gruppe, ein Verlaufsschritt', r.res1 === 'Projektdauer 19 Tage · Kritischer Pfad: A → B → D → G → H' && r.hcell === '19' && r.cnt === 22 && r.hist === 1 && r.sameOthers === true && r.anchor === true && r.newGid === true && r.at === true && r.sel === true && r.dis === true, r);
+    ok('NP-10: Undo stellt alle Objekte exakt wieder her, Redo wieder die neuen Zahlen', r.undo === true && r.redoHc === '19', r);
+    ok('NP-10: Strg+D: Kopie hat eigene gid/oid, np und Links; Bearbeiten der Kopie laesst das Original unveraendert', r.dup === true && r.btnCopy === true && r.origSame === true && r.copyNew === true, r);
+    ok('NP-10: geloeschter Knoten: Dialog zeigt die uebrigen (Vorgaenger bereinigt) und sagt es', r.lostRows === 7 && r.lostNote === true && !/D/.test(r.lostP.split(';')[6] || '') && r.lostOk === true, r);
+  }
+  // Netzplan 3.11 step 7: CSV/clipboard parse and format helpers, paste into the table
+  {
+    const r = await ev(`(async()=>{const o={},j=x=>JSON.stringify(x),P1=t=>npParseTable(t),wait=ms=>new Promise(r=>setTimeout(r,ms));
+      const exp=j([{n:'A',name:'Plan',d:'3',p:''},{n:'B',name:'Bau',d:'4,5',p:'A'},{n:'C',name:'Test',d:'2',p:'A, B'}]);
+      o.semi2=j(P1('A;Plan;3;\\nB;Bau;4,5;A\\nC;Test;2;"A, B"').rows)===exp;
+      o.tab=j(P1('Nr\\tVorgang\\tDauer\\tVorgänger\\nA\\tPlan\\t3\\t\\nB\\tBau\\t4,5\\tA\\nC\\tTest\\t2\\tA, B').rows)===exp;
+      o.comma=j(P1('A,Plan,3,\\nB,Bau,"4,5",A\\nC,Test,2,"A, B"').rows)===exp;
+      o.head=P1('Nr;Bezeichnung;Dauer;Vorgänger\\nA;x;1;').rows.length===1&&P1('A;x;1;').rows.length===1;
+      o.quotes=j(P1('A;"Er sagte ""hi""; ok";3;').rows[0])===j({n:'A',name:'Er sagte "hi"; ok',d:'3',p:''});
+      o.blank=P1('\\n\\nA;x;1;\\r\\n\\r\\n   \\nB;y;2;A\\n\\n').rows.length===2&&P1('\\uFEFFA;x;1;').rows[0].n==='A';
+      o.semiP=P1('A;x;1;\\nB;y;2;"A;A"').rows[1].p==='A, A';
+      o.rows61=P1(Array.from({length:61},(_,i)=>'n'+i+';x;1;').join('\\n')).err==='Höchstens 60 Vorgänge.'&&!P1(Array.from({length:60},(_,i)=>'n'+i+';x;1;').join('\\n')).err;
+      o.errs=P1('').err==='Keine Vorgänge.'&&P1('Nr;Bezeichnung;Dauer;Vorgänger').err==='Keine Vorgänge.'&&!!P1('A;x').err;
+      o.fmt=npFormatCsv([{n:'A',name:'Er sagte "hi"; ok',d:'3,5',p:'B, C'},{n:'B',name:'x',d:'1',p:''}]);
+      o.rt=j(P1(o.fmt).rows)===j([{n:'A',name:'Er sagte "hi"; ok',d:'3,5',p:'B, C'},{n:'B',name:'x',d:'1',p:''}]);
+      // UI: paste event with several lines replaces the table; single line goes the normal way
+      try{localStorage.removeItem('pdfwerkbank:netzplan')}catch(e){}npdOpen();await wait(150);
+      const q=s=>document.querySelector(s),dt=new DataTransfer();dt.setData('text/plain','A\\tAnf\\t3\\t\\nB\\tBau\\t4\\tA\\nC\\tTest\\t2\\tA\\nD\\tEnde\\t1\\tB;C');
+      const ev1=new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true});q('#npBody input').dispatchEvent(ev1);
+      o.pasted=ev1.defaultPrevented&&q('#npBody').rows.length===4&&q('#npRes').textContent==='Projektdauer 8 Tage · Kritischer Pfad: A → B → D';
+      const dt2=new DataTransfer();dt2.setData('text/plain','A, B');const ev2=new ClipboardEvent('paste',{clipboardData:dt2,bubbles:true,cancelable:true});q('#npBody input').dispatchEvent(ev2);o.single=ev2.defaultPrevented===false;
+      o.bad=npdTake('x')===false;o.badKeep=q('#npBody').rows.length===4;
+      o.btns=!!q('#npPaste')&&!!q('#npCsv');npdClose();try{localStorage.removeItem('pdfwerkbank:netzplan')}catch(e){}
+      return j(o)})()`, 60000).then(x => { try { return JSON.parse(x); } catch (e) { return { err: x }; } });
+    ok('NP-11: Parser: Semikolon, Tabulator, Komma (Dezimalkomma in Anfuehrungszeichen), Kopfzeile, Anfuehrungszeichen mit "", Leerzeilen/BOM', r.semi2 === true && r.tab === true && r.comma === true && r.head === true && r.quotes === true && r.blank === true && r.semiP === true, r);
+    ok('NP-11: 61 Zeilen -> Fehler, 60 ok; leer / nur Kopf / zu wenig Spalten -> Fehler; CSV-Ausgabe Nr;Bezeichnung;Dauer;Vorgaenger und Rundlauf', r.rows61 === true && r.errs === true && r.fmt.split('\n')[0] === 'Nr;Bezeichnung;Dauer;Vorgänger' && r.rt === true, r);
+    ok('NP-11: Strg+V mehrzeilig ersetzt die Tabelle und rechnet; einzeiliger Text bleibt normales Einfuegen; Fehler behaelt die Tabelle; Knoepfe da', r.pasted === true && r.single === true && r.bad === true && r.badKeep === true && r.btns === true, r);
+  }
+  // Netzplan 3.11: long edges (more than one column) run through reserved slots and never cross a node
+  {
+    const r = await ev(`(()=>{const mk=s=>s.split('|').map(x=>{const m=/^(\\S+)\\((\\S+)\\)\\s*(.*)$/.exec(x.trim());return{n:m[1],name:'V'+m[1],d:m[2],p:m[3]&&m[3]!=='-'?m[3].split(','):[]}});
+      const V={v1:mk('A(3) -|B(4) A|C(2) A|D(5) B|E(3) B,C|F(4) C|G(2) D,E|H(3) F,G'),v2:mk('1(2) -|2(5) 1|3(4) -|4(3) 2|5(2) 2,3|6(4) 4|7(2) 4,5|8(2) 4|9(3) 6,7,8|10(1) 9'),
+        v3:mk('A(1) -|B(1) A|C(1) B|D(1) C|E(1) A,D|F(1) A|G(1) B|H(1) A,E'),chain:Array.from({length:60},(_,i)=>({n:'n'+i,d:1,p:i?['n'+(i-1)]:[]}))};
+      const o={};
+      for(const k in V){const res=npCalc(V[k]),b=npBuild(res,{w:595,h:842,top:40}),T=b.objs.filter(x=>x.type==='table'),Ln=b.objs.filter(x=>x.type==='line'),An=b.objs.filter(x=>x.type==='rect'),by={};b.objs.forEach(x=>{if(x.oid)by[x.oid]=x});
+        let inside=0,n=0;
+        for(const l of Ln){const P=linePts(l);for(let i=1;i<P.length;i++)for(let s=0;s<=40;s++){const x=P[i-1][0]+(P[i][0]-P[i-1][0])*s/40,y=P[i-1][1]+(P[i][1]-P[i-1][1])*s/40;n++;
+          for(const t of T)if(x>t.x+.01&&x<t.x+t.w-.01&&y>t.y+.01&&y<t.y+t.h-.01)inside++}}
+        const arrows=Ln.filter(l=>l.end==='arrow').length,heads=Ln.filter(l=>l.start!=='none'||(l.end!=='none'&&l.end!=='arrow')).length;
+        const tgt=Ln.filter(l=>l.end==='arrow').every(l=>by[l.link.b].type==='table'),flat=Ln.filter(l=>l.end==='none').every(l=>by[l.link.b].type==='rect');
+        const again=JSON.stringify(npLayout(res).cols)===JSON.stringify(npLayout(npCalc(V[k])).cols);
+        o[k]={inside,n,nT:T.length,nA:An.length,arrows,edges:res.edges.length,heads,tgt,flat,again,sc:b.sc,inPage:b.objs.every(x=>x.type==='line'?Math.min(x.x1,x.x2)>=0&&Math.max(x.x1,x.x2)<=595:x.x>=0&&x.x+x.w<=595)}}
+      return JSON.stringify(o)})()`).then(JSON.parse);
+    ok('NP-12: lange Kanten kreuzen keinen Knoten (Vektor 1, Vektor 2, 3-Spalten-Kante, 60er Kette), Pfeil nur am Zielende, deterministisch', ['v1', 'v2', 'v3', 'chain'].every(k => r[k].inside === 0 && r[k].n > 0 && r[k].arrows === r[k].edges && r[k].heads === 0 && r[k].tgt && r[k].flat && r[k].again && r[k].inPage) && r.v1.nA === 1 && r.v3.nA >= 3 && r.chain.nA === 0, r);
+  }
   await cdp('Emulation.clearDeviceMetricsOverride', {});
   ws.close();
   console.log(failed ?`${failed} Prüfung(en) fehlgeschlagen` : 'Alles in Ordnung');
