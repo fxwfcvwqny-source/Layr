@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-SLjChf1J/R2L6+tSCRhAnSBd34TZ8hmMvZ/NnNmEgag=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-IUxFrKQJoNHpE2gn15FOvLOtcORu0N11LRRjLxEhoOw=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -1289,6 +1289,11 @@ select.fm{padding:0 .1em;background-color:rgba(66,133,244,.11)}
 .hc.hc-armed{color:var(--danger);border-color:var(--danger);font-weight:600}
 @media (prefers-reduced-motion:reduce){.hc-fill{transition:none}}
 @media (forced-colors:active){.hc-fill{forced-color-adjust:none;top:auto;height:4px;background:Highlight}.hc.hc-hold{outline:2px solid Highlight;outline-offset:-2px}.hc.hc-armed{forced-color-adjust:none;color:ButtonText;border:2px solid Highlight;outline:2px solid Highlight;outline-offset:-2px}}
+/* pulse to confirm (btnPulse): one transform-only pulse; motion off shows a static ring instead */
+.btn-pulse{animation:lyr-btn-pulse .18s ease-out}
+@keyframes lyr-btn-pulse{0%{transform:scale(1)}45%{transform:scale(1.08)}100%{transform:scale(1)}}
+.btn-ok{outline:2px solid currentColor;outline-offset:-2px}
+@media (forced-colors:active){.btn-ok{outline-color:Highlight}}
 /* button to progress (btnProg): the trigger itself shows label + percent; fill grows with transform only, indeterminate pulses opacity only */
 .btn-prog{isolation:isolate}
 .btn-prog::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:currentColor;opacity:.22;transform:scaleX(var(--p,0));transform-origin:0 50%;transition:transform .2s ease-out}
@@ -4431,7 +4436,7 @@ function tsHighlight(){const r=tsRng||tsKeep;if(!r)return;const pgs=[];
     pgs.push([i,{type:'hl',x:+x0.toFixed(2),y:+y0.toFixed(2),w:+(x1-x0).toFixed(2),h:+(y1-y0).toFixed(2),q:q.map(Q=>Q.map(([x,y])=>[+(x-x0).toFixed(2),+(y-y0).toFixed(2)])),color:tsCol,lw:0,alpha:.38}])});
   if(!pgs.length)return;pushHist();for(const[i,h]of pgs){S.pages[i].objs.push(h);redraw(i)}markDirty();tsKeep=null;getSelection().removeAllRanges();tsHide()}
 $('#tsHl').onclick=tsHighlight;
-$('#tsCopy').onclick=async()=>{const t=String(tsRng||getSelection());try{await navigator.clipboard.writeText(t)}catch(e){document.execCommand('copy')}toast(tr('Kopiert.'))};
+$('#tsCopy').onclick=async()=>{const t=String(tsRng||getSelection());try{await navigator.clipboard.writeText(t)}catch(e){document.execCommand('copy')}btnPulse($('#tsCopy'));toast(tr('Kopiert.'))};
 /* ---------- Verlauf & Zwischenspeicher ---------- */
 const H={u:[],r:[],n:0}; // n: pushHist counter that keeps growing when the history is capped (dblclick undo)
 const snapshot=()=>JSON.stringify(S.pages.map(p=>p.objs),(k,v)=>k==='_editing'?undefined:v);
@@ -5592,7 +5597,7 @@ async function buildOutput(){
   return pdfSave(pdf,await formFill(pdf));
 }
 /* gibt true zurück, wenn gespeichert wurde */
-async function save(saveAs){const r=await save0(saveAs);drawErrNotify();return r}
+async function save(saveAs){const r=await save0(saveAs);drawErrNotify();if(r)btnPulse($('#bSave'));return r}
 async function save0(saveAs){
   await thFlush();if(!S.bytes)return false;closeEditor();clearTimeout(autoT);
   try{
@@ -5821,7 +5826,7 @@ function notesOpen(v){const n=$('#notes');if(v==null)v=!notesIsOpen();
     nw.focus()};
   $('#ntTodo').addEventListener('mousedown',e=>{if(document.activeElement===t)e.preventDefault()});
   {const nw=$('#ntNew');nw.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const v=nw.value.trim();if(!v)return;if(addTask(v,false))nw.value=''}})}
-  $('#ntCopy').onclick=async()=>{try{await navigator.clipboard.writeText(t.value);toast('Notizen kopiert.')}catch(e){t.select();document.execCommand('copy');toast('Notizen kopiert.')}};
+  $('#ntCopy').onclick=async()=>{try{await navigator.clipboard.writeText(t.value);btnPulse($('#ntCopy'));toast('Notizen kopiert.')}catch(e){t.select();document.execCommand('copy');btnPulse($('#ntCopy'));toast('Notizen kopiert.')}};
   addEventListener('resize',()=>{if(notesIsOpen()){const h=document.querySelector('header');if(h&&innerWidth>860)n.style.top=(h.getBoundingClientRect().bottom+10)+'px';else n.style.top=''}})}
 if(!S.tasks)S.tasks=[];renderTasks();
 // Über Layr & Updates (nur in der Desktop-App)
@@ -5938,7 +5943,7 @@ function ipPlace(){if(!IPR||!S.pages.length)return;const i=curPage(),P=S.pages[i
   for(const id of ['ipAddr','ipCount','ipHosts'])$('#'+id).addEventListener('input',ipCompute);
   document.querySelectorAll('#ipMode button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('#ipMode button').forEach(x=>x.setAttribute('aria-pressed',x===b));ipCompute()}));
   $('#ipPlace').onclick=ipPlace;
-  $('#ipCopy').onclick=async()=>{if(!IPR)return;const t=[IPR.head,...IPR.rows].map(r=>r.join('\t')).join('\n');try{await navigator.clipboard.writeText(t)}catch(e){}toast(tr('Ergebnis kopiert.'))}}
+  $('#ipCopy').onclick=async()=>{if(!IPR)return;const t=[IPR.head,...IPR.rows].map(r=>r.join('\t')).join('\n');try{await navigator.clipboard.writeText(t)}catch(e){}btnPulse($('#ipCopy'));toast(tr('Ergebnis kopiert.'))}}
 /* ---------- Suchen (Strg+F) ----------
    Durchsucht den Text der PDF (über pdf.js) und auf Wunsch die eigenen Beschriftungen (Texte, Symbol-Beschriftungen,
    Tabellenzellen). Treffer werden nur auf dem Bildschirm markiert, nie mitgespeichert. */
@@ -6729,7 +6734,7 @@ function updRender(mode){const el=updCard(),r=UPD.r||{},W=window.werkbank;UPD.mo
   const note=el.querySelector('.upd-note');if(note)note.textContent=UPD.type==='deb'?tr('Zum Installieren fragt Ubuntu nach deinem Passwort.'):UPD.auto?tr('Sonst wird es beim Beenden von Layr installiert.'):tr('Installiert wird beim Neustart.');
   const q=s=>el.querySelector(s);
   if(q('.upd-cmd'))q('.upd-cmd').textContent=UPD.cmd;
-  q('.term')&&(q('.term').onclick=updTerminal);q('.copy')&&(q('.copy').onclick=async()=>{try{await navigator.clipboard.writeText(UPD.cmd)}catch(e){}toast(tr('Befehl kopiert.'))});
+  q('.term')&&(q('.term').onclick=updTerminal);q('.copy')&&(q('.copy').onclick=async()=>{try{await navigator.clipboard.writeText(UPD.cmd)}catch(e){}btnPulse(q('.copy'));toast(tr('Befehl kopiert.'))});
   q('.later')&&(q('.later').onclick=()=>animHide(el));
   q('.skip')&&(q('.skip').onclick=()=>{try{localStorage.setItem('pdfwerkbank:updSkip',r.version)}catch(e){}animHide(el)});
   if(q('.go'))q('.go').onclick=mode==='found'?(UPD.can?()=>updDownload(true):()=>{W.openRelease(r.asset||r.url);animHide(el);toast(tr('Der Download startet im Browser. Danach den Installer öffnen.'))}):updInstall;
@@ -7128,7 +7133,7 @@ function calcPlace(){if(!CALC.res||!S.pages.length)return;const i=curPage(),P=S.
   document.querySelectorAll('#calcMode button').forEach(b=>b.addEventListener('click',()=>{CALC.mode=b.dataset.v;calcSave();calcInputs();calcRun()}));
   $('#calcPlace').onclick=calcPlace;
   $('#calcCopy').onclick=async()=>{if(!CALC.res)return;let t=[CALC.res.head,...CALC.res.rows].map(r=>r.join('\t')).join('\n');if(CALC.res.steps.length)t+='\n\n'+tr('Rechenweg')+'\n'+CALC.res.steps.join('\n');
-    try{await navigator.clipboard.writeText(t)}catch(e){}toast(tr('Ergebnis kopiert.'))}}
+    try{await navigator.clipboard.writeText(t)}catch(e){}btnPulse($('#calcCopy'));toast(tr('Ergebnis kopiert.'))}}
 /* ---------- Netzplan (Vorgangsknoten, IHK-Schreibweise): Berechnung, Layout, Platzieren ---------- */
 const NP_MAX=60,NP_EPS=1e-9,npR2=v=>Math.round(v*100)/100;
 /* Dauer aus Zahl oder Text; Dezimalkomma erlaubt, sonst NaN */
@@ -7289,7 +7294,7 @@ function npdTake(text){const r=npParseTable(text);if(r.err){toast(npErrTr(r.err)
   $('#npDel').onclick=()=>{if(NPD.rows.length<2)return;const a=document.activeElement,i=a&&a.dataset&&a.dataset.r!==undefined&&d.contains(a)?+a.dataset.r:NPD.rows.length-1;
     NPD.rows.splice(i,1);npdRender();npSave();npdFocus(Math.min(i,NPD.rows.length-1),'name')};
   $('#npPaste').onclick=async()=>{let t='';try{t=await navigator.clipboard.readText()}catch(e){}if(!t.trim()){toast(tr('Die Zwischenablage ist leer oder nicht lesbar. Mit Strg+V in die Tabelle einfügen.'),true);return}npdTake(t)};
-  $('#npCsv').onclick=async()=>{try{await navigator.clipboard.writeText(npFormatCsv(NPD.rows));toast(tr('Tabelle als CSV kopiert.'))}catch(e){toast(tr('Kopieren nicht möglich.'),true)}};
+  $('#npCsv').onclick=async()=>{try{await navigator.clipboard.writeText(npFormatCsv(NPD.rows));btnPulse($('#npCsv'));toast(tr('Tabelle als CSV kopiert.'))}catch(e){toast(tr('Kopieren nicht möglich.'),true)}};
   d.addEventListener('paste',e=>{if(!e.target.matches||!e.target.matches('#npBody input'))return;const t=(e.clipboardData&&e.clipboardData.getData('text/plain'))||'';if(/[\t\r\n]/.test(t.trim())){e.preventDefault();npdTake(t)}});
   $('#npEx').onclick=()=>{NPD.rows=NP_EXAMPLE.map(([n,name,dd,p])=>({n,name:tr(name),d:String(dd),p}));npdRender();npSave();npdFocus(0,'name')};
   $('#npUnit').addEventListener('input',()=>{const v=$('#npUnit').value.trim();NPD.unit=v===npDefUnit()||v==='Tage'||v==='days'?'':v;npdRun();npSave()});
@@ -7827,6 +7832,8 @@ studio.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape')st
 function btnProg(btn,label,frac){if(!btn)return;if(!btn.hasAttribute('aria-busy')){btn._pl=btn.innerHTML;btn.classList.add('btn-prog');btn.setAttribute('aria-busy','true');btn.disabled=true}
   if(btn.textContent!==label)btn.textContent=label;if(isNum(frac)){btn.removeAttribute('data-ind');btn.style.setProperty('--p',String(Math.max(0,Math.min(1,frac))))}else btn.setAttribute('data-ind','')}
 function btnProgEnd(btn){if(!btn||!btn.hasAttribute('aria-busy'))return;btn.removeAttribute('aria-busy');btn.removeAttribute('data-ind');btn.classList.remove('btn-prog');btn.style.removeProperty('--p');btn.disabled=false;if(btn._pl!=null){btn.innerHTML=btn._pl;btn._pl=null}}
+// Pulse to confirm: one short pulse on the control after a successful quick action; with motion off a static ring replaces it (the toast stays the message)
+function btnPulse(b){if(!b)return;const off=motionOff(),c=off?'btn-ok':'btn-pulse';b.classList.remove('btn-pulse','btn-ok');clearTimeout(b._pt);if(!off)void b.offsetWidth;b.classList.add(c);b._pt=setTimeout(()=>b.classList.remove(c),off?900:260)}
 function popEl(el){if(!el)return;el.classList.remove('pop');void el.offsetWidth;el.classList.add('pop');setTimeout(()=>el.classList.remove('pop'),700)}
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{_acc='';if(S.pages)redrawAll()});
 $('#bDesign').onclick=()=>studioOpen(!studioIsOpen());

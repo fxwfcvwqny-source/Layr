@@ -3679,6 +3679,34 @@ else {
     await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }, { name: 'forced-colors', value: 'none' }] });
     ok('Button to progress: forced-colors + reduced-motion: Text lesbar (nicht GrayText), Balken 4 px, kein Übergang', fc && fc.t === 'Lädt … 30 %' && fc.tr === '0s' && fc.h === '4px' && fc.op === '1', fc);
   }
+  // 3a pulse to confirm: one short transform pulse after a successful quick action, toast stays; motion off / reduced motion: static ring instead, no animation
+  {
+    const E = async (x, t = 60000) => await ev(x, t);
+    await E(`design.motion='on';applyDesign(true);true`);
+    const pu = await E(`(async()=>{const sleep=ms=>new Promise(r=>setTimeout(r,ms)),out={};
+      const st=b=>{const c=getComputedStyle(b);return{pulse:b.classList.contains('btn-pulse'),ok:b.classList.contains('btn-ok'),an:c.animationName,dur:c.animationDuration,ol:c.outlineStyle}};
+      const sv=$('#bSave');out.idle=st(sv);
+      // save success pulses, failure does not; the toast path is untouched (save0 stubbed)
+      const o0=save0;save0=async()=>true;await save(false);out.save=st(sv);await sleep(400);out.saveEnd=st(sv);
+      save0=async()=>false;await save(false);out.saveFail=st(sv);save0=o0;
+      // copy buttons
+      const cp=['#ipCopy','#calcCopy','#ntCopy','#tsCopy','#npCsv'];out.hasAll=cp.every(i=>!!$(i));
+      const tsc=$('#tsCopy');tsc.click();await sleep(150);out.ts=st(tsc);out.toast=!!document.querySelector('.toast');await sleep(400);out.tsEnd=st(tsc);
+      // motion off (in-app): ring, no animation
+      design.motion='off';applyDesign(true);await sleep(50);btnPulse(sv);out.off=st(sv);await sleep(1000);out.offEnd=st(sv);
+      design.motion='on';applyDesign(true);await sleep(50);
+      return out})()`);
+    ok('Pulse to confirm: Speichern pulsiert einmal (transform, 0,18 s) und endet; Fehlschlag pulsiert nicht', pu && !pu.idle.pulse && pu.save.pulse && pu.save.an === 'lyr-btn-pulse' && pu.save.dur === '0.18s' && !pu.saveEnd.pulse && !pu.saveFail.pulse, pu);
+    ok('Pulse to confirm: Kopieren pulsiert, Toast bleibt; alle Kopier-Knöpfe vorhanden', pu && pu.hasAll && pu.ts.pulse && pu.toast && !pu.tsEnd.pulse, pu);
+    ok('Pulse to confirm: Bewegung aus (in-app): Ring statt Animation, danach weg', pu && !pu.off.pulse && pu.off.ok && pu.off.an === 'none' && pu.off.ol === 'solid' && !pu.offEnd.ok, pu);
+    await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+    const pr = await E(`(()=>{const b=$('#bSave');btnPulse(b);const c=getComputedStyle(b);return{ok:b.classList.contains('btn-ok'),pulse:b.classList.contains('btn-pulse'),an:c.animationName,ol:c.outlineStyle}})()`);
+    await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }, { name: 'forced-colors', value: 'active' }] });
+    const pf = await E(`(()=>{const b=$('#bSave');b.classList.remove('btn-ok');btnPulse(b);const c=getComputedStyle(b);const r={pulse:b.classList.contains('btn-pulse'),an:c.animationName,dur:c.animationDuration};b.classList.remove('btn-pulse');b.classList.add('btn-ok');r.ol=getComputedStyle(b).outlineColor;r.olw=getComputedStyle(b).outlineWidth;b.classList.remove('btn-ok');return r})()`);
+    await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'forced-colors', value: 'none' }] });
+    ok('Pulse to confirm: prefers-reduced-motion: Ring statt Animation', pr && pr.ok && !pr.pulse && pr.an === 'none' && pr.ol === 'solid', pr);
+    ok('Pulse to confirm: forced-colors: Pulse läuft, Ring ist sichtbar (2 px)', pf && pf.pulse && pf.an === 'lyr-btn-pulse' && pf.olw === '2px', pf);
+  }
   await cdp('Emulation.clearDeviceMetricsOverride', {});
   ws.close();
   console.log(failed ?`${failed} Prüfung(en) fehlgeschlagen` : 'Alles in Ordnung');
