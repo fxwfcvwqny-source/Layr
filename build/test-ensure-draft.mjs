@@ -18,7 +18,7 @@ const r = spawnSync(process.execPath, ['--import', preload, 'build/ensure-draft.
   env: { ...process.env, GH_TOKEN: 'x', GITHUB_REPOSITORY: 'o/r', GITHUB_SHA: 'newsha123' } });
 const out = r.stdout + r.stderr;
 const calls = JSON.parse((out.match(/CALLS (.*)/) || [, '[]'])[1]);
-const ok = r.status === 0 && calls.some(c => c.startsWith('PATCH /releases/7 ') && c.includes('"target_commitish":"newsha123"'));
+const ok = r.status === 0 && calls.some(c => c.startsWith('PATCH /repos/o/r/releases/7 ') && c.includes('"target_commitish":"newsha123"'));
 console.log(out.trim());
 console.log(ok ? 'PASS: reused draft retargeted to GITHUB_SHA' : 'FAIL: reused draft not retargeted');
 process.exit(ok ? 0 : 1);
