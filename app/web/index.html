@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Sqdw7R00vzfMSd8EzPB+FB2IbB7AIUly2CZqC9n2vHo=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-gzBRfsuV9w3OExOiCY0obtGYk+ecksjmXovXOeo3pLo=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -3469,8 +3469,8 @@ function editCell(i,o,r,k){const X=tblCols(o),Y=tblRows(o),fs=o.fs||11,lh=fs*1.2
 function tblTarget(){if(!S.sel)return null;const o=S.sel.o;return o.type==='table'?o:null}
 function updTblUI(){try{updImgUI()}catch(e){}const sec=document.getElementById('tblSec');if(!sec)return;const t=tblTarget();sec.hidden=!(S.tool==='table'||t);
   $('#tRv').textContent=t?t.rows:(S.tblR||3);$('#tCv').textContent=t?t.cols:(S.tblC||3);$('#tHead').checked=t?!!t.head:S.tblHead!==false;$('#tEven').disabled=!t;const tc=document.getElementById('tChart');if(tc){tc.disabled=!t;tc.onclick=()=>{const tt=tblTarget();if(tt)dgOpen({p:S.sel?S.sel.p:curPage(),o:tt},'chart')}}}
-// after a row/column was added the table stays on the page: columns shrink proportionally when wider than the page, otherwise it moves in
-function tblKeep(o){const P=S.pages.find(P=>P.objs.includes(o));if(!P)return;if(o.w>P.w)o.w=P.w;o.x=clamp(o.x,0,Math.max(0,P.w-o.w));if(o.h<=P.h)o.y=clamp(o.y,0,P.h-o.h);tblFit(o)}
+// after a row/column was added the table stays on the page: columns (rows) shrink proportionally when wider (taller) than the page, otherwise it moves in
+function tblKeep(o){const P=S.pages.find(P=>P.objs.includes(o));if(!P)return;if(o.w>P.w)o.w=P.w;if(o.h>P.h)o.h=P.h;o.x=clamp(o.x,0,Math.max(0,P.w-o.w));o.y=clamp(o.y,0,P.h-o.h);tblFit(o)}
 function tblResize(o,dr,dc){
   if(dr)delete o.__rh0;if(dr>0){const hOld=o.h,hNew=hOld+hOld/o.rows;o.rh=[...o.rh.map(f=>f*hOld/hNew),(hNew-hOld)/hNew];o.h=hNew;o.rows++;o.cells.push(Array(o.cols).fill(''))}
   if(dr<0&&o.rows>1){const last=o.rh[o.rh.length-1],hNew=o.h*(1-last);o.rh=o.rh.slice(0,-1).map(f=>f/(1-last));o.h=hNew;o.rows--;o.cells.pop()}
