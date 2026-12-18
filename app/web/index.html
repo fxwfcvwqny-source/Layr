@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-wNnI2ygzvB33jVjehWqkHjd6cJK0D0CaBmuc/EgOji0=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-y4lx3+/7G/x/FbFFNs/Zak+5ED1Y0K89CSux5ZzFoe4=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -8585,10 +8585,10 @@ const ocrAvail=()=>typeof OCR_OFF==='undefined';
 const ocrURL=p=>new URL(p,location.href).href;
 async function ocrWorker(langs,prog,tok){if(OCR.worker&&OCR.wl===langs)return OCR.worker;if(OCR.worker){try{await OCR.worker.terminate()}catch(e){}OCR.worker=null}
   await spScript('ocr/tesseract.min.js');
-  OCR.worker=await Tesseract.createWorker(langs.split('+'),1,{workerPath:ocrURL('ocr/worker.min.js'),corePath:ocrURL('ocr/tesseract-core-simd-lstm.wasm.js'),langPath:ocrURL('ocr'),
+  const w=await Tesseract.createWorker(langs.split('+'),1,{workerPath:ocrURL('ocr/worker.min.js'),corePath:ocrURL('ocr/tesseract-core-simd-lstm.wasm.js'),langPath:ocrURL('ocr'),
     gzip:true,cacheMethod:'none',workerBlobURL:false,logger:m=>{try{prog&&prog(m)}catch(e){}},errorHandler:e=>console.warn('OCR',e)});
-  if(tok!==undefined&&(OCR.stop||OCR.tok!==tok)){const w=OCR.worker;OCR.worker=null;try{await w.terminate()}catch(e){}throw new Error('stop')} // cancelled while the worker was still starting
-  OCR.wl=langs;return OCR.worker}
+  if(tok!==undefined&&(OCR.stop||OCR.tok!==tok)){try{await w.terminate()}catch(e){}throw new Error('stop')} // cancelled while the worker was still starting: end only this run's own worker, never OCR.worker of a newer run
+  OCR.worker=w;OCR.wl=langs;return w}
 // Seiten ohne (nennenswerten) Text
 async function ocrEmptyPages(){const idx=await findIndex();if(!idx)return S.pages.map((_,i)=>i);return S.pages.map((_,i)=>i).filter(i=>!idx[i]||idx[i].s.replace(/\s/g,'').length<12)}
 function ocrWords(data,k){const out=[];
