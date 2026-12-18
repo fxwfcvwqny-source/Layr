@@ -185,6 +185,7 @@ else {
     });
     win.loadFile(path.join(__dirname, 'web', 'index.html'));
     win.on('close', e => { if (allowClose) return; e.preventDefault(); handleClose(); });
+    if (CLOSE_HANG_TEST) win.webContents.once('did-finish-load', () => setTimeout(() => win.close(), 1500)); // test hook: request a close
     // Ungespeicherte Änderungen: nachfragen statt das Schließen still zu blockieren
     win.webContents.on('will-prevent-unload', e => {
       const c = dialog.showMessageBoxSync(win, { type: 'question', buttons: [T('Ohne Speichern schließen'), T('Abbrechen')], defaultId: 1, cancelId: 1,
@@ -346,11 +347,14 @@ listen('recent-enable', (_e, on) => { const r = recentLoad(); r.on = !!on; if (!
 function askRenderer(code, ms) {
   return Promise.race([win.webContents.executeJavaScript(code).catch(() => null), new Promise(r => setTimeout(() => r(null), ms))]);
 }
+const CLOSE_HANG_TEST = !app.isPackaged && process.env.LAYR_CLOSE_HANG_TEST === '1';
 async function handleClose() {
   if (closing) return; closing = true;
   try {
-    const st = await askRenderer('window.__wbState && window.__wbState()', 1500);
-    if (st && st.dirty) {
+    // No answer (timeout/failure) must never count as "clean": ask the user instead of closing silently (S2-06).
+    // CLOSE_HANG_TEST (unpackaged only) simulates a renderer that does not answer.
+    const st = await askRenderer(CLOSE_HANG_TEST ? 'new Promise(() => {})' : '(window.__wbState ? window.__wbState() : { dirty: false })', CLOSE_HANG_TEST ? 300 : 1500);
+    if (!st || st.dirty) {
       {
         const c = await dialog.showMessageBox(win, { type: 'question', buttons: [T('Speichern'), T('Nicht speichern'), T('Abbrechen')], defaultId: 0, cancelId: 2,
           message: T('Änderungen speichern?'), detail: T('Deine Beschriftungen sind noch nicht in der PDF gespeichert.') });
