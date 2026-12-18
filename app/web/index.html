@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-EYVEponr6qHfmfQLkFlJZh9x2YBI4Xbj12zjL8ZTr1I=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-tsWR+y61qZkpq/XwUAck6TRUjaktFsiM6OQJbyj7ols=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -2537,7 +2537,10 @@ const I18N_EN={'12,5':'12.5','Passt nicht auf die Seite':'Does not fit on the pa
 'Nicht genug freier Speicherplatz. Benötigt werden etwa ':'Not enough free disk space. About this much is needed: ',
 'Zum Entpacken fehlt das Programm „tar“.':'The program “tar” is missing for unpacking.',
 'Zum Entpacken fehlt das Programm „bzip2“. Im Terminal installieren: sudo apt install bzip2':'The program “bzip2” is missing for unpacking. Install it in a terminal: sudo apt install bzip2',
-'Die geladene Datei stimmt nicht mit der erwarteten Prüfsumme überein und wurde gelöscht. Bitte später noch einmal versuchen.':'The downloaded file does not match the expected checksum and was deleted. Please try again later.',
+'Das Modell auf dem Server stimmt nicht mehr mit der in Layr gespeicherten Prüfsumme überein (der Anbieter hat die Datei geändert). Es wurde nichts installiert. Bitte Layr aktualisieren.':'The model on the server no longer matches the checksum stored in Layr (the provider changed the file). Nothing was installed. Please update Layr.',
+'Die Datei ist größer als erwartet und wurde verworfen. Es wurde nichts installiert. Bitte Layr aktualisieren.':'The file is larger than expected and was discarded. Nothing was installed. Please update Layr.',
+'Der Server hat den Download abgelehnt (':'The server refused the download (',
+'). Bitte später noch einmal versuchen.':'). Please try again later.',
 'Die Einrichtung läuft schon.':'Setup is already running.','Das Entpacken hat nicht geklappt.':'Unpacking failed.',
 'Der Download hat nicht geklappt. Keine Verbindung. Bitte Internet prüfen.':'The download failed. No connection. Please check the internet.',
 'Diktieren ist eingerichtet. Einfach sprechen – Strg+Umschalt+D beendet.':'Dictation is set up. Just speak – Ctrl+Shift+D stops.',
@@ -7297,9 +7300,11 @@ function asrErrText(r){const e=String(r&&r.error||'');
   return e==='space'?tr('Nicht genug freier Speicherplatz. Benötigt werden etwa ')+asrMB(r.need||1.2e9)+'.'
     :e==='tar'?tr('Zum Entpacken fehlt das Programm „tar“.')
     :e==='bzip2'?tr('Zum Entpacken fehlt das Programm „bzip2“. Im Terminal installieren: sudo apt install bzip2')
-    :e==='hash'||e==='size'?tr('Die geladene Datei stimmt nicht mit der erwarteten Prüfsumme überein und wurde gelöscht. Bitte später noch einmal versuchen.')
+    :e==='hash'?tr('Das Modell auf dem Server stimmt nicht mehr mit der in Layr gespeicherten Prüfsumme überein (der Anbieter hat die Datei geändert). Es wurde nichts installiert. Bitte Layr aktualisieren.')
+    :e==='size'?tr('Die Datei ist größer als erwartet und wurde verworfen. Es wurde nichts installiert. Bitte Layr aktualisieren.')
     :e==='busy'?tr('Die Einrichtung läuft schon.')
     :e==='unpack'?tr('Das Entpacken hat nicht geklappt.')
+    :/^http \d+$/.test(e)?tr('Der Server hat den Download abgelehnt (')+e.slice(5)+tr('). Bitte später noch einmal versuchen.')
     :tr('Der Download hat nicht geklappt. Keine Verbindung. Bitte Internet prüfen.')}
 function asrDlgOpen(v,auto){const d=document.getElementById('asrDlg');if(!d)return;
   if(v){DICT.after=auto!==false;$('#asrAsk').hidden=asrBusy;$('#asrRun').hidden=!asrBusy;$('#asrErr').hidden=true;

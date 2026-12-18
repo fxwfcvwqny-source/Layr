@@ -183,6 +183,7 @@ else {
   const asr = await ev('werkbank.asrProbe()', 60000);
   ok('Spracherkennung (sherpa-onnx) lädt im Hilfsprozess', asr && asr.ok === true && /^1\./.test(String(asr.version)), asr);
   ok('Diktier-Knopf vorhanden, Modell nicht mitgeliefert', await ev("(async()=>!document.getElementById('bMic').hidden&&!(await werkbank.asrState()).installed)()") === true);
+  ok('Modell-Fehlermeldungen: jeder Fehlercode hat eine eigene Meldung (de/en)', await ev("(()=>{const L0=LANG,codes=['hash','size','space','tar','bzip2','busy','unpack','http 503','ipc'];const out=[];for(const l of ['de','en']){LANG=l;out.push(codes.map(c=>asrErrText({error:c,need:1.2e9})))}LANG=L0;const [de,en]=out;return new Set(de).size===codes.length&&new Set(en).size===codes.length&&/Prüfsumme.*nichts installiert/.test(de[0])&&/checksum.*Nothing was installed/.test(en[0])&&en.every((t,i)=>t!==de[i])&&!/[äöüÄÖÜ]/.test(en.join(''))})()") === true);
   ok('Nur eigene Programmfunktionen', await ev("typeof require==='undefined'&&typeof process==='undefined'") === true);
   ok('Linienbeschriftung zählt zu Rahmen und Treffer', await ev("(()=>{const o={type:'line',x1:0,y1:0,x2:100,y2:0,color:'#000000',lw:1,label:'«include»'};return bbox(o).h>5&&hit(o,50,-6,1)})()") === true);
   ok('Linie ohne Beschriftung hat keinen Beschriftungskasten', await ev("lineLblBox({type:'line',x1:0,y1:0,x2:1,y2:0})===null") === true);
