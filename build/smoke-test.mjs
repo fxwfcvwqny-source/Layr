@@ -3515,6 +3515,25 @@ else {
     ok('GT-15: Wochen mit Startdatum KW (ISO, 28.12.2026 = KW 53), Monate Kurzname, Stichtag-Linie bei 1,5 Perioden mit "Heute" mittig darunter', r.kw === 'KW 53,KW 1' && /^Jan,/.test(r.mo) && r.st === true, r);
     ok('GT-15: Hinweise im Dialog: Querformat (30 Perioden) keiner, Hochformat nur bei breitem Diagramm Hinweis zum Drehen, 26 Zeilen Hinweis "Mehr als 25"', !/Hochformat|Mehr als/.test(r.landHint) && !/Hochformat/.test(r.portrait0) && /Hochformat/.test(r.portrait) && /Mehr als 25 Vorgänge/.test(r.many) && r.rows === 26, r);
   }
+  // S7-02: cancelling a running OCR returns the dialog to a usable state (also while the worker is still starting) and a new run can start
+  {
+    const o = await ev(`(async()=>{const sleep=ms=>new Promise(r=>setTimeout(r,ms)),out={};
+      const cv=document.createElement('canvas');cv.width=1240;cv.height=1754;const c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,1240,1754);c.fillStyle='#000';c.font='48px sans-serif';for(let i=0;i<30;i++)c.fillText('Dies ist ein Test der Texterkennung Zeile '+i,80,100+i*52);
+      const png=await new Promise(r=>cv.toBlob(b=>b.arrayBuffer().then(r),'image/png'));const d=await PDFLib.PDFDocument.create();const pg=d.addPage([595,842]);pg.drawImage(await d.embedPng(png),{x:0,y:0,width:595,height:842});
+      await openPdf(await d.save(),'scan.pdf');await sleep(800);OCR.which='cur';OCR.langs='eng';showEl($('#ocrDlg'));ocrUI();
+      const usable=()=>!OCR.busy&&!$('#ocrOpts').hidden&&$('#ocrProg').hidden&&!$('#ocrGo').hidden&&!$('#ocrGo').disabled&&!OCR.worker;
+      const wait=async f=>{for(let i=0;i<100&&!f();i++)await sleep(100);return f()};
+      // 1) cancel while recognising
+      let done=false;const p1=ocrRun().then(()=>{done=true});
+      out.started=await wait(()=>OCR.worker&&$('#ocrSt').textContent.includes('1 / 1'));await sleep(1200);ocrClose();
+      out.settled1=await wait(()=>done);out.usable1=usable();
+      // 2) cancel while the worker is still starting
+      done=false;const p2=ocrRun().then(()=>{done=true});await sleep(50);ocrClose();out.settled2=await wait(()=>done);await sleep(1500);out.usable2=usable();
+      // 3) a new run can start again and be cancelled
+      done=false;const p3=ocrRun().then(()=>{done=true});out.busy3=OCR.busy;await sleep(300);ocrClose();out.settled3=await wait(()=>done);out.usable3=usable();
+      animHide($('#ocrDlg'));S.pages.forEach(P=>P.objs=[]);return out})()`, 90000);
+    ok('S7-02: OCR abbrechen (laufend, beim Starten, erneut starten) gibt den Dialog wieder frei', o && o.started && o.settled1 && o.usable1 && o.settled2 && o.usable2 && o.busy3 && o.settled3 && o.usable3, o);
+  }
   await cdp('Emulation.clearDeviceMetricsOverride', {});
   ws.close();
   console.log(failed ?`${failed} Prüfung(en) fehlgeschlagen` : 'Alles in Ordnung');

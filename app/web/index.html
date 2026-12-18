@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-gzBRfsuV9w3OExOiCY0obtGYk+ecksjmXovXOeo3pLo=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-kuX/1YCLkZg2Q5MkbxX5TCiRekcCCMVK4qGnQQf5Efw=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -8581,10 +8581,12 @@ var OCR={busy:false,stop:false,worker:null,wl:'',langs:'deu+eng',which:'all',onl
 try{const j=JSON.parse(localStorage.getItem('pdfwerkbank:ocr')||'{}');if(['deu','eng','deu+eng'].includes(j.langs))OCR.langs=j.langs}catch(e){}
 const ocrAvail=()=>typeof OCR_OFF==='undefined';
 const ocrURL=p=>new URL(p,location.href).href;
-async function ocrWorker(langs,prog){if(OCR.worker&&OCR.wl===langs)return OCR.worker;if(OCR.worker){try{await OCR.worker.terminate()}catch(e){}OCR.worker=null}
+async function ocrWorker(langs,prog,tok){if(OCR.worker&&OCR.wl===langs)return OCR.worker;if(OCR.worker){try{await OCR.worker.terminate()}catch(e){}OCR.worker=null}
   await spScript('ocr/tesseract.min.js');
   OCR.worker=await Tesseract.createWorker(langs.split('+'),1,{workerPath:ocrURL('ocr/worker.min.js'),corePath:ocrURL('ocr/tesseract-core-simd-lstm.wasm.js'),langPath:ocrURL('ocr'),
-    gzip:true,cacheMethod:'none',workerBlobURL:false,logger:m=>{try{prog&&prog(m)}catch(e){}},errorHandler:e=>console.warn('OCR',e)});OCR.wl=langs;return OCR.worker}
+    gzip:true,cacheMethod:'none',workerBlobURL:false,logger:m=>{try{prog&&prog(m)}catch(e){}},errorHandler:e=>console.warn('OCR',e)});
+  if(tok!==undefined&&(OCR.stop||OCR.tok!==tok)){const w=OCR.worker;OCR.worker=null;try{await w.terminate()}catch(e){}throw new Error('stop')} // cancelled while the worker was still starting
+  OCR.wl=langs;return OCR.worker}
 // Seiten ohne (nennenswerten) Text
 async function ocrEmptyPages(){const idx=await findIndex();if(!idx)return S.pages.map((_,i)=>i);return S.pages.map((_,i)=>i).filter(i=>!idx[i]||idx[i].s.replace(/\s/g,'').length<12)}
 function ocrWords(data,k){const out=[];
@@ -8602,18 +8604,19 @@ async function ocrOpen(){if(!S.doc||!S.pages.length){toast(tr('Erst eine PDF öf
   const empty=await ocrEmptyPages();OCR.which=empty.length?'all':'cur';$('#ocrHint').textContent=empty.length===S.pages.length?tr('Keine Seite hat bisher Text – ideal für die Texterkennung.')
     :empty.length?(empty.length===1?tr('1 Seite hat noch keinen Text. Seiten mit Text werden übersprungen.'):empty.length+tr(' Seiten haben noch keinen Text. Seiten mit Text werden übersprungen.'))
     :tr('Alle Seiten haben schon Text. Du kannst trotzdem einzelne Seiten erkennen lassen.');OCR.empty=empty;ocrUI();showEl($('#ocrDlg'));setTimeout(()=>$('#ocrGo').focus(),0)}
-function ocrClose(){if(OCR.busy){OCR.stop=true;try{OCR.worker&&OCR.worker.terminate()}catch(e){}OCR.worker=null;return}animHide($('#ocrDlg'))}
+function ocrClose(){if(OCR.busy){OCR.stop=true;try{OCR.worker&&OCR.worker.terminate()}catch(e){}OCR.worker=null;if(OCR.cancel)OCR.cancel();return}animHide($('#ocrDlg'))}
 async function ocrRun(){if(OCR.busy)return;const n=S.pages.length;let P=OCR.which==='cur'?[curPage()]:OCR.which==='sel'?prParse($('#ocrRange').value,n):S.pages.map((_,i)=>i);if(!P)return;
   if(OCR.which==='all'){const e=new Set(OCR.empty||[]);P=P.filter(i=>e.has(i));if(!P.length){toast(tr('Alle Seiten haben schon Text.'));return}}
-  OCR.busy=true;OCR.stop=false;ocrUI();const bar=$('#ocrBar'),st=$('#ocrSt');let cur=0;const set=(p,t)=>{bar.style.width=Math.round(p*100)+'%';st.textContent=t};
+  OCR.busy=true;OCR.stop=false;ocrUI();const tok=OCR.tok=(OCR.tok||0)+1,stopP=new Promise((_,rej)=>{OCR.cancel=()=>rej(new Error('stop'))}),wr=p=>Promise.race([p,stopP]);stopP.catch(()=>{}); // a terminated worker never answers: cancel must not wait for it
+  const bar=$('#ocrBar'),st=$('#ocrSt');let cur=0;const set=(p,t)=>{bar.style.width=Math.round(p*100)+'%';st.textContent=t};
   const doc=S.doc,bytes=S.bytes,res=new Map();let words=0;
   try{set(0,tr('Texterkennung wird gestartet'));
-    const w=await ocrWorker(OCR.langs,m=>{if(m&&m.status==='recognizing text'&&isNum(m.progress))set((cur+m.progress)/P.length,tr('Seite ')+(P[cur]+1)+' ('+(cur+1)+' / '+P.length+') · '+Math.round(m.progress*100)+' %')});
+    const w=await wr(ocrWorker(OCR.langs,m=>{if(m&&m.status==='recognizing text'&&isNum(m.progress))set((cur+m.progress)/P.length,tr('Seite ')+(P[cur]+1)+' ('+(cur+1)+' / '+P.length+') · '+Math.round(m.progress*100)+' %')},tok));
     for(cur=0;cur<P.length;cur++){if(OCR.stop||S.doc!==doc)throw new Error('stop');const i=P[cur];set(cur/P.length,tr('Seite ')+(i+1)+' ('+(cur+1)+' / '+P.length+')');
       const pg=await doc.getPage(i+1),v1=pg.getViewport({scale:1}),sc=Math.min(300/72,5000/Math.max(v1.width,v1.height)),vp=pg.getViewport({scale:sc});
       const cv=document.createElement('canvas');cv.width=Math.ceil(vp.width);cv.height=Math.ceil(vp.height);const c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,cv.width,cv.height);
       await pg.render({canvasContext:c,viewport:vp,annotationMode:pdfjsLib.AnnotationMode.ENABLE}).promise;
-      const k=v1.width/cv.width,r=await w.recognize(cv,{},{blocks:true,text:false});cv.width=cv.height=0;const ws=ocrWords(r.data,k);res.set(i,ws);words+=ws.length}
+      const k=v1.width/cv.width,r=await wr(w.recognize(cv,{},{blocks:true,text:false}));cv.width=cv.height=0;const ws=ocrWords(r.data,k);res.set(i,ws);words+=ws.length}
     if(S.doc!==doc||S.bytes!==bytes)throw new Error('stop');set(1,tr('Text wird in die PDF geschrieben'));
     const src=await PDFLib.PDFDocument.load(bytes.slice(),{ignoreEncryption:true}),pages=src.getPages(),TL=txtLayerBegin(src,'LayrOCR');
     for(const[i,ws]of res){const pg=pages[i];if(!pg||!ws.length)continue;const cb=pg.getCropBox(),rot=((pg.getRotation().angle%360)+360)%360,Wd=cb.width,Hh=cb.height,cx=cb.x,cy=cb.y;
@@ -8624,7 +8627,7 @@ async function ocrRun(){if(OCR.busy)return;const n=S.pages.length;let P=OCR.whic
     await openPdf(out,S.name,{isNew:S.isNew,bg:S.bg,paper:S.paper,sample:S.sample,objs,keepHist:true});updUndo();markDirty();
     toast(words?(tr('Text erkannt: ')+words+tr(' Wörter auf ')+res.size+(res.size===1?tr(' Seite. Jetzt durchsuchbar.'):tr(' Seiten. Jetzt durchsuchbar.'))):tr('Auf diesen Seiten wurde kein Text gefunden.'))}
   catch(e){if(String(e&&e.message)!=='stop'){console.error(e);toast(tr('Texterkennung hat nicht geklappt: ')+(e&&e.message||e))}else toast(tr('Texterkennung abgebrochen.'))}
-  finally{OCR.busy=false;ocrUI()}}
+  finally{OCR.busy=false;OCR.cancel=null;ocrUI()}}
 {const d=$('#ocrDlg');$('#ocrX').onclick=()=>{if(OCR.busy)ocrClose();else animHide(d)};$('#ocrNo').onclick=ocrClose;$('#ocrGo').onclick=ocrRun;
   d.addEventListener('pointerdown',e=>{if(e.target===d&&!OCR.busy)animHide(d)});d.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();if(!OCR.busy)animHide(d)}});
   d.querySelectorAll('#ocrWhich button').forEach(b=>b.onclick=()=>{OCR.which=b.dataset.v;ocrUI();if(OCR.which==='sel')setTimeout(()=>$('#ocrRange').focus(),0)});
