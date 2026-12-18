@@ -10,7 +10,16 @@ const api = (p, o = {}) => fetch(`https://api.github.com/repos/${GITHUB_REPOSITO
 const r = await api('/releases?per_page=50'); if (!r.ok) fail('Releases nicht lesbar: ' + r.status);
 const list = await r.json(), same = list.filter(x => x.tag_name === tag);
 if (same.some(x => !x.draft)) fail(`${tag} ist schon veröffentlicht`);
-if (same.length) { console.log(`Entwurf ${tag} gibt es schon (${same.map(x => x.id).join(', ')})`); process.exit(0); }
+if (same.length) {
+  console.log(`Entwurf ${tag} gibt es schon (${same.map(x => x.id).join(', ')})`);
+  // A reused draft keeps its old target_commitish, so the published tag would land on a stale commit.
+  if (GITHUB_SHA) for (const d of same) {
+    const u = await api('/releases/' + d.id, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ target_commitish: GITHUB_SHA }) });
+    if (!u.ok) fail(`Entwurf ${d.id} nicht auf ${GITHUB_SHA} gesetzt: ` + u.status);
+    console.log(`Entwurf ${d.id}: target_commitish ${d.target_commitish || '?'} -> ${GITHUB_SHA}`);
+  }
+  process.exit(0);
+}
 const c = await api('/releases', { method: 'POST', headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify({ tag_name: tag, name: version, draft: true, target_commitish: GITHUB_SHA || 'main', body: '' }) });
 if (!c.ok) fail('Entwurf nicht angelegt: ' + c.status);
