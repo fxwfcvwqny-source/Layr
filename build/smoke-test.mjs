@@ -3289,6 +3289,218 @@ else {
       return JSON.stringify(o)})()`).then(JSON.parse);
     ok('NP-12: lange Kanten kreuzen keinen Knoten (Vektor 1, Vektor 2, 3-Spalten-Kante, 60er Kette), Pfeil nur am Zielende, deterministisch', ['v1', 'v2', 'v3', 'chain'].every(k => r[k].inside === 0 && r[k].n > 0 && r[k].arrows === r[k].edges && r[k].heads === 0 && r[k].tgt && r[k].flat && r[k].again && r[k].inPage) && r.v1.nA === 1 && r.v3.nA >= 3 && r.chain.nA === 0, r);
   }
+  // Gantt 3.11 step 1: ganttCalc with vectors G1/G2 (verified with an independent relaxation script), bridge G3 to npCalc, errors
+  {
+    const mk = s => s.split('|').map(x => { const m = /^(\S+)\((\S+)\)\s*(.*)$/.exec(x.trim()); return { n: m[1], name: 'V' + m[1], d: m[2], p: m[3] && m[3] !== '-' ? m[3].split(',') : [] }; });
+    const g1 = [{ n: 'A', d: 3 }, { n: 'B', d: 4, p: ['A'] }, { n: 'C', d: 2, p: ['A'], lag: 1 }, { n: 'D', d: 3, p: ['B', 'C'] }, { n: 'E', d: 0, ms: true, p: ['D'] }];
+    const g2 = [{ n: '1', d: 5, s: 0 }, { n: '2', d: 4, s: 2 }, { n: '3', d: 3, p: ['1', '2'] }, { n: '4', d: 2, p: ['3'], lag: -1 }, { n: '5', d: 0, ms: true, p: ['4'] }, { n: '6', d: 2, s: 3 }];
+    const run = rows => ev(`(()=>{const r=ganttCalc(${JSON.stringify(rows)});if(r.err)return r.err;return JSON.stringify({t:r.nodes.map(v=>[v.n,v.es,v.ef,v.ls,v.lf,v.gp,v.fp].join(' ')).join('|'),T:r.T,c:r.crit.join('-'),e:r.edges.filter(e=>e.crit).map(e=>r.nodes[e.a].n+'>'+r.nodes[e.b].n).join(',')})})()`).then(s => { try { return JSON.parse(s); } catch (e) { return s; } });
+    const a = await run(g1), b = await run(g2);
+    ok('GT-01: Vektor G1 (alle Zahlen, T=10, kritisch A-B-D-E, Versatz)', a.t === 'A 0 3 0 3 0 0|B 3 7 3 7 0 0|C 4 6 5 7 1 1|D 7 10 7 10 0 0|E 10 10 10 10 0 0' && a.T === 10 && a.c === 'A-B-D-E' && a.e === 'A>B,B>D,D>E', a);
+    ok('GT-02: Vektor G2 (Start, negativer Versatz, Meilenstein, T=10, kritisch 2-3-4-5)', b.t === '1 0 5 1 6 1 1|2 2 6 2 6 0 0|3 6 9 6 9 0 0|4 8 10 8 10 0 0|5 10 10 10 10 0 0|6 3 5 8 10 5 5' && b.T === 10 && b.c === '2-3-4-5' && b.e === '2>3,3>4,4>5', b);
+    const br = await ev(`(()=>{const mk=s=>s.split('|').map(x=>{const m=/^(\\S+)\\((\\S+)\\)\\s*(.*)$/.exec(x.trim());return{n:m[1],name:'V'+m[1],d:m[2],p:m[3]&&m[3]!=='-'?m[3].split(','):[]}});
+      return ['A(3) -|B(4) A|C(2) A|D(5) B|E(3) B,C|F(4) C|G(2) D,E|H(3) F,G','1(2) -|2(5) 1|3(4) -|4(3) 2|5(2) 2,3|6(4) 4|7(2) 4,5|8(2) 4|9(3) 6,7,8|10(1) 9'].map(s=>{const rows=mk(s),n=npCalc(rows),g=ganttCalc(rows);
+        return n.T===g.T&&n.crit.join()===g.crit.join()&&n.nodes.every((v,i)=>{const w=g.nodes[i];return v.faz===w.es&&v.fez===w.ef&&v.saz===w.ls&&v.sez===w.lf&&v.gp===w.gp&&v.fp===w.fp&&v.crit===w.crit})&&JSON.stringify(n.edges)===JSON.stringify(g.edges)}).join()})()`);
+    ok('GT-03: Bruecke G3 ohne Start/Versatz identisch zu npCalc (Netzplan-Vektoren 1 und 2: ES=FAZ, EF=FEZ, GP, FP, krit, Kanten)', br === 'true,true', br);
+    const err = async (rows, rx) => { const r = await ev(`ganttCalc(${JSON.stringify(rows)}).err||''`); return rx.test(String(r)) || r; };
+    ok('GT-04: Fehler Zyklus / unbekannter Vorgaenger / doppelte Nr / Dauer -1 und "abc" / 61 Zeilen', await err([{ n: '1', d: 1, p: ['2'] }, { n: '2', d: 1, p: ['1'] }], /Zyklus/) === true && await err([{ n: '1', d: 1, p: ['9'] }], /gibt es nicht/) === true
+      && await err([{ n: 'a', d: 1 }, { n: 'A', d: 1 }], /doppelt/) === true && await err([{ n: '1', d: -1 }], /negativ/) === true && await err([{ n: '1', d: 'abc' }], /keine Zahl/) === true
+      && await err(Array.from({ length: 61 }, (_, i) => ({ n: 'n' + i, d: 1 })), /Höchstens 60/) === true && await err([], /Keine/) === true);
+    ok('GT-04: Fehler Start "x" / Versatz "y" / zu gross; Meilenstein erzwingt Dauer 0 (auch bei Text), Dezimalkomma, 60 Zeilen ok', await err([{ n: '1', d: 1, s: 'x' }], /Start ist keine Zahl/) === true && await err([{ n: '1', d: 1, lag: 'y' }], /Versatz ist keine Zahl/) === true
+      && await err([{ n: '1', d: 1, s: 1e7 }], /Start ist zu groß/) === true && await ev(`(()=>{const r=ganttCalc([{n:'A',d:'abc',ms:true,s:'2,5'},{n:'B',d:'1,5',p:['a'],lag:''}]);const q=ganttCalc(Array.from({length:60},(_,i)=>({n:'n'+i,d:1,p:i?['N'+(i-1)]:[]})));
+        return !r.err&&r.nodes[0].d===0&&r.nodes[0].es===2.5&&r.nodes[1].es===2.5&&r.T===4&&!q.err&&q.T===60})()`) === true);
+  }
+  // Gantt 3.11 step 2: ganttAxis / ganttBuild geometry (relative), links, page bounds, ganttPlace undo, hostile sizes
+  {
+    const r = await ev(`(async()=>{const rows=[{n:'A',name:'Analyse',d:3},{n:'B',name:'Bau',d:4,p:['A']},{n:'C',name:'Ordern',d:2,p:['A'],lag:1},{n:'D',name:'Test',d:3,p:['B','C'],pr:50},{n:'E',name:'Ende',d:0,ms:true,p:['D']},{n:'F',name:'Doku',d:2,s:3}];
+      const opt={u:'d',sd:'2026-11-16',st:5,tt:'T',o:{crit:true,prog:true,float:true,who:true,dur:true}};
+      const res=ganttCalc(rows),b=ganttBuild(res,{w:842,h:595,top:40},opt),ax=ganttAxis(res.T,5,'d','2026-11-16'),O=b.objs,tb=O.filter(o=>o.type==='table'),grid=tb[0],lab=tb[1];
+      const pw=grid.w/(ax.n*ax.step),X=t=>grid.x+t*pw,by={};O.forEach(o=>{if(o.oid)by[o.oid]=o});const near=(a,c)=>Math.abs(a-c)<1e-6;
+      const rh=lab.h/lab.rows,N=res.nodes,get=(n,k)=>O.find(o=>o.gb&&o.gb.n===n&&o.gb.k===k);
+      let prop=true,inrow=true,crit=true,fl=true,ms=true;
+      N.forEach((v,i)=>{const m=v.ms||v.d===0,e=get(v.n,m?'m':'b');if(!e){prop=false;return}const top=lab.y+(i+1)*rh;
+        if(m){ms=ms&&near(e.x+e.w/2,X(v.es))&&e.y>=top&&e.y+e.h<=top+rh;}else{prop=prop&&near(e.x,X(v.es))&&near(e.w,v.d*pw)}
+        inrow=inrow&&e.y>=top-1e-6&&e.y+e.h<=top+rh+1e-6;crit=crit&&e.color===(v.crit?'#c62828':(m?'#111111':'#3068d6'));
+        const f=get(v.n,'f');if(v.fp>1e-9&&!m)fl=fl&&!!f&&near(f.x,X(v.ef))&&near(f.w,v.fp*pw)&&f.dash===true;else if(f)fl=false});
+      const L=O.filter(o=>o.type==='line'&&o.link),links=L.length===res.edges.length&&L.every(l=>{const A=by[l.link.a],B=by[l.link.b];return A&&B&&l.link.ta==='r'&&l.link.tb==='l'&&l.elbow==='h'&&l.end==='arrow'&&near(l.x1,A.x+A.w)&&near(l.x2,B.x)&&near(l.y1,A.y+A.h/2)&&near(l.y2,B.y+B.h/2)});
+      const inb=(o,W,H)=>o.type==='line'?Math.min(o.x1,o.x2)>=0&&Math.max(o.x1,o.x2)<=W&&Math.min(o.y1,o.y2)>=0&&Math.max(o.y1,o.y2)<=H:o.x>=-1e-6&&o.y>=-1e-6&&o.x+o.w<=W+1e-6&&o.y+o.h<=H+1e-6;
+      const dims=[[842,595],[595,842],[595,842],[842,595]].map(([W,H])=>ganttBuild(res,{w:W,h:H,top:40},opt).objs.every(o=>o.type==='text'||inb(o,W,H)));
+      const P=S.pages[0];P.objs=[];H.u=[];H.r=[];const pl=ganttPlace(rows,opt),n=P.objs.length,hist=H.u.length,sel=S.sel&&S.sel.o.type==='group'?S.sel.o.items.length:-1;undo();const u0=P.objs.length;redo();const u1=P.objs.length;
+      const big=Array.from({length:60},(_,i)=>({n:'n'+i,name:'x'.repeat(40),d:1e6,who:'y'.repeat(20),p:i?['n'+(i-1)]:[],pr:50})),rb=ganttCalc(big),bb=ganttBuild(rb,{w:595,h:842,top:40},{u:'w',sd:'2026-01-01',st:5e5,tt:'t'.repeat(80),o:{prog:true,float:true,who:true,dur:true,crit:true}});
+      const g2=bb.objs.find(o=>o.type==='table'),axb=ganttAxis(rb.T,5e5,'m','2026-01-01'),axs=['n','d','w','m'].map(u=>ganttAxis(123456789,null,u,'2026-03-30').n);
+      const lbl=u=>ganttAxis(10,null,u,'2026-12-28').labels.slice(0,2).join('|')+'/'+ganttAxis(10,null,u,'').labels.slice(0,2).join('|');
+      const wk=ganttAxis(5,null,'w','2026-12-28').labels.join(',');
+      return JSON.stringify({gids:new Set(O.map(o=>o.gid)).size,prop,inrow,crit,fl,ms,links,nL:L.length,dims,n,hist,u0,u1,sel,placeErr:pl.err||null,
+        bigIn:bb.objs.every(o=>o.type==='text'||inb(o,595,842)),bigTicks:axb.n,axs,bigHint:bb.hint,bigSc:bb.sc,d:lbl('d'),w:lbl('w'),m:lbl('m'),nn:lbl('n'),wk,
+        e:['n','d','w','m'].map(u=>ganttAxis(2.5,null,u,'').n).join(),nt:tb.map(t=>t.cells.length+'x'+t.cols).join(',')})})()`, 60000).then(JSON.parse);
+    ok('GT-05: eine gid; Balken x/Breite proportional zu ES/d; Balken in der Zeile; Meilenstein auf ES zentriert; kritisch #c62828; freier Puffer (FP) beginnt bei EF (gestrichelt)', r.gids === 1 && r.prop && r.inrow && r.ms && r.crit && r.fl, r);
+    ok('GT-05: Pfeile mit gueltigem Link (oid, r->l, Ellbogen h), Enden an Balkenraendern (Rechteck und Raute)', r.links === true && r.nL === 5, r);
+    ok('GT-05: alles auf dem Blatt (Quer, Hoch, 180, 270 als Seitenmasse), 60 Zeilen mit Dauer 1e6 -> <= 40 Spalten, kein Absturz, Hinweis', r.dims.every(Boolean) && r.bigIn === true && r.bigTicks <= 40 && r.axs.every(v => v <= 40) && r.bigHint === true, r);
+    ok('GT-06: ganttPlace ein Verlaufsschritt, Undo entfernt alles, Redo bringt zurueck, Auswahl = Gruppe', r.placeErr === null && r.hist === 1 && r.u0 === 0 && r.u1 === r.n && r.sel === r.n, r);
+    ok('GT-07: Achsenbeschriftung: n Zahlen, d Tag n / dd.mm., w W n / KW (ISO, UTC), m M n / Monat; Tabellen Zeilen x Spalten', /^28\.12\.\|29\.12\.\/Tag 1\|Tag 2$/.test(r.d) && r.nn === '1|2/1|2' && /^KW 53\|KW 1\/W 1\|W 2$/.test(r.w) && r.wk === 'KW 53,KW 1,KW 2,KW 3,KW 4' && /^Dez\.?\|Jan\.?\/M 1\|M 2$/.test(r.m), r);
+  }
+  // Gantt 3.11 step 3: sanObj keeps gt on tables and gb on rect/sym only when valid; hostile values; save/reopen round trip
+  {
+    const r = await ev(`(async()=>{const T=(gt,x)=>({type:'table',x:10,y:10,w:100,h:50,rows:1,cols:1,cells:[['x']],color:'#000000',lw:1,...(gt===undefined?{}:{gt}),...x});
+      const s=o=>sanObj(JSON.parse(JSON.stringify(o))),G=(x)=>({v:1,u:'d',sd:'2026-11-16',st:3.5,tt:'Titel',o:{crit:true,prog:false},rows:[{n:'A',name:'Analyse',s:1,d:3,p:[],lag:null,ms:false,pr:50,who:'Anna'},{n:'B',name:'Bau',s:null,d:0,p:['A'],lag:-1,ms:true,pr:null,who:''}],...x});
+      const ok1=s(T(G())).gt,tj=JSON.stringify(ok1);
+      const big=s(T(G({rows:Array.from({length:200000},(_,i)=>({n:'r'+i,d:1,p:Array.from({length:70},()=>'x')}))}))).gt;
+      const hostile=s(T(G({rows:[{n:'ok',d:1,name:'y'.repeat(500),who:'w'.repeat(99),p:['a','x'.repeat(13),5,null,{}],s:'x',lag:1e9,pr:101,ms:'true',extra:1},{n:'',d:1},{n:'x'.repeat(13),d:1},{n:'a',d:-1},{n:'a',d:1e7},{n:'a',d:'3'},null,7,[],{n:'__proto__',d:1}]}))).gt;
+      const proto=JSON.parse('{"type":"table","x":1,"y":1,"w":50,"h":20,"rows":1,"cols":1,"cells":[["a"]],"color":"#000000","lw":1,"gt":{"v":1,"u":"n","__proto__":{"polluted":1},"constructor":{"x":1},"rows":[{"n":"a","d":1,"__proto__":{"p2":1}}],"o":{"__proto__":{"crit":true},"constructor":true}}}');const pr=sanObj(proto).gt;
+      const gb=o=>sanObj(JSON.parse(JSON.stringify(o))).gb;const R=(gb0,t='rect')=>({type:t,sym:'f_diamond',x:1,y:1,w:10,h:10,color:'#000000',lw:1,gb:gb0});
+      return JSON.stringify({ok1:tj===JSON.stringify(G()),
+        bad:[s(T(G({v:2}))).gt,s(T(G({u:'x'}))).gt,s(T(G({rows:[]}))).gt,s(T(G({rows:'x'}))).gt,s(T('str')).gt,s(T([1])).gt,s(T(null)).gt].map(v=>v===undefined),
+        fields:{sd:s(T(G({sd:'2026-02-30'}))).gt.sd,sd2:s(T(G({sd:'nope'}))).gt.sd,st:s(T(G({st:'x'}))).gt.st,st2:s(T(G({st:1e9}))).gt.st,tt:s(T(G({tt:'t'.repeat(200)}))).gt.tt.length,tt2:s(T(G({tt:5}))).gt.tt,o:JSON.stringify(s(T(G({o:{crit:1,grid:'x',legend:false,zzz:true}}))).gt.o)},
+        bigRows:big.rows.length,bigP:big.rows[0].p.length,
+        hostile:JSON.stringify(hostile.rows),
+        proto:{rows:pr.rows.length,own:Object.keys(pr).sort().join(),o:JSON.stringify(pr.o),polluted:({}).polluted===undefined&&({}).p2===undefined&&!pr.constructor.x},
+        nonTable:['rect','sym','text','line'].map(t=>{const o=sanObj(JSON.parse(JSON.stringify({type:t,sym:'f_diamond',x:1,y:1,w:10,h:10,x1:0,y1:0,x2:5,y2:5,text:'a',fs:10,color:'#000000',lw:1,gt:G()})));return !o||o.gt===undefined}).join(),
+        gb:[JSON.stringify(gb(R({n:'A',k:'b'}))),JSON.stringify(gb(R({n:'A',k:'m'},'sym'))),gb(R({n:'A',k:'x'})),gb(R({n:'',k:'b'})),gb(R({n:'x'.repeat(13),k:'b'})),gb(R('str')),gb(R([1])),gb(R({n:5,k:'b'})),sanObj(JSON.parse(JSON.stringify({type:'table',x:1,y:1,w:5,h:5,rows:1,cols:1,cells:[['']],color:'#000000',lw:1,gb:{n:'A',k:'b'}}))).gb].map(v=>v===undefined?'-':v)})})()`, 60000).then(JSON.parse);
+    ok('GT-08: gt gueltig bleibt unveraendert (v,u,sd,st,tt,o,rows mit allen Feldern); ungueltige Huelle (v/u/rows/Typ) wird verworfen', r.ok1 === true && r.bad.every(Boolean), r);
+    ok('GT-08: sd/st/tt/o einzeln bereinigt (falsches Datum -> "", st "x"/1e9 -> null, tt <= 80, o nur Booleans, crit:1 faellt weg)', r.fields.sd === '' && r.fields.sd2 === '' && r.fields.st === null && r.fields.st2 === null && r.fields.tt === 80 && r.fields.tt2 === '' && r.fields.o === '{"legend":false}', r);
+    ok('GT-08: 200000 Zeilen -> 60, p > 60 -> 60; feindliche Zeilen: ungueltige verworfen, Felder bereinigt', r.bigRows === 60 && r.bigP === 60
+      && r.hostile === JSON.stringify([{ n: 'ok', name: 'y'.repeat(40), s: null, d: 1, p: ['a'], lag: null, ms: false, pr: null, who: 'w'.repeat(20) }, { n: '__proto__', name: '', s: null, d: 1, p: [], lag: null, ms: false, pr: null, who: '' }]) , r);
+    ok('GT-08: Prototyp-Schluessel wirkungslos (keine Verschmutzung); gt nur auf Tabellen', r.proto.polluted === true && r.proto.rows === 1 && r.proto.o === '{}' && r.nonTable === 'true,true,true,true', r);
+    ok('GT-09: gb {n<=12,k in b/f/p/m} nur auf rect/sym, sonst verworfen', r.gb[0] === '{"n":"A","k":"b"}' && r.gb[1] === '{"n":"A","k":"m"}' && r.gb.slice(2).every(v => v === '-'), r);
+    const rt = await ev(`(async()=>{const rows=[{n:'A',name:'Analyse',d:3,pr:50},{n:'B',name:'Bau',d:4,p:['A']},{n:'C',name:'Ende',d:0,ms:true,p:['B'],lag:1}];const P=S.pages[0];P.objs=[];H.u=[];H.r=[];
+      const r=ganttPlace(rows,{u:'w',sd:'2026-11-16',st:2,tt:'Plan',o:{crit:true,prog:true}});const before=JSON.stringify(P.objs.map(o=>[o.type,o.gid,o.oid||null,o.gb||null,o.gt||null,o.link?[o.link.a,o.link.b]:null]));
+      await openPdf(await buildOutput(),'gt.pdf');const Q=S.pages[0].objs,after=JSON.stringify(Q.map(o=>[o.type,o.gid,o.oid||null,o.gb||null,o.gt||null,o.link?[o.link.a,o.link.b]:null]));
+      return JSON.stringify({err:r.err||null,same:before===after,n:Q.length,gt:Q.filter(o=>o.gt).length,gb:Q.filter(o=>o.gb).length,rows:(Q.find(o=>o.gt)||{gt:{rows:[]}}).gt.rows.length})})()`, 60000).then(JSON.parse);
+    ok('GT-10: Rundlauf buildOutput + Wiederoeffnen: gt (eine Tabelle), gb, gid, oid, link unveraendert', rt.err === null && rt.same === true && rt.gt === 1 && rt.gb === 4 && rt.rows === 3, rt);
+  }
+  // Gantt 3.11 polish: solid fill (pixel), progress text, milestone inside the block
+  {
+    const r = await ev(`(()=>{const px=f=>{const cv=document.createElement('canvas');cv.width=cv.height=40;const c=cv.getContext('2d');drawObj(c,{type:'rect',x:5,y:5,w:30,h:30,color:'#3068d6',lw:1,fill:f,dash:false});return[...c.getImageData(20,20,1,1).data].join()};
+      const so=sanObj({type:'rect',x:1,y:1,w:5,h:5,color:'#3068d6',lw:1,fill:'solid',dash:false});
+      const res=ganttCalc([{n:'A',name:'a',d:4,pr:40},{n:'B',name:'b',d:0,ms:true,p:['A']}]),b=ganttBuild(res,{w:842,h:595,top:40},{o:{prog:true}}),T=b.objs.filter(o=>o.type==='text'&&o.text==='40 %'),g=b.objs[0],ms=b.objs.find(o=>o.gb&&o.gb.k==='m'),bb=b.objs.filter(o=>o.type!=='line'&&o.type!=='text');
+      const mx=Math.max(...bb.map(o=>o.x+o.w)),Mn=Math.min(...bb.map(o=>o.x));
+      return JSON.stringify({solid:px('solid'),tint:px('tint'),keep:so&&so.fill,t:T.length,tc:T[0]&&T[0].color,msIn:ms.x+ms.w<=(b.objs.find(o=>o.type==='table').x+b.objs.find(o=>o.type==='table').w+ms.w/2+1e-6)&&ms.x+ms.w<=842})})()`).then(JSON.parse);
+    ok('GT-11: Fuellung solid deckend (Pixelprobe 48,104,214,255), tint blass, sanObj behaelt solid', r.solid === '48,104,214,255' && r.tint.split(',')[3] < 60 && r.keep === 'solid', r);
+    ok('GT-11: Fortschritt zeigt "40 %" als Text im Balken (weiss), Meilenstein bleibt auf dem Blatt', r.t === 1 && r.tc === '#ffffff' && r.msIn === true, r);
+  }
+  // Gantt 3.11 step 4: dialog, live result, errors, place + one undo step, keyboard, English UI, menu entry and search
+  {
+    const r = await ev(`(async()=>{const P=S.pages[0],q=s=>document.querySelector(s),wait=ms=>new Promise(r=>setTimeout(r,ms)),key=(el,k,o)=>el.dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true,cancelable:true,...(o||{})}));
+      const setv=(el,v)=>{el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}))},f=(r,k)=>q('#gtBody input[data-r="'+r+'"][data-k="'+k+'"]'),o={};
+      P.objs=[];H.u=[];H.r=[];try{localStorage.removeItem('pdfwerkbank:gantt')}catch(e){}
+      gtdOpen();await wait(150);o.vis=!q('#gtDlg').hidden;o.rows=q('#gtBody').rows.length;o.labels=[...document.querySelectorAll('#gtBody tr:first-child input')].map(i=>i.getAttribute('aria-label')).join('|');
+      o.blank=q('#gtOk').disabled===true&&!/err/.test(q('#gtRes').className);o.live=q('#gtRes').getAttribute('aria-live');
+      q('#gtEx').click();o.n6=q('#gtBody').rows.length;o.res=q('#gtRes').textContent;o.opts=['prog','who','crit','float'].every(k=>q('[data-o='+k+']').checked);o.saved=JSON.parse(localStorage.getItem('pdfwerkbank:gantt')).rows.length;
+      f(0,'d').focus();key(f(0,'d'),'ArrowDown');o.arrow=document.activeElement===f(1,'d');key(f(0,'n'),'Enter');o.enter=document.activeElement===f(0,'name');
+      setv(f(1,'s'),'x');o.sErr=q('#gtRes').textContent;o.sInv=f(1,'s').getAttribute('aria-invalid')==='true';setv(f(1,'s'),'');
+      setv(f(1,'pr'),'101');o.prErr=q('#gtRes').textContent;o.prInv=f(1,'pr').getAttribute('aria-invalid')==='true';setv(f(1,'pr'),'50');
+      setv(q('#gtSt'),'q');o.stErr=q('#gtRes').textContent;o.stInv=q('#gtSt').getAttribute('aria-invalid')==='true';setv(q('#gtSt'),'3,5');o.stOk=q('#gtOk').disabled===false;
+      q('#gtUnit').value='n';q('#gtUnit').dispatchEvent(new Event('change'));o.startDis=q('#gtStart').disabled===true;q('#gtUnit').value='d';q('#gtUnit').dispatchEvent(new Event('change'));
+      q('#gtToday').click();o.todayNoDate=q('#gtSt').value==='3,5';
+      q('#gtStart').value='2020-01-01';q('#gtStart').dispatchEvent(new Event('change'));q('#gtToday').click();o.today=+q('#gtSt').value.replace(',','.')>2000;
+      setLang('en');await wait(100);gtdOpen();await wait(100);o.en=q('#gtRes').textContent;o.enHead=[...document.querySelectorAll('#gtDlg th')].map(t=>t.textContent).join('|');o.enUnit=q('#gtUnit').selectedOptions[0].textContent;o.enHint=q('#gtHint').textContent;
+      setv(f(1,'pr'),'x');o.enErr=q('#gtRes').textContent;setv(f(1,'pr'),'50');setLang('de');await wait(100);gtdOpen();await wait(100);
+      key(f(0,'name'),'Enter',{ctrlKey:true});await wait(500);
+      o.closed=q('#gtDlg').hidden;o.n=P.objs.length;o.hist=H.u.length;const gt=P.objs.find(x=>x.gt);o.gt=!!gt&&gt.gt.rows.length===6&&gt.gt.u==='d'&&gt.gt.sd==='2020-01-01'&&gt.gt.o.prog===true&&gt.gt.tt==='Serverumzug';undo();o.undoN=P.objs.length;
+      localStorage.removeItem('pdfwerkbank:gantt');gtdOpen();await wait(100);q('#gtDlg').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));await wait(400);o.blankClose=q('#gtDlg').hidden;
+      localStorage.setItem('pdfwerkbank:gantt','{"rows":[{"n":5,"name":{"x":1},"d":"1","p":"a","ms":"yes"},null,"x"],"u":"zz","sd":"2020-13-45","o":{"prog":"1"}}');gtdOpen();o.hostile=q('#gtBody').rows.length===1&&q('#gtUnit').value==='d'&&q('#gtStart').value===''&&q('#gtDlg').hidden===false;
+      localStorage.removeItem('pdfwerkbank:gantt');gtdClose();await wait(400);
+      const T=TOOLS.filter(t=>t!=='-'),i=T.findIndex(t=>t.id==='gantt');o.after=T[i-1]&&T[i-1].id;o.noKey=T[i].k==='';o.icon=!!document.querySelector('#ph-chart-gantt');o.known=tbIsHid('gantt')===true;
+      FN.list=null;for(const w of ['gantt','balkenplan','zeitplan','projektplan','meilenstein'])o['f_'+w]=fnFind(w).some(x=>x.t==='Gantt-Diagramm');
+      fnFind('gantt').find(x=>x.t==='Gantt-Diagramm').run();await wait(200);o.open=!q('#gtDlg').hidden;gtdClose();await wait(500);
+      return JSON.stringify(o)})()`, 90000).then(x => { try { return JSON.parse(x); } catch (e) { return { err: x }; } });
+    ok('GT-12: Dialog offen, 3 Zeilen, aria-label je Feld, leer = Button gesperrt, Beispiel laden -> 6 Zeilen, Ergebnis (aria-live), Optionen, gespeichert', r.vis === true && r.rows === 3 && r.labels === 'Nr. 1|Vorgang 1|Start 1|Dauer 1|Vorgänger 1|Versatz 1|Meilenstein 1|% 1|Verantwortlich 1' && r.blank === true && r.live === 'polite' && r.n6 === 6 && r.res === 'Projektdauer 10 Tage · Kritischer Pfad: A → B → D → E' && r.opts === true && r.saved === 6, r);
+    ok('GT-12: Tastatur; Fehler Start / Fortschritt / Stichtag mit aria-invalid; Dezimalkomma; Startdatum nur bei Tag/Woche/Monat; Heute braucht Startdatum', r.arrow === true && r.enter === true && r.sErr === 'Zeile 2: Start ist keine Zahl.' && r.sInv === true && r.prErr === 'Zeile 2: Fortschritt ist keine Zahl von 0 bis 100.' && r.prInv === true && r.stErr === 'Stichtag ist keine Zahl.' && r.stInv === true && r.stOk === true && r.startDis === true && r.todayNoDate === true && r.today === true, r);
+    ok('GT-12: Englisch (Ergebnis, Kopf, Einheit, Hinweis freier Puffer, Fehler); danach Deutsch', r.en === 'Project duration 10 days · Critical path: A → B → D → E' && r.enHead === 'No.|Task|Start|Duration|Predecessors|Lag|Milestone|%|Responsible' && r.enUnit === 'days' && /free float/.test(r.enHint) && r.enErr === 'Row 2: Progress is not a number from 0 to 100.', r);
+    ok('GT-12: Strg+Enter legt aufs Blatt (ein Verlaufsschritt, gt mit allen Optionen), Undo entfernt alles; leerer Dialog schliesst per Hintergrund; feindlicher Speicher bereinigt', r.closed === true && r.n > 20 && r.hist === 1 && r.gt === true && r.undoN === 0 && r.blankClose === true && r.hostile === true, r);
+    ok('GT-12: Menueeintrag Gantt-Diagramm nach Netzplan, ohne Kuerzel, Symbol, Suche per Name und Stichwoertern oeffnet den Dialog', r.after === 'netzplan' && r.noKey === true && r.icon === true && r.known === true && ['gantt', 'balkenplan', 'zeitplan', 'projektplan', 'meilenstein'].every(w => r['f_' + w] === true) && r.open === true, r);
+  }
+  // Gantt 3.11 step 5: edit again (object bar button, context menu, replace group in one undo step, duplicate, locked)
+  {
+    const r = await ev(`(async()=>{const P=S.pages[0],q=s=>document.querySelector(s),wait=ms=>new Promise(r=>setTimeout(r,ms)),o={};
+      const canon=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.entries(x).sort()):x);
+      const setv=(el,v)=>{el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}))},f=(r,k)=>q('#gtBody input[data-r="'+r+'"][data-k="'+k+'"]');
+      P.objs=[];H.u=[];H.r=[];S.tool='select';try{localStorage.removeItem('pdfwerkbank:gantt')}catch(e){}
+      const rows=[{n:'A',name:'Analyse',d:3,pr:50,who:'Anna'},{n:'B',name:'Bau',d:4,p:['A'],s:1.5},{n:'C',name:'Test',d:2,p:['A'],lag:1},{n:'D',name:'Ende',d:0,ms:true,p:['B','C']}];
+      const rect={type:'rect',x:420,y:520,w:60,h:40,color:'#1b2a3a',lw:1};P.objs.push(rect);ganttPlace(rows,{u:'w',sd:'2026-11-16',st:2.5,tt:'Plan',o:{crit:true,prog:true,who:true}});const rect2={type:'rect',x:300,y:600,w:30,h:30,color:'#1b2a3a',lw:1};P.objs.push(rect2);
+      const grp=P.objs.filter(x=>x.gid),gid=grp[0].gid;o.n=grp.length;
+      selectItems(0,[rect]);obUpdate();o.btnRect=q('#obGt').hidden;
+      selectItems(0,grp);obUpdate();o.btn=q('#obGt').hidden===false&&q('#obBar').hidden===false&&q('#obNp').hidden===true;
+      objMenu(0,P.objs.find(x=>x.gb&&x.gb.k==='b'),200,200);o.ctx=[...document.querySelectorAll('#ctx button')].some(b=>b.textContent==='Gantt bearbeiten');closeMenu();
+      const before=canon(P.objs),minOf=L=>[Math.min(...L.map(x=>bbox(x).x)),Math.min(...L.map(x=>bbox(x).y))],tl0=minOf(P.objs.filter(x=>x.gid));
+      selectItems(0,grp);obUpdate();q('#obGt').click();await wait(200);
+      o.open=!q('#gtDlg').hidden;o.rows=q('#gtBody').rows.length;o.r1=[f(1,'n').value,f(1,'name').value,f(1,'s').value,f(1,'d').value,f(1,'p').value].join('|');o.r2=f(2,'lag').value;o.r3=f(3,'ms').checked+'|'+f(3,'d').value;o.r0=f(0,'pr').value+'|'+f(0,'who').value;
+      o.top=[q('#gtUnit').value,q('#gtStart').value,q('#gtSt').value,q('#gtTitle').value].join('|');o.opts=q('[data-o=prog]').checked&&q('[data-o=crit]').checked&&!q('[data-o=float]').checked;
+      o.ok=q('#gtOk').textContent;o.note=/von Hand/.test(q('#gtNote').textContent);o.res0=q('#gtRes').textContent;o.ls=localStorage.getItem('pdfwerkbank:gantt');
+      setv(f(0,'d'),'4');setv(f(0,'name'),'Analyse 2');o.res1=q('#gtRes').textContent;
+      H.u=[];q('#gtOk').click();await wait(500);
+      const M=P.objs.find(x=>x.gt);o.gtA=M.gt.rows[0].d===4&&M.gt.rows[0].name==='Analyse 2'&&M.gt.rows[1].s===1.5&&M.gt.rows[2].lag===1&&M.gt.rows[3].ms===true&&M.gt.u==='w'&&M.gt.st===2.5&&M.gt.tt==='Plan';
+      o.cell=M.cells[1][1];o.hist=H.u.length;o.sameOthers=P.objs[0]===rect&&P.objs.includes(rect2)&&rect.x===420&&rect2.y===600;
+      const tl1=minOf(P.objs.filter(x=>x.gid));o.anchor=Math.abs(tl0[0]-tl1[0])<.01&&Math.abs(tl0[1]-tl1[1])<.01;o.newGid=M.gid!==gid&&new Set(P.objs.filter(x=>x.gid).map(x=>x.gid)).size===1;
+      o.at=P.objs.indexOf(rect)===0&&P.objs.indexOf(rect2)===P.objs.length-1;o.sel=selItems().length===P.objs.filter(x=>x.gid).length;o.dis=q('#gtDlg').hidden;
+      undo();o.undo=canon(P.objs)===before;redo();o.redo=P.objs.find(x=>x.gt).cells[1][1];undo();
+      const g0=P.objs.filter(x=>x.gid===gid);selectItems(0,g0);dupSel();const copy=selItems(),cg=copy[0].gid;
+      o.dup=cg&&cg!==gid&&copy.length===g0.length&&copy.every(x=>x.gid===cg)&&copy.filter(x=>x.gt).length===1&&copy.filter(x=>x.gb).length===g0.filter(x=>x.gb).length&&copy.filter(x=>x.link).every(l=>copy.some(x=>x.oid===l.link.a)&&copy.some(x=>x.oid===l.link.b))&&!copy.some(x=>g0.some(y=>y.oid&&y.oid===x.oid));
+      const orig=canon(P.objs.filter(x=>x.gid===gid));selectItems(0,copy);obUpdate();o.btnCopy=q('#obGt').hidden===false;q('#obGt').click();await wait(200);setv(f(0,'d'),'6');q('#gtOk').click();await wait(400);
+      o.origSame=canon(P.objs.filter(x=>x.gid===gid))===orig;o.copyNew=P.objs.filter(x=>x.gt&&x.gid!==gid)[0].gt.rows[0].d===6&&P.objs.find(x=>x.gt&&x.gid===gid).gt.rows[0].d===3;
+      P.objs.filter(x=>x.gid===gid)[0].locked=true;selectItems(0,P.objs.filter(x=>x.gid===gid));gtdEdit(0,gid);await wait(200);o.locked=q('#gtDlg').hidden===true;
+      return JSON.stringify(o)})()`, 60000).then(x => { try { return JSON.parse(x); } catch (e) { return { err: x }; } });
+    ok('GT-13: Knopf "Gantt bearbeiten" in der Objektleiste nur bei einem Gantt-Diagramm (nicht bei Netzplan-Knopf), auch im Kontextmenue', r.n > 10 && r.btnRect === true && r.btn === true && r.ctx === true, r);
+    ok('GT-13: Dialog aus gt gefuellt (Zeilen, Start, Versatz, Meilenstein, %, Verantwortlich, Einheit, Datum, Stichtag, Titel, Optionen), Hinweis, nichts im Speicher', r.open === true && r.rows === 4 && r.r1 === 'B|Bau|1,5|4|A' && r.r2 === '1' && r.r3 === 'true|' && r.r0 === '50|Anna' && r.top === 'w|2026-11-16|2,5|Plan' && r.opts === true && r.ok === 'Übernehmen' && r.note === true && r.ls === null, r);
+    ok('GT-13: Uebernehmen ersetzt die Gruppe an gleicher Stelle (ein Verlaufsschritt, links oben verankert, andere Objekte unberuehrt, neue gid, Auswahl), gt vollstaendig', r.gtA === true && r.hist === 1 && r.sameOthers === true && r.anchor === true && r.newGid === true && r.at === true && r.sel === true && r.dis === true, r);
+    ok('GT-13: Undo stellt alle Objekte exakt wieder her, Redo das neue Diagramm', r.undo === true && typeof r.redo === 'string' && r.redo.length > 0, r);
+    ok('GT-13: Strg+D: Kopie mit eigener gid/oid, gt, gb und Links; Bearbeiten der Kopie laesst das Original unveraendert; gesperrt wird abgelehnt', r.dup === true && r.btnCopy === true && r.origSame === true && r.copyNew === true && r.locked === true, r);
+  }
+  // Gantt 3.11 step 6: from network plan (rows from nodes, bars = FAZ..FEZ, critical red, object-bar button, load button with choice)
+  {
+    const r = await ev(`(async()=>{const P=S.pages[0],q=s=>document.querySelector(s),wait=ms=>new Promise(r=>setTimeout(r,ms)),o={};
+      const canon=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.entries(x).sort()):x);
+      const R=[['A','Anforderungen',3,''],['B','Konzept',4,'A'],['C','Hardware',2,'A'],['D','Server',5,'B'],['E','Netz',3,'B,C'],['F','Lizenzen',4,'C'],['G','Test',2,'D,E'],['H','Uebergabe',3,'F,G']].map(([n,name,d,p])=>({n,name,d,p:p?p.split(','):[]}));
+      P.objs=[];H.u=[];H.r=[];S.tool='select';try{localStorage.removeItem('pdfwerkbank:gantt');localStorage.setItem('pdfwerkbank:netzplan',JSON.stringify({rows:[],unit:'Wochen'}))}catch(e){}
+      npPlace(R);const np1=P.objs.filter(x=>x.gid),g1=np1[0].gid,before=canon(P.objs);
+      const rows=ganttRowsFromNp(P.objs,g1);o.rows=rows.length+'|'+rows[3].n+rows[3].name+rows[3].d+rows[3].p.join('');
+      const nodeC=P.objs.find(x=>x.np&&x.np.n==='A');nodeC.cells[1][1]='Neuer Name';o.live=ganttRowsFromNp(P.objs,g1)[0].name;nodeC.cells[1][1]='Anforderungen';
+      ganttPlace(rows,{u:'d',o:{crit:true,float:true}});
+      const GO=P.objs.filter(x=>x.gid&&x.gid!==g1),grid=GO.find(x=>x.type==='table'&&!x.gt),ax=ganttAxis(17,null,'d',''),pw=grid.w/(ax.n*ax.step);
+      let ends=true,crit=true;for(const n of P.objs.filter(x=>x.np)){const fez=parseFloat(n.cells[0][2].replace(',','.')),b=GO.find(x=>x.gb&&x.gb.n===n.np.n&&x.gb.k==='b'),c=['A','B','D','G','H'].includes(n.np.n);
+        ends=ends&&Math.abs(b.x+b.w-(grid.x+fez*pw))<1e-6;crit=crit&&b.color===(c?'#c62828':'#3068d6')}
+      o.ends=ends;o.crit=crit;o.nplan=canon(P.objs.filter(x=>x.gid===g1))===canon(np1);
+      P.objs=P.objs.filter(x=>x.gid===g1);selectItems(0,P.objs.filter(x=>x.gid===g1));obUpdate();o.btn=q('#obNpGt').hidden===false&&q('#obGt').hidden===true&&q('#obNp').hidden===false;
+      H.u=[];q('#obNpGt').click();await wait(250);
+      o.open=!q('#gtDlg').hidden;o.rowsD=q('#gtBody').rows.length;o.unit=q('#gtUnit').value;o.r4=[4,0].map(i=>q('#gtBody input[data-r="'+i+'"][data-k="n"]').value+q('#gtBody input[data-r="'+i+'"][data-k="p"]').value).join('|');
+      o.opts=q('[data-o=float]').checked&&q('[data-o=crit]').checked&&!q('[data-o=prog]').checked;o.res=q('#gtRes').textContent;o.btnTxt=q('#gtOk').textContent;o.np=q('#gtNp').disabled===false;
+      q('#gtOk').click();await wait(500);o.placed=P.objs.filter(x=>x.gt).length===1&&H.u.length===1&&canon(P.objs.filter(x=>x.gid===g1))===canon(np1);
+      // load button: none / one / two network plans
+      P.objs=[];npdClose&&0;gtdOpen();await wait(100);q('#gtEx').click();const ex=canon(GTD.rows);q('#gtNp').click();await wait(100);o.none=canon(GTD.rows)===ex&&q('#gtDlg').hidden===false;
+      gtdClose();await wait(400);P.objs=[];npPlace(R);const np2=P.objs.filter(x=>x.gid),G=np2[0].gid;gtdOpen();await wait(100);q('#gtNp').click();await wait(100);
+      o.one=q('#gtBody').rows.length===8&&q('#gtUnit').value==='w'&&q('[data-o=crit]').checked&&q('#gtRes').textContent==='Projektdauer 17 Wochen · Kritischer Pfad: A → B → D → G → H';
+      gtdClose();await wait(400);npPlace(R.slice(0,3));gtdOpen();await wait(100);q('#gtNp').click();await wait(100);
+      const items=[...document.querySelectorAll('#ctx button')].map(b=>b.textContent);o.two=items.length===2&&/^3 /.test(items[1]+'')||/^3 /.test(items[0]+'');o.items=items.join('||');
+      const b3=[...document.querySelectorAll('#ctx button')].find(b=>/^3 /.test(b.textContent));b3&&b3.click();await wait(100);o.pick=q('#gtBody').rows.length===3;
+      gtdClose();await wait(400);return JSON.stringify(o)})()`, 60000).then(x => { try { return JSON.parse(x); } catch (e) { return { err: x }; } });
+    ok('GT-14: ganttRowsFromNp: 8 Zeilen mit Vorgaengern, Name live aus der Knotenzelle', r.rows === '8|DServer5B' && r.live === 'Neuer Name', r);
+    ok('GT-14: Vektor 1 -> Balkenenden = FEZ aller Knoten, kritisch A-B-D-G-H rot, Netzplan unveraendert', r.ends === true && r.crit === true && r.nplan === true, r);
+    ok('GT-14: Objektleistenknopf "Als Gantt-Diagramm" bei Netzplan, Dialog mit 8 Zeilen, Einheit aus dem Netzplan-Dialog (Wochen), Puffer+kritisch an, ein Verlaufsschritt', r.btn === true && r.open === true && r.rowsD === 8 && r.unit === 'w' && r.r4 === 'EB, C|A' && r.opts === true && r.res === 'Projektdauer 17 Wochen · Kritischer Pfad: A → B → D → G → H' && r.btnTxt === 'Aufs Blatt' && r.np === true && r.placed === true, r);
+    ok('GT-14: "Aus Netzplan laden": keiner = Hinweis ohne Aenderung, einer = laden, mehrere = Auswahlliste', r.none === true && r.one === true && r.two === true && r.pick === true, r);
+  }
+  // Gantt 3.11 step 7: units/dates/options polish (legend only for used kinds, cut-off line, hints for portrait pages and many rows)
+  {
+    const r = await ev(`(async()=>{const P=S.pages[0],q=s=>document.querySelector(s),wait=ms=>new Promise(r=>setTimeout(r,ms)),o={};
+      const leg=(rows,opt)=>{const b=ganttBuild(ganttCalc(rows),{w:842,h:595,top:40},opt),ly=Math.max(...b.objs.filter(x=>x.type==='table').map(t=>t.y+t.h));return b.objs.filter(x=>x.type==='text'&&x.y>ly).map(x=>x.text).join('|')};
+      const base=[{n:'A',name:'a',d:3},{n:'B',name:'b',d:2,p:['A']}];
+      o.l0=leg(base,{o:{}});o.l1=leg(base,{o:{crit:true,float:true,prog:true}});
+      o.l2=leg([{n:'A',name:'a',d:3,pr:40},{n:'B',name:'b',d:2,p:['A']},{n:'C',name:'c',d:1},{n:'M',d:0,ms:true,p:['B']}],{o:{crit:true,prog:true,float:true}});
+      o.l3=leg(base,{o:{legend:false}});
+      const b=ganttBuild(ganttCalc(base),{w:842,h:595,top:40},{u:'w',sd:'2026-12-28',st:1.5,o:{}}),grid=b.objs.find(x=>x.type==='table'&&!x.gt),ln=b.objs.find(x=>x.type==='line'&&!x.link),hd=b.objs.find(x=>x.type==='text'&&x.text==='Heute'),ax=ganttAxis(5,1.5,'w','2026-12-28');
+      o.kw=ax.labels.slice(0,2).join(',');o.st=Math.abs(ln.x1-(grid.x+1.5*grid.w/(ax.n*ax.step)))<1e-6&&ln.y2>ln.y1&&!!hd&&Math.abs(hd.x+textBox(hd).w/2-ln.x1)<1e-6;
+      const mo=ganttAxis(5,null,'m','2026-01-15').labels.join(',');o.mo=mo;
+      const w0=P.w,h0=P.h,hint=()=>q('#gtHint').hidden?'':q('#gtHint').textContent;
+      const d0=v=>{const d=q('#gtBody input[data-r="0"][data-k="d"]');d.value=v;d.dispatchEvent(new Event('input',{bubbles:true}))};
+      P.w=842;P.h=595;gtdOpen();await wait(100);q('#gtEx').click();d0('30');o.landHint=hint();
+      P.w=595;P.h=842;q('#gtEx').click();o.portrait0=hint();d0('30');o.portrait=hint();
+      P.w=842;P.h=595;q('#gtEx').click();for(let i=0;i<20;i++)q('#gtAdd').click();for(let i=6;i<26;i++){const d=q('#gtBody input[data-r="'+i+'"][data-k="d"]');d.value='1';d.dispatchEvent(new Event('input',{bubbles:true}))}
+      o.many=hint();o.rows=q('#gtBody').rows.length;
+      P.w=w0;P.h=h0;gtdClose();await wait(400);try{localStorage.removeItem('pdfwerkbank:gantt')}catch(e){}
+      return JSON.stringify(o)})()`, 60000).then(x => { try { return JSON.parse(x); } catch (e) { return { err: x }; } });
+    ok('GT-15: Legende nur fuer vorkommende Arten (ohne Optionen nur Vorgang; kritisch/Puffer/Fortschritt/Meilenstein nur wenn vorhanden; aus = leer)', r.l0 === 'Vorgang' && r.l1 === 'Vorgang|Kritischer Vorgang' && r.l2 === 'Vorgang|Kritischer Vorgang|Fortschritt|Freier Puffer|Meilenstein' && r.l3 === '', r);
+    ok('GT-15: Wochen mit Startdatum KW (ISO, 28.12.2026 = KW 53), Monate Kurzname, Stichtag-Linie bei 1,5 Perioden mit "Heute" mittig darunter', r.kw === 'KW 53,KW 1' && /^Jan,/.test(r.mo) && r.st === true, r);
+    ok('GT-15: Hinweise im Dialog: Querformat (30 Perioden) keiner, Hochformat nur bei breitem Diagramm Hinweis zum Drehen, 26 Zeilen Hinweis "Mehr als 25"', !/Hochformat|Mehr als/.test(r.landHint) && !/Hochformat/.test(r.portrait0) && /Hochformat/.test(r.portrait) && /Mehr als 25 Vorgänge/.test(r.many) && r.rows === 26, r);
+  }
   await cdp('Emulation.clearDeviceMetricsOverride', {});
   ws.close();
   console.log(failed ?`${failed} Prüfung(en) fehlgeschlagen` : 'Alles in Ordnung');
