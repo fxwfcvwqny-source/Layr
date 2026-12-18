@@ -13,6 +13,9 @@ const PORT = 9339;
 const args = [`--remote-debugging-port=${PORT}`, '--remote-debugging-address=127.0.0.1'];
 if (process.platform === 'linux') args.push('--no-sandbox');
 const env = { ...process.env, GTK_IM_MODULE: 'gtk-im-context-simple', XMODIFIERS: '@im=none' };
+// import test: a tiny wrong file as the "model package" (hook only works in unpackaged runs)
+const importFile = process.platform === 'linux' ? os.tmpdir() + '/layr-smoke-import-' + process.pid + '.tar.bz2' : null;
+if (importFile) { fs.writeFileSync(importFile, 'not a model package'); env.LAYR_ASR_IMPORT_FILE = importFile; }
 // Linux: fresh profile per run so objects stored by earlier runs (localStorage) cannot leak in; Windows keeps its profile (unverified, CI runs once)
 const profile = process.platform === 'linux' ? fs.mkdtempSync(os.tmpdir() + '/layr-smoke-') : null;
 if (profile) env.XDG_CONFIG_HOME = profile;
@@ -21,7 +24,7 @@ let failed = 0;
 let lastCheck = '';
 const ok = (name, cond, extra) => { lastCheck = name; console.log(`${cond ? 'OK  ' : 'FAIL'} ${name}${extra !== undefined ? ' ' + JSON.stringify(extra) : ''}`); if (!cond) { failed++; if (process.env.GITHUB_ACTIONS) console.log(`::error title=Rauchtest::${String(name).replace(/[\r\n]/g, ' ')}${extra !== undefined ? ' ' + JSON.stringify(extra).replace(/[\r\n]/g, ' ') : ''}`); } };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const done = code => { try { proc.kill(); } catch (e) {} if (profile) setTimeout(() => { try { fs.rmSync(profile, { recursive: true, force: true }); } catch (e) {} }, 300); setTimeout(() => process.exit(code), 500); };
+const done = code => { try { proc.kill(); } catch (e) {} if (importFile) { try { fs.rmSync(importFile, { force: true }); } catch (e) {} } if (profile) setTimeout(() => { try { fs.rmSync(profile, { recursive: true, force: true }); } catch (e) {} }, 300); setTimeout(() => process.exit(code), 500); };
 setTimeout(() => { console.error('Zeitüberschreitung (last finished check: ' + lastCheck + ')'); done(1); }, 900000);
 
 let target = null;
@@ -184,6 +187,9 @@ else {
   ok('Spracherkennung (sherpa-onnx) lädt im Hilfsprozess', asr && asr.ok === true && /^1\./.test(String(asr.version)), asr);
   ok('Diktier-Knopf vorhanden, Modell nicht mitgeliefert', await ev("(async()=>!document.getElementById('bMic').hidden&&!(await werkbank.asrState()).installed)()") === true);
   ok('Modell-Fehlermeldungen: jeder Fehlercode hat eine eigene Meldung (de/en)', await ev("(()=>{const L0=LANG,codes=['hash','size','space','tar','bzip2','busy','unpack','http 503','ipc'];const out=[];for(const l of ['de','en']){LANG=l;out.push(codes.map(c=>asrErrText({error:c,need:1.2e9})))}LANG=L0;const [de,en]=out;return new Set(de).size===codes.length&&new Set(en).size===codes.length&&/Prüfsumme.*nichts installiert/.test(de[0])&&/checksum.*Nothing was installed/.test(en[0])&&en.every((t,i)=>t!==de[i])&&!/[äöüÄÖÜ]/.test(en.join(''))})()") === true);
+  { const st = await ev('werkbank.asrState()');
+    if (st && st.testImport) { const r = await ev('werkbank.asrImport()', 60000); const left = []; const walk = d => { for (const f of fs.readdirSync(d, { withFileTypes: true })) { if (/^\.(parakeet\.download|unpack-)/.test(f.name)) left.push(f.name); if (f.isDirectory()) walk(d + '/' + f.name); } }; try { walk(profile); } catch (e) {}
+      ok('Modell aus Datei laden: falsche Datei gibt Fehler "hash", nichts installiert, keine Reste', r && r.error === 'hash' && !(await ev('werkbank.asrState()')).installed && left.length === 0, { r, left }); } }
   ok('Nur eigene Programmfunktionen', await ev("typeof require==='undefined'&&typeof process==='undefined'") === true);
   ok('Linienbeschriftung zählt zu Rahmen und Treffer', await ev("(()=>{const o={type:'line',x1:0,y1:0,x2:100,y2:0,color:'#000000',lw:1,label:'«include»'};return bbox(o).h>5&&hit(o,50,-6,1)})()") === true);
   ok('Linie ohne Beschriftung hat keinen Beschriftungskasten', await ev("lineLblBox({type:'line',x1:0,y1:0,x2:1,y2:0})===null") === true);

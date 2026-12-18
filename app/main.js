@@ -710,32 +710,39 @@ function tarPath() {
   return c.find(p => { try { return fs.statSync(p).isFile(); } catch (e) { return false; } }) || null;
 }
 function freeBytes(dir) { try { const s = fs.statfsSync(dir); return s.bavail * s.bsize; } catch (e) { return Infinity; } }
-handle('asr-state', () => ({ installed: asrInstalled(), busy: !!asrJob, download: ASR_PKG.size, unpacked: ASR_UNPACKED, loaded: !!(asrW && asrReady) }));
-handle('asr-install', async () => {
+handle('asr-state', () => ({ installed: asrInstalled(), busy: !!asrJob, download: ASR_PKG.size, unpacked: ASR_UNPACKED, loaded: !!(asrW && asrReady), testImport: !!ASR_IMPORT_TEST }));
+const ASR_IMPORT_TEST = !app.isPackaged && process.env.LAYR_ASR_IMPORT_FILE ? process.env.LAYR_ASR_IMPORT_FILE : null; // test hook (unpackaged only): skips the native dialog
+// Common frame of "download" and "import from file": checks, job bookkeeping, error mapping and cleanup. `fill(job, part)` puts the package at `part` and returns { got, hex }.
+async function asrRunJob(fill) {
   if (asrJob) return { error: 'busy' };
   if (asrInstalled()) return { ok: true };
   const job = asrJob = { ac: new AbortController(), child: null, canceled: false };
-  const root = ASR_ROOT(), part = path.join(root, '.parakeet.download'); let tmp = null;
+  const root = ASR_ROOT(), part = path.join(root, '.parakeet.download');
   try {
     fs.mkdirSync(root, { recursive: true, mode: 0o700 }); try { fs.chmodSync(root, 0o700); } catch (e) {}
     if (freeBytes(root) < ASR_PKG.size + ASR_UNPACKED + 100e6) return { error: 'space', need: ASR_PKG.size + ASR_UNPACKED };
     const tar = tarPath(); if (!tar) return { error: 'tar' };
     try { fs.rmSync(part, { force: true }); } catch (e) {}
-    // 1) Laden und dabei die Prüfsumme bilden
-    const r = await net.fetch(ASR_PKG.url, { headers: { 'User-Agent': 'Layr' }, signal: job.ac.signal });
-    if (!r.ok || !r.body) throw new Error('http ' + r.status);
-    const h = crypto.createHash('sha256'), fd = fs.openSync(part, 'wx', 0o600); let got = 0, last = 0;
-    try { const rd = r.body.getReader();
-      for (;;) { const { done, value } = await rd.read(); if (done) break; got += value.length; if (got > ASR_PKG.size) throw new Error('size');
-        h.update(value); fs.writeSync(fd, value);
-        if (Date.now() - last > 200) { last = Date.now(); asrSend('dl', got, ASR_PKG.size); } }
-    } finally { fs.closeSync(fd); }
-    if (got !== ASR_PKG.size || h.digest('hex') !== ASR_PKG.sha256) throw new Error('hash');
+    const pkg = await fill(job, part);
+    await asrVerifyInstall(job, tar, root, part, pkg);
+    return { ok: true };
+  } catch (e) {
+    const m = job.canceled ? 'canceled' : String((e && e.message) || e);
+    return { error: /abort/i.test(m) ? 'canceled' : m };
+  } finally {
+    try { fs.rmSync(part, { force: true }); } catch (e) {}
+    if (asrJob === job) asrJob = null;
+  }
+}
+// Everything after the package is on disk (same for download and import): package size + sha256, unpack the whitelisted members, per-file size + sha256, atomic rename.
+async function asrVerifyInstall(job, tar, root, part, { got, hex }) {
+  let tmp = null;
+  try {
+    if (got !== ASR_PKG.size || hex !== ASR_PKG.sha256) throw new Error('hash');
     // 2) Entpacken (nur die vier benötigten Dateien) in einen privaten Hilfsordner
     asrSend('unpack', 0, ASR_UNPACKED);
     tmp = fs.mkdtempSync(path.join(root, '.unpack-')); try { fs.chmodSync(tmp, 0o700); } catch (e) {}
     const members = Object.keys(ASR_PKG.files).map(f => ASR_PKG.dir + '/' + f);
-    const enc = path.join(tmp, ASR_PKG.dir, 'encoder.int8.onnx');
     const tick = setInterval(() => { let n = 0; for (const f of Object.keys(ASR_PKG.files)) { try { n += fs.statSync(path.join(tmp, ASR_PKG.dir, f)).size; } catch (e) {} } asrSend('unpack', n, ASR_UNPACKED); }, 400);
     let errText = '';
     const code = await new Promise(res => { try {
@@ -753,16 +760,44 @@ handle('asr-install', async () => {
     try { fs.rmSync(ASR_DIR(), { recursive: true, force: true }); } catch (e) {}
     fs.renameSync(path.join(tmp, ASR_PKG.dir), ASR_DIR());
     asrSend('done', 1, 1);
-    return { ok: true };
-  } catch (e) {
-    const m = job.canceled ? 'canceled' : String((e && e.message) || e);
-    return { error: /abort/i.test(m) ? 'canceled' : m };
   } finally {
-    try { fs.rmSync(part, { force: true }); } catch (e) {}
     if (tmp) { try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) {} }
-    if (asrJob === job) asrJob = null;
   }
-});
+}
+handle('asr-install', () => asrRunJob(async (job, part) => {
+  // 1) Laden und dabei die Prüfsumme bilden
+  const r = await net.fetch(ASR_PKG.url, { headers: { 'User-Agent': 'Layr' }, signal: job.ac.signal });
+  if (!r.ok || !r.body) throw new Error('http ' + r.status);
+  const h = crypto.createHash('sha256'), fd = fs.openSync(part, 'wx', 0o600); let got = 0, last = 0;
+  try { const rd = r.body.getReader();
+    for (;;) { const { done, value } = await rd.read(); if (done) break; got += value.length; if (got > ASR_PKG.size) throw new Error('size');
+      h.update(value); fs.writeSync(fd, value);
+      if (Date.now() - last > 200) { last = Date.now(); asrSend('dl', got, ASR_PKG.size); } }
+  } finally { fs.closeSync(fd); }
+  return { got, hex: h.digest('hex') };
+}));
+// Offline import: the user picks a local .tar.bz2; it is copied (and hashed while copying) into the private part file, so nothing can change between check and unpacking.
+handle('asr-import', () => asrRunJob(async (job, part) => {
+  let src = ASR_IMPORT_TEST;
+  if (!src) {
+    const r = await dialog.showOpenDialog(win && !win.isDestroyed() ? win : undefined, { title: 'Parakeet', properties: ['openFile'], filters: [{ name: 'Parakeet (*.tar.bz2)', extensions: ['bz2'] }] });
+    if (r.canceled || !r.filePaths || !r.filePaths[0]) throw new Error('canceled');
+    src = r.filePaths[0];
+  }
+  const sfd = fs.openSync(src, 'r');
+  try {
+    const st = fs.fstatSync(sfd);
+    if (!st.isFile() || st.size !== ASR_PKG.size) throw new Error(st.isFile() && st.size > ASR_PKG.size ? 'size' : 'hash');
+    const h = crypto.createHash('sha256'), fd = fs.openSync(part, 'wx', 0o600), buf = Buffer.allocUnsafe(1 << 20); let got = 0, last = 0;
+    try {
+      for (;;) { if (job.canceled) throw new Error('canceled');
+        const n = fs.readSync(sfd, buf, 0, buf.length, null); if (n <= 0) break; got += n; if (got > ASR_PKG.size) throw new Error('size');
+        const c = buf.subarray(0, n); h.update(c); fs.writeSync(fd, c);
+        if (Date.now() - last > 200) { last = Date.now(); asrSend('dl', got, ASR_PKG.size); await new Promise(r => setImmediate(r)); } }
+    } finally { fs.closeSync(fd); }
+    return { got, hex: h.digest('hex') };
+  } finally { fs.closeSync(sfd); }
+}));
 listen('asr-cancel', () => { const j = asrJob; if (!j) return; j.canceled = true; try { j.ac.abort(); } catch (e) {} try { if (j.child) j.child.kill(); } catch (e) {} });
 handle('asr-remove', () => { asrKill(); if (asrJob) return { error: 'busy' }; try { fs.rmSync(ASR_DIR(), { recursive: true, force: true }); return { ok: true }; } catch (e) { return { error: 'rm' }; } });
 // Hilfsprozess: wird erst beim Diktieren gestartet und nach 5 Minuten ohne Diktat wieder beendet (gibt ca. 1 GB Speicher frei)

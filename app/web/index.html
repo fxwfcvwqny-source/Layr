@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-tsWR+y61qZkpq/XwUAck6TRUjaktFsiM6OQJbyj7ols=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-5FDrDTaSXS5uJQx28TJjGBaJfhQI3OH+odz79eIE6Sk=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -1860,7 +1860,7 @@ header,.file{min-width:0}
       </ul>
       <p class="hint">Modell: NVIDIA, Lizenz CC BY 4.0. Später entfernbar unter Einstellungen → Schreiben &amp; Rechtschreibung.</p>
       <p class="asr-err" id="asrErr" role="alert" hidden></p>
-      <div class="ab-btns asr-btns"><button class="btn" id="asrNo">Nicht jetzt</button><button class="btn primary" id="asrYes">Herunterladen und installieren</button></div>
+      <div class="ab-btns asr-btns"><button class="btn" id="asrNo">Nicht jetzt</button><button class="btn" id="asrFile" title="Das Modellpaket (.tar.bz2) von dieser Layr-Version von der Festplatte laden, ganz ohne Internet">Modell aus Datei laden …</button><button class="btn primary" id="asrYes">Herunterladen und installieren</button></div>
     </div>
     <div id="asrRun" class="asr-b" hidden>
       <p id="asrPh">Lädt das Sprachmodell herunter …</p>
@@ -2541,6 +2541,7 @@ const I18N_EN={'12,5':'12.5','Passt nicht auf die Seite':'Does not fit on the pa
 'Die Datei ist größer als erwartet und wurde verworfen. Es wurde nichts installiert. Bitte Layr aktualisieren.':'The file is larger than expected and was discarded. Nothing was installed. Please update Layr.',
 'Der Server hat den Download abgelehnt (':'The server refused the download (',
 '). Bitte später noch einmal versuchen.':'). Please try again later.',
+'Modell aus Datei laden …':'Load model from file …','Das Modellpaket (.tar.bz2) von dieser Layr-Version von der Festplatte laden, ganz ohne Internet':'Load the model package (.tar.bz2) for this Layr version from disk, without any internet',
 'Die Einrichtung läuft schon.':'Setup is already running.','Das Entpacken hat nicht geklappt.':'Unpacking failed.',
 'Der Download hat nicht geklappt. Keine Verbindung. Bitte Internet prüfen.':'The download failed. No connection. Please check the internet.',
 'Diktieren ist eingerichtet. Einfach sprechen – Strg+Umschalt+D beendet.':'Dictation is set up. Just speak – Ctrl+Shift+D stops.',
@@ -7314,8 +7315,8 @@ function asrDlgOpen(v,auto){const d=document.getElementById('asrDlg');if(!d)retu
 function asrProg(ph,got,total){const p=total>0?Math.max(0,Math.min(1,got/total)):0;$('#asrBar').style.width=(ph==='check'?100:p*100).toFixed(1)+'%';
   $('#asrPh').textContent=ph==='dl'?tr('Lädt das Sprachmodell herunter …'):ph==='unpack'?tr('Entpackt (kann eine Minute dauern) …'):ph==='check'?tr('Prüft die Dateien …'):tr('Fertig.');
   $('#asrN').textContent=ph==='dl'||ph==='unpack'?asrMB(got)+' / '+asrMB(total):''}
-async function asrInstall(){if(asrBusy)return;asrBusy=true;$('#asrAsk').hidden=true;$('#asrRun').hidden=false;$('#asrErr').hidden=true;asrProg('dl',0,1);
-  let r=null;try{r=await werkbank.asrInstall()}catch(e){r={error:'ipc'}}asrBusy=false;asrSecUpd();
+async function asrInstall(fromFile){if(asrBusy)return;asrBusy=true;$('#asrAsk').hidden=true;$('#asrRun').hidden=false;$('#asrErr').hidden=true;asrProg('dl',0,1);
+  let r=null;try{r=await (fromFile===true?werkbank.asrImport():werkbank.asrInstall())}catch(e){r={error:'ipc'}}asrBusy=false;asrSecUpd();
   if(r&&r.ok){const d=$('#asrDlg'),vis=!d.hidden&&!d._ah;asrDlgOpen(false);toast(tr('Diktieren ist eingerichtet. Einfach sprechen.'));if(vis&&DICT.after&&dictTarget())dictStart();return}
   $('#asrRun').hidden=true;$('#asrAsk').hidden=false;
   if(r&&r.error==='canceled')return;$('#asrErr').textContent=asrErrText(r);$('#asrErr').hidden=false}
@@ -7326,7 +7327,7 @@ async function asrSecUpd(){const sec=document.getElementById('asrSec');if(!sec)r
   $('#asrSet').hidden=st.installed;$('#asrDel').hidden=!st.installed;$('#asrSet').disabled=!!st.busy}
 if(asrOK()){
   werkbank.onAsrProgress((ph,got,total)=>{if(asrBusy)asrProg(ph,got,total)});
-  const d=$('#asrDlg');$('#asrX').onclick=()=>asrDlgOpen(false);$('#asrNo').onclick=()=>asrDlgOpen(false);$('#asrYes').onclick=asrInstall;
+  const d=$('#asrDlg');$('#asrX').onclick=()=>asrDlgOpen(false);$('#asrNo').onclick=()=>asrDlgOpen(false);$('#asrYes').onclick=()=>asrInstall();$('#asrFile').onclick=()=>asrInstall(true);
   $('#asrCancel').onclick=()=>{try{werkbank.asrCancel()}catch(e){}};
   d.addEventListener('pointerdown',e=>{if(e.target===d&&!asrBusy)asrDlgOpen(false)});d.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();asrDlgOpen(false)}});
   $('#asrSet').onclick=()=>{wrOpen(false);asrDlgOpen(true,false)};
