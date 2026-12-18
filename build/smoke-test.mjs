@@ -2853,6 +2853,11 @@ else {
     ok('H2-01: Gruppe am linken Seitenrand: jedes Mitglied bleibt erreichbar', pk[1][0] + 64 >= 20 && pk[1][1] + 30 >= 20, pk);
     ok('H2-01: Einfügen mehrerer Objekte am Rand lässt keines ganz außerhalb', pk[2].length === 2 && pk[2].every(x => x <= 575 && x + 30 >= 20), pk);
   }
+  // D1-01: text boxes in a multi-selection / group are kept on the page like the other objects
+  {
+    const r = await ev("(async()=>{const d=await PDFLib.PDFDocument.create();d.addPage([595,842]);await openPdf(await d.save(),'pkt.pdf');await new Promise(r=>setTimeout(r,500));const P=S.pages[0],mt=x=>({type:'text',x,y:300,text:'Hallo',fs:18,color:'#000000',orient:'h',lw:0}),mr=x=>({type:'rect',x,y:100,w:30,h:30,color:'#000000',lw:1,fill:'none'});const t=mt(700),a=mr(100);pageKeep([{type:'group',items:[t,a],lw:0,color:'#000000'}],P);const t2=mt(-500),b=mr(100);pageKeep([t2,b],P);return [t.x,a.x,t2.x,b.x,textBox(t).w,textBox(t2).w]})()");
+    ok('D1-01: Textfeld in Gruppe/Mehrfachauswahl bleibt mit 20 pt auf der Seite (rechts und links)', Array.isArray(r) && r[0] <= 575 && r[2] + r[5] >= 20 && r[1] <= 575 && r[3] + 30 >= 20, r);
+  }
   // H2-02: page rotation keeps edge objects on the page (20 pt rule), also after repeated turns
   {
     await ev("(async()=>{const d=await PDFLib.PDFDocument.create();d.addPage([595,842]);await openPdf(await d.save(),'rk.pdf');await new Promise(r=>setTimeout(r,500));S.pages[0].objs.push({type:'rect',x:575,y:300,w:64,h:56,color:'#000000',lw:1,fill:'none'},{type:'rect',x:560,y:830,w:30,h:30,color:'#000000',lw:1,fill:'none'});redraw(0)})()");
