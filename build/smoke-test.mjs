@@ -3563,6 +3563,81 @@ else {
       return out})()`, 90000);
     ok('S7-02: OCR abbrechen beim Starten und sofort neu starten hinterlässt genau einen Worker, nach dem Schließen keinen', o2 && o2.created === 2 && o2.rec && o2.late && o2.settled1 && o2.settled2 && o2.liveRun === 1 && o2.liveAfter === 0, o2);
   }
+  // S9-02 + hold to confirm: flashcard reset/delete never run on a single click; hold (mouse/keyboard) or tap-again (touch, reduced motion, programmatic click) confirms
+  {
+    const fx = `(async()=>{const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+      if(!S.doc||S.name!=='fc.pdf')await openPdf(await (async()=>{const d=await PDFLib.PDFDocument.create();d.addPage([595,842]);return d.save()})(),'fc.pdf');
+      await sleep(300);const D=lkData();D.own=[{q:'Frage 1',a:'A1'},{q:'Frage 2',a:'A2'}];D.st={};D.box={};D.log={};
+      for(const c of await lkCards())D.st[c.id]={b:2,due:lkDay(),n:1,ok:1};
+      if($('#lkDlg').hidden)lkOpen();else lkRender();await sleep(400);if(document.activeElement)document.activeElement.blur();return true})()`;
+    const st = `(()=>{const D=lkData();return{own:D.own.length,st:Object.keys(D.st).length}})()`;
+    const E = async (x) => await ev(x, 30000);
+    await E(`design.motion='on';applyDesign(true);true`); // earlier checks leave the in-app motion switch off
+    const ptr = (sel, type, pt = 'mouse') => `(()=>{const b=document.querySelector(${JSON.stringify(sel)});b.dispatchEvent(new PointerEvent(${JSON.stringify(type)},{pointerType:${JSON.stringify(pt)},isPrimary:true,button:0,bubbles:true}));return true})()`;
+    const key = (sel, type, k) => `(()=>{const b=document.querySelector(${JSON.stringify(sel)});b.focus();b.dispatchEvent(new KeyboardEvent(${JSON.stringify(type)},{key:${JSON.stringify(k)},bubbles:true,cancelable:true}));return true})()`;
+    const armed = sel => `(()=>{const b=document.querySelector(${JSON.stringify(sel)});return{a:b.classList.contains('hc-armed'),t:b.textContent.trim(),live:document.getElementById('hcLive').textContent}})()`;
+    const R = '#lkReset', X = '.lk-x';
+    // 1) single click: nothing destroyed, button asks again; second click confirms; 3 s timeout reverts
+    await E(fx); const s0 = await E(st);
+    await E(`document.querySelector('${R}').click()`); await sleep(100); const a1 = await E(armed(R)), s1 = await E(st);
+    await E(`document.querySelector('${X}').click()`); await sleep(100); const a2 = await E(armed(X)), s2 = await E(st);
+    await sleep(3400); const a3 = await E(armed(R)), a4 = await E(armed(X));
+    ok('S9-02: ein einzelner Klick auf "Lernstand zurücksetzen" / "Karte löschen" zerstört nichts, der Knopf fragt nach (aria-live)', s0.own === 2 && s0.st === 2 && s1.st === 2 && s2.own === 2 && a1.a && /^Wirklich zurücksetzen\?/.test(a1.t) && /Wirklich zurücksetzen\?/.test(a1.live) && a2.a && /^Wirklich löschen\?/.test(a2.t), { s0, s1, s2, a1, a2 });
+    ok('Hold to confirm: ohne zweiten Klick nach 3 s zurückgesetzt, Beschriftung und Symbol wieder da', !a3.a && a3.t === 'Lernstand zurücksetzen' && !a4.a && a4.t === '' && await E(`!!document.querySelector('${X} svg')`) === true, { a3, a4 });
+    await E(fx);
+    await E(`document.querySelector('${X}').click()`); await E(`document.querySelector('${X}').click()`); const t1 = await E(st);
+    await E(`document.querySelector('${R}').click()`); await E(`document.querySelector('${R}').click()`); const t2 = await E(st);
+    ok('Hold to confirm: erneutes Tippen/Klicken innerhalb von 3 s bestätigt (Karte gelöscht, Lernstand zurückgesetzt)', t1.own === 1 && t2.st === 0, { t1, t2 });
+    // 2) pointer hold completes; early release cancels (also when click follows)
+    await E(fx);
+    await E(ptr(R, 'pointerdown')); await sleep(150); const mid = await E(`(()=>{const b=document.querySelector('${R}'),f=b.querySelector('.hc-fill');const cs=getComputedStyle(f);return{hold:b.classList.contains('hc-hold'),op:cs.opacity,tr:cs.transitionProperty,st:Object.keys(lkData().st).length}})()`);
+    await sleep(650); const doneS = await E(st); await E(ptr(R, 'pointerup')); await E(`document.querySelector('${R}').click()`); const afterClick = await E(armed(R));
+    ok('Hold to confirm: Halten (~600 ms) mit der Maus bestätigt; Füllung läuft nur über transform/opacity; folgendes click löst keine Nachfrage aus', mid.hold && mid.st === 2 && /transform/.test(mid.tr) && !/(width|height|left)/.test(mid.tr) && doneS.st === 0 && !afterClick.a, { mid, doneS, afterClick });
+    await E(fx);
+    await E(ptr(R, 'pointerdown')); await sleep(250); await E(ptr(R, 'pointerup')); await E(`document.querySelector('${R}').click()`); await sleep(700);
+    const early = await E(st), earlyA = await E(armed(R));
+    ok('Hold to confirm: frühes Loslassen bricht ab (nichts gelöscht, kein Nachfrage-Zustand), Hinweis "gedrückt halten" im Knopf', early.st === 2 && !earlyA.a && /gedrückt halten/.test(earlyA.t), { early, earlyA });
+    await E(fx);
+    await E(ptr(X, 'pointerdown')); await sleep(250); await E(ptr(X, 'pointerleave')); await sleep(700);
+    ok('Hold to confirm: Zeiger verlässt den Knopf während des Haltens bricht ab', (await E(st)).own === 2, await E(st));
+    // 3) keyboard: Space/Enter hold completes, early keyup cancels, Esc during hold cancels but still closes the dialog
+    await E(fx);
+    await E(key(X, 'keydown', ' ')); await sleep(150); const kmid = await E(`document.querySelector('${X}').classList.contains('hc-hold')`); await sleep(650); await E(key(X, 'keyup', ' ')); const k1 = await E(st);
+    await E(fx);
+    await E(key(R, 'keydown', 'Enter')); await sleep(750); await E(key(R, 'keyup', 'Enter')); const k2 = await E(st);
+    await E(fx);
+    await E(key(R, 'keydown', ' ')); await sleep(250); await E(key(R, 'keyup', ' ')); await sleep(700); const k3 = await E(st);
+    await E(key(R, 'keydown', ' ')); await sleep(100); await E(key(R, 'keydown', 'Escape')); await sleep(800); const k4 = await E(st);
+    ok('Hold to confirm: Tastatur: Leertaste/Enter halten bestätigt, frühes Loslassen und Esc brechen ab', kmid === true && k1.own === 1 && k2.st === 0 && k3.st === 2 && k4.st === 2, { kmid, k1, k2, k3, k4 });
+    // 4) touch pointer: no hold, tap-again; Esc closes the dialog and resets the armed state
+    await E(fx);
+    await E(ptr(R, 'pointerdown', 'touch')); await sleep(800); await E(ptr(R, 'pointerup', 'touch')); const tch0 = await E(st);
+    await E(`document.querySelector('${R}').focus()`); await E(`document.querySelector('${R}').click()`); const tch1 = await E(armed(R)), tch1s = await E(st);
+    await E(`document.querySelector('${R}').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}))`); const tch2 = await E(armed(R));
+    await E(`document.querySelector('${R}').click()`); await E(`document.querySelector('${R}').click()`); const tch3 = await E(st);
+    ok('Hold to confirm: Touch hält nicht, sondern "nochmal tippen"; Esc setzt den Nachfrage-Zustand zurück; zweites Tippen bestätigt', tch0.st === 2 && tch1.a && tch1s.st === 2 && !tch2.a && tch3.st === 0, { tch0, tch1, tch1s, tch2, tch3 });
+    // 5) reduced motion: keyboard and mouse use tap-again, no hold fill
+    await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+    await E(fx);
+    await E(key(R, 'keydown', ' ')); await E(key(R, 'keyup', ' ')); await sleep(700); const rm0 = await E(st);
+    await E(ptr(R, 'pointerdown')); await sleep(800); await E(ptr(R, 'pointerup')); const rm1 = await E(st), rmH = await E(`document.querySelector('${R}').classList.contains('hc-hold')`);
+    await E(`document.querySelector('${R}').click()`); const rm2 = await E(armed(R)); await E(`document.querySelector('${R}').click()`); const rm3 = await E(st);
+    await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
+    ok('Hold to confirm: bei reduzierter Bewegung kein Halten, sondern "nochmal drücken" (Tastatur und Maus)', rm0.st === 2 && rm1.st === 2 && rmH === false && rm2.a && rm3.st === 0, { rm0, rm1, rmH, rm2, rm3 });
+    // 6) real mouse hold through the input pipeline
+    await E(fx);
+    const rc = await E(`(()=>{const b=document.querySelector('${R}');b.scrollIntoView({block:'center'});const r=b.getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]})()`);
+    await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: rc[0], y: rc[1] }); await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', x: rc[0], y: rc[1], button: 'left', clickCount: 1 });
+    await sleep(250); await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x: rc[0], y: rc[1], button: 'left', clickCount: 1 }); await sleep(300); const m1 = await E(st);
+    await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', x: rc[0], y: rc[1], button: 'left', clickCount: 1 }); await sleep(800);
+    await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x: rc[0], y: rc[1], button: 'left', clickCount: 1 }); await sleep(300); const m2 = await E(st), m2a = await E(armed(R));
+    ok('Hold to confirm: echte Mausereignisse: kurz drücken bricht ab, 800 ms halten setzt zurück', m1.st === 2 && m2.st === 0 && !m2a.a, { m1, m2, m2a });
+    // 7) English strings
+    await E(`setLang('en')`); await E(fx); await E(`document.querySelector('${X}').click()`); const en1 = await E(armed(X)); await E(`document.querySelector('${R}').click()`); const en2 = await E(armed(R));
+    await E(`setLang('de')`);
+    ok('Hold to confirm: englische Texte (Really delete? / Really reset?)', /^Really delete\?/.test(en1.t) && /^Really reset\?/.test(en2.t), { en1, en2 });
+    await E(`(()=>{animHide($('#lkDlg'));const D=lkData();D.own=[];D.st={};D.box={};D.log={};return true})()`);
+  }
   await cdp('Emulation.clearDeviceMetricsOverride', {});
   ws.close();
   console.log(failed ?`${failed} Prüfung(en) fehlgeschlagen` : 'Alles in Ordnung');

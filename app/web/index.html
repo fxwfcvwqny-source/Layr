@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-+8Wdu+W5TjZAifhtukBc0lNT6U9OHM2XnCRFc/qF+S8=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-C+xKDJLRSob+jcSHxCr+omCRAJdB9e8Ek+q6iX4zK40=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -1281,6 +1281,14 @@ select.fm{padding:0 .1em;background-color:rgba(66,133,244,.11)}
 .lk-r{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:var(--r)}
 .lk-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.lk-t b{font-weight:500;font-size:13px}.lk-t span{font-size:12.5px;color:var(--accent)}
 .lk-m{font-size:11px;color:var(--muted);white-space:nowrap}.lk-x{width:28px;height:28px}.lk-x svg{width:14px;height:14px}
+/* hold to confirm (holdConfirm): fill grows with transform/opacity only; armed = tap-again state */
+.hc{position:relative;overflow:hidden;isolation:isolate}
+.hc-fill{position:absolute;inset:0;z-index:-1;pointer-events:none;background:color-mix(in srgb,var(--danger) 38%,transparent);transform:scaleX(0);transform-origin:0 50%;opacity:0;transition:opacity .12s ease-out,transform 0s .12s}
+.hc.hc-hold .hc-fill{opacity:1;transform:scaleX(1);transition:transform var(--hc-ms,600ms) linear,opacity .08s}
+.hc.hc-armed,.hc.hc-hint{width:auto;padding:0 10px;white-space:nowrap}
+.hc.hc-armed{color:var(--danger);border-color:var(--danger);font-weight:600}
+@media (prefers-reduced-motion:reduce){.hc-fill{transition:none}}
+@media (forced-colors:active){.hc-fill{forced-color-adjust:none;top:auto;height:4px;background:Highlight}.hc.hc-hold{outline:2px solid Highlight;outline-offset:-2px}.hc.hc-armed{forced-color-adjust:none;color:ButtonText;border:2px solid Highlight;outline:2px solid Highlight;outline-offset:-2px}}
 .lk-add{display:grid;grid-template-columns:1.4fr 1fr auto;gap:8px}
 .lk-add input{height:34px;border:1px solid transparent;border-radius:8px;padding:0 10px;background:var(--fill);color:var(--ink);min-width:0}
 .lk-sp{flex:1}
@@ -2254,6 +2262,7 @@ header,.file{min-width:0}
 </aside>
 <div class="ctx" id="ctx" role="menu" hidden></div>
 <div id="selLive" class="sr-live" role="status" aria-live="polite"></div>
+<div id="hcLive" class="sr-live" role="status" aria-live="polite"></div>
 <div id="obBar" role="toolbar" aria-label="Objektleiste" hidden><button class="ib" id="obDup" type="button" title="Duplizieren (Strg+D)" aria-label="Duplizieren"><svg class="ph" aria-hidden="true"><use href="#ph-copy"/></svg></button><button class="ib" id="obDel" type="button" title="Löschen (Entf)" aria-label="Löschen"><svg class="ph" aria-hidden="true"><use href="#ph-trash"/></svg></button><button class="ib" id="obLock" type="button" title="Sperren" aria-label="Sperren"><svg class="ph" aria-hidden="true"><use href="#ph-lock"/></svg></button><button class="ib" id="obCol" type="button" title="Farbe" aria-label="Farbe" aria-haspopup="true" aria-expanded="false"><svg class="ph" aria-hidden="true"><use href="#ph-palette"/></svg></button><button class="ib" id="obCrop" type="button" title="Zuschneiden" aria-label="Zuschneiden" hidden><svg class="ph" aria-hidden="true"><use href="#ph-crop"/></svg></button><button class="ib" id="obNp" type="button" title="Netzplan bearbeiten" aria-label="Netzplan bearbeiten" hidden><svg class="ph" aria-hidden="true"><use href="#ph-arrows-merge"/></svg></button><button class="ib" id="obNpGt" type="button" title="Als Gantt-Diagramm" aria-label="Als Gantt-Diagramm" hidden><svg class="ph" aria-hidden="true"><use href="#ph-chart-gantt"/></svg></button><button class="ib" id="obGt" type="button" title="Gantt bearbeiten" aria-label="Gantt bearbeiten" hidden><svg class="ph" aria-hidden="true"><use href="#ph-chart-gantt"/></svg></button><span class="ob-sep" role="separator"></span><button class="ib" id="obFront" type="button" title="Nach vorne" aria-label="Nach vorne"><svg class="ph" aria-hidden="true"><use href="#ph-arrow-up"/></svg></button><button class="ib" id="obBack" type="button" title="Nach hinten" aria-label="Nach hinten"><svg class="ph" aria-hidden="true"><use href="#ph-arrow-down"/></svg></button><span class="ob-al" id="obAl" hidden><span class="ob-sep" role="separator"></span><button class="ib" type="button" data-a="l" title="Links ausrichten" aria-label="Links ausrichten"><svg class="ph" aria-hidden="true"><use href="#ph-align-left"/></svg></button><button class="ib" type="button" data-a="ch" title="Waagerecht zentrieren" aria-label="Waagerecht zentrieren"><svg class="ph" aria-hidden="true"><use href="#ph-align-center-horizontal"/></svg></button><button class="ib" type="button" data-a="r" title="Rechts ausrichten" aria-label="Rechts ausrichten"><svg class="ph" aria-hidden="true"><use href="#ph-align-right"/></svg></button><button class="ib" type="button" data-a="t" title="Oben ausrichten" aria-label="Oben ausrichten"><svg class="ph" aria-hidden="true"><use href="#ph-align-top"/></svg></button><button class="ib" type="button" data-a="cv" title="Senkrecht zentrieren" aria-label="Senkrecht zentrieren"><svg class="ph" aria-hidden="true"><use href="#ph-align-center-vertical"/></svg></button><button class="ib" type="button" data-a="b" title="Unten ausrichten" aria-label="Unten ausrichten"><svg class="ph" aria-hidden="true"><use href="#ph-align-bottom"/></svg></button><button class="ib" type="button" data-a="dh" title="Waagerecht verteilen" aria-label="Waagerecht verteilen"><svg class="ph" aria-hidden="true"><use href="#ph-columns"/></svg></button><button class="ib" type="button" data-a="dv" title="Senkrecht verteilen" aria-label="Senkrecht verteilen"><svg class="ph" aria-hidden="true"><use href="#ph-rows"/></svg></button></span><div class="ob-pal" id="obPal" role="group" aria-label="Farbe" hidden></div></div>
 <div id="tsBar" role="toolbar" aria-label="Textauswahl" hidden><button class="ib" id="tsHl" type="button" title="Markieren (zuletzt gewählte Farbe)" aria-label="Markieren"><svg class="ph" aria-hidden="true"><use href="#ph-highlighter"/></svg></button><button class="ib" id="tsCopy" type="button" title="Kopieren" aria-label="Kopieren"><svg class="ph" aria-hidden="true"><use href="#ph-copy"/></svg></button><span class="tsSw" role="group" aria-label="Farbe"></span><input type="color" id="tsColor" title="Eigene Farbe" aria-label="Eigene Farbe" value="#ffd60a"></div>
 <div class="modal" id="newDlg" data-mode="doc" hidden>
@@ -2785,7 +2794,7 @@ const I18N_EN={'12,5':'12.5','Passt nicht auf die Seite':'Does not fit on the pa
 'Mitscrollen':'Scroll along','Geteilte Ansicht schließen':'Close split view','Dieses Dokument':'This document','Andere Datei wählen':'Choose another file',
 'Karten aus deinen Textmarker-Markierungen und eigene Karten – mit Wiederholungsplan, Antwort eintippen und Export für Anki.':'Cards from your highlights and your own cards – with a review schedule, typed answers and export for Anki.',
 'Jede Textmarker-Markierung wird zur Karte: Vorne steht der Satz mit einer Lücke, hinten das Markierte. Eigene Karten kannst du unten anlegen. Karten und Lernstand werden in der PDF gespeichert.':'Every highlight becomes a card: the front shows the sentence with a gap, the back the highlighted text. You can add your own cards below. Cards and progress are saved in the PDF.',
-'Lernstand zurücksetzen':'Reset progress','Alle lernen':'Study all','Fällige lernen':'Study due','Heute nichts fällig':'Nothing due today','Antwort eintippen':'Type the answer','Deine Antwort':'Your answer',
+'Lernstand zurücksetzen':'Reset progress','Wirklich löschen?':'Really delete?','Wirklich zurücksetzen?':'Really reset?','Zum Bestätigen gedrückt halten.':'Press and hold to confirm.','Zum Löschen gedrückt halten.':'Press and hold to delete.','Zum Zurücksetzen gedrückt halten.':'Press and hold to reset.','Weiter gedrückt halten zum Bestätigen …':'Keep holding to confirm …','Zum Bestätigen noch einmal drücken.':'Press again to confirm.','Bestätigt.':'Confirmed.','Alle lernen':'Study all','Fällige lernen':'Study due','Heute nichts fällig':'Nothing due today','Antwort eintippen':'Type the answer','Deine Antwort':'Your answer',
 'Prüfen (Enter)':'Check (Enter)','Doch richtig':'Count as correct','Weiter (Enter)':'Next (Enter)','neu':'new','fällig':'due','fällig am ':'due on ',' neu':' new',' fällig':' due',' sicher':' learned',' % richtig':' % correct',
 'heute':'today','Wiederholungen der letzten 14 Tage (farbig: richtig)':'Reviews in the last 14 days (coloured: correct)','Heute auch fällig:':'Also due today:','Öffne die Datei „':'Open the file “','“, um ihre Karten zu lernen.':'” to study its cards.',
 'Richtig!':'Correct!','Richtig – mit kleinem Tippfehler.':'Correct – with a small typo.','Leider falsch. Deine Antwort: ':'Not quite. Your answer: ','Stufe ':'Level ','Lernstand zurückgesetzt.':'Progress reset.',
@@ -7931,6 +7940,34 @@ let toastT=0;function toast(msg,err){let t=$('.toast');if(!t){t=document.createE
   let ms=5200;try{ms={short:3000,normal:5200,long:9000}[design.toastDur]||5200}catch(e){}t.style.setProperty('--tdur',ms+'ms');t.classList.add('run');toastT=setTimeout(()=>animHide(t),ms)}
 {const t=document.createElement('div');t.className='toast';t.setAttribute('role','status');document.body.appendChild(t)} /* leere Live-Region von Anfang an: die erste Meldung wird angesagt */
 
+/* ---------- Hold to confirm for destructive buttons ----------
+   Mouse/pen and keyboard (Space/Enter): hold ~600 ms, a fill grows (transform/opacity), early release cancels.
+   Touch, coarse pointer, reduced motion and programmatic clicks (assistive tech): "tap again to confirm" within 3 s,
+   the button text turns into a clear verb. State changes are announced in #hcLive. Esc and blur reset the state. */
+const HC_HOLD_MS=600,HC_ARM_MS=3000;
+function holdConfirm(btn,onConfirm,o){
+  o=o||{};const fill=document.createElement('span');fill.className='hc-fill';fill.setAttribute('aria-hidden','true');btn.classList.add('hc');btn.appendChild(fill);btn.style.setProperty('--hc-ms',HC_HOLD_MS+'ms');
+  let timer=0,armT=0,swT=0,held=false,swallow=false,kbd=false,saved=null;
+  const say=t=>{const l=$('#hcLive');if(!l)return;l.textContent='';setTimeout(()=>{l.textContent=t},30)};
+  const twoStep=e=>motionOff()||(e&&e.pointerType==='touch')||matchMedia('(pointer: coarse)').matches;
+  const stop=quiet=>{clearTimeout(timer);timer=0;btn.classList.remove('hc-hold');if(held){held=false;if(!quiet){const m=tr(o.hint||'Zum Bestätigen gedrückt halten.');say(m);swap(m,'hc-hint',1800)}}};
+  const start=()=>{held=true;void fill.offsetWidth;btn.classList.add('hc-hold');say(tr('Weiter gedrückt halten zum Bestätigen …'));
+    timer=setTimeout(()=>{timer=0;held=false;btn.classList.remove('hc-hold');say(tr('Bestätigt.'));onConfirm()},HC_HOLD_MS)};
+  const disarm=()=>{clearTimeout(armT);armT=0;if(!saved)return;btn.classList.remove('hc-armed','hc-hint');btn.replaceChildren(fill,...saved);saved=null};
+  /* temporary button text (not a toast: a toast can cover the button and block the next try) */
+  const swap=(text,cls,ms)=>{disarm();saved=[...btn.childNodes].filter(n=>n!==fill);btn.replaceChildren(fill,document.createTextNode(text));btn.classList.add(cls);armT=setTimeout(disarm,ms)};
+  const arm=()=>{const m=tr(o.confirm||'Wirklich löschen?');swap(m,'hc-armed',HC_ARM_MS);say(m+' '+tr('Zum Bestätigen noch einmal drücken.'))};
+  const noSwallow=()=>{clearTimeout(swT);swT=setTimeout(()=>{swallow=false},80)};
+  btn.addEventListener('pointerdown',e=>{if(btn.disabled||e.button!==0||!e.isPrimary||twoStep(e))return;disarm();swallow=true;start()});
+  for(const t of['pointerup','pointercancel','pointerleave'])btn.addEventListener(t,()=>{if(swallow){stop();noSwallow()}});
+  btn.addEventListener('click',()=>{if(swallow){return}if(btn.disabled)return;if(saved&&btn.classList.contains('hc-armed')){disarm();say(tr('Bestätigt.'));onConfirm()}else arm()});
+  btn.addEventListener('keydown',e=>{if(e.key==='Escape'){stop(true);disarm();return}
+    if((e.key!==' '&&e.key!=='Enter')||e.ctrlKey||e.altKey||e.metaKey||e.shiftKey||twoStep(null)||btn.disabled)return;
+    e.preventDefault();if(e.repeat||held)return;disarm();kbd=true;start()});
+  btn.addEventListener('keyup',e=>{if(!kbd||(e.key!==' '&&e.key!=='Enter'))return;e.preventDefault();kbd=false;stop()});
+  btn.addEventListener('blur',()=>{kbd=false;stop(true);disarm()});
+  return btn}
+
 /* ---------- Neues Blatt & Seiten anhängen ---------- */
 const FMT={a4p:[595.28,841.89],a4l:[841.89,595.28],a3l:[1190.55,841.89]};
 const PAPER={white:'#ffffff',cream:'#fbf5e6',gray:'#f0f2f4',blue:'#ebf3fc',mint:'#eaf7f0',rose:'#fcf0f2'};
@@ -8838,7 +8875,7 @@ async function lkRender(){const L=$('#lkList'),cards=await lkCards(),D=lkData(),
   for(const c of cards){const r=document.createElement('div');r.className='lk-r';const t=document.createElement('div');t.className='lk-t';const q=document.createElement('b');q.textContent=c.q;const a=document.createElement('span');a.textContent=c.a;t.append(q,a);
     const s=D.st[c.id],m=document.createElement('span');m.className='lk-m';m.textContent=c.src+' · '+(!s?tr('neu'):s.due<=today?tr('fällig'):tr('fällig am ')+new Date(s.due+'T12:00').toLocaleDateString(LANG==='en'?'en-GB':'de-DE',{day:'numeric',month:'short'}));if(s&&s.due<=today)m.classList.add('due');r.append(t,m);
     if(c.own!=null){const x=document.createElement('button');x.type='button';x.className='ib lk-x';x.title=tr('Karte löschen');x.innerHTML='<svg class="ph" aria-hidden="true"><use href="#ph-x"/></svg>';
-      x.onclick=()=>{D.own.splice(c.own,1);delete D.box[c.id];delete D.st[c.id];markDirty();lkRender()};r.appendChild(x)}L.appendChild(r)}
+      holdConfirm(x,()=>{D.own.splice(c.own,1);delete D.box[c.id];delete D.st[c.id];markDirty();lkRender()},{confirm:'Wirklich löschen?',hint:'Zum Löschen gedrückt halten.'});r.appendChild(x)}L.appendChild(r)}
   lkStats(cards,D);
   const nNew=cards.filter(c=>!D.st[c.id]).length;$('#lkLearn').disabled=!due.length;$('#lkLearn').textContent=due.length?tr('Fällige lernen')+' ('+due.length+')':tr('Heute nichts fällig');
   $('#lkAll').disabled=!cards.length;$('#lkCsv').disabled=!cards.length;$('#lkReset').disabled=!Object.keys(D.st).length;
@@ -8887,7 +8924,7 @@ function lkCsv(){const q=v=>'"'+String(v).replace(/"/g,'""')+'"',rows=(LK.cards|
   exBytes(exBase()+tr('-Lernkarten')+'.csv',new TextEncoder().encode('﻿'+rows.join('\r\n')+'\r\n'),'text/csv')}
 function lkTypeSet(on){LK.type=!!on;$('#lkType').checked=LK.type;try{localStorage.setItem('pdfwerkbank:cardtype',LK.type?'1':'0')}catch(e){}}
 {const d=$('#lkDlg');$('#lkX').onclick=lkClose;$('#lkNo').onclick=lkClose;$('#lkLearn').onclick=()=>lkStart(false);$('#lkAll').onclick=()=>lkStart(true);$('#lkCsv').onclick=lkCsv;
-  $('#lkReset').onclick=()=>{const D=lkData();D.st={};D.box={};D.log={};markDirty();lkRender();toast(tr('Lernstand zurückgesetzt.'))};
+  holdConfirm($('#lkReset'),()=>{const D=lkData();D.st={};D.box={};D.log={};markDirty();lkRender();toast(tr('Lernstand zurückgesetzt.'))},{confirm:'Wirklich zurücksetzen?',hint:'Zum Zurücksetzen gedrückt halten.'});
   $('#lkShow').onclick=lkFlip;$('#lkYes').onclick=()=>lkAnswer(true);$('#lkNo2').onclick=()=>lkAnswer(false);$('#lkBack2').onclick=()=>{LK.view='list';lkView();lkRender()};$('#lkAgain2').onclick=()=>lkStart(LK.mode==='all'||!(LK.cards||[]).some(c=>lkIsDue(lkData(),c)));
   $('#lkCheck').onclick=lkSubmit;$('#lkGo').onclick=()=>lkAnswer(LK.checked!=='no');$('#lkFix').onclick=()=>{LK.checked='ok';lkAnswer(true)};
   $('#lkType').checked=LK.type;$('#lkType').onchange=e=>{lkTypeSet(e.target.checked);if(LK.view==='learn'&&LK.cur&&!LK.show){LK.queue.unshift(LK.cur);lkNext()}};
