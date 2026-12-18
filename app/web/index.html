@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-kuX/1YCLkZg2Q5MkbxX5TCiRekcCCMVK4qGnQQf5Efw=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-wNnI2ygzvB33jVjehWqkHjd6cJK0D0CaBmuc/EgOji0=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -7884,7 +7884,7 @@ $('#bTglTools').onclick=()=>setBars(!bars.tools,bars.side);$('#bTglSide').onclic
 try{const b=JSON.parse(localStorage.getItem('pdfwerkbank:bars')||'null');if(b)setBars(b.tools!==false,b.side!==false,true)}catch(e){}
 const KEYS={v:'select',p:'pen',m:'marker',e:'eraser',t:'text',l:'line',a:'arrow',r:'rect',o:'ellipse',s:'symbol',q:'select',k:'table'};
 addEventListener('keydown',e=>{
-  const t=e.target,k=e.key.toLowerCase(),mod=e.ctrlKey||e.metaKey;
+  const t=e.target,k=latKey(e).toLowerCase(),mod=e.ctrlKey||e.metaKey;
   if(editorEl)dbg('key '+e.key+' @'+desc(t));
   if(e.key==='Alt')S.pages.forEach(P=>{if(P.ink)P.ink.style.pointerEvents=''});
   if(t&&t.tagName==='INPUT'&&t.type==='range'&&e.key.startsWith('Arrow'))return; // Pfeiltasten gehören dem fokussierten Regler, nicht dem Objekt
@@ -8212,7 +8212,9 @@ function sampleObjs(){
 const KB_NAMES_DE={Ctrl:'Strg',Shift:'Umschalt',Space:'Leertaste',ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→',PageUp:'Bild↑',PageDown:'Bild↓',Insert:'Einfg',Home:'Pos1',End:'Ende'};
 const KB_NAMES_EN={Space:'Space',ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→'};
 // Tastendruck → feste Schreibweise, z. B. „Ctrl+Shift+D“, „F9“, „N“
-function kbCombo(e){const k=e.key;if(!k||['Control','Shift','Alt','Meta','AltGraph','Dead','Unidentified','Process','CapsLock','NumLock','ScrollLock','OS'].includes(k))return null;
+// Letter/digit of the key for shortcuts: on a non-Latin layout (Cyrillic, Greek, Arabic, Hebrew ...) e.key is a non-Latin character, so use the physical key (e.code). Latin keys (also Dvorak, AZERTY, accented letters) stay e.key.
+function latKey(e){const k=e.key;if(typeof k==='string'&&k.length===1&&/[\p{L}\p{Nd}]/u.test(k)&&!/\p{Script=Latin}/u.test(k)&&!/[0-9]/.test(k)){const m=/^(?:Key([A-Z])|Digit([0-9]))$/.exec(e.code||'');if(m)return m[1]?m[1].toLowerCase():m[2]}return k}
+function kbCombo(e){const k=latKey(e);if(!k||['Control','Shift','Alt','Meta','AltGraph','Dead','Unidentified','Process','CapsLock','NumLock','ScrollLock','OS'].includes(k))return null;
   /* Ctrl+. also on layouts where '.' needs Shift (AZERTY): same combo, no Shift */
   const dot=e.code==='Period'&&(e.ctrlKey||e.metaKey)&&!e.altKey;
   let key=dot?'.':k===' '?'Space':k.length===1?k.toUpperCase():k;if(/^Digit\d$/.test(e.code)&&(e.ctrlKey||e.altKey))key=e.code.slice(5);

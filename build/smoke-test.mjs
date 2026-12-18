@@ -3515,6 +3515,20 @@ else {
     ok('GT-15: Wochen mit Startdatum KW (ISO, 28.12.2026 = KW 53), Monate Kurzname, Stichtag-Linie bei 1,5 Perioden mit "Heute" mittig darunter', r.kw === 'KW 53,KW 1' && /^Jan,/.test(r.mo) && r.st === true, r);
     ok('GT-15: Hinweise im Dialog: Querformat (30 Perioden) keiner, Hochformat nur bei breitem Diagramm Hinweis zum Drehen, 26 Zeilen Hinweis "Mehr als 25"', !/Hochformat|Mehr als/.test(r.landHint) && !/Hochformat/.test(r.portrait0) && /Hochformat/.test(r.portrait) && /Mehr als 25 Vorgänge/.test(r.many) && r.rows === 26, r);
   }
+  // S3-08: letter shortcuts also fire on non-Latin layouts (e.key is e.g. 'ы', e.code is KeyS); Latin keys (also Dvorak/AZERTY) stay as they are
+  {
+    const r = await ev(`(async()=>{const sleep=ms=>new Promise(r=>setTimeout(r,ms));await openPdf(await (async()=>{const d=await PDFLib.PDFDocument.create();d.addPage([595,842]);return d.save()})(),'kb.pdf');await sleep(500);if(document.activeElement)document.activeElement.blur();
+      const fire=(key,code,o={})=>document.body.dispatchEvent(new KeyboardEvent('keydown',{key,code,bubbles:true,cancelable:true,...o})),r={};
+      setTool('select');fire('з','KeyP');r.pen=S.tool;fire('м','KeyV');r.sel=S.tool;fire('е','KeyT');r.text=S.tool;fire('δ','KeyL');r.line=S.tool;setTool('select');fire('p','KeyP');r.latinPen=S.tool;setTool('select');fire('s','KeyS');r.dvorakSym=S.tool;setTool('select');fire('o','KeyS');r.dvorakEllipse=S.tool;setTool('select');
+      let n=0,v=0;const u0=window.undo,s0=window.save;window.undo=()=>{n++};window.save=()=>{v++};
+      fire('я','KeyZ',{ctrlKey:true});r.undoCyr=n;fire('z','KeyZ',{ctrlKey:true});r.undoLat=n;fire('Я','KeyZ',{ctrlKey:true,shiftKey:true});r.shiftZNoUndo=n;
+      for(const k of['ы','σ','ס','س'])fire(k,'KeyS',{ctrlKey:true});r.saveNonLatin=v;fire('s','KeyS',{ctrlKey:true});r.saveLat=v;fire('o','KeyS',{ctrlKey:true});r.dvorakNoSave=v;window.undo=u0;window.save=s0;
+      r.combo=[kbCombo({key:'ы',code:'KeyS',ctrlKey:true}),kbCombo({key:'Ы',code:'KeyS',ctrlKey:true,shiftKey:true}),kbCombo({key:'q',code:'KeyA',ctrlKey:true}),kbCombo({key:'s',code:'KeyO',ctrlKey:true}),kbCombo({key:'é',code:'Digit2'}),kbCombo({key:'٥',code:'Digit5',ctrlKey:true}),kbCombo({key:'б',code:'Comma'}),kbCombo({key:'F9',code:'F9'}),kbCombo({key:'Dead',code:'KeyA'}),kbCombo({key:'Z',code:'KeyZ',ctrlKey:true,shiftKey:true})];
+      S.pages.forEach(P=>P.objs=[]);return r})()`, 30000);
+    const exp = { pen: 'pen', sel: 'select', text: 'text', line: 'line', latinPen: 'pen', dvorakSym: 'symbol', dvorakEllipse: 'ellipse', undoCyr: 1, undoLat: 2, shiftZNoUndo: 2, saveNonLatin: 4, saveLat: 5, dvorakNoSave: 5 };
+    const combo = ['Ctrl+S', 'Ctrl+Shift+S', 'Ctrl+Q', 'Ctrl+S', 'É', 'Ctrl+5', 'Б', 'F9', null, 'Ctrl+Shift+Z'];
+    ok('S3-08: Tastenkürzel auf kyrillischer/griechischer/arabischer/hebräischer Belegung (e.code), lateinische Tasten unverändert', r && Object.keys(exp).every(k => r[k] === exp[k]) && JSON.stringify(r.combo) === JSON.stringify(combo), r);
+  }
   // S7-02: cancelling a running OCR returns the dialog to a usable state (also while the worker is still starting) and a new run can start
   {
     const o = await ev(`(async()=>{const sleep=ms=>new Promise(r=>setTimeout(r,ms)),out={};
