@@ -1756,6 +1756,9 @@ else {
     // sanitising
     const sn = await ev("JSON.stringify((()=>{const b=c=>{const r=sanObj({type:'image',x:0,y:0,w:10,h:10,img:'imabc',crop:c});return r?r.crop||null:'REJ'};return [b({l:.1,t:0,r:.2,b:.3}),b({l:.6,t:0,r:.6,b:0}),b({l:-.1,t:0,r:0,b:0}),b({l:.99,t:0,r:0,b:0}),b({l:'x',t:0,r:0,b:0}),b('x'),b([1,2]),b({l:0,t:0,r:0,b:0}),b(undefined)]})())").then(JSON.parse);
     ok('sanObj: gültiger Zuschnitt bleibt, ungültiger (Summe > 0,95, negativ, > 0,95, kein Zahlenwert, Nullzuschnitt) wird entfernt, Objekt bleibt', JSON.stringify(sn) === JSON.stringify([{ l: .1, t: 0, r: .2, b: .3 }, null, null, null, null, null, null, null, null]), sn);
+    // S2-02: crop values the editor produces exactly at the limit (0 and 0.95 incl. float noise like 0.9500000000000001) survive sanObj
+    const lim = await ev("JSON.stringify((()=>{const Fx=348.49131911785724,Fw=586.4637031203313,hi=(Fx+Fw-.05*Fw-Fx)/Fw,out={hi};const b=c=>{const r=sanObj({type:'image',x:0,y:0,w:10,h:10,img:'imabc',crop:c});return r?r.crop||null:'REJ'};for(const k of ['l','t','r','b']){const c={l:0,t:0,r:0,b:0};c[k]=hi;out[k]=b(c);const e={l:0,t:0,r:0,b:0};e[k]=.95;out[k+'95']=b(e)}out.over=b({l:.96,t:0,r:0,b:0});out.sum=b({l:.5,t:0,r:.5,b:0});out.zero=b({l:0,t:0,r:0,b:0});return out})())").then(JSON.parse);
+    ok('sanObj: Zuschnitt genau am Limit (0,95 und Gleitkomma-Rauschen 0,9500000000000001) bleibt je Kante erhalten; darueber, Summe > 0,95 und Nullzuschnitt werden weiter entfernt', lim.hi > .95 && ['l', 't', 'r', 'b'].every(k => lim[k] && lim[k][k] === lim.hi && lim[k + '95'] && lim[k + '95'][k] === .95) && lim.over === null && lim.sum === null && lim.zero === null, lim);
   }
   // 10 Review fixes: groups count as one unit only when fully selected
   {
