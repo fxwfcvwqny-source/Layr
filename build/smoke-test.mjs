@@ -3234,6 +3234,10 @@ else {
     ok('IT-Rechner: 11111111 binär mit Vorzeichen, 8 Bit = -1; Rechenweg nennt 1111 1111 → F F', r && r[0][1] === '-1' && /1111 1111 → F F/.test(stp) && /plus 1: 1111 1111/.test(stp), { r: r && r[0], stp });
     await pickC('nBase', '16'); await pickC('nBits', 'auto'); await ev("(()=>{const e=document.getElementById('c_nSigned');if(!e.checked)e.click()})()"); await typeC('nIn', 'FFFF'); r = await resC();
     ok('IT-Rechner: FFFF hexadezimal mit Vorzeichen, Bitbreite automatisch = 16 Bit = -1', r && r[0][1] === '-1' && r.find(x => x[0] === 'Bitbreite')[1] === '16 Bit · 2 Byte', r);
+    // IT-Rechner: the typed width only counts without an explicit '+' and up to 64 bit; otherwise the value decides the width
+    const itw = await ev(`(()=>{const sv=JSON.stringify(CALC.v),r={};try{const run=(x,b='16')=>{CALC.v.nIn=x;CALC.v.nBase=b;CALC.v.nBits='auto';CALC.v.nSigned='1';const q=calcNum();return q.err?q.err:q.rows.find(z=>z[0]==='Bitbreite')[1].split(' ')[0]+'|'+q.rows[0][1]};
+      r.ff=run('FF');r.ffff=run('FFFF');r.plus=run('+FF');r.lead17=run('000000000000000FF');r.one17=run('00000000000000001');r.d16=run('0000000000000001');r.b8=run('11111111','2');r.bplus=run('+11111111','2')}finally{CALC.v=JSON.parse(sv)}return r})()`);
+    ok('IT-Rechner: Breite aus den getippten Stellen nur ohne + und bis 64 Bit (+FF = 255 / 16 Bit, 17 Stellen mit fuehrenden Nullen nach Wert, FF = -1 / 8 Bit)', itw.ff === '8|-1' && itw.ffff === '16|-1' && itw.plus === '16|255' && itw.lead17 === '16|255' && itw.one17 === '8|1' && itw.d16 === '64|1' && itw.b8 === '8|-1' && itw.bplus === '16|255', itw);
     await typeC('nIn', '7F'); r = await resC(); ok('IT-Rechner: 7F hexadezimal mit Vorzeichen automatisch = 8 Bit = 127', r && r[0][1] === '127' && r.find(x => x[0] === 'Bitbreite')[1] === '8 Bit · 1 Byte', r);
     await ev("(()=>{const e=document.getElementById('c_nSigned');if(e.checked)e.click()})()");
     await ev("openCalcDlg('logic')"); await sleep(200); await typeC('lExpr', 'Y = A XOR B'); r = await resC(); ok('IT-Rechner: Logik A XOR B = 0,1,1,0', r && r.map(x => x[2]).join('') === '0110', r);
