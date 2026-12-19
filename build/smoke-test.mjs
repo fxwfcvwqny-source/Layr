@@ -3628,6 +3628,18 @@ else {
       return r})()`, 30000);
     ok('S3-08: Textfeld-Editor (Strg+B/U/I/S), Präsentation (N/P/B) und Find-Reset (Strg+F) auf kyrillischer Belegung, lateinische Tasten unverändert', r && r.bold === true && r.underline === true && r.italic === true && r.boldLatinOff === true && r.save === 1 && r.prsGo === 2 && r.prsBlank === 'b' && r.prsShow === 1 && r.prsLatin === 3 && r.findReset === true, r);
   }
+  // pageKeep: members of one template group (same gid, e.g. a Netzplan) stay rigid even when the group is wider than the page; loose objects are still pulled in one by one
+  {
+    const r = await ev(`(async()=>{await openPdf(await (async()=>{const d=await PDFLib.PDFDocument.create();d.addPage([595,842]);return d.save()})(),'pk.pdf');
+      for(let k=0;k<40&&!(S.pages.length&&S.pages[0].el);k++)await new Promise(r=>setTimeout(r,100));
+      const P=S.pages[0],n0=P.objs.length,r={};try{insertOrgTemplate('net_home');const objs=P.objs.slice(n0).map(o=>JSON.parse(JSON.stringify(o)));P.objs.length=n0;
+        const rel=L=>{const b=orgBBox(L);return L.map(o=>{const q=bbox(o);return[Math.round(q.x-b.x),Math.round(q.y-b.y)]})},R0=rel(objs),B=JSON.parse(JSON.stringify(objs));
+        pageKeep(B,{w:300,h:400});const R=rel(B);r.n=B.length;r.gidDiff=R.filter((q,i)=>Math.abs(q[0]-R0[i][0])>1||Math.abs(q[1]-R0[i][1])>1).length;r.gidSame=new Set(B.map(o=>o.gid)).size===1;
+        const L=[{type:'rect',x:-300,y:50,w:100,h:40,color:'#000000',lw:1,fill:'none'},{type:'rect',x:700,y:50,w:100,h:40,color:'#000000',lw:1,fill:'none'}];pageKeep(L,{w:300,h:400});r.loose=L.map(o=>Math.round(o.x))}
+      finally{P.objs.length=n0;S.pages[0]&&redraw(0)}
+      return r})()`, 30000);
+    ok('pageKeep: Netzplan (gleiche gid) breiter als die Seite behält die Relativlage, lose Objekte werden einzeln hereingezogen', r && r.n > 5 && r.gidDiff === 0 && r.gidSame && r.loose[0] === -80 && r.loose[1] === 280, r);
+  }
   // S7-02: cancelling a running OCR returns the dialog to a usable state (also while the worker is still starting) and a new run can start
   {
     const o = await ev(`(async()=>{const sleep=ms=>new Promise(r=>setTimeout(r,ms)),out={};
