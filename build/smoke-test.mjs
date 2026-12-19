@@ -4180,6 +4180,19 @@ else {
       LANG='en';r.en=tr('Schwärzung mitverschoben.');LANG='de'}
       finally{LANG='de';S.pages[0].objs=[];S.pages[1].objs=[];setSel(null);H.u=[];H.r=[];updUndo()}return r})()`);
     ok('Objekte zwischen Seiten: Hinweis "Schwaerzung mitverschoben" nur wenn eine Schwaerzung dabei ist (de+en)', mvr.ok && mvr.rd === 'Auf Seite 2 verschoben. Rückgängig mit Strg+Z. Schwärzung mitverschoben.' && mvr.pl === 'Auf Seite 2 verschoben. Rückgängig mit Strg+Z.' && mvr.en === 'Redaction moved along.', mvr);
+    // Round trip: table with deleted rows + an object moved to another page: save like the user does, reopen, the objects JSON is identical
+    const rtp = await ev(`(async()=>{const w=n=>new Promise(r=>setTimeout(r,n)),r={},base={color:'#000000',lw:1,fill:'none'},key=(k,m={})=>document.body.dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true,cancelable:true,...m}));
+      const snap=nz=>JSON.stringify(S.pages.map(X=>X.objs.map(o=>nz?sanObj(JSON.parse(JSON.stringify(o))):o)),(k,v)=>(k==='_editing'||k.startsWith('__'))?undefined:v); // nz: normalise like a load does (link side defaults)
+      try{const d=await PDFLib.PDFDocument.create();d.addPage([595,842]);d.addPage([595,842]);await openPdf(await d.save(),'rt.pdf');await w(400);
+      const P=S.pages[0],Q=S.pages[1];P.objs=[];Q.objs=[];setSel(null);H.u=[];H.r=[];
+      const o=newTable(60,100,6,3);o.w=300;o.h=240;for(let i=0;i<6;i++)o.cells[i][0]='r'+i;P.objs.push(o);redraw(0);setSel({p:0,o});
+      tblMark(o,1,2);key('Delete');r.del=o.rows===4&&o.cells.map(c=>c[0]).join()==='r0,r3,r4,r5';
+      const A={type:'rect',x:50,y:400,w:40,h:40,...base,oid:'rtA'},B={type:'rect',x:200,y:400,w:40,h:40,...base,oid:'rtB'},ln={type:'line',x1:90,y1:420,x2:200,y2:420,...base,link:{a:'rtA',b:'rtB'},oid:'rtL'};P.objs.push(A,B,ln);selectItems(0,[A,B]);r.mv=moveToPage(1);
+      const before=snap(1);r.n=[S.pages[0].objs.length,S.pages[1].objs.length];
+      await openPdf(await buildOutput(),'rt2.pdf');await w(500);const after=snap(1);
+      r.same=before===after;r.rows=S.pages[0].objs.filter(x=>x.type==='table').map(x=>x.rows).join();r.n2=[S.pages[0].objs.length,S.pages[1].objs.length];if(!r.same){let k=0;while(k<before.length&&before[k]===after[k])k++;r.diff=[before.slice(Math.max(0,k-60),k+80),after.slice(Math.max(0,k-60),k+80)]}}
+      finally{S.pages.forEach(X=>X.objs=[]);setSel(null);S.trow=null;H.u=[];H.r=[];updUndo()}return r})()`, 60000);
+    ok('Round trip: Tabelle mit geloeschten Zeilen und verschobenes Objekt speichern, neu laden, Objekte-JSON identisch', rtp.del && rtp.mv && rtp.same && rtp.rows === '4' && rtp.n.join() === rtp.n2.join(), rtp);
     const cp = await ev(`(async()=>{
       const{PDFDocument}=PDFLib,d=await PDFDocument.create();d.addPage([2384,3370]);
       await openPdf(await d.save(),'A0.pdf');const w=async f=>{for(let k=0;k<200;k++){if(f())return true;await new Promise(r=>setTimeout(r,100))}return false};
