@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Xf1uGZuMDG6DoZ0gh7d2J2QeDL0DbW5EJaIbFaF4GmM=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-78AjcETq6Qy805b1STnbG+I8t7qkyQRQdRDYTIsnkic=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -733,7 +733,7 @@ header .pill{transition:background .2s,color .2s,border-color .2s}
 @keyframes lyr-skel{from{opacity:.5}to{opacity:1}}
 @keyframes lyr-ld{from{transform:translateX(-100%) scaleX(.35)}to{transform:translateX(100%) scaleX(.35)}}
 .th canvas{transition:opacity .18s}.th.sk canvas{opacity:0}
-.th-sk{position:absolute;top:6px;left:50%;transform:translateX(-50%);background:var(--fill);border-radius:2px;pointer-events:none;opacity:.5;transition:opacity .18s}
+.th-sk{position:absolute;top:6px;left:6px;right:6px;background:var(--fill);border-radius:2px;pointer-events:none;opacity:.5;transition:opacity .18s}
 .th.sk-run .th-sk{animation:lyr-skel .9s ease-in-out infinite alternate}
 .th.sk-out .th-sk{opacity:0;animation:none}
 .pgt-c{position:relative}.pgt-c::before{content:"";position:absolute;inset:0;z-index:1;background:var(--fill);pointer-events:none;opacity:.5;transition:opacity .25s}.pgt.pv .pgt-c::before{animation:lyr-skel .9s ease-in-out infinite alternate}.pgt.ready .pgt-c::before{opacity:0;animation:none}
@@ -8218,7 +8218,7 @@ async function buildThumbs(){
   S.pages.forEach((P,i)=>{
     const b=document.createElement('button');b.className='th';b.dataset.i=i;b.style.setProperty('--i',Math.min(i,14));b.title=`Seite ${i+1} (Rechtsklick für Optionen)`;
     const c=document.createElement('canvas'),W=110,Hh=Math.round(W*P.h/P.w);c.style.width=W+'px';c.style.height=Hh+'px';c.width=W*2;c.height=Hh*2;
-    const sp=document.createElement('span');sp.textContent=i+1;b.append(c,sp);el.appendChild(b);P.thumb=c;P.thumbBase=P.keep?P.keep.th:null;delete P.keep;drawThumb(i);if(!P.thumbBase){b.classList.add('sk');const k=document.createElement('i');k.className='th-sk';k.setAttribute('aria-hidden','true');k.style.width=W+'px';k.style.height=Hh+'px';b.prepend(k)}
+    const sp=document.createElement('span');sp.textContent=i+1;b.append(c,sp);el.appendChild(b);P.thumb=c;P.thumbBase=P.keep?P.keep.th:null;delete P.keep;drawThumb(i);if(!P.thumbBase){b.classList.add('sk');const k=document.createElement('i');k.className='th-sk';k.setAttribute('aria-hidden','true');k.style.aspectRatio=W+'/'+Hh;b.prepend(k)}
     b.onclick=()=>{if(Date.now()-thDragEnd<80)return;TM.sel=i;scrollToPage(i);if(innerWidth<=860)toggleThumbs(false)};b.oncontextmenu=e=>{e.preventDefault();pageMenu(i,e.clientX,e.clientY)}});
   if(S.pages.length){const add=document.createElement('button');add.type='button';add.className='th-add';add.id='thAdd';add.title=tr('Seite am Ende hinzufügen');add.setAttribute('aria-label',tr('Seite am Ende hinzufügen'));add.setAttribute('aria-haspopup','menu');add.innerHTML=PH('plus')+'<span>'+tr('Seite hinzufügen')+'</span>';
     add.onclick=()=>{const r=add.getBoundingClientRect();thAddMenu(r.left,r.bottom+4)};el.appendChild(add)}

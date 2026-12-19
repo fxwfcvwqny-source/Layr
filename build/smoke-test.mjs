@@ -3924,6 +3924,15 @@ else {
     ok('Doherty: langsames Öffnen zeigt den Fortschrittsbalken (aria-busy) spätestens nach 400 ms und räumt danach auf; erste Seitendarstellung blendet ein', sm.ld && sm.ld.tOn > 0 && sm.ld.tOn <= 400 && sm.ld.busy === 'true' && sm.ld.dur > sm.ld.tOn && sm.ld.off && sm.ld.busyOff && sm.ld.hid === 'true' && /lyr-ld/.test(sm.ld.an) && sm.fade === true, { ld: sm.ld, fade: sm.fade });
     ok('Skeleton/Doherty mit Reduced Motion: keine Animation (Platzhalter und Balken stehen still), Platzhalter wird trotzdem ersetzt, kein Einblenden', sr.th && sr.th.an === '' && sr.th.done.sk === false && sr.th.done.el === false && sr.pg && sr.pg.an === 'none' && sr.im && sr.im.an === 'none' && sr.ld && sr.ld.an === 'none' && sr.ld.off && sr.fade === false, sr);
   }
+  // skeleton in the narrow preview strip (window 1000 px, strip 124 px): the placeholder lies exactly on the canvas and does not cover the page number
+  {
+    await cdp('Emulation.setDeviceMetricsOverride', { width: 1000, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(600);
+    const nr = await ev("(async()=>{const w=n=>new Promise(r=>setTimeout(r,n)),th0=thumbsOn;try{const d=await PDFLib.PDFDocument.create();d.addPage([595,842]);d.addPage([842,595]);await openPdf(await d.save(),'skn.pdf');await w(600);if(!thumbsOn)toggleThumbs(true);await w(700);"
+      + "const R=e=>{const r=e.getBoundingClientRect();return [r.left,r.top,r.width,r.height].map(v=>Math.round(v*10)/10)};buildThumbs();"
+      + "return [...document.querySelectorAll('#thumbs .th')].map(t=>{const k=t.querySelector('.th-sk'),c=t.querySelector('canvas'),n=t.querySelector('span');return k?{k:R(k),c:R(c),nTop:R(n)[1]}:null})}finally{if(thumbsOn&&!th0)toggleThumbs(false)}})()");
+    await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(500);
+    ok('Skeleton: in der schmalen Vorschauleiste (1000 px) deckt der Platzhalter den Canvas exakt und die Seitennummer bleibt frei', Array.isArray(nr) && nr.length === 2 && nr.every(x => x && x.k.every((v, i) => Math.abs(v - x.c[i]) <= 0.6) && x.k[1] + x.k[3] <= x.nTop + 0.5), nr);
+  }
   // crossfade icons, search expand, stage the focus (scrim): transform/opacity/scale only, instant with reduced motion
   {
     await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(500);
