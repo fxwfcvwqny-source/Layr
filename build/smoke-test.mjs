@@ -3612,6 +3612,22 @@ else {
     const combo = ['Ctrl+S', 'Ctrl+Shift+S', 'Ctrl+Q', 'Ctrl+S', 'É', 'Ctrl+5', 'Б', 'F9', null, 'Ctrl+Shift+Z'];
     ok('S3-08: Tastenkürzel auf kyrillischer/griechischer/arabischer/hebräischer Belegung (e.code), lateinische Tasten unverändert', r && Object.keys(exp).every(k => r[k] === exp[k]) && JSON.stringify(r.combo) === JSON.stringify(combo), r);
   }
+  // S3-08 follow-up: text box editor, presentation mode and the find-list reset read e.code on non-Latin layouts too
+  {
+    const r = await ev(`(async()=>{const sleep=ms=>new Promise(r=>setTimeout(r,ms)),r={},fire=(t,key,code,o={})=>t.dispatchEvent(new KeyboardEvent('keydown',{key,code,bubbles:true,cancelable:true,...o}));
+      await openPdf(await (async()=>{const d=await PDFLib.PDFDocument.create();d.addPage([595,842]);return d.save()})(),'kb2.pdf');await sleep(500);
+      const n0=S.pages[0].objs.length,s0=window.save;let v=0;window.save=()=>{v++};
+      try{newText(0,120,200);ED.eng.put('Hallo');await sleep(100);const t=document.activeElement,o=ED.o;o.bold=false;o.underline=false;o.italic=false;
+        fire(t,'и','KeyB',{ctrlKey:true});r.bold=!!o.bold;fire(t,'г','KeyU',{ctrlKey:true});r.underline=!!o.underline;fire(t,'ш','KeyI',{ctrlKey:true});r.italic=!!o.italic;
+        fire(t,'b','KeyB',{ctrlKey:true});r.boldLatinOff=!o.bold;fire(t,'ы','KeyS',{ctrlKey:true});r.save=v}
+      finally{window.save=s0;try{closeEditor()}catch(e){}S.pages[0].objs.length=n0}
+      const g0=window.prsGo,sh0=window.prsShow;let go=[],sh=0;window.prsGo=i=>{go.push(i)};window.prsShow=()=>{sh++};PRS.on=true;const b0=PRS.blank;
+      try{fire(document.body,'т','KeyN');fire(document.body,'з','KeyP');fire(document.body,'и','KeyB');r.prsGo=go.length;r.prsBlank=PRS.blank;r.prsShow=sh;fire(document.body,'n','KeyN');r.prsLatin=go.length}
+      finally{PRS.on=false;PRS.blank=b0;window.prsGo=g0;window.prsShow=sh0}
+      FN.list=[1];fire(window,'а','KeyF',{ctrlKey:true});r.findReset=FN.list===null;try{closeFind()}catch(e){}
+      return r})()`, 30000);
+    ok('S3-08: Textfeld-Editor (Strg+B/U/I/S), Präsentation (N/P/B) und Find-Reset (Strg+F) auf kyrillischer Belegung, lateinische Tasten unverändert', r && r.bold === true && r.underline === true && r.italic === true && r.boldLatinOff === true && r.save === 1 && r.prsGo === 2 && r.prsBlank === 'b' && r.prsShow === 1 && r.prsLatin === 3 && r.findReset === true, r);
+  }
   // S7-02: cancelling a running OCR returns the dialog to a usable state (also while the worker is still starting) and a new run can start
   {
     const o = await ev(`(async()=>{const sleep=ms=>new Promise(r=>setTimeout(r,ms)),out={};

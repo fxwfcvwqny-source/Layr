@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-BA2GUmZD0Kp4BAnAeMVLWaffpvEdoaNkLJTzJk1wQvE=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-XtaE1zf4T3v8f/v9AZLqbVkO7mmRVmobVevMsCcl/8g=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -5305,7 +5305,7 @@ function openTextEditor(i,o,isNew,at){
   const done=()=>{closeEditor();if(o.text&&o.text.trim()&&(keepSelOn||!isNew))setSel({p:i,o})};
   ED={o,p:i,set,eng,focus:eng.focus,esc:done};
   dbg('editor open '+(isNew?'new':'edit')+' fs='+o.fs+' z='+S.zoom.toFixed(2)+' color='+o.color+' font='+tfont(o)+' fontsReady='+(document.fonts?document.fonts.status:'?')+' messung='+(mctx.font=tfont({...o,fs:20}),Math.round(mctx.measureText('Hamburg').width)));
-  root.addEventListener('keydown',e=>{e.stopPropagation();if(e.defaultPrevented)return;const mod=e.ctrlKey||e.metaKey,k=e.key.toLowerCase();
+  root.addEventListener('keydown',e=>{e.stopPropagation();if(e.defaultPrevented)return;const mod=e.ctrlKey||e.metaKey,k=latKey(e).toLowerCase();
     if(mod&&k==='b'){e.preventDefault();set({bold:!o.bold});return}
     if(mod&&k==='u'){e.preventDefault();set({underline:!o.underline});return}
     if(mod&&k==='i'&&!e.shiftKey&&!e.altKey){e.preventDefault();set({italic:!o.italic});return}
@@ -9073,7 +9073,7 @@ function prsLaser(){PRS.raf=0;const el=prsEl(),cv=el.querySelector('.prs-laser')
   // weiterzeichnen, solange sich etwas bewegt oder der Punkt sichtbar ist (Flimmern); sonst ruht die Schleife
   const moving=Math.hypot(PRS.lp.x-d.x,PRS.lp.y-d.y)>.3||T.length>0;
   if(PRS.on&&(moving||PRS.la>0&&PRS.la<1||show))PRS.raf=requestAnimationFrame(prsLaser);else PRS.lt=0}
-function prsKey(e){if(!PRS.on)return;const k=e.key;let used=true;
+function prsKey(e){if(!PRS.on)return;const k=latKey(e);let used=true;
   if(['ArrowRight','ArrowDown','PageDown',' ','Enter','n'].includes(k))prsGo(PRS.i+1);else if(['ArrowLeft','ArrowUp','PageUp','Backspace','p'].includes(k))prsGo(PRS.i-1);
   else if(k==='Home')prsGo(0);else if(k==='End')prsGo(S.pages.length-1);else if(k==='Escape')prsExit();else if(k==='l'||k==='L'){PRS.laser=!PRS.laser;PRS.lp.in=PRS.laser;prsHud(true);prsLaserKick()}else if(k==='c'||k==='C')prsLaserColor(e.shiftKey?-1:1)
   else if(k==='b'||k==='B'||k==='.'){PRS.blank=PRS.blank==='b'?'':'b';prsShow()}else if(k==='w'||k==='W'){PRS.blank=PRS.blank==='w'?'':'w';prsShow()}else used=false;
@@ -10487,7 +10487,7 @@ function fnBox(){let b=document.getElementById('fnRes');if(b)return b;b=document
     else if(e.key==='Enter'&&!e.shiftKey&&(e.altKey||!FD.hits.length||FN.picked)){e.preventDefault();e.stopImmediatePropagation();FN.picked=false;fnRun(FN.res[FN.sel])}},true);
   inp.addEventListener('input',()=>{FN.picked=false});
   // Menüs ändern sich (z. B. Update verfügbar): beim Öffnen der Suche neu einsammeln
-  $('#bFind').addEventListener('click',()=>{FN.list=null});addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='f')FN.list=null},true)}
+  $('#bFind').addEventListener('click',()=>{FN.list=null});addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&latKey(e).toLowerCase()==='f')FN.list=null},true)}
 
 /* ---------- 3.4: Drucken ----------
    Gedruckt wird genau das, was beim Speichern in der PDF landet (Beschriftungen, Formulare, Unterschriften) –
