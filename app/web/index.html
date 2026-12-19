@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-AC5xEeP2Sb9JWbR4mBY7g+y0nS0vpxBTpvC6zacDBZA=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-q4bZ+ucXlmUkCjGO4DaWq7gQOCuw+7Nel3ibiyB1tp8=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -6689,7 +6689,7 @@ function spMenu(x,y,word,apply){
   const add=(t,f)=>{const b=document.createElement('button');b.setAttribute('role','menuitem');b.textContent=t;b.onclick=()=>{closeMenu();f()};ctx.appendChild(b)};
   add(tr('Zum Wörterbuch hinzufügen'),()=>{spAdd(word);toast(LANG==='en'?`“${word}” added to your dictionary.`:`„${word}“ steht jetzt in deinem Wörterbuch.`)});
   add(tr('Ignorieren'),()=>{SP.ign.add(word);SP.cache.delete(word);SP.ver++;redrawAll();spNotesSoon()});
-  showEl(ctx);const r=ctx.getBoundingClientRect();ctx.style.left=Math.min(x,innerWidth-r.width-8)+'px';ctx.style.top=Math.min(y,innerHeight-r.height-8)+'px'}
+  ctxPlace(x,y)}
 /* Rechtsklick auf ein rot unterstrichenes Wort */
 pagesEl.addEventListener('contextmenu',e=>{if(!SP.on)return;const tg=pageAt(e.clientX,e.clientY);if(!tg)return;const h=spAt(tg.p,tg.pt[0],tg.pt[1]);if(!h)return;
   e.preventDefault();e.stopImmediatePropagation();closeEditor();spMenu(e.clientX,e.clientY,h.q.word,s=>spReplace(h.o,h.q,s))},true);
@@ -7527,7 +7527,7 @@ function gtdLoadNp(e){const P=S.pages[curPage()],L=P?gtNpList(P):[];if(!L.length
   const take=g=>{Object.assign(GTD,gtNpData(P,g));gtdSync();gtdRender();gtSave();gtdFocus(0,'name');toast(tr('Netzplan übernommen: Zeiten werden neu berechnet, der Netzplan bleibt unverändert.'))};
   if(L.length===1){take(L[0]);return}
   ctx.innerHTML='';for(const g of L){const N=P.objs.filter(o=>o.gid===g&&o.np),b=document.createElement('button');b.setAttribute('role','menuitem');b.textContent=N.length+' '+tr('Vorgänge')+': '+N.slice(0,4).map(o=>o.np.n).join(', ')+(N.length>4?' …':'');b.onclick=()=>{closeMenu();take(g)};ctx.appendChild(b)}
-  const r=$('#gtNp').getBoundingClientRect();showEl(ctx);ctx.style.left=Math.min(r.left,innerWidth-ctx.offsetWidth-8)+'px';ctx.style.top=Math.min(r.bottom+4,innerHeight-ctx.offsetHeight-8)+'px'}
+  const r=$('#gtNp').getBoundingClientRect();ctxPlace(r.left,r.bottom+4)}
 /* Heute als Stichtag: Abstand zum Startdatum in Zeiteinheiten (Tage, Wochen, Monate) */
 function gtdToday(){const D=gtDate(GTD.sd);if(D==null||GTD.u==='n'){toast(tr('Für „Heute“ zuerst ein Startdatum eintragen.'),true);return}
   const n=new Date(),T=Date.UTC(n.getFullYear(),n.getMonth(),n.getDate()),a=new Date(D),b=new Date(T);
@@ -7578,7 +7578,7 @@ function tblMenu(i,o,r,c,x,y){ctx.innerHTML='';const add=(t,f,dis)=>{const b=doc
   add('Zeile löschen',()=>tblDelete(o,'r',r),o.rows<=1);add('Spalte löschen',()=>tblDelete(o,'c',c),o.cols<=1);
   add('Zelleninhalt leeren',()=>{o.cells[r][c]=''},!(o.cells[r]&&o.cells[r][c]));
   add(o.locked?'Entsperren':'Position sperren',()=>{if(o.locked)delete o.locked;else o.locked=true});
-  showEl(ctx);ctx.style.left=Math.min(x,innerWidth-ctx.offsetWidth-8)+'px';ctx.style.top=Math.min(y,innerHeight-ctx.offsetHeight-8)+'px'}
+  ctxPlace(x,y)}
 function objMenu(i,o,x,y){const P=S.pages[i];
   if(!S.sel||S.sel.p!==i||!selItems().includes(o)){selectItems(i,grpOf(P,o));if(!S.sel||!selItems().includes(o))setSel({p:i,o})}
   ctx.innerHTML='';const T=selItems().includes(o)?selItems():[o];
@@ -7593,7 +7593,7 @@ function objMenu(i,o,x,y){const P=S.pages[i];
   add('Eine Ebene nach vorne (Strg+])',()=>orderStep(1));add('Eine Ebene nach hinten (Strg+[)',()=>orderStep(-1));add('Ganz nach vorne (Strg+Umschalt+])',()=>orderSel(true));add('Ganz nach hinten (Strg+Umschalt+[)',()=>orderSel(false));sep();
   add(o.locked?'Entsperren':'Position sperren',()=>{pushHist();const lk=!o.locked;T.forEach(q=>{if(lk)q.locked=true;else delete q.locked});redraw(i);markDirty()});
   if(rotOf(o))add('Gerade ausrichten',()=>{pushHist();delete o.rot;textClamp(o,S.pages[i],false);redraw(i);markDirty()});
-  showEl(ctx);ctx.style.left=Math.min(x,innerWidth-ctx.offsetWidth-8)+'px';ctx.style.top=Math.min(y,innerHeight-ctx.offsetHeight-8)+'px'}
+  ctxPlace(x,y)}
 
 /* ---------- 3.2: Tabs, Satzanfänge groß, Tabellen-Leiste ---------- */
 /* Tabs: Jede geöffnete Datei ist ein Tab. Der aktive Tab lebt in S; die anderen liegen als Schnappschuss im Speicher.
@@ -8204,6 +8204,9 @@ function ctxShow(items,x,y){
   for(const it of items){if(it==='-'){ctx.appendChild(document.createElement('hr'));continue}
     const b=document.createElement('button');b.setAttribute('role','menuitem');b.textContent=it[0];b.disabled=!!it[2];if(it[3])b.className=it[3];
     b.onclick=()=>{closeMenu();it[1]()};ctx.appendChild(b)}
+  ctxPlace(x,y);
+}
+function ctxPlace(x,y){
   ctx.classList.remove('pop-grow');showEl(ctx);
   ctx.style.left=Math.max(8,Math.min(x,innerWidth-ctx.offsetWidth-8))+'px';ctx.style.top=Math.max(8,Math.min(y,innerHeight-ctx.offsetHeight-8))+'px';
   popOrigin(ctx,x,y);ctx.classList.add('pop-grow');

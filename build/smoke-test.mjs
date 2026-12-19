@@ -2924,7 +2924,7 @@ else {
       spo = await ev("(async()=>{const mo0=design.motion,w=n=>new Promise(r=>setTimeout(r,n)),out={};let b;try{design.motion='on';applyDesign(true);b=document.createElement('button');b.type='button';b.textContent='x';b.style.cssText='position:fixed;left:300px;top:'+(innerHeight-60)+'px;width:40px;height:30px;z-index:90';document.body.appendChild(b);"
         + "const T=async(k,open,P,close,br)=>{open();await w(300);const p=P(),o={};const q=p.getBoundingClientRect();o.inside=q.top>=0&&q.bottom<=innerHeight&&q.left>=0&&q.right<=innerWidth;o.grow=p.classList.contains('pop-grow');o.pox=p.style.getPropertyValue('--pox')!==''&&p.style.getPropertyValue('--poy')!=='';o.up=q.bottom<=br.top+1;close();await w(20);o.cl=p.getAnimations().map(x=>x.animationName).join();const t0=performance.now();while(!p.hidden&&performance.now()-t0<600)await w(10);o.dt=Math.round(performance.now()-t0);o.hid=p.hidden;out[k]=o};"
         + "await T('sym',()=>openSymPop(b),()=>symPop,closeSymPop,b.getBoundingClientRect());"
-        + "{const p=symPop;b.style.top=(innerHeight-60)+'px';openSymPop(b);await w(300);const sel=p.querySelector('select'),bot=()=>p.getBoundingClientRect().bottom,b0=bot(),h0=p.offsetHeight,opts=[...sel.options].map(o=>o.value);let hd=false,ins=true;for(const v of opts){sel.value=v;sel.onchange();await w(100);if(p.offsetHeight!==h0)hd=true;const q=p.getBoundingClientRect();if(Math.abs(q.bottom-b0)>1||q.top<0)ins=false}out.symGrp={same:ins,hdiff:hd,n:opts.length};closeSymPop();await w(400)}"
+        + "{const p=symPop,c0=S.cat;try{b.style.top=(innerHeight-60)+'px';openSymPop(b);await w(300);const sel=p.querySelector('select'),bot=()=>p.getBoundingClientRect().bottom,b0=bot(),h0=p.offsetHeight,opts=[...sel.options].map(o=>o.value);let hd=false,ins=true;for(const v of opts){sel.value=v;sel.onchange();await w(100);if(p.offsetHeight!==h0)hd=true;const q=p.getBoundingClientRect();if(Math.abs(q.bottom-b0)>1||q.top<0)ins=false}out.symGrp={same:ins,hdiff:hd,n:opts.length};closeSymPop();await w(400)}finally{S.cat=c0;buildCats()}}"
         + "}finally{if(b)b.remove();if(symPop&&!symPop.hidden)animHide(symPop);design.motion=mo0;applyDesign(true)}return out})()");
       await cdp('Emulation.setDeviceMetricsOverride', { width: 800, height: 300, deviceScaleFactor: 1, mobile: false }); await sleep(500);
       rco = await ev("(async()=>{const mo0=design.motion,w=n=>new Promise(r=>setTimeout(r,n)),out={};try{design.motion='on';applyDesign(true);"
@@ -2944,10 +2944,11 @@ else {
     let cxo;
     try {
       cxo = await ev("(async()=>{const mo0=design.motion,w=n=>new Promise(r=>setTimeout(r,n)),out={},c=document.getElementById('ctx');try{design.motion='on';applyDesign(true);"
-        + "const T=async(k,x,y)=>{pageMenu(0,x,y);await w(300);const q=c.getBoundingClientRect(),o={};o.inside=q.top>=0&&q.bottom<=innerHeight&&q.left>=0&&q.right<=innerWidth;o.left=Math.round(q.left);o.top=Math.round(q.top);o.grow=c.classList.contains('pop-grow');"
+        + "const T=async(k,x,y,f)=>{(f||pageMenu)(0,x,y);await w(300);const q=c.getBoundingClientRect(),o={};o.inside=q.top>=0&&q.bottom<=innerHeight&&q.left>=0&&q.right<=innerWidth;o.left=Math.round(q.left);o.top=Math.round(q.top);o.grow=c.classList.contains('pop-grow');"
         + "o.pox=parseFloat(c.style.getPropertyValue('--pox')),o.poy=parseFloat(c.style.getPropertyValue('--poy'));o.ex=Math.min(q.width,Math.max(0,x-q.left));o.ey=Math.min(q.height,Math.max(0,y-q.top));o.hm=c.classList.contains('hm');"
         + "closeMenu();await w(20);o.cl=c.getAnimations().map(a=>a.animationName).join();const t0=performance.now();while(!c.hidden&&performance.now()-t0<600)await w(10);o.dt=Math.round(performance.now()-t0);o.hid=c.hidden;out[k]=o;await w(100)};"
-        + "await T('br',innerWidth-6,innerHeight-6);await T('tl',2,2);await T('mid',300,200);"
+        + "const P0=S.pages[0],ob={type:'rect',x:50,y:120,w:400,h:60,color:'#000000',lw:1,fill:'white',oid:'omT'},om=(p,x,y)=>objMenu(p,ob,x,y);P0.objs.push(ob);redraw(0);"
+        + "try{await T('om1',500,350,om);await T('br',innerWidth-6,innerHeight-6);await T('tl',2,2);await T('mid',300,200);await T('om2',500,350,om);await T('omtl',2,2,om)}finally{P0.objs=P0.objs.filter(x=>x!==ob);setSel(null);redraw(0)}"
         + "document.getElementById('bFileMenu').click();await w(20);const h={};h.hm=c.classList.contains('hm');h.an=c.getAnimations().map(a=>a.animationName).join();await w(300);h.grow=c.classList.contains('pop-grow');h.to=getComputedStyle(c).transformOrigin;closeMenu();await w(20);h.cl=c.getAnimations().map(a=>a.animationName).join();await w(400);h.hid=c.hidden;out.hm=h"
         + "}finally{if(!c.hidden)animHide(c);design.motion=mo0;applyDesign(true)}return out})()");
     } finally {
@@ -2957,6 +2958,7 @@ else {
     const cxOk = k => { const o = cxo[k]; return o && o.inside && o.grow && !o.hm && Math.abs(o.pox - o.ex) <= 1 && Math.abs(o.poy - o.ey) <= 1 && /lyr-shrink/.test(o.cl) && o.hid && o.dt <= 250 };
     ok('Seitenmenü: Rechtsklick nahe rechter unterer Ecke -> komplett im Fenster, Ursprung am Klickpunkt, pop-grow, Schließen mit lyr-shrink <=250 ms', cxOk('br') && cxOk('mid') && cxo.br.pox > 100, cxo);
     ok('Seitenmenü: Rechtsklick nahe linkem/oberem Rand -> mindestens 8 px Abstand, Ursprung geklemmt', cxOk('tl') && cxo.tl.left >= 8 && cxo.tl.top >= 8, cxo.tl);
+    ok('Objektmenü: Rechtsklick -> pop-grow, Ursprung am Klickpunkt, im Viewer, Schließen mit lyr-shrink <=250 ms; auch nach vorherigem Seitenmenü und mit 8-px-Rand', cxOk('om1') && cxOk('om2') && cxOk('omtl') && cxo.omtl.left >= 8 && cxo.omtl.top >= 8, { om1: cxo.om1, om2: cxo.om2, omtl: cxo.omtl });
     ok('Kopfmenü (.ctx.hm) behält eigene Animation und Ursprung', cxo.hm.hm && /hm-in/.test(cxo.hm.an) && !/lyr-grow/.test(cxo.hm.an) && /px -6px$/.test(cxo.hm.to) && /hm-out/.test(cxo.hm.cl) && cxo.hm.hid, cxo.hm);
   }
   // T1-09: a free resize handle dragged past the opposite corner flips the box instead of clamping
