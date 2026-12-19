@@ -2821,11 +2821,11 @@ else {
       const san=sanObj(JSON.parse(JSON.stringify(o)));r.san=san&&san.rows===3&&san.cells.length===3&&san.rh.length===3&&san.cells.map(c=>c[0]).join()==='r0,r3,r4';
       undo();const o2=S.pages[0].objs[0];r.undo=o2.rows===5&&o2.cells.map(c=>c[0]).join()==='r0,r1,r2,r3,r4';redo();const o3=S.pages[0].objs[0];r.redo=o3.rows===3&&o3.cells.map(c=>c[0]).join()==='r0,r3,r4';
       setSel({p:0,o:o3});tblMark(o3,0,0);const inp=document.createElement('input');inp.type='text';document.body.appendChild(inp);inp.focus();key('Delete',{},inp);inp.remove();r.input=o3.rows===3&&S.pages[0].objs.includes(o3);
-      setSel({p:0,o:o3});tblMark(o3,0,2);key('Delete');r.all=!S.pages[0].objs.includes(o3);
+      setSel({p:0,o:o3});tblMark(o3,0,2);document.querySelector('.toast').textContent='';key('Delete');r.all=S.pages[0].objs.includes(o3)&&o3.rows===3&&document.querySelector('.toast').textContent==='Alle Zeilen markiert – Tabelle mit Rechtsklick löschen.';LANG='en';r.allEn=tr('Alle Zeilen markiert – Tabelle mit Rechtsklick löschen.');LANG='de';S.trow=null;key('Delete');r.allPlain=!S.pages[0].objs.includes(o3);
       const g=newTable(60,300,4,3);g.gid='g1';P.objs.push(g);setSel({p:0,o:g});r.gen=tblMark(g,1,1)===false&&S.trow===null;key('Delete');r.genDel=!P.objs.includes(g);
       const l=newTable(60,300,4,3);l.locked=true;P.objs.push(l);setSel({p:0,o:l});r.lock=tblMark(l,1,1)===false;}
-      finally{P.objs=[];setSel(null);S.trow=null;H.u=[];H.r=[];updUndo()}return r})()`);
-    ok('Tabelle: Zeilen markieren und mit Entf löschen (Undo/Redo, Dirty, Speicherformat), nicht im Textfeld, nicht bei gid/gesperrt', trd.start && trd.range && trd.rows === 3 && trd.cells === 'r0,r3,r4' && trd.rh && trd.hs && trd.hist && trd.dirty && trd.mark && trd.san && trd.undo && trd.redo && trd.input && trd.all && trd.gen && trd.genDel && trd.lock, trd);
+      finally{LANG='de';P.objs=[];setSel(null);S.trow=null;H.u=[];H.r=[];updUndo()}return r})()`);
+    ok('Tabelle: Zeilen markieren und mit Entf löschen (Undo/Redo, Dirty, Speicherformat), alle markiert = Hinweis statt Löschen (ohne Markierung löscht Entf die Tabelle), nicht im Textfeld, nicht bei gid/gesperrt', trd.start && trd.range && trd.rows === 3 && trd.cells === 'r0,r3,r4' && trd.rh && trd.hs && trd.hist && trd.dirty && trd.mark && trd.san && trd.undo && trd.redo && trd.input && trd.all && trd.allEn === 'All rows are marked – delete the table with a right-click.' && trd.allPlain && trd.gen && trd.genDel && trd.lock, trd);
     // Tabelle: a stale row mark (row count changed by the menu/buttons) must not delete a row that no longer exists (NaN heights, table dropped by sanObj on load)
     const trs = await ev(`(()=>{const P=S.pages[0],key=(k,m={})=>document.body.dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true,cancelable:true,...m}));const r={};
       try{P.objs=[];setSel(null);const o=newTable(60,100,5,3);o.w=300;o.h=200;P.objs.push(o);redraw(0);setSel({p:0,o});
