@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-GdSWOh2MArOg3MP+uGudJYLV5eRQdhysqXRhQ1V+l2A=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-XJAvdEd072mMtNVildkuqHX/nCkTRJIQHOx3xEdaPEw=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -4402,8 +4402,8 @@ async function renderPage(i,g){
   let vp=page.getViewport({scale:S.zoom*DPR()});const cv=document.createElement('canvas');cv.className='pdf';
   {const v1=page.getViewport({scale:1}),W=P.ink&&P.ink.width;if(W&&Math.abs(v1.width-P.w)<1&&Math.abs(v1.height-P.h)<1)vp=page.getViewport({scale:W/v1.width})}
   cv.width=P.ink&&P.ink.width&&Math.abs(Math.round(vp.width)-P.ink.width)<=1?P.ink.width:Math.round(vp.width);cv.height=P.ink&&P.ink.height&&Math.abs(Math.round(vp.height)-P.ink.height)<=1?P.ink.height:Math.round(vp.height);
-  try{await page.render({canvasContext:cv.getContext('2d'),viewport:vp,annotationMode:pdfjsLib.AnnotationMode.ENABLE_FORMS}).promise}catch(e){return}
-  if(g!==renderGen||!P.el||!P.pdf||!P.live||P.rtk!==tk)return;P.el.replaceChild(cv,P.pdf);P.pdf=cv;
+  try{await page.render({canvasContext:cv.getContext('2d'),viewport:vp,annotationMode:pdfjsLib.AnnotationMode.ENABLE_FORMS}).promise}catch(e){cv.width=cv.height=0;return}
+  if(g!==renderGen||!P.el||!P.pdf||!P.live||P.rtk!==tk){cv.width=cv.height=0;return}P.el.replaceChild(cv,P.pdf);P.pdf=cv;
 }
 // Liegt der Anker einer Textauswahl in einer Textebene?
 function inTL(n){const e=n&&(n.nodeType===1?n:n.parentElement);return !!(e&&e.closest('.textLayer'))}
