@@ -3990,7 +3990,9 @@ else {
     await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(500);
     const sq = async (reduce, motion) => {
       await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: reduce ? 'reduce' : 'no-preference' }] });
+      let sq0 = { checked: true, motion: 'on' }; // initial values, restored in finally
       try {
+        sq0 = await ev("({checked:document.getElementById('qShape').checked,motion:design.motion})") || sq0;
         await ev("(async()=>{const d=await PDFLib.PDFDocument.create();d.addPage([595,842]);await openPdf(await d.save(),'sq.pdf');await new Promise(r=>setTimeout(r,500));setTool('select');design.motion=" + JSON.stringify(motion) + ";applyDesign(true);await new Promise(r=>setTimeout(r,300))})()");
         const out = {};
         for (const state of ['checked', 'unchecked']) {
@@ -4007,7 +4009,7 @@ else {
         }
         return out;
       } finally {
-        await ev("(()=>{document.getElementById('qShape').checked=true;design.motion='on';applyDesign(true)})()");
+        await ev("(()=>{document.getElementById('qShape').checked=" + JSON.stringify(sq0.checked) + ";design.motion=" + JSON.stringify(sq0.motion) + ";applyDesign(true)})()");
         await cdp('Emulation.setEmulatedMedia', { features: [] });
       }
     };
