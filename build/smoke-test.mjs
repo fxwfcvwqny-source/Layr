@@ -2958,7 +2958,8 @@ else {
         + "closeMenu();await w(20);o.cl=c.getAnimations().map(a=>a.animationName).join();const t0=performance.now();while(!c.hidden&&performance.now()-t0<600)await w(10);o.dt=Math.round(performance.now()-t0);o.hid=c.hidden;out[k]=o;await w(100)};"
         + "const P0=S.pages[0],ob={type:'rect',x:50,y:120,w:400,h:60,color:'#000000',lw:1,fill:'white',oid:'omT'},om=(p,x,y)=>objMenu(p,ob,x,y);P0.objs.push(ob);redraw(0);"
         + "try{await T('om1',500,350,om);await T('br',innerWidth-6,innerHeight-6);await T('tl',2,2);await T('mid',300,200);await T('om2',500,350,om);await T('omtl',2,2,om)}finally{P0.objs=P0.objs.filter(x=>x!==ob);setSel(null);redraw(0)}"
-        + "document.getElementById('bFileMenu').click();await w(20);const h={};h.hm=c.classList.contains('hm');h.an=c.getAnimations().map(a=>a.animationName).join();await w(300);h.grow=c.classList.contains('pop-grow');h.to=getComputedStyle(c).transformOrigin;closeMenu();await w(20);h.cl=c.getAnimations().map(a=>a.animationName).join();await w(400);h.hid=c.hidden;out.hm=h"
+        + "document.getElementById('bFileMenu').click();await w(20);const h={};h.hm=c.classList.contains('hm');h.an=c.getAnimations().map(a=>a.animationName).join();await w(300);h.grow=c.classList.contains('pop-grow');h.to=getComputedStyle(c).transformOrigin;closeMenu();await w(20);h.cl=c.getAnimations().map(a=>a.animationName).join();await w(400);h.hid=c.hidden;out.hm=h;"
+        + "const fb=document.getElementById('bFileMenu');fb.click();await w(300);fb.click();await w(20);pageMenu(0,300,200);await w(30);const q={};q.hm=c.classList.contains('hm');q.ex=fb.getAttribute('aria-expanded');q.grow=c.classList.contains('pop-grow');q.an=c.getAnimations().map(a=>a.animationName).join();closeMenu();await w(400);q.hid=c.hidden;out.hmq=q"
         + "}finally{if(!c.hidden)animHide(c);design.motion=mo0;applyDesign(true)}return out})()");
     } finally {
       await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
@@ -2968,6 +2969,7 @@ else {
     ok('Seitenmenü: Rechtsklick nahe rechter unterer Ecke -> komplett im Fenster, Ursprung am Klickpunkt, pop-grow, Schließen mit lyr-shrink <=250 ms', cxOk('br') && cxOk('mid') && cxo.br.pox > 100, cxo);
     ok('Seitenmenü: Rechtsklick nahe linkem/oberem Rand -> mindestens 8 px Abstand, Ursprung geklemmt', cxOk('tl') && cxo.tl.left >= 8 && cxo.tl.top >= 8, cxo.tl);
     ok('Objektmenü: Rechtsklick -> pop-grow, Ursprung am Klickpunkt, im Viewer, Schließen mit lyr-shrink <=250 ms; auch nach vorherigem Seitenmenü und mit 8-px-Rand', cxOk('om1') && cxOk('om2') && cxOk('omtl') && cxo.omtl.left >= 8 && cxo.omtl.top >= 8, { om1: cxo.om1, om2: cxo.om2, omtl: cxo.omtl });
+    ok('Kontextmenü direkt nach geschlossenem Kopfmenü: kein hm, Kopfknopf aria-expanded=false, lyr-grow läuft', cxo.hmq && !cxo.hmq.hm && cxo.hmq.ex === 'false' && cxo.hmq.grow && /lyr-grow/.test(cxo.hmq.an) && cxo.hmq.hid, cxo.hmq);
     ok('Kopfmenü (.ctx.hm) behält eigene Animation und Ursprung', cxo.hm.hm && /hm-in/.test(cxo.hm.an) && !/lyr-grow/.test(cxo.hm.an) && /px -6px$/.test(cxo.hm.to) && /hm-out/.test(cxo.hm.cl) && cxo.hm.hid, cxo.hm);
   }
   // T1-09: a free resize handle dragged past the opposite corner flips the box instead of clamping
