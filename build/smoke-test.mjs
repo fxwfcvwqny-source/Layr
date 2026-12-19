@@ -3630,6 +3630,22 @@ else {
       return r})()`, 30000);
     ok('S3-08: Textfeld-Editor (Strg+B/U/I/S), Präsentation (N/P/B) und Find-Reset (Strg+F) auf kyrillischer Belegung, lateinische Tasten unverändert', r && r.bold === true && r.underline === true && r.italic === true && r.boldLatinOff === true && r.save === 1 && r.prsGo === 2 && r.prsBlank === 'b' && r.prsShow === 1 && r.prsLatin === 3 && r.findReset === true, r);
   }
+  // S3-08 follow-up 2: page overview (Ctrl+A/D, R), comparison view (N/P) and Ctrl+S in the notes field read e.code on non-Latin layouts too
+  {
+    const r = await ev(`(async()=>{const sleep=ms=>new Promise(r=>setTimeout(r,ms)),r={},fire=(t,key,code,o={})=>t.dispatchEvent(new KeyboardEvent('keydown',{key,code,bubbles:true,cancelable:true,...o}));
+      await openPdf(await (async()=>{const d=await PDFLib.PDFDocument.create();d.addPage([595,842]);d.addPage([595,842]);return d.save()})(),'kb3.pdf');await sleep(500);
+      const s0=window.save;let v=0;window.save=()=>{v++};
+      try{notesOpen(true);await sleep(300);const t=document.getElementById('ntText');t.focus();fire(t,'ы','KeyS',{ctrlKey:true});r.notesSave=v;fire(t,'s','KeyS',{ctrlKey:true});r.notesSaveLat=v}
+      finally{window.save=s0;try{notesOpen(false)}catch(e){}}
+      openPgDlg(0);await sleep(400);const d=document.getElementById('pgDlg');
+      fire(d,'ф','KeyA',{ctrlKey:true});r.allSel=PG.every(p=>p.sel);PG.forEach(p=>p.sel=false);PG[0].sel=true;
+      fire(d,'к','KeyR');r.rot=PG[0].rot;fire(d,'r','KeyR');r.rotLat=PG[0].rot;fire(d,'К','KeyR',{shiftKey:true});r.rotBack=PG[0].rot;
+      fire(d,'в','KeyD',{ctrlKey:true});r.dup=PG.length;closePgDlg();await sleep(500);
+      const g0=window.cmpGo;let go=[];window.cmpGo=k=>{go.push(k)};
+      try{const v2=cmpView();fire(v2,'т','KeyN');fire(v2,'з','KeyP');r.cmpCyr=go.length;fire(v2,'n','KeyN');r.cmpLat=go.length}finally{window.cmpGo=g0}
+      return r})()`, 30000);
+    ok('S3-08: Seitenübersicht (Strg+A/D, R), Vergleichsansicht (N/P) und Strg+S im Notizenfeld auf kyrillischer Belegung, lateinische Tasten unverändert', r && r.notesSave === 1 && r.notesSaveLat === 2 && r.allSel === true && r.rot === 90 && r.rotLat === 180 && r.rotBack === 90 && r.dup === 3 && r.cmpCyr === 2 && r.cmpLat === 3, r);
+  }
   // pageKeep: members of one template group (same gid, e.g. a Netzplan) stay rigid even when the group is wider than the page; loose objects are still pulled in one by one
   {
     const r = await ev(`(async()=>{await openPdf(await (async()=>{const d=await PDFLib.PDFDocument.create();d.addPage([595,842]);return d.save()})(),'pk.pdf');
