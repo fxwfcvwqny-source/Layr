@@ -630,11 +630,6 @@ select{height:30px;border:1px solid transparent;border-radius:6px;background:var
 .tools .tool{z-index:1}
 .tools.has-ind .tool[aria-pressed="true"]:not([data-t="ruler"]){background:transparent;box-shadow:none}
 /* Kleine Bewegungen an den Leisten */
-@keyframes lyr-bar-down{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:none}}
-@keyframes lyr-bar-left{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
-@keyframes lyr-bar-right{from{opacity:0;transform:translateX(-18px)}to{opacity:1;transform:none}}
-@keyframes lyr-tool{from{opacity:0;transform:translateY(6px) scale(.9)}to{opacity:1;transform:none}}
-@keyframes lyr-sec{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .tool svg,.ib svg,.btn svg{transition:transform .2s cubic-bezier(.3,1.4,.5,1)}
 .brand .logo{transition:transform .35s cubic-bezier(.3,1.4,.5,1)}
 header .pill{transition:background .2s,color .2s,border-color .2s}
@@ -666,17 +661,11 @@ header .pill{transition:background .2s,color .2s,border-color .2s}
 @keyframes lyr-fold{from{opacity:1;clip-path:inset(0 0 0 0 round 12px)}to{opacity:0;clip-path:inset(0 0 100% 0 round 12px);transform:translateY(-3px)}}
 @keyframes lyr-rows-in{from{opacity:0;grid-template-rows:0fr;transform:translateY(-4px)}to{opacity:1;grid-template-rows:1fr;transform:none}}
 @keyframes lyr-rows-out{from{opacity:1;grid-template-rows:1fr}to{opacity:0;grid-template-rows:0fr;transform:translateY(-3px)}}
-@keyframes lyr-pal-in{from{opacity:0;transform:translateY(-6px) scale(.96)}to{opacity:1;transform:none}}
-@keyframes lyr-pal-out{from{opacity:1;transform:none}to{opacity:0;transform:translateY(-4px) scale(.97)}}
-@keyframes lyr-pal-in-up{from{opacity:0;transform:translateY(6px) scale(.96)}to{opacity:1;transform:none}}
-@keyframes lyr-pal-out-up{from{opacity:1;transform:none}to{opacity:0;transform:translateY(4px) scale(.97)}}
 @keyframes lyr-fade-out{from{opacity:1}to{opacity:0}}
-@keyframes lyr-out{from{opacity:1;transform:none}to{opacity:0;transform:translateY(6px) scale(.975)}}
 @keyframes lyr-slide-out{from{opacity:1;transform:none}to{opacity:.3;transform:translateX(48px)}}
 @keyframes lyr-toast-out{from{opacity:1;transform:translate(-50%,0)}to{opacity:0;transform:translate(-50%,10px)}}
 /* shortcut: theme switch is instant, a fade on every element cost ~70 ms per frame; upgrade only with a fade on a few containers */
 :root.theme-anim,:root.theme-anim *{transition:none!important}
-@keyframes lyr-in{from{opacity:0;transform:translateY(8px) scale(.975)}to{opacity:1;transform:none}}
 @keyframes lyr-drop{from{opacity:0;transform:translateY(-4px) scale(.97)}to{opacity:1;transform:none}}
 @keyframes lyr-slide{from{opacity:.4;transform:translateX(36px)}to{opacity:1;transform:none}}
 @keyframes lyr-toast{from{opacity:0;transform:translate(-50%,12px)}to{opacity:1;transform:translate(-50%,0)}}
