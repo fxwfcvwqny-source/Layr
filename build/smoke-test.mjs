@@ -3866,6 +3866,33 @@ else {
     ok('Doherty: langsames Öffnen zeigt den Fortschrittsbalken (aria-busy) spätestens nach 400 ms und räumt danach auf; erste Seitendarstellung blendet ein', sm.ld && sm.ld.tOn > 0 && sm.ld.tOn <= 400 && sm.ld.busy === 'true' && sm.ld.dur > sm.ld.tOn && sm.ld.off && sm.ld.busyOff && sm.ld.hid === 'true' && /lyr-ld/.test(sm.ld.an) && sm.fade === true, { ld: sm.ld, fade: sm.fade });
     ok('Skeleton/Doherty mit Reduced Motion: keine Animation (Platzhalter und Balken stehen still), Platzhalter wird trotzdem ersetzt, kein Einblenden', sr.th && sr.th.an === '' && sr.th.done.sk === false && sr.th.done.el === false && sr.pg && sr.pg.an === 'none' && sr.im && sr.im.an === 'none' && sr.ld && sr.ld.an === 'none' && sr.ld.off && sr.fade === false, sr);
   }
+  // crossfade icons, search expand, stage the focus (scrim): transform/opacity/scale only, instant with reduced motion
+  {
+    await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(500);
+    const st6 = async reduce => {
+      await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: reduce ? 'reduce' : 'no-preference' }] });
+      try {
+        return await ev("(async()=>{const mo0=design.motion,th0=design.theme,d0=S.dirty,w=n=>new Promise(r=>setTimeout(r,n)),out={};try{design.motion='on';applyDesign(true);"
+          + "const d=await PDFLib.PDFDocument.create();d.addPage([595,842]);await openPdf(await d.save(),'st6.pdf');await w(600);"
+          + "openFind();await w(15);const b=document.getElementById('findBar'),cs=getComputedStyle(b),to=cs.transformOrigin.split(' ').map(parseFloat),m=new DOMMatrix(cs.transform);const an=b.getAnimations().map(a=>a.animationName).join();await w(400);"
+          + "const r=b.getBoundingClientRect(),t=document.getElementById('bFind').getBoundingClientRect();out.find={an,iw:innerWidth,bw:t.width,to,bar:[Math.round(r.left),Math.round(r.top)],sx:m.a,sy:m.d,dx:Math.abs(to[0]-(t.left+t.width/2-r.left)),dy:Math.abs(to[1]-(t.top+t.height/2-r.top))};"
+          + "closeFind();await w(20);out.find.cl=b.getAnimations().map(a=>a.animationName).join();await w(450);out.find.hid=b.hidden;"
+          + "const hs=document.getElementById('hdrSave');S.dirty=false;setSaveState();await w(300);S.dirty=true;setSaveState();await w(30);"
+          + "out.sv={n:hs.querySelectorAll('.sv-i').length,inn:hs.querySelectorAll('.sv-i.ic-in').length,out:hs.querySelectorAll('.sv-i.ic-out').length,an:[...hs.querySelectorAll('.sv-i')].map(e=>e.getAnimations().map(a=>a.animationName).join('+')).join('|'),txt:hs.querySelector('span').textContent,ghostHid:[...hs.querySelectorAll('.sv-i.ic-out')].every(e=>e.getAttribute('aria-hidden')==='true')};"
+          + "await w(400);out.sv.n2=hs.querySelectorAll('.sv-i').length;out.sv.cls=hs.querySelector('.sv-i').getAttribute('class');S.dirty=false;setSaveState();await w(400);"
+          + "const sb=document.getElementById('bSave');btnPulse(sb);await w(40);const ic=()=>[...sb.querySelectorAll('svg.ph:not(.ic-out) use')].map(u=>u.getAttribute('href')).join();out.fl={n:sb.querySelectorAll('svg.ph').length,use:ic(),an:[...sb.querySelectorAll('svg.ph')].map(e=>e.getAnimations().map(a=>a.animationName).join('+')).join('|')};await w(1500);out.fl.after=ic();out.fl.n2=sb.querySelectorAll('svg.ph').length;"
+          + "const sc=[];for(const th of['light','dark']){design.theme=th;applyDesign(true);await w(100);sc.push(getComputedStyle(document.getElementById('calcDlg')).backgroundColor)}out.scrim=sc;design.theme=th0;applyDesign(true);"
+          + "const trg=document.getElementById('bFind'),dlg=document.getElementById('kbDlg');trg.focus();showEl(dlg);await w(500);out.foc={inert:document.getElementById('app').inert,inside:dlg.contains(document.activeElement),trgW:trg.offsetWidth,iw:innerWidth};"
+          + "document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));await w(500);out.foc.hid=dlg.hidden;out.foc.back=document.activeElement===trg;out.foc.act=document.activeElement.id||document.activeElement.tagName;out.foc.inert2=document.getElementById('app').inert;"
+          + "}finally{design.motion=mo0;design.theme=th0;applyDesign(true);S.dirty=d0;setSaveState();closeFind();const k=document.getElementById('kbDlg');if(!k.hidden)animHide(k)}return out})()", 60000);
+      } finally { await cdp('Emulation.setEmulatedMedia', { features: [] }); }
+    };
+    const s6 = await st6(false), s6r = await st6(true);
+    ok('Search expand: Suchleiste wächst aus dem Suchknopf (Ursprung am Knopf, Start flach skaliert), Schließen schrumpft, versteckt', s6.find && s6.find.an === 'lyr-find-in' && s6.find.sx < 0.9 && s6.find.sy < 0.95 && s6.find.dx <= 3 && s6.find.dy <= 3 && s6.find.cl === 'lyr-find-out' && s6.find.hid === true, s6.find);
+    ok('Crossfade-Icons: Speicheranzeige blendet das alte Symbol aus (Geist, aria-hidden) und das neue ein, danach genau ein Symbol; Speichern-Knopf wechselt kurz zum Haken und zurück', s6.sv && s6.sv.n === 2 && s6.sv.inn === 1 && s6.sv.out === 1 && /lyr-ic-in/.test(s6.sv.an) && /lyr-ic-out/.test(s6.sv.an) && s6.sv.ghostHid && s6.sv.n2 === 1 && s6.sv.cls === 'sv-i' && s6.sv.txt === 'Nicht gespeichert' && s6.fl && s6.fl.use === '#ph-check' && s6.fl.n === 2 && /lyr-ic-in/.test(s6.fl.an) && s6.fl.after === '#ph-floppy-disk' && s6.fl.n2 === 1, { sv: s6.sv, fl: s6.fl });
+    ok('Stage the focus: Dialoghintergrund dunkelt ab (hell .45, dunkel .66 schwarz), App inert, Fokus im Dialog, Esc schließt und gibt den Fokus an den Auslöser zurück', s6.scrim && s6.scrim[0] === 'rgba(10, 16, 22, 0.45)' && s6.scrim[1] === 'rgba(0, 0, 0, 0.66)' && s6.foc && s6.foc.inert && s6.foc.inside && s6.foc.hid && s6.foc.back && s6.foc.inert2 === false, { scrim: s6.scrim, foc: s6.foc });
+    ok('Reduced Motion: Suchleiste, Symbolwechsel und Haken ohne Animation (sofort, kein Geist-Symbol)', s6r.find && s6r.find.an === '' && s6r.find.hid === true && s6r.sv && s6r.sv.n === 1 && s6r.sv.out === 0 && s6r.sv.an === '' && s6r.fl && s6r.fl.use === '#ph-check' && s6r.fl.n === 1 && s6r.fl.after === '#ph-floppy-disk', { find: s6r.find, sv: s6r.sv, fl: s6r.fl });
+  }
   // S8: only pages near the viewport own full-size canvases; offscreen changes must show up when the page comes back; huge pages are capped
   {
     const vt = await ev(`(async()=>{
