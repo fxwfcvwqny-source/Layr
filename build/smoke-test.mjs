@@ -4128,6 +4128,17 @@ else {
       undo();r.undo=S.pages[0].objs.length===nb&&S.pages[1].objs.length===nb}
       finally{S.pages.forEach(X=>X.objs=[]);setSel(null);H.u=[];H.r=[];updUndo()}return r})()`);
     ok('Objekte zwischen Seiten: Duplikat-Seite teilt oid/gid/gg, verschobene Menge bekommt neue IDs (keine doppelten oid, Gruppen/Links intakt)', mvd.share && mvd.ok && mvd.uniq && mvd.cnt && mvd.link && mvd.link2 && mvd.grp && mvd.undo, mvd);
+    // Objects between pages: a selected line whose other end stays behind does not move (it would hang on the target page, even attach to a same-id box there); the toast says how many lines are removed
+    const mvl = await ev(`(()=>{const r={},base={color:'#000000',lw:1,fill:'none'},tt=()=>document.querySelector('.toast').textContent;
+      try{const P=S.pages[0],Q=S.pages[1];P.objs=[];Q.objs=[];setSel(null);H.u=[];H.r=[];
+      const A={type:'rect',x:50,y:50,w:40,h:40,...base,oid:'lA'},B={type:'rect',x:200,y:50,w:40,h:40,...base,oid:'lB'},ln=(id,a,b)=>({type:'line',x1:90,y1:70,x2:200,y2:70,...base,link:{a,b},oid:id});
+      const L1=ln('lL1','lA','lB'),L2=ln('lL2','lA','lB'),dupB={...B};P.objs.push(A,B,L1,L2);Q.objs.push(dupB);const nl=()=>S.pages.reduce((n,X)=>n+X.objs.filter(o=>o.link).length,0);
+      selectItems(0,[A,L1,L2]);r.l0=nl();r.ok=moveToPage(1);r.l1=nl();r.q=!Q.objs.includes(L1)&&!Q.objs.includes(L2)&&Q.objs.includes(A);r.t=tt();
+      undo();const P1=S.pages[0],Q1=S.pages[1],f=o=>P1.objs.find(q=>q.oid===o);selectItems(0,[f('lA'),f('lB'),f('lL1'),f('lL2')]);r.both=moveToPage(1)&&P1.objs.length===0&&Q1.objs.filter(o=>o.link).length===2&&nl()===2&&Q1.objs.length===5;r.t2=tt();
+      undo();selectItems(0,[S.pages[0].objs.find(q=>q.oid==='lL1')]);r.only=moveToPage(1)===false&&S.pages[0].objs.length===4;r.t3=tt();
+      LANG='en';r.en=tr('2 Verbindungslinien entfernt.');r.en1=tr('1 Verbindungslinie entfernt.');r.en3=tr('Verbindungslinien lassen sich nur zusammen mit ihren Kästen verschieben.');LANG='de'}
+      finally{LANG='de';S.pages[0].objs=[];S.pages[1].objs=[];setSel(null);H.u=[];H.r=[];updUndo()}return r})()`);
+    ok('Objekte zwischen Seiten: Linie mit Ende auf der Quellseite wird nicht mitverschoben (Linienzahl, Toast mit Anzahl entfernter Linien de+en), Linie mit beiden Enden geht mit', mvl.ok && mvl.l0 === 2 && mvl.l1 === 0 && mvl.q && mvl.t.includes('2 Verbindungslinien entfernt.') && mvl.both && !mvl.t2.includes('Verbindungslinie') && mvl.only && mvl.t3.includes('nur zusammen') && mvl.en === '2 connector lines removed.' && mvl.en1 === '1 connector line removed.' && mvl.en3.startsWith('Connector lines'), mvl);
     const cp = await ev(`(async()=>{
       const{PDFDocument}=PDFLib,d=await PDFDocument.create();d.addPage([2384,3370]);
       await openPdf(await d.save(),'A0.pdf');const w=async f=>{for(let k=0;k<200;k++){if(f())return true;await new Promise(r=>setTimeout(r,100))}return false};
