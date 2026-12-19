@@ -3804,6 +3804,23 @@ else {
     ok('S8: only pages near the viewport own canvases (first page rendered, far page 1x1)', vt && vt.first === true && vt.live < 40 && vt.live >= 2 && vt.farEmpty === true, vt);
     ok('S8: redraw skips an offscreen page, the edit shows after zoom and scroll (invalidation)', vt && vt.skipped === true && vt.near === true && vt.zoomOk === true && vt.inked === 255 && vt.outside === 0 && vt.far0 === true, vt);
     ok('S8: object removed while offscreen is gone when the page comes back', vt && vt.gone === 0, vt);
+    const og = await ev(`(async()=>{
+      const w=async f=>{for(let k=0;k<150;k++){if(f())return true;await new Promise(r=>setTimeout(r,100))}return false};
+      const orphans=P=>{const ids=new Set(P.objs.filter(o=>o.oid).map(o=>o.oid));return P.objs.filter(o=>o.link&&((o.link.a&&!ids.has(o.link.a))||(o.link.b&&!ids.has(o.link.b)))).length};
+      const mk=()=>ORG_TPL.find(t=>t.k==='einlinie').b();
+      const r={};viewer.scrollTop=0;r.off=await w(()=>!S.pages[30].live);
+      // box deleted while the page is offscreen: redraw is skipped for the canvas but the links must still be repaired in the model
+      const P=S.pages[30];P.objs.push(...mk());r.lines=P.objs.filter(o=>o.link).length;
+      const root=P.objs.find(o=>o.sym==='org_lead');P.objs=P.objs.filter(o=>o!==root);r.before=orphans(P);
+      redraw(30);r.after=orphans(P);r.skipped=P.ink.width===1&&!P.live;
+      // reorder with kept canvases: the offscreen page with an organigram moves to the front, its model stays consistent
+      const P2=S.pages[31];P2.objs.push(...mk());const root2=P2.objs.find(o=>o.sym==='org_lead');P2.objs=P2.objs.filter(o=>o!==root2);
+      const n=S.pages.length,e=[{i:31},...[...Array(n).keys()].filter(j=>j!==31).map(j=>({i:j}))];
+      r.rb=await rebuildPages(e,'',0);const Q=S.pages[0];Q&&Q.ictx&&redraw(0);
+      r.rbOrph=Q?orphans(Q):-1;r.rbLive=Q?!!Q.live:null;r.n=S.pages.length;
+      return r})()`, 90000);
+    ok('S8: org lines are repaired in the model while the page is offscreen (no orphan line)', og && og.off === true && og.lines > 0 && og.before > 0 && og.after === 0 && og.skipped === true, og);
+    ok('S8: reorder with kept canvases keeps the organigram model consistent', og && og.rb === true && og.rbOrph === 0 && og.n === 40, og);
     const cp = await ev(`(async()=>{
       const{PDFDocument}=PDFLib,d=await PDFDocument.create();d.addPage([2384,3370]);
       await openPdf(await d.save(),'A0.pdf');const w=async f=>{for(let k=0;k<200;k++){if(f())return true;await new Promise(r=>setTimeout(r,100))}return false};
