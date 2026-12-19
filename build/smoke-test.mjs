@@ -3024,8 +3024,8 @@ else {
   {
     const probe = `(()=>{const vw=innerWidth,out=[];for(const b of document.querySelectorAll('header button')){const q=b.getBoundingClientRect();if(!q.width||!b.offsetParent)continue;if(q.right>vw+1||q.left<-1)out.push((b.id||b.title||b.className).slice(0,20))}return {vw,out,sw:document.documentElement.scrollWidth}})()`;
     const res = [];
-    for (const [w, h] of [[640, 400], [480, 300]]) { await cdp('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }); await sleep(500); res.push(await ev(probe)); }
-    await cdp('Emulation.clearDeviceMetricsOverride', {}); await sleep(500);
+    try { for (const [w, h] of [[640, 400], [480, 300]]) { await cdp('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }); await sleep(500); res.push(await ev(probe)); } }
+    finally { await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(500); }
     ok('S3-12: bei 300 % und 400 % UI-Zoom bleiben alle Kopfzeilen-Knöpfe im Fenster, kein seitliches Scrollen', res.every(x => x && x.out && x.out.length === 0 && x.sw <= x.vw), res);
   }
   // S5-01: pages that are not in the output (deleted, redacted, extracted) must not stay inside the file when a kept page links to them
