@@ -1,7 +1,7 @@
 // Render benchmark (page rendering, canvas size, thumbnails, redraw with many objects).
 // Starts Layr like the smoke test (remote control on 127.0.0.1 only, fresh profile), builds its test documents
 // in memory with pdf-lib (nothing is written to disk, nothing is sent anywhere) and prints median and spread.
-// Usage: node build/bench-render.mjs <path to Layr executable> [--runs N] [--only a,b] [--profile] [--json file]
+// Usage: node build/bench-render.mjs <path to Layr executable> [--runs N] [--only a,b] [--profile [scenario]] [--json file]
 // Scenarios: open200, sweep200, zoom200, big, thumbs200, objs5000; roundtrip (only with --only roundtrip: prints hashes of the saved file, not timings)
 // Run it alone (never in parallel with smoke or fingerprint): DISPLAY=:97 env -u NODE_OPTIONS flock /tmp/layr-electron.lock node build/bench-render.mjs <exe>
 import { spawn, spawnSync } from 'node:child_process';
@@ -14,7 +14,7 @@ if (!exe || !fs.existsSync(exe)) { console.error('Programmdatei fehlt: ' + exe);
 const opt = k => { const i = argv.indexOf('--' + k); return i < 0 ? null : (argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : true); };
 const RUNS = +opt('runs') || 5;
 const ONLY = opt('only') ? String(opt('only')).split(',') : null;
-const PROFILE = !!opt('profile');
+const PROFILE = opt('profile') ? (typeof opt('profile') === 'string' ? opt('profile') : 'open200') : null;
 const JSON_OUT = typeof opt('json') === 'string' ? opt('json') : null;
 const PORT = +process.env.BENCH_PORT || 9347;
 const args = [`--remote-debugging-port=${PORT}`, '--remote-debugging-address=127.0.0.1'];
@@ -173,11 +173,14 @@ else {
       const objs0=JSON.stringify(S.pages.map(P=>P.objs));
       const out=await buildOutput();const h1=await hx(out);
       const {PDFDocument}=PDFLib,d=await PDFDocument.load(out);
-      const pageStreams=[];for(const pg of d.getPages()){const c=pg.node.Contents();const arr=c&&c.asArray?c.asArray():[c];let t='';for(const ref of arr){const st=d.context.lookup(ref);if(st&&st.getContents)t+=await hx(st.getContents())}pageStreams.push(t)}
+      const imgs=[],txt=[];const{PDFName,PDFRawStream}=PDFLib;
+      for(const pg of d.getPages()){const res=pg.node.Resources(),xo=res&&res.lookupMaybe(PDFName.of('XObject'),PDFLib.PDFDict);let h='';
+        if(xo)for(const [k,v] of xo.entries()){const st=d.context.lookup(v);if(st&&st.contents&&/LayrIm/.test(String(k)))h+=await hx(st.contents)}
+        imgs.push(h);const c=pg.node.Contents();let t=0,tj=0;const arr=c&&c.asArray?c.asArray():[c];for(const ref of arr){const st=d.context.lookup(ref);if(st&&st.getContents){const str=new TextDecoder('latin1').decode(PDFLib.decodePDFRawStream?PDFLib.decodePDFRawStream(st).decode():st.getContents());t+=str.length;tj+=(str.match(/T[jJ]/g)||[]).length}}txt.push(t+':'+tj)}
       await openPdf(out,'rt.pdf');await __B.waitVis(performance.now());
       const objs1=JSON.stringify(S.pages.map(P=>P.objs));
       const out2=await buildOutput();
-      return{bytes:out.length,outHash:h1,out2Hash:await hx(out2),pagesHash:await hx(new TextEncoder().encode(pageStreams.join('|'))),objsHash:await hx(new TextEncoder().encode(objs0)),objsAfterReload:await hx(new TextEncoder().encode(objs1)),objsEqual:objs0===objs1}})()`);
+      return{bytes:out.length,outHash:h1,out2Hash:await hx(out2),imgHash:await hx(new TextEncoder().encode(imgs.join('|'))),textLayer:await hx(new TextEncoder().encode(txt.join('|'))),objsHash:await hx(new TextEncoder().encode(objs0)),objsAfterReload:await hx(new TextEncoder().encode(objs1)),objsEqual:objs0===objs1}})()`);
     return r;
   };
 
@@ -204,9 +207,9 @@ else {
 
   if (PROFILE) {
     await cdp('Profiler.enable', {}); await cdp('Profiler.setSamplingInterval', { interval: 500 });
-    console.log('== profile: open200 (single run, then settle)');
+    console.log(`== profile: ${PROFILE} (single run, then settle)`);
     await cdp('Profiler.start', {});
-    try { await S_.open200(); } catch (e) { console.log('profile run failed ' + e); }
+    try { await S_[PROFILE](); } catch (e) { console.log('profile run failed ' + e); }
     const pr = await cdp('Profiler.stop', {});
     const prof = pr.result && pr.result.profile;
     if (prof) {
