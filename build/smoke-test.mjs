@@ -3000,6 +3000,8 @@ else {
         const a=mk(false),b=mk(true);seen.push(n);if(a===b)bad.push(n)}
       for(const id of['bDesign','bNotes','bSplit']){const e=document.getElementById(id);if(!e){bad.push(id+'?');continue}const was=e.getAttribute('aria-pressed');e.setAttribute('aria-pressed','false');const a=sig(e);e.setAttribute('aria-pressed','true');const b=sig(e);if(was===null)e.removeAttribute('aria-pressed');else e.setAttribute('aria-pressed',was);if(a===b)bad.push(id)}
       box.innerHTML='<div class="tabbar"><div class="tab on"></div></div><div id="hlp" style="background:Highlight"></div>';const tb=getComputedStyle(box.querySelector('.tab'),'::before').backgroundColor,hl=getComputedStyle(box.querySelector('#hlp')).backgroundColor;if(tb!==hl)bad.push('tab.on '+tb+' vs '+hl);
+      for(const [n,h] of [['sw','<button type="button" class="sw" aria-pressed="true"></button>'],['acc','<button type="button" class="acc" aria-pressed="true"></button>'],['pgt','<div class="pgt sel" tabindex="0"></div>'],['fn-i','<div class="fn-i sel" tabindex="0"></div>']]){
+        box.innerHTML=h;const e=box.firstElementChild,a=sig(e);e.focus();const b=sig(e),fv=e.matches(':focus-visible');e.blur();if(!fv||a===b)bad.push(n+' focus '+fv)}
       box.remove();return {bad,n:seen.length}})()`, 30000);
     await cdp('Emulation.setEmulatedMedia', { features: [] });
     ok('S3-10: Forced Colors: gedrückte/gewählte Zustände (Segmente, Chips, Farbfelder, Kacheln, Tabs) unterscheiden sich vom Normalzustand', r && r.bad && r.bad.length === 0 && r.n === 18, r);
