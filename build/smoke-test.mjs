@@ -2988,6 +2988,22 @@ else {
     await ev("closeEditor()");
     ok('Forced colors: the hidden text box input layer stays transparent', fc === 'rgba(0, 0, 0, 0)|rgba(0, 0, 0, 0)', fc);
   }
+  // S3-10: in forced colors every pressed/selected state must still look different from the unpressed one (Highlight fill or outline)
+  {
+    await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'forced-colors', value: 'active' }] });
+    const r = await ev(`(async()=>{const sleep=ms=>new Promise(r=>setTimeout(r,ms)),box=document.createElement('div');document.body.appendChild(box);
+      const sig=e=>{const c=getComputedStyle(e);return [c.backgroundColor,c.color,c.outlineStyle,c.outlineWidth,c.outlineColor,c.borderTopColor].join('|')};
+      const cases=[['seg','<div class="seg"><button type="button" aria-pressed="#">A</button></div>','button'],['seg-multi','<div class="seg multi"><button type="button" aria-pressed="#">A</button></div>','button'],['cat','<button type="button" class="cat" aria-pressed="#">A</button>'],['thc','<button type="button" class="thc" aria-pressed="#">A</button>'],['mode','<div class="mode"><button type="button" aria-pressed="#">A</button></div>','button'],['ppc','<button type="button" class="ppc" aria-pressed="#">A</button>'],['barb','<button type="button" class="barb" aria-pressed="#">A</button>'],['pal','<button type="button" class="pal" aria-pressed="#">A</button>'],['bgt','<button type="button" class="bgt" aria-pressed="#">A</button>'],['ptabs','<div class="ptabs"><button type="button" aria-pressed="#">A</button></div>','button'],['tblbar','<div class="tblbar"><button type="button" aria-pressed="#">A</button></div>','button'],
+        ['sw','<button type="button" class="sw" aria-pressed="#"></button>'],['acc','<button type="button" class="acc" aria-pressed="#"></button>'],['edsw','<div class="edbar"><button type="button" class="edsw" aria-pressed="#"></button></div>','button'],['sym','<button type="button" class="sym" aria-pressed="#"></button>'],['fp-o','<div class="fp-o" aria-selected="#"></div>'],['pgt','<div class="pgt sel#"></div>'],['fn-i','<div class="fn-i sel#"></div>']];
+      const bad=[],seen=[];
+      for(const [n,h,q] of cases){const mk=on=>{box.innerHTML=h.replace('"#"','"'+on+'"').replace(/sel#/,on?'sel':'');const e=q?box.querySelector(q):box.firstElementChild;return sig(e)};
+        const a=mk(false),b=mk(true);seen.push(n);if(a===b)bad.push(n)}
+      for(const id of['bDesign','bNotes','bSplit']){const e=document.getElementById(id);if(!e){bad.push(id+'?');continue}const was=e.getAttribute('aria-pressed');e.setAttribute('aria-pressed','false');const a=sig(e);e.setAttribute('aria-pressed','true');const b=sig(e);if(was===null)e.removeAttribute('aria-pressed');else e.setAttribute('aria-pressed',was);if(a===b)bad.push(id)}
+      box.innerHTML='<div class="tabbar"><div class="tab on"></div></div><div id="hlp" style="background:Highlight"></div>';const tb=getComputedStyle(box.querySelector('.tab'),'::before').backgroundColor,hl=getComputedStyle(box.querySelector('#hlp')).backgroundColor;if(tb!==hl)bad.push('tab.on '+tb+' vs '+hl);
+      box.remove();return {bad,n:seen.length}})()`, 30000);
+    await cdp('Emulation.setEmulatedMedia', { features: [] });
+    ok('S3-10: Forced Colors: gedrückte/gewählte Zustände (Segmente, Chips, Farbfelder, Kacheln, Tabs) unterscheiden sich vom Normalzustand', r && r.bad && r.bad.length === 0 && r.n === 18, r);
+  }
   // S5-01: pages that are not in the output (deleted, redacted, extracted) must not stay inside the file when a kept page links to them
   {
     const SECRET = 'SECRETXYZ', HEX = Buffer.from(SECRET).toString('hex').toUpperCase();
