@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-vV719UlID1mI2pshA79O4kvaFzxR7uSpro/zHyvpB+M=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-rfU89KiZb3bU2MNcxpGcxEJENV5SeXlz7xc32drTBaY=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -4549,12 +4549,15 @@ setTimeout(()=>{try{alUI()}catch(e){}},0);
 var obBarOn=true;try{obBarOn=localStorage.getItem('pdfwerkbank:objBar')!=='0'}catch(e){}
 var obBusy=false,obRaf=0;const OB_TOOLS=['select','lasso','rect','ellipse','symbol']; // rect/ellipse/symbol keep the freshly placed object selected
 const obBar=$('#obBar');
-function obPalOpen(v){const pal=$('#obPal'),col=$('#obCol');pal.hidden=!v;col.setAttribute('aria-expanded',v);pal.classList.remove('up','pop-grow');pal.style.left='';
-  if(!v)return;
-  // flip above the bar when the palette would run past the viewer bottom (or the pager pill), shift left when it runs past the right edge
-  const vr=viewer.getBoundingClientRect(),pg=document.querySelector('.pager'),vb=Math.min(innerHeight,vr.bottom-(pg&&pg.getClientRects().length?pg.offsetHeight+8:0));
-  let r=pal.getBoundingClientRect();if(r.bottom>vb){pal.classList.add('up');r=pal.getBoundingClientRect()}
-  const lim=Math.min(innerWidth,vr.right)-8;if(r.right>lim)pal.style.left=Math.min(0,lim-r.right)+'px';
+function obPalPlace(){const pal=$('#obPal');pal.classList.remove('up');pal.style.left='';
+  // offset-based box (transform-free, so a running pop-grow animation does not skew it); flip above the bar only when there is room, shift left when it runs past the right edge, never past the left edge
+  const vr=viewer.getBoundingClientRect(),pg=document.querySelector('.pager'),vb=Math.min(innerHeight,vr.bottom-(pg&&pg.getClientRects().length?pg.offsetHeight+8:0)),par=pal.offsetParent||obBar,pr=par.getBoundingClientRect(),
+    box=()=>{const l=pr.left+pal.offsetLeft,t=pr.top+pal.offsetTop;return{l,t,r:l+pal.offsetWidth,b:t+pal.offsetHeight}};
+  let r=box();if(r.b>vb&&obBar.getBoundingClientRect().top-pal.offsetHeight-4>=vr.top){pal.classList.add('up');r=box()}
+  const lim=Math.min(innerWidth,vr.right)-8,mn=vr.left+8;let d=Math.min(0,lim-r.r);if(r.l+d<mn)d=mn-r.l;if(d)pal.style.left=d+'px'}
+function obPalOpen(v){const pal=$('#obPal'),col=$('#obCol');pal.hidden=!v;col.setAttribute('aria-expanded',v);pal.classList.remove('pop-grow');
+  if(!v){pal.classList.remove('up');pal.style.left='';return}
+  obPalPlace();
   const c=col.getBoundingClientRect();popOrigin(pal,c.left+c.width/2,c.top+c.height/2);pal.classList.add('pop-grow')}
 function obHide(){if(!obBar.hidden){obBar.hidden=true;obPalOpen(false)}}
 function obSoon(){if(obRaf)return;obRaf=requestAnimationFrame(()=>{obRaf=0;try{obUpdate()}catch(e){}})}
@@ -4579,7 +4582,8 @@ function obUpdate(){const sel=S.sel,P=sel&&S.pages[sel.p];
     hits=v=>oth.some(q=>x<q.r&&x+w>q.l&&v<q.b&&v+h>q.t);
   if(hits(Math.max(vr.top+4,Math.min(vb-h-4,y)))){const c=[top-h-gap,bot+14].find(v=>v>=vr.top+4&&v+h<=vb-4&&!hits(v)&&!(tb&&x<tb.right+4&&x+w>tb.left-4&&v<tb.bottom+4&&v+h>tb.top-4));if(c!==undefined)y=c}
   obBar.style.left=x+'px';
-  obBar.style.top=Math.round(Math.max(vr.top+4,Math.min(vb-h-4,y)))+'px'}
+  obBar.style.top=Math.round(Math.max(vr.top+4,Math.min(vb-h-4,y)))+'px';
+  if(!$('#obPal').hidden)obPalPlace()}
 viewer.addEventListener('scroll',obSoon);addEventListener('resize',obSoon);
 for(const[c,n]of COLORS){const b=document.createElement('button');b.type='button';b.className='tsw';b.style.background=c;b.title=n;b.setAttribute('aria-label',tr(n));b.dataset.c=c;b.onclick=()=>{setColor(c);obPalOpen(false);$('#obCol').focus()};$('#obPal').appendChild(b)}
 $('#obCol').onclick=()=>{const v=$('#obPal').hidden;obPalOpen(v);if(v){const c=S.sel&&selItems()[0]&&selItems()[0].color;$('#obPal').querySelectorAll('.tsw').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c===c))}};
