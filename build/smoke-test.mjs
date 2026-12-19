@@ -3918,6 +3918,36 @@ else {
     const mi = fh.menu || [], ix = t => mi.indexOf(t);
     ok('Hick: Einstellungsmenü gliedert Bedienung und Objekte & Hilfen getrennt (Schalter für Objekte unter ihrer eigenen Überschrift)', ix('#Bedienung') >= 0 && ix('#Objekte & Hilfen') > ix('#Bedienung') && ix('Tastenkürzel') > ix('#Bedienung') && ix('Tastenkürzel') < ix('#Objekte & Hilfen') && ix('Tab wechselt zwischen Objekten') < ix('#Objekte & Hilfen') && ix('Objektleiste am gewählten Objekt') > ix('#Objekte & Hilfen') && ix('Auswahl nach dem Setzen') > ix('#Objekte & Hilfen'), mi);
   }
+  // toggle squash: pressing a switch stretches its thumb (transform only), releasing elsewhere does not toggle; nothing with reduced motion or motion off
+  {
+    await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(500);
+    const sq = async (reduce, motion) => {
+      await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: reduce ? 'reduce' : 'no-preference' }] });
+      try {
+        await ev("(async()=>{const d=await PDFLib.PDFDocument.create();d.addPage([595,842]);await openPdf(await d.save(),'sq.pdf');await new Promise(r=>setTimeout(r,500));setTool('select');design.motion=" + JSON.stringify(motion) + ";applyDesign(true);await new Promise(r=>setTimeout(r,300))})()");
+        const out = {};
+        for (const state of ['checked', 'unchecked']) {
+          const g = await ev("(()=>{const i=document.getElementById('qShape');i.checked=" + (state === 'checked') + ";const l=i.closest('.tgl'),r=l.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}})()");
+          await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: g.x, y: g.y });
+          await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', x: g.x, y: g.y, button: 'left', clickCount: 1 });
+          await sleep(300);
+          const dn = await ev("(()=>{const i=document.getElementById('qShape'),m=new DOMMatrix(getComputedStyle(i.nextElementSibling,'::after').transform);return {a:m.a,e:m.e,o:getComputedStyle(i.nextElementSibling,'::after').transformOrigin}})()");
+          await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 500 });
+          await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x: 5, y: 500, button: 'left', clickCount: 1 });
+          await sleep(300);
+          const up = await ev("(()=>{const i=document.getElementById('qShape'),m=new DOMMatrix(getComputedStyle(i.nextElementSibling,'::after').transform);return {a:m.a,e:m.e,checked:i.checked}})()");
+          out[state] = { dn, up };
+        }
+        return out;
+      } finally {
+        await ev("(()=>{document.getElementById('qShape').checked=true;design.motion='on';applyDesign(true)})()");
+        await cdp('Emulation.setEmulatedMedia', { features: [] });
+      }
+    };
+    const sqOn = await sq(false, 'on'), sqRed = await sq(true, 'on'), sqOff = await sq(false, 'off');
+    ok('Toggle squash: gedrückter Schalter dehnt den Daumen (scaleX 1,4, Ursprung an der Startseite), Loslassen woanders schaltet nicht um und stellt zurück', sqOn.unchecked.dn.a > 1.3 && sqOn.unchecked.dn.e === 0 && /^0px/.test(sqOn.unchecked.dn.o) && sqOn.unchecked.up.a === 1 && sqOn.unchecked.up.checked === false && sqOn.checked.dn.a > 1.3 && sqOn.checked.dn.e === 12 && /^12px/.test(sqOn.checked.dn.o) && sqOn.checked.up.a === 1 && sqOn.checked.up.e === 12 && sqOn.checked.up.checked === true, sqOn);
+    ok('Toggle squash: mit Reduced Motion und mit design.motion=off bleibt der Daumen unverformt', [sqRed, sqOff].every(o => ['checked', 'unchecked'].every(k => o[k].dn.a === 1 && o[k].up.a === 1)), { sqRed, sqOff });
+  }
   // S8: only pages near the viewport own full-size canvases; offscreen changes must show up when the page comes back; huge pages are capped
   {
     const vt = await ev(`(async()=>{
