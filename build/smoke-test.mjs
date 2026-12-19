@@ -4020,7 +4020,7 @@ else {
       }
     };
     const sqOn = await sq(false, 'on'), sqRed = await sq(true, 'on'), sqOff = await sq(false, 'off');
-    ok('Toggle squash: gedrückter Schalter dehnt den Daumen (scaleX 1,4, Ursprung an der Startseite), Loslassen woanders schaltet nicht um und stellt zurück', sqOn.unchecked.dn.a > 1.3 && sqOn.unchecked.dn.e === 0 && /^0px/.test(sqOn.unchecked.dn.o) && sqOn.unchecked.up.a === 1 && sqOn.unchecked.up.checked === false && sqOn.checked.dn.a > 1.3 && sqOn.checked.dn.e === 12 && /^12px/.test(sqOn.checked.dn.o) && sqOn.checked.up.a === 1 && sqOn.checked.up.e === 12 && sqOn.checked.up.checked === true, sqOn);
+    ok('Toggle squash: gedrückter Schalter dehnt den Daumen (scaleX 1,4, Ursprung links; gedrückt mit Haken bleibt die rechte Kante stehen), Loslassen woanders schaltet nicht um und stellt zurück', sqOn.unchecked.dn.a > 1.3 && sqOn.unchecked.dn.e === 0 && /^0px/.test(sqOn.unchecked.dn.o) && sqOn.unchecked.up.a === 1 && sqOn.unchecked.up.checked === false && sqOn.checked.dn.a > 1.3 && Math.abs(sqOn.checked.dn.e - 7.2) < 0.05 && /^0px/.test(sqOn.checked.dn.o) && sqOn.checked.up.a === 1 && sqOn.checked.up.e === 12 && sqOn.checked.up.checked === true, sqOn);
     ok('Toggle squash: mit Reduced Motion und mit design.motion=off bleibt der Daumen unverformt', [sqRed, sqOff].every(o => ['checked', 'unchecked'].every(k => o[k].dn.a === 1 && o[k].up.a === 1)), { sqRed, sqOff });
   }
   // S8: only pages near the viewport own full-size canvases; offscreen changes must show up when the page comes back; huge pages are capped

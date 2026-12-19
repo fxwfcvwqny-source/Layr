@@ -442,11 +442,11 @@ select{height:30px;border:1px solid transparent;border-radius:6px;background:var
 .tgl input:checked+.knob::after{transform:translateX(12px)}
 .tgl input:focus-visible+.knob{outline:2px solid var(--accent);outline-offset:2px}
 .tgl input:checked~.tl{color:var(--ink)}
-/* Toggle squash: while the switch is pressed the thumb stretches toward the side it moves to (transform only; not with reduced motion or motion off) */
-.tgl .knob::after{transform-origin:0 50%}.tgl input:checked+.knob::after{transform-origin:100% 50%}
+/* Toggle squash: while the switch is pressed the thumb stretches toward the side it moves to; the origin stays at the left edge, so the checked state shifts by 12-4.8 px to keep its right edge (transform only; not with reduced motion or motion off) */
+.tgl .knob::after{transform-origin:0 50%}
 @media (prefers-reduced-motion:no-preference){
 :root:not([data-motion=off]) .tgl:active input:not(:disabled)+.knob::after{transform:scaleX(1.4)}
-:root:not([data-motion=off]) .tgl:active input:not(:disabled):checked+.knob::after{transform:translateX(12px) scaleX(1.4)}}
+:root:not([data-motion=off]) .tgl:active input:not(:disabled):checked+.knob::after{transform:translateX(7.2px) scaleX(1.4)}}
 .tgl.big{font-size:13px;color:var(--ink);margin:0}
 .ptabs{position:sticky;top:0;z-index:2;display:flex;gap:4px;margin:4px 12px 4px;padding:3px;background:var(--desk);border-radius:var(--r)}
 .ptabs button{flex:1;border:0;background:transparent;border-radius:calc(var(--r) - 2px);padding:6px 4px;font-size:13px;font-weight:500;color:var(--muted);display:flex;align-items:center;justify-content:center;gap:6px}
