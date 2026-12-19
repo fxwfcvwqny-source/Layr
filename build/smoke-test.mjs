@@ -2952,12 +2952,12 @@ else {
     await cdp('Emulation.setDeviceMetricsOverride', { width: 800, height: 600, deviceScaleFactor: 1, mobile: false }); await sleep(500);
     let cxo;
     try {
-      cxo = await ev("(async()=>{const mo0=design.motion,w=n=>new Promise(r=>setTimeout(r,n)),out={},c=document.getElementById('ctx');try{design.motion='on';applyDesign(true);"
+      cxo = await ev("(async()=>{const mo0=design.motion,s0=S.sel,w=n=>new Promise(r=>setTimeout(r,n)),out={},c=document.getElementById('ctx');try{design.motion='on';applyDesign(true);"
         + "const T=async(k,x,y,f)=>{(f||pageMenu)(0,x,y);await w(300);const q=c.getBoundingClientRect(),o={};o.inside=q.top>=0&&q.bottom<=innerHeight&&q.left>=0&&q.right<=innerWidth;o.left=Math.round(q.left);o.top=Math.round(q.top);o.grow=c.classList.contains('pop-grow');"
         + "o.pox=parseFloat(c.style.getPropertyValue('--pox')),o.poy=parseFloat(c.style.getPropertyValue('--poy'));o.ex=Math.min(q.width,Math.max(0,x-q.left));o.ey=Math.min(q.height,Math.max(0,y-q.top));o.hm=c.classList.contains('hm');"
         + "closeMenu();await w(20);o.cl=c.getAnimations().map(a=>a.animationName).join();const t0=performance.now();while(!c.hidden&&performance.now()-t0<600)await w(10);o.dt=Math.round(performance.now()-t0);o.hid=c.hidden;out[k]=o;await w(100)};"
         + "const P0=S.pages[0],ob={type:'rect',x:50,y:120,w:400,h:60,color:'#000000',lw:1,fill:'white',oid:'omT'},om=(p,x,y)=>objMenu(p,ob,x,y);P0.objs.push(ob);redraw(0);"
-        + "try{await T('om1',500,350,om);await T('br',innerWidth-6,innerHeight-6);await T('tl',2,2);await T('mid',300,200);await T('om2',500,350,om);await T('omtl',2,2,om)}finally{P0.objs=P0.objs.filter(x=>x!==ob);setSel(null);redraw(0)}"
+        + "try{await T('om1',500,350,om);await T('br',innerWidth-6,innerHeight-6);await T('tl',2,2);await T('mid',300,200);await T('om2',500,350,om);await T('omtl',2,2,om)}finally{P0.objs=P0.objs.filter(x=>x!==ob);setSel(s0);redraw(0)}"
         + "document.getElementById('bFileMenu').click();await w(20);const h={};h.hm=c.classList.contains('hm');h.an=c.getAnimations().map(a=>a.animationName).join();await w(300);h.grow=c.classList.contains('pop-grow');h.to=getComputedStyle(c).transformOrigin;closeMenu();await w(20);h.cl=c.getAnimations().map(a=>a.animationName).join();await w(400);h.hid=c.hidden;out.hm=h;"
         + "const fb=document.getElementById('bFileMenu');fb.click();await w(300);fb.click();await w(20);pageMenu(0,300,200);await w(30);const q={};q.hm=c.classList.contains('hm');q.ex=fb.getAttribute('aria-expanded');q.grow=c.classList.contains('pop-grow');q.an=c.getAnimations().map(a=>a.animationName).join();closeMenu();await w(400);q.hid=c.hidden;out.hmq=q"
         + "}finally{if(!c.hidden)animHide(c);design.motion=mo0;applyDesign(true)}return out})()");
