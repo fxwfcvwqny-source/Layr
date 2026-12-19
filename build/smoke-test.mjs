@@ -4086,6 +4086,22 @@ else {
       return r})()`, 90000);
     ok('S8: org lines are repaired in the model while the page is offscreen (no orphan line)', og && og.off === true && og.lines > 0 && og.before > 0 && og.after === 0 && og.skipped === true, og);
     ok('S8: reorder with kept canvases keeps the organigram model consistent', og && og.rb === true && og.rbOrph === 0 && og.n === 40, og);
+    // Objects between pages: groups stay together, linked lines go along or are repaired (no orphan), pageKeep on the target page, one undo step, keyboard
+    const mvp = await ev(`(()=>{const r={n:S.pages.length};if(S.pages.length<40)return r;const P=S.pages[0],Q=S.pages[1],w0=Q.w,key=(k,m)=>document.body.dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true,cancelable:true,...m})),
+      orph=X=>{const ids=new Set(X.objs.filter(o=>o.oid).map(o=>o.oid));return X.objs.filter(o=>o.link&&((o.link.a&&!ids.has(o.link.a))||(o.link.b&&!ids.has(o.link.b)))).length},cnt=()=>[P.objs.length,Q.objs.length];
+      try{P.objs=[];Q.objs=[];setSel(null);H.u=[];H.r=[];S.dirty=false;
+      const base={color:'#000000',lw:1,fill:'none'},a={type:'rect',x:50,y:50,w:40,h:40,...base,gg:'mvg',oid:'mvA'},b={type:'rect',x:150,y:50,w:40,h:40,...base,gg:'mvg',oid:'mvB'};P.objs.push(a,b);
+      const t=ORG_TPL.find(t=>t.k==='einlinie').b();P.objs.push(...t);const nt=t.length,nl=t.filter(o=>o.link).length;r.nt=nt;r.nl=nl;redraw(0);
+      selectItems(0,[a]);r.c0=cnt();r.ok1=moveToPage(1);r.c1=cnt();r.grp=Q.objs.includes(a)&&Q.objs.includes(b)&&!P.objs.includes(b);r.sel=S.sel&&S.sel.p===1&&S.sel.o.type==='group'&&S.sel.o.items.length===2;r.dirty=S.dirty===true;
+      undo();r.u1=cnt().join()===r.c0.join()&&P.objs.some(o=>o.oid==='mvA')&&P.objs.some(o=>o.oid==='mvB');redo();r.r1=cnt().join()===r.c1.join();undo();
+      const P2=S.pages[0],Q2=S.pages[1];const all=P2.objs.filter(o=>o.oid!=='mvA'&&o.oid!=='mvB');selectItems(0,all);r.ok2=moveToPage(1);r.c2=[P2.objs.length,Q2.objs.length];r.lines=Q2.objs.filter(o=>o.link).length===nl;r.o2=orph(Q2)+orph(P2);
+      undo();undo();
+      const root=S.pages[0].objs.find(o=>o.sym==='org_lead');selectItems(0,[root]);const ids=new Set(S.pages[0].objs.filter(o=>o.link).map(o=>o.oid));r.ok3=moveToPage(1);redraw(0);redraw(1);r.o3=orph(S.pages[0])+orph(S.pages[1]);r.root=S.pages[1].objs.includes(root);
+      undo();S.pages[1].w=200;const far={type:'rect',x:400,y:50,w:40,h:40,...base,oid:'mvF'};S.pages[0].objs.push(far);setSel({p:0,o:far});key('PageDown',{altKey:true,shiftKey:true});r.kb=S.pages[1].objs.includes(far)&&far.x<=200;
+      const lk={type:'rect',x:10,y:10,w:20,h:20,...base,locked:true,oid:'mvL'};S.pages[0].objs.push(lk);setSel({p:0,o:lk});r.lock=moveToPage(1)===false&&S.pages[0].objs.includes(lk);
+      const fp=S.pages[35],fo={type:'rect',x:60,y:60,w:30,h:30,...base,oid:'mvX'};S.pages[0].objs.push(fo);r.farLive0=!!fp.live;setSel({p:0,o:fo});r.farOk=moveToPage(35);r.farModel=fp.objs.includes(fo);r.farIdle=!fp.live&&fp.ink.width===1;
+      }finally{S.pages[1].w=w0;S.pages.forEach(X=>{if(X.objs.some(o=>o.oid==='mvX'))X.objs=X.objs.filter(o=>o.oid!=='mvX')});S.pages[0].objs=[];S.pages[1].objs=[];setSel(null);H.u=[];H.r=[];updUndo();redraw(0);redraw(1)}return r})()`);
+    ok('Objekte zwischen Seiten: Gruppe bleibt zusammen, Linien ohne Waisen, pageKeep, Undo/Redo, Tastatur, gesperrt bleibt', mvp.n >= 40 && mvp.farOk && mvp.farModel && mvp.farIdle && mvp.ok1 && mvp.grp && mvp.sel && mvp.dirty && mvp.u1 && mvp.r1 && mvp.ok2 && mvp.lines && mvp.o2 === 0 && mvp.ok3 && mvp.o3 === 0 && mvp.root && mvp.kb && mvp.lock, mvp);
     const cp = await ev(`(async()=>{
       const{PDFDocument}=PDFLib,d=await PDFDocument.create();d.addPage([2384,3370]);
       await openPdf(await d.save(),'A0.pdf');const w=async f=>{for(let k=0;k<200;k++){if(f())return true;await new Promise(r=>setTimeout(r,100))}return false};

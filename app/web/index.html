@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-wSRXtLS1YT//Fk+rLzvSTgw3JO3NJkac3E6nyY1JDMU=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-7ykhcgBG1hZkESB/BH1kUjjOqu1gGu0pRLIhKRxl0uk=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -2647,7 +2647,7 @@ const I18N_EN={'12,5':'12.5','Passt nicht auf die Seite':'Does not fit on the pa
 'Auswählen':'Select','Klicken wählt aus, Ziehen verschiebt, Ecken ändern die Größe. Auf freier Fläche ein Rechteck aufziehen wählt alles aus, was es berührt (wie auf dem Desktop). In den Form-Werkzeugen genügt ein Klick auf eine Beschriftung, um sie zu verschieben. Über PDF-Text ziehen markiert ihn, Strg+C kopiert. Umschalt- oder Strg-Klick (Mac: Cmd) fügt ein Objekt zur Auswahl hinzu oder nimmt es heraus, auch in anderen Werkzeugen. Alt-Klick wählt nacheinander die übereinanderliegenden Objekte. Alt gedrückt: Lasso auch über Text. Zurück hierher: Esc, V oder Rechtsklick.':'Click selects, drag moves, corners resize. On an empty spot, drag a rectangle to select everything it touches (like on the desktop). In the shape tools, a click on an annotation is enough to move it. Drag over PDF text to select it, Ctrl+C copies. Shift or Ctrl click (Mac: Cmd) adds an object to the selection or removes it, in other tools too. Alt click steps through overlapping objects. Hold Alt: lasso over text too. Back here: Esc, V or right-click.',
 'Auswählen mit Rechteck. Noch einmal klicken: umkreisen.':'Select with a rectangle. Click again: circle to select.','Auswählen durch Umkreisen. Noch einmal klicken: Rechteck.':'Select by circling. Click again: rectangle.',
 'Zelle bearbeiten':'Edit cell','Zeile darüber einfügen':'Insert row above','Zeile darunter einfügen':'Insert row below','Spalte links einfügen':'Insert column left','Spalte rechts einfügen':'Insert column right',
-'Zeile löschen':'Delete row','Zeile markieren':'Mark row','Zeile markiert. Entf löscht sie, Pfeil hoch/runter wechselt, Umschalt erweitert.':'Row marked. Delete removes it, Up/Down switches, Shift extends.','Spalte löschen':'Delete column','Zelleninhalt leeren':'Clear cell',
+'Zeile löschen':'Delete row','Zeile markieren':'Mark row','Auf nächste Seite verschieben (Alt+Umschalt+Bild ab)':'Move to next page (Alt+Shift+Page Down)','Auf vorherige Seite verschieben (Alt+Umschalt+Bild auf)':'Move to previous page (Alt+Shift+Page Up)','Auf Seite verschieben …':'Move to page …','Zielseite':'Target page','Verschieben':'Move','Auf Seite ':'To page ',' verschoben. Rückgängig mit Strg+Z.':' moved. Undo with Ctrl+Z.','Zeile markiert. Entf löscht sie, Pfeil hoch/runter wechselt, Umschalt erweitert.':'Row marked. Delete removes it, Up/Down switches, Shift extends.','Spalte löschen':'Delete column','Zelleninhalt leeren':'Clear cell',
 'Tabelle anklicken, dann in eine Zelle klicken zum Schreiben; Tab springt zur nächsten. Rechtsklick auf eine Zelle: Zeilen und Spalten an dieser Stelle einfügen oder löschen. Trennlinien ziehen ändert Breite und Höhe.':'Click the table, then click a cell to type; Tab jumps to the next one. Right-click a cell to insert or delete rows and columns there. Drag the dividers to change width and height.',
 // 3.2
 'Geöffnete Dateien':'Open files','Nicht gespeichert':'Not saved','Tab schließen (Strg+W)':'Close tab (Ctrl+W)','PDF in neuem Tab öffnen (Strg+O)':'Open PDF in a new tab (Ctrl+O)',
@@ -7670,6 +7670,20 @@ function tblMenu(i,o,r,c,x,y){ctx.innerHTML='';const add=(t,f,dis)=>{const b=doc
   add('Zelleninhalt leeren',()=>{o.cells[r][c]=''},!(o.cells[r]&&o.cells[r][c]));
   add(o.locked?'Entsperren':'Position sperren',()=>{if(o.locked)delete o.locked;else o.locked=true});
   ctxPlace(x,y)}
+// move the selection to another page (model only, far pages keep their canvases): a gid/gg group moves as a whole, lines linked only to moved boxes go along, links to boxes left behind are repaired by orgRelink in redraw
+function moveToPage(j){if(!S.sel)return false;const i=S.sel.p,P=S.pages[i],Q=S.pages[j];if(!P||!Q||i===j)return false;
+  const set=new Set();for(const o of selItems())for(const m of grpOf(P,o))set.add(m);const mv=[...set].filter(o=>!o.locked);
+  if(!mv.length){toast(tr('Das Objekt ist gesperrt.'));return false}
+  const ids=new Set(mv.filter(o=>o.oid).map(o=>o.oid));
+  for(const o of P.objs){const L=o.link;if(L&&!set.has(o)&&!o.locked&&(L.a||L.b)&&(!L.a||ids.has(L.a))&&(!L.b||ids.has(L.b)))mv.push(o)}
+  pushHist();const go=new Set(mv);P.objs=P.objs.filter(o=>!go.has(o));Q.objs.push(...mv);pageKeep(mv,Q);
+  setSel(null);redraw(i);selectItems(j,mv);redraw(j);markDirty();scrollToPage(j);toast(tr('Auf Seite ')+(j+1)+tr(' verschoben. Rückgängig mit Strg+Z.'));return true}
+function pageMovePick(i,x,y){const n=S.pages.length;ctx.innerHTML='';
+  const w=document.createElement('div');w.style.cssText='display:flex;gap:6px;padding:6px 8px;align-items:center';
+  const inp=document.createElement('input');inp.type='number';inp.min=1;inp.max=n;inp.value=Math.min(n,i+2);inp.style.width='64px';inp.setAttribute('aria-label',tr('Zielseite'));
+  const ok=document.createElement('button');ok.type='button';ok.textContent=tr('Verschieben');
+  const go=()=>{const j=Math.round(+inp.value)-1;if(!(j>=0&&j<n)||j===i){inp.focus();return}closeMenu();moveToPage(j)};
+  ok.onclick=go;inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();go()}};w.append(inp,ok);ctx.appendChild(w);ctxPlace(x,y);inp.focus();inp.select()}
 function objMenu(i,o,x,y){const P=S.pages[i];
   if(!S.sel||S.sel.p!==i||!selItems().includes(o)){selectItems(i,grpOf(P,o));if(!S.sel||!selItems().includes(o))setSel({p:i,o})}
   ctx.innerHTML='';const T=selItems().includes(o)?selItems():[o];
@@ -7682,6 +7696,7 @@ function objMenu(i,o,x,y){const P=S.pages[i];
   if(nu>=2){for(const[a,t]of[['l','Links ausrichten'],['ch','Waagerecht zentrieren'],['r','Rechts ausrichten'],['t','Oben ausrichten'],['cv','Senkrecht zentrieren'],['b','Unten ausrichten']])add(t,()=>alignSel(a));
     add('Waagerecht verteilen',()=>alignSel('dh'),nu<3);add('Senkrecht verteilen',()=>alignSel('dv'),nu<3);sep()}
   add('Eine Ebene nach vorne (Strg+])',()=>orderStep(1));add('Eine Ebene nach hinten (Strg+[)',()=>orderStep(-1));add('Ganz nach vorne (Strg+Umschalt+])',()=>orderSel(true));add('Ganz nach hinten (Strg+Umschalt+[)',()=>orderSel(false));sep();
+  if(S.pages.length>1){add('Auf nächste Seite verschieben (Alt+Umschalt+Bild ab)',()=>moveToPage(i+1),i>=S.pages.length-1);add('Auf vorherige Seite verschieben (Alt+Umschalt+Bild auf)',()=>moveToPage(i-1),i<=0);{const b=document.createElement('button');b.setAttribute('role','menuitem');b.textContent=tr('Auf Seite verschieben …');b.onclick=()=>pageMovePick(i,x,y);ctx.appendChild(b)}sep()}
   add(o.locked?'Entsperren':'Position sperren',()=>{pushHist();const lk=!o.locked;T.forEach(q=>{if(lk)q.locked=true;else delete q.locked});redraw(i);markDirty()});
   if(rotOf(o))add('Gerade ausrichten',()=>{pushHist();delete o.rot;textClamp(o,S.pages[i],false);redraw(i);markDirty()});
   ctxPlace(x,y)}
@@ -8097,6 +8112,7 @@ addEventListener('keydown',e=>{
   else if(mod&&(k==='+'||k==='=')){e.preventDefault();zoomTo(S.zoom*1.2)}
   else if(mod&&k==='-'){e.preventDefault();zoomTo(S.zoom/1.2)}
   else if(mod)return;
+  else if(e.altKey&&e.shiftKey&&S.sel&&(k==='pagedown'||k==='pageup')){e.preventDefault();moveToPage(S.sel.p+(k==='pagedown'?1:-1))}
   else if(k==='delete'||k==='backspace'){if(S.sel){e.preventDefault();if(!tblRowsDel())delSel()}}
   else if(k==='escape'){obNav=-1;if(FD.open&&!S.sel)closeFind();setSel(null);S.pages.forEach(P=>{if(P.ink)P.ink.style.pointerEvents=''});if(inTL(getSelection().anchorNode))getSelection().removeAllRanges();if(S.tool!=='select')setTool('select')}
   else if(k==='u')toggleRuler();
