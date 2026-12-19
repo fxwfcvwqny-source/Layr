@@ -3933,6 +3933,12 @@ else {
     await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(500);
     ok('Skeleton: in der schmalen Vorschauleiste (1000 px) deckt der Platzhalter den Canvas exakt und die Seitennummer bleibt frei', Array.isArray(nr) && nr.length === 2 && nr.every(x => x && x.k.every((v, i) => Math.abs(v - x.c[i]) <= 0.6) && x.k[1] + x.k[3] <= x.nTop + 0.5), nr);
   }
+  // Doherty + password prompt: while crUnlock waits for the password the loading bar stops and aria-busy goes, afterwards both restart (pwAsk stubbed, no encrypted file needed)
+  {
+    const pw = await ev("(async()=>{const w=n=>new Promise(r=>setTimeout(r,n)),bar=document.getElementById('ldBar'),v=document.getElementById('viewer'),st=()=>({on:bar.classList.contains('on'),busy:v.getAttribute('aria-busy')}),pa=pwAsk,out={};let end=null;"
+      + "try{let during;pwAsk=async()=>{await w(150);during=st();await w(300);return null};end=ldStart();await w(250);out.before=st();out.ret=await crUnlock(new Uint8Array(4),'x.pdf');out.during=during;out.right=st();await w(250);out.after=st();end();end=null;out.end=st()}finally{pwAsk=pa;if(end)end()}return out})()");
+    ok('Doherty: Ladebalken und aria-busy ruhen waehrend der Passwortabfrage und laufen danach weiter, am Ende ist alles aus', pw && pw.before.on && pw.before.busy === 'true' && pw.ret === null && pw.during.on === false && pw.during.busy === null && pw.right.on === false && pw.after.on === true && pw.after.busy === 'true' && pw.end.on === false && pw.end.busy === null, pw);
+  }
   // crossfade icons, search expand, stage the focus (scrim): transform/opacity/scale only, instant with reduced motion
   {
     await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(500);

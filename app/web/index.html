@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-78AjcETq6Qy805b1STnbG+I8t7qkyQRQdRDYTIsnkic=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Rq8fMX+8zDOhfCjL9FmRBCsvQD/69L/1HLUdcGR7RMc=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -5588,8 +5588,13 @@ async function openPdf(bytes,name,opt={}){
   formsInit(opt.form!==undefined?opt.form:(opt.keepHist?S.form:null));try{rdBar()}catch(e){}if(!opt.keepHist){ocrHint();lkOnOpen()}try{spvDocChanged()}catch(e){}
 }
 // Doherty: opening a document that takes longer than a moment shows a slim indeterminate bar at the top (appears after 120 ms, so quick opens do not flicker)
-let ldN=0,ldT=0;
-function ldStart(){const bar=document.getElementById('ldBar');if(!bar)return()=>{};ldN++;if(ldN===1){clearTimeout(ldT);ldT=setTimeout(()=>{bar.classList.add('on');viewer.setAttribute('aria-busy','true')},120)}
+let ldN=0,ldT=0,ldH=0;
+function ldOn(){const bar=document.getElementById('ldBar');if(bar)bar.classList.add('on');viewer.setAttribute('aria-busy','true')}
+// While a password prompt waits for the user nothing is loading: stop the bar and aria-busy, restart them afterwards if the open is still running
+function ldHold(){ldH++;clearTimeout(ldT);const bar=document.getElementById('ldBar');if(bar)bar.classList.remove('on');viewer.removeAttribute('aria-busy')}
+function ldRelease(){if(--ldH>0||ldN<1)return;clearTimeout(ldT);ldT=setTimeout(ldOn,120)}
+{const cu=crUnlock;crUnlock=async function(...a){ldHold();try{return await cu.apply(this,a)}finally{ldRelease()}}}
+function ldStart(){const bar=document.getElementById('ldBar');if(!bar)return()=>{};ldN++;if(ldN===1){clearTimeout(ldT);if(!ldH)ldT=setTimeout(ldOn,120)}
   let done=false;return()=>{if(done)return;done=true;if(--ldN>0)return;clearTimeout(ldT);bar.classList.remove('on');viewer.removeAttribute('aria-busy')}}
 {const op=openPdf;openPdf=async function(...a){const end=ldStart();try{return await op.apply(this,a)}finally{end()}}}
 function fitZoom(apply=true){S.autoFit=true;const mw=Math.max(...S.pages.map(p=>p.w),1);S.zoom=clamp((viewer.clientWidth-(innerWidth<=860?24:44))/mw,.25,1.5);if(apply)layout()}
