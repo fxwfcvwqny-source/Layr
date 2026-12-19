@@ -3022,13 +3022,14 @@ else {
       return {bad,mn}})()`, 30000);
     ok('S3-13: Akzentfarben (alle 10, hell und dunkel): Akzenttext auf Tönung, Text auf Akzentfläche und Akzent auf Panel mindestens 4,5:1', r && r.bad && r.bad.length === 0, r);
   }
-  // S3-12: at 300-400 % UI zoom (640 and 480 CSS px wide) no header control is pushed out of the window and the page does not scroll sideways
+  // S3-12: at 300-400 % UI zoom and up to 860 CSS px (long file name) no header control is pushed out of the window and the page does not scroll sideways
   {
     const probe = `(()=>{const vw=innerWidth,out=[];for(const b of document.querySelectorAll('header button')){const q=b.getBoundingClientRect();if(!q.width||!b.offsetParent)continue;if(q.right>vw+1||q.left<-1)out.push((b.id||b.title||b.className).slice(0,20))}return {vw,out,sw:document.documentElement.scrollWidth}})()`;
-    const res = [];
-    try { for (const [w, h] of [[640, 400], [480, 300]]) { await cdp('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }); await sleep(500); res.push(await ev(probe)); } }
-    finally { await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(500); }
-    ok('S3-12: bei 300 % und 400 % UI-Zoom bleiben alle Kopfzeilen-Knöpfe im Fenster, kein seitliches Scrollen', res.every(x => x && x.out && x.out.length === 0 && x.sw <= x.vw), res);
+    const res = [], name0 = await ev("document.getElementById('fname').textContent");
+    await ev("document.getElementById('fname').textContent='a-rather-long-document-name-for-testing-header-layout.pdf'");
+    try { for (const [w, h] of [[860, 400], [800, 400], [683, 400], [640, 400], [480, 300]]) { await cdp('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }); await sleep(500); res.push(await ev(probe)); } }
+    finally { await ev('document.getElementById("fname").textContent=' + JSON.stringify(name0)); await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(500); }
+    ok('S3-12: bei 300 % und 400 % UI-Zoom und bis 860 px Breite (langer Dateiname) bleiben alle Kopfzeilen-Knöpfe im Fenster, kein seitliches Scrollen', res.every(x => x && x.out && x.out.length === 0 && x.sw <= x.vw), res);
   }
   // S5-01: pages that are not in the output (deleted, redacted, extracted) must not stay inside the file when a kept page links to them
   {

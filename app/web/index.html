@@ -1647,8 +1647,8 @@ header,.file{min-width:0}
   .hide-sm{display:none}
   #viewer{padding:16px 12px 60px}
 }
-/* S3-12: at 300-400 % UI zoom (about 480 CSS px) the header controls wrap instead of hiding behind an invisible scrollbar; the tool row keeps a visible scrollbar */
-@media (max-width:660px){
+/* S3-12: at 300-400 % UI zoom and up to the 860 px breakpoint a long file name pushes controls out, so the header wraps instead of hiding them behind an invisible scrollbar; the tool row keeps a visible scrollbar */
+@media (max-width:860px){
   header{flex-wrap:wrap}
   header .grp{flex:1 1 100%;overflow:visible;flex-wrap:wrap;justify-content:flex-end}
   .tools{scrollbar-width:thin}
