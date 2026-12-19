@@ -108,7 +108,7 @@ for (let i = 0; i < 90 && !target; i++) {
   await sleep(1000);
   try { const l = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json(); target = l.find(t => t.type === 'page' && /index\.html/.test(t.url)) || null; } catch (e) {}
 }
-if (!target) { console.error('Layr did not start'); done(1); }
+if (!target) { console.error('Layr did not start'); await done(1); }
 const ws = new WebSocket(target.webSocketDebuggerUrl); let id = 0; const pend = new Map();
 ws.onmessage = m => { const j = JSON.parse(m.data); const r = pend.get(j.id); if (r) { pend.delete(j.id); r(j); } };
 await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
@@ -125,12 +125,12 @@ try {
   await send('Emulation.setDeviceMetricsOverride', { width: 1438, height: 900, deviceScaleFactor: 1, mobile: false });
   await ev("localStorage.setItem('pdfwerkbank:autosave','0')");
   out = JSON.parse(await ev(PAGE));
-} catch (e) { console.error('error: ' + e.message); done(1); }
+} catch (e) { console.error('error: ' + e.message); await done(1); }
 const pxN = Object.keys(out.px).length, geoN = Object.keys(out.geo).length;
 console.log(`symbols=${out.symbols} px-hashes=${pxN} geo-values=${geoN}`);
 if (mode === 'write') {
   fs.writeFileSync(file, JSON.stringify(out, null, 0).replace(/,"(px|geo)":/g, ',\n"$1":') + '\n');
-  console.log('written ' + file); done(0);
+  console.log('written ' + file); await done(0);
 } else {
   const ref = JSON.parse(fs.readFileSync(file, 'utf8')); const diffs = [];
   const cmp = (sec, a, b) => { for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if (!(k in a)) diffs.push(`${sec} ${k}: only in new (${b[k]})`); else if (!(k in b)) diffs.push(`${sec} ${k}: missing in new (was ${a[k]})`); else if (a[k] !== b[k]) diffs.push(`${sec} ${k}: ${a[k]} -> ${b[k]}`); };
@@ -139,5 +139,5 @@ if (mode === 'write') {
   console.log(geod ? `GEO DIFFERENT (${geod} of ${geoN})` : `IDENTICAL values=${geoN}`);
   console.log(pxd ? `PX-FP DIFFERENT (${pxd} of ${pxN} hashes)` : `PX-FP MATCH (${out.symbols} symbols)`);
   diffs.forEach(d => console.log('  ' + d));
-  done(diffs.length ? 1 : 0);
+  await done(diffs.length ? 1 : 0);
 }
