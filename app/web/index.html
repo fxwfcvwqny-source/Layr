@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-S/XG8kkamad+ulXN3dr+haLLTTKZntloEifFLUcro8o=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-lVBElcwmTeeZ2wf4HP+gioOroUm8ZGYvRMGi0ESVywU=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -7979,7 +7979,7 @@ document.querySelectorAll('.panel .sec').forEach((el,i)=>el.style.setProperty('-
 /* Umschalter (Segmente): ein Hintergrund gleitet zur gewählten Option */
 // Glide helper (shared by segments and tabs): the pill keeps its size and moves with transform only. The width is set at once, scaleX hides the jump
 // so the pill starts exactly where it was (FLIP) and slides to the new place.
-function glideTo(ind,x,w,host){const first=!ind.dataset.on;
+function glideTo(ind,x,w,host){if(!w)return;const first=!ind.dataset.on||matchMedia('(forced-colors: active)').matches;
   let fx=x,fs=1;if(!first){const c=ind.getBoundingClientRect(),h=host.getBoundingClientRect();if(c.width>0&&h.width>0){fx=c.left-h.left-host.clientLeft+host.scrollLeft;fs=c.width/w}}
   ind.style.transition='none';ind.style.width=w+'px';ind.style.transform=`translateX(${fx}px) scaleX(${fs})`;void ind.offsetWidth;ind.style.transition='';
   ind.style.transform=`translateX(${x}px)`;ind.style.opacity=1;ind.dataset.on='1'}
