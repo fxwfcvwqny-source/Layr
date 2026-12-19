@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-EADs85VDLiUIuxOCM9zq3pV0NW8MjiGNOC0S4PWDusk=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-C2TKe3RdTh3UP0uTN3BHUZ8Gw0U5WEDwxBlM/9Y0L4M=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -7677,7 +7677,9 @@ function moveToPage(j){if(!S.sel)return false;const i=S.sel.p,P=S.pages[i],Q=S.p
   if(!mv.length){toast(tr('Das Objekt ist gesperrt.'));return false}
   const ids=new Set(mv.filter(o=>o.oid).map(o=>o.oid));
   for(const o of P.objs){const L=o.link;if(L&&!set.has(o)&&!o.locked&&(L.a||L.b)&&(!L.a||ids.has(L.a))&&(!L.b||ids.has(L.b)))mv.push(o)}
-  pushHist();const go=new Set(mv);P.objs=P.objs.filter(o=>!go.has(o));Q.objs.push(...mv);pageKeep(mv,Q);
+  pushHist();const go=new Set(mv),used=new Set();for(const q of Q.objs){if(q.oid)used.add(q.oid);if(q.gid)used.add(q.gid);if(q.gg)used.add(q.gg)}
+  if(mv.some(o=>(o.oid&&used.has(o.oid))||(o.gid&&used.has(o.gid))||(o.gg&&used.has(o.gg))))orgRemap(mv); // duplicated pages share oid/gid/gg: fresh ids for the moved set (groups and links inside it stay together)
+  P.objs=P.objs.filter(o=>!go.has(o));Q.objs.push(...mv);pageKeep(mv,Q);
   setSel(null);redraw(i);selectItems(j,mv);redraw(j);markDirty();scrollToPage(j);toast(tr('Auf Seite ')+(j+1)+tr(' verschoben. Rückgängig mit Strg+Z.'));return true}
 function pageMovePick(i,x,y){const n=S.pages.length;ctx.innerHTML='';
   const w=document.createElement('div');w.style.cssText='display:flex;gap:6px;padding:6px 8px;align-items:center';

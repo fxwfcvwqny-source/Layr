@@ -4115,6 +4115,19 @@ else {
       const fp=S.pages[35],fo={type:'rect',x:60,y:60,w:30,h:30,...base,oid:'mvX'};S.pages[0].objs.push(fo);r.farLive0=!!fp.live;setSel({p:0,o:fo});r.farOk=moveToPage(35);r.farModel=fp.objs.includes(fo);r.farIdle=!fp.live&&fp.ink.width===1;
       }finally{S.pages[1].w=w0;S.pages.forEach(X=>{if(X.objs.some(o=>o.oid==='mvX'))X.objs=X.objs.filter(o=>o.oid!=='mvX')});S.pages[0].objs=[];S.pages[1].objs=[];setSel(null);H.u=[];H.r=[];updUndo();redraw(0);redraw(1)}return r})()`);
     ok('Objekte zwischen Seiten: Gruppe bleibt zusammen, Linien ohne Waisen, pageKeep, Undo/Redo, Tastatur, gesperrt bleibt', mvp.n >= 40 && mvp.farOk && mvp.farModel && mvp.farIdle && mvp.ok1 && mvp.grp && mvp.sel && mvp.dirty && mvp.u1 && mvp.r1 && mvp.ok2 && mvp.lines && mvp.o2 === 0 && mvp.ok3 && mvp.o3 === 0 && mvp.root && mvp.kb && mvp.lock, mvp);
+    // Objects between pages: a duplicated page shares oid/gid/gg with its source; the moved set gets fresh ids (no shared oid, groups and links inside the set intact)
+    const mvd = await ev(`(async()=>{const w=n=>new Promise(r=>setTimeout(r,n));const r={};
+      try{S.pages.forEach(X=>X.objs=[]);const t=ORG_TPL.find(t=>t.k==='einlinie').b();S.pages[0].objs.push(...t);redraw(0);
+      await rebuildPages([{i:0},{i:0}],'',0);await w(300);const P=S.pages[0],Q=S.pages[1];const nb=Q.objs.length,key=o=>o.gid||o.gg||'';r.share=P.objs.some(o=>o.oid&&Q.objs.some(q=>q.oid===o.oid));
+      const g0=new Set(P.objs.map(key).filter(Boolean)).size;r.g0=g0;selectItems(0,P.objs.filter(o=>o.oid));r.ok=moveToPage(1);
+      const oids=Q.objs.filter(o=>o.oid).map(o=>o.oid);r.uniq=new Set(oids).size===oids.length;r.cnt=Q.objs.length===nb*2;
+      const by={};Q.objs.forEach(o=>{if(o.oid)by[o.oid]=o});const ln=Q.objs.filter(o=>o.link);
+      r.link=ln.length>0&&ln.every(l=>(!l.link.a||by[l.link.a])&&(!l.link.b||by[l.link.b]));
+      r.grp=g0>0&&new Set(Q.objs.map(key).filter(Boolean)).size===2*g0;
+      redraw(1);r.link2=Q.objs.filter(o=>o.link).every(l=>(!l.link.a||by[l.link.a])&&(!l.link.b||by[l.link.b]));
+      undo();r.undo=S.pages[0].objs.length===nb&&S.pages[1].objs.length===nb}
+      finally{S.pages.forEach(X=>X.objs=[]);setSel(null);H.u=[];H.r=[];updUndo()}return r})()`);
+    ok('Objekte zwischen Seiten: Duplikat-Seite teilt oid/gid/gg, verschobene Menge bekommt neue IDs (keine doppelten oid, Gruppen/Links intakt)', mvd.share && mvd.ok && mvd.uniq && mvd.cnt && mvd.link && mvd.link2 && mvd.grp && mvd.undo, mvd);
     const cp = await ev(`(async()=>{
       const{PDFDocument}=PDFLib,d=await PDFDocument.create();d.addPage([2384,3370]);
       await openPdf(await d.save(),'A0.pdf');const w=async f=>{for(let k=0;k<200;k++){if(f())return true;await new Promise(r=>setTimeout(r,100))}return false};
