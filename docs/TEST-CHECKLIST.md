@@ -118,6 +118,7 @@ Windows-Skalierung: vorab notieren (Einstellungen, Anzeige) und möglichst bei 1
 ## 8. Tastenkürzel (Kurzübersicht)
 - [ ] Strg+G / Strg+Umschalt+G → gruppieren / lösen.
 - [ ] Strg+] / Strg+[ und mit Umschalt → Reihenfolge; Alternativen Strg+Umschalt+Hoch/Runter, Strg+Alt+Umschalt+Hoch/Runter.
+- [ ] Nicht-lateinische Belegung (Russisch, Griechisch, Arabisch, Hebräisch): Buchstabenkürzel zählen nach der QWERTY-Position der Taste (`e.code` über `latKey`), z. B. Strg+Ы speichert wie Strg+S, auch im Textfeld-Editor, in der Präsentation (N, P, B, L, C, W) und bei Strg+F. Lateinische Belegungen (QWERTZ, AZERTY, Dvorak) zählen weiter nach dem Zeichen.
 - [ ] Strg+Alt+G → Seitenfeld. Strg+Umschalt+K → Sonderzeichen.
 - [ ] Umschalt+C → Zuschneiden (Bild gewählt). Tab / Umschalt+Tab → Objekte. F6 → Objektleiste. Strg+I → Kursiv.
 - [ ] Einstellungen > Symbole anpassen: Gruppe abwählen → fehlt in der Symbol-Palette; bereits gesetzte Symbole davon bleiben sichtbar, auch nach Speichern/Wiederöffnen. "Alle zeigen" bringt alles zurück. Alles abwählen → Hinweis statt leerer Palette. Tastatur und Screenreader-Namen am Dialog prüfen.
