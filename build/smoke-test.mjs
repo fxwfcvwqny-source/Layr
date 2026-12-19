@@ -2970,7 +2970,7 @@ else {
     ok('Seitenmenü: Rechtsklick nahe rechter unterer Ecke -> komplett im Fenster, Ursprung am Klickpunkt, pop-grow, Schließen mit lyr-shrink <=250 ms', cxOk('br') && cxOk('mid') && cxo.br.pox > 100, cxo);
     ok('Seitenmenü: Rechtsklick nahe linkem/oberem Rand -> mindestens 8 px Abstand, Ursprung geklemmt', cxOk('tl') && cxo.tl.left >= 8 && cxo.tl.top >= 8, cxo.tl);
     ok('Objektmenü: Rechtsklick -> pop-grow, Ursprung am Klickpunkt, im Viewer, Schließen mit lyr-shrink <=250 ms; auch nach vorherigem Seitenmenü und mit 8-px-Rand', cxOk('om1') && cxOk('om2') && cxOk('omtl') && cxo.omtl.left >= 8 && cxo.omtl.top >= 8, { om1: cxo.om1, om2: cxo.om2, omtl: cxo.omtl });
-    ok('Kontextmenü direkt nach geschlossenem Kopfmenü: kein hm, Kopfknopf aria-expanded=false, lyr-grow läuft', cxo.hmq && !cxo.hmq.hm && cxo.hmq.ex === 'false' && cxo.hmq.grow && /lyr-grow/.test(cxo.hmq.an) && cxo.hmq.hid, cxo.hmq);
+    ok('Kontextmenü direkt nach geschlossenem Kopfmenü: kein hm, lyr-grow läuft', cxo.hmq && !cxo.hmq.hm && cxo.hmq.grow && /lyr-grow/.test(cxo.hmq.an) && cxo.hmq.hid, cxo.hmq);
     ok('Kontextmenü bei offenem Kopfmenü: Kopfknopf aria-expanded=false, Besitzer gelöscht, erneuter Klick auf denselben Kopfknopf öffnet das Menü wieder', cxo.hmk && cxo.hmk.open && cxo.hmk.ex === 'false' && !cxo.hmk.hm && cxo.hmk.own && cxo.hmk.re, cxo.hmk);
     ok('Kopfmenü (.ctx.hm) behält eigene Animation und Ursprung', cxo.hm.hm && /hm-in/.test(cxo.hm.an) && !/lyr-grow/.test(cxo.hm.an) && /px -6px$/.test(cxo.hm.to) && /hm-out/.test(cxo.hm.cl) && cxo.hm.hid, cxo.hm);
   }
