@@ -4162,6 +4162,16 @@ else {
     // Objects between pages: the "moved" toast is one translatable sentence (no word-by-word English)
     const mvt = await ev(`(()=>{const r={};try{r.de=tr('Auf Seite 3 verschoben. Rückgängig mit Strg+Z.');LANG='en';r.en=tr('Auf Seite 3 verschoben. Rückgängig mit Strg+Z.');LANG='de'}finally{LANG='de'}return r})()`);
     ok('Objekte zwischen Seiten: Toast "Moved to page 3. Undo with Ctrl+Z." als ganzer Satz (de+en)', mvt.de === 'Auf Seite 3 verschoben. Rückgängig mit Strg+Z.' && mvt.en === 'Moved to page 3. Undo with Ctrl+Z.', mvt);
+    // Objects between pages: a hint instead of silence at the first/last page and when the target is the own page
+    const mvh = await ev(`(()=>{const r={},base={color:'#000000',lw:1,fill:'none'},T=()=>document.querySelector('.toast'),tt=()=>T().textContent,clr=()=>{T().textContent=''},key=(k,m)=>document.body.dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true,cancelable:true,...m}));
+      try{const P=S.pages[0],last=S.pages.length-1;P.objs=[];setSel(null);H.u=[];H.r=[];const h={type:'rect',x:10,y:10,w:9,h:9,...base,oid:'hh'};P.objs.push(h);setSel({p:0,o:h});S.dirty=false;
+      clr();key('PageUp',{altKey:true,shiftKey:true});r.first=tt();r.firstStay=P.objs.includes(h)&&S.dirty===false;
+      clr();r.self=moveToPage(0)===false;r.selfT=tt();
+      clr();pageMovePick(0,10,10);ctx.querySelector('input').value='1';ctx.querySelector('button').click();r.pickT=tt();closeMenu();
+      const L=S.pages[last],g={type:'rect',x:10,y:10,w:9,h:9,...base,oid:'hl'};L.objs.push(g);setSel({p:last,o:g});clr();key('PageDown',{altKey:true,shiftKey:true});r.last=tt();r.lastStay=L.objs.includes(g);L.objs=L.objs.filter(o=>o!==g);
+      LANG='en';r.en1=tr('Keine weitere Seite in dieser Richtung.');r.en2=tr('Die Auswahl ist schon auf dieser Seite.');LANG='de'}
+      finally{LANG='de';S.pages.forEach(X=>X.objs=X.objs.filter(o=>o.oid!=='hl'&&o.oid!=='hh'));setSel(null);H.u=[];H.r=[];updUndo()}return r})()`);
+    ok('Objekte zwischen Seiten: Hinweis-Toast an erster/letzter Seite und beim Verschieben auf die eigene Seite (de+en), nichts wird veraendert', mvh.first === 'Keine weitere Seite in dieser Richtung.' && mvh.last === 'Keine weitere Seite in dieser Richtung.' && mvh.firstStay && mvh.lastStay && mvh.self && mvh.selfT === 'Die Auswahl ist schon auf dieser Seite.' && mvh.pickT === 'Die Auswahl ist schon auf dieser Seite.' && mvh.en1 === 'There is no further page in this direction.' && mvh.en2 === 'The selection is already on this page.', mvh);
     const cp = await ev(`(async()=>{
       const{PDFDocument}=PDFLib,d=await PDFDocument.create();d.addPage([2384,3370]);
       await openPdf(await d.save(),'A0.pdf');const w=async f=>{for(let k=0;k<200;k++){if(f())return true;await new Promise(r=>setTimeout(r,100))}return false};
