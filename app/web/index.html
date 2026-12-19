@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-xjV3EkvpDOeTo2Y6QW3d2x6RlAoHhbOToEHkm70weDg=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-EADs85VDLiUIuxOCM9zq3pV0NW8MjiGNOC0S4PWDusk=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -3561,7 +3561,7 @@ function tblOut(o){const P=S.pages.find(P=>P.objs.includes(o));return !!P&&(o.x<
 function tblKeepAdd(o,was){if(!o.gid&&!was&&tblOut(o))tblKeep(o);else tblFit(o)}
 function tblKeep(o){const P=S.pages.find(P=>P.objs.includes(o));if(!P)return;if(o.w>P.w)o.w=P.w;if(o.h>P.h)o.h=P.h;o.x=clamp(o.x,0,Math.max(0,P.w-o.w));o.y=clamp(o.y,0,P.h-o.h);tblFit(o)}
 function tblResize(o,dr,dc){const was=tblBig(o);
-  if(dr)delete o.__rh0;if(dr>0){const hOld=o.h,hNew=hOld+hOld/o.rows;o.rh=[...o.rh.map(f=>f*hOld/hNew),(hNew-hOld)/hNew];o.h=hNew;o.rows++;o.cells.push(Array(o.cols).fill(''))}
+  if(dr){delete o.__rh0;if(S.trow&&S.trow.o===o)S.trow=null}if(dr>0){const hOld=o.h,hNew=hOld+hOld/o.rows;o.rh=[...o.rh.map(f=>f*hOld/hNew),(hNew-hOld)/hNew];o.h=hNew;o.rows++;o.cells.push(Array(o.cols).fill(''))}
   if(dr<0&&o.rows>1){const last=o.rh[o.rh.length-1],hNew=o.h*(1-last);o.rh=o.rh.slice(0,-1).map(f=>f/(1-last));o.h=hNew;o.rows--;o.cells.pop()}
   if(dc>0){const wOld=o.w,wNew=wOld+wOld/o.cols;o.cw=[...o.cw.map(f=>f*wOld/wNew),(wNew-wOld)/wNew];o.w=wNew;o.cols++;o.cells.forEach(r=>r.push(''))}
   if(dc<0&&o.cols>1){const last=o.cw[o.cw.length-1],wNew=o.w*(1-last);o.cw=o.cw.slice(0,-1).map(f=>f/(1-last));o.w=wNew;o.cols--;o.cells.forEach(r=>r.pop())}
@@ -7648,10 +7648,10 @@ S.selMode='free';try{if(localStorage.getItem('pdfwerkbank:selmode')==='rect')S.s
 function selModeToggle(){S.selMode=S.selMode==='rect'?'free':'rect';try{localStorage.setItem('pdfwerkbank:selmode',S.selMode)}catch(e){}
   toast(S.selMode==='rect'?tr('Auswählen mit Rechteck. Noch einmal klicken: umkreisen.'):tr('Auswählen durch Umkreisen. Noch einmal klicken: Rechteck.'))}
 // Tabelle: Zeile/Spalte an beliebiger Stelle einfügen oder löschen (Höhen/Breiten bleiben stimmig)
-function tblInsert(o,dim,at){const R=dim==='r',n=R?o.rows:o.cols;if(n>=(R?200:60))return;at=clamp(at,0,n);const was=tblBig(o);
+function tblInsert(o,dim,at){const R=dim==='r',n=R?o.rows:o.cols;if(n>=(R?200:60))return;at=clamp(at,0,n);const was=tblBig(o);if(R&&S.trow&&S.trow.o===o)S.trow=null;
   const fr=R?o.rh:o.cw,len=R?o.h:o.w,add=len/n,nl=len+add;const f=fr.map(v=>v*len/nl);f.splice(at,0,add/nl);
   if(R){delete o.__rh0;o.rh=f;o.h=nl;o.rows++;o.cells.splice(at,0,Array(o.cols).fill(''))}else{o.cw=f;o.w=nl;o.cols++;o.cells.forEach(r=>r.splice(at,0,''))}tblKeepAdd(o,was)}
-function tblDelete(o,dim,at){const R=dim==='r',n=R?o.rows:o.cols;if(n<=1)return;const fr=R?o.rh:o.cw,len=R?o.h:o.w,g=fr[at],nl=len*(1-g);
+function tblDelete(o,dim,at){const R=dim==='r',n=R?o.rows:o.cols;if(n<=1)return;if(R&&S.trow&&S.trow.o===o)S.trow=null;const fr=R?o.rh:o.cw,len=R?o.h:o.w,g=fr[at],nl=len*(1-g);
   const f=fr.filter((_,k)=>k!==at).map(v=>v/(1-g));if(R){delete o.__rh0;o.rh=f;o.h=nl;o.rows--;o.cells.splice(at,1)}else{o.cw=f;o.w=nl;o.cols--;o.cells.forEach(r=>r.splice(at,1))}}
 // marked table rows: Entf/Backspace deletes them (one undo step); Netzplan/Gantt tables (gid/np/gt) and locked tables are never marked
 function tblMarkOk(o){return !!o&&o.type==='table'&&!o.gid&&!o.np&&!o.gt&&!o.locked}
@@ -7660,7 +7660,7 @@ function tblRowKey(e){const o=S.sel.o,up=e.key==='ArrowUp',dn=e.key==='ArrowDown
   const t=S.trow&&S.trow.o===o?S.trow:null;if(!t){if(!e.altKey)return false;tblMark(o,dn?0:o.rows-1,dn?0:o.rows-1);return true}
   const d=dn?1:-1;if(e.shiftKey)tblMark(o,t.a,t.b+d);else{const n=clamp(t.b+d,0,o.rows-1);tblMark(o,n,n)}return true}
 function tblRowsDel(){const t=S.trow;if(!t||editorEl||!S.sel||S.sel.o!==t.o||!tblMarkOk(t.o))return false;const o=t.o,lo=Math.min(t.a,t.b),hi=Math.max(t.a,t.b);
-  if(hi-lo+1>=o.rows)return false;pushHist();for(let k=hi;k>=lo;k--)tblDelete(o,'r',k);S.trow=null;tblFit(o);redraw(S.sel.p);markDirty();updTblUI();return true}
+  if(hi>=o.rows){S.trow=null;return false}if(hi-lo+1>=o.rows)return false;pushHist();for(let k=hi;k>=lo;k--)tblDelete(o,'r',k);S.trow=null;tblFit(o);redraw(S.sel.p);markDirty();updTblUI();return true}
 function tblMenu(i,o,r,c,x,y){ctx.innerHTML='';const add=(t,f,dis)=>{const b=document.createElement('button');b.setAttribute('role','menuitem');b.textContent=tr(t);b.disabled=!!dis;b.onclick=()=>{closeMenu();pushHist();f();redraw(i);markDirty();updTblUI()};ctx.appendChild(b)};
   const sep=()=>ctx.appendChild(document.createElement('hr'));
   {const b=document.createElement('button');b.setAttribute('role','menuitem');b.textContent=tr('Zelle bearbeiten');b.onclick=()=>{closeMenu();editCell(i,o,r,c)};ctx.appendChild(b)}
