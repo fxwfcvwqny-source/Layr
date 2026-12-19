@@ -3893,6 +3893,31 @@ else {
     ok('Stage the focus: Dialoghintergrund dunkelt ab (hell .45, dunkel .66 schwarz), App inert, Fokus im Dialog, Esc schließt und gibt den Fokus an den Auslöser zurück', s6.scrim && s6.scrim[0] === 'rgba(10, 16, 22, 0.45)' && s6.scrim[1] === 'rgba(0, 0, 0, 0.66)' && s6.foc && s6.foc.inert && s6.foc.inside && s6.foc.hid && s6.foc.back && s6.foc.inert2 === false, { scrim: s6.scrim, foc: s6.foc });
     ok('Reduced Motion: Suchleiste, Symbolwechsel und Haken ohne Animation (sofort, kein Geist-Symbol)', s6r.find && s6r.find.an === '' && s6r.find.hid === true && s6r.sv && s6r.sv.n === 1 && s6r.sv.out === 0 && s6r.sv.an === '' && s6r.fl && s6r.fl.use === '#ph-check' && s6r.fl.n === 1 && s6r.fl.after === '#ph-floppy-disk', { find: s6r.find, sv: s6r.sv, fl: s6r.fl });
   }
+  // Fitts/Hick: every visible control has a target of at least 24x24 px; object bar and settings menu are grouped
+  {
+    await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(500);
+    const fh = await ev("(async()=>{const w=n=>new Promise(r=>setTimeout(r,n)),out={};const mo0=design.motion;try{design.motion='off';applyDesign(true);"
+      + "const small=root=>{const sel='button,[role=button],a[href],input:not([type=hidden]),select,textarea,[role=tab],[role=menuitem],[role=checkbox],[role=switch],[role=slider],summary',res=[];"
+      + "for(const e of root.querySelectorAll(sel)){if(e.disabled)continue;let p=e,vis=true;while(p&&p!==document.body){const cs=getComputedStyle(p);if(cs.display==='none'||cs.visibility==='hidden'||p.hidden){vis=false;break}p=p.parentElement}"
+      + "if(!vis||!e.getClientRects().length)continue;const r=e.getBoundingClientRect();if(!r.width||!r.height||r.right<0||r.bottom<0||r.left>innerWidth||r.top>innerHeight)continue;const hit=document.elementFromPoint(Math.min(innerWidth-1,Math.max(0,r.left+r.width/2)),Math.min(innerHeight-1,Math.max(0,r.top+r.height/2)));let W=r.width,H=r.height;const lab=e.closest('label');if(!hit||!(hit===e||e.contains(hit)||(lab&&lab.contains(hit))))continue;if(lab&&(e.type==='checkbox'||e.type==='radio')){const q=lab.getBoundingClientRect();W=Math.max(W,q.width);H=Math.max(H,q.height)}"
+      + "if(W<23.5||H<23.5)res.push((e.id?'#'+e.id:e.tagName.toLowerCase()+(typeof e.className==='string'&&e.className?'.'+e.className.trim().split(/\\s+/)[0]:''))+' '+Math.round(W)+'x'+Math.round(H))}return res};"
+      + "const d=await PDFLib.PDFDocument.create();d.addPage([595,842]);d.addPage([595,842]);await openPdf(await d.save(),'fh.pdf');await w(600);"
+      + "const b2=await (async()=>{const e=await PDFLib.PDFDocument.create();e.addPage([300,300]);return e.save()})();await tabOpenWith(()=>tabLoad(b2,'fh2.pdf'));await w(500);"
+      + "out.main=small(document.getElementById('app'));"
+      + "const dl={};for(const id of['sigDlg','abDlg','wrDlg','decoDlg','exDlg','shDlg','cdDlg','sxDlg','imDlg','prDlg']){document.querySelectorAll('.modal').forEach(m=>m.hidden=true);const m=document.getElementById(id);m.hidden=false;await w(80);const r=small(m);if(r.length)dl[id]=r;m.hidden=true}"
+      + "gtdOpen();await w(400);{const r=small(document.getElementById('gtDlg'));if(r.length)dl.gtDlg=r;document.getElementById('gtDlg').hidden=true}out.dlg=dl;"
+      + "for(const x of [...TABS].slice(1).reverse()){if(TABS.length>1){await tabClose(x);await w(300)}}"
+      + "setTool('select');const P=S.pages[0],o={type:'rect',x:100,y:100,w:120,h:60,color:'#000000',lw:2,fill:'none',oid:'fhr'};P.objs.push(o);redraw(0);setSel({p:0,o});obUpdate();await w(300);obUpdate();"
+      + "const gs=[...obBar.querySelectorAll('.ob-g')].filter(g=>getComputedStyle(g).display!=='none');out.ob={hidden:obBar.hidden,groups:gs.map(g=>g.getAttribute('aria-label')),div:gs.map(g=>{const c=getComputedStyle(g,'::before').content;return c!=='none'&&c!=='normal'}),sep:obBar.querySelectorAll('.ob-sep').length};"
+      + "P.objs=P.objs.filter(x=>x!==o);setSel(null);obUpdate();"
+      + "document.getElementById('bSetMenu').click();await w(300);out.menu=[...document.getElementById('ctx').children].map(x=>x.classList.contains('hm-sh')?'#'+x.textContent:x.classList.contains('hm-i')?x.querySelector('.hm-l').textContent:'').filter(Boolean);closeMenu();await w(300);"
+      + "}finally{design.motion=mo0;applyDesign(true);document.querySelectorAll('.modal').forEach(m=>{if(m.id!=='langDlg')m.hidden=true});for(let k=0;k<12&&TABS.length>1;k++){await tabClose(TABS[TABS.length-1]);await w(200)}}return out})()", 90000);
+    ok('Fitts: alle sichtbaren Bedienelemente im Hauptfenster sind mindestens 24x24 px (Leiste, Seitenpanel, Tabs, Schalter, Regler)', fh.main && fh.main.length === 0, fh.main);
+    ok('Fitts: alle sichtbaren Bedienelemente in 11 Dialogen sind mindestens 24x24 px', fh.dlg && Object.keys(fh.dlg).length === 0, fh.dlg);
+    ok('Hick: Objektleiste in Gruppen (Bearbeiten, Eigenschaften, Reihenfolge) mit Trenner vor jeder weiteren sichtbaren Gruppe, keine alten Einzel-Trenner', fh.ob && fh.ob.hidden === false && JSON.stringify(fh.ob.groups) === JSON.stringify(['Bearbeiten', 'Eigenschaften', 'Reihenfolge']) && JSON.stringify(fh.ob.div) === '[false,true,true]' && fh.ob.sep === 0, fh.ob);
+    const mi = fh.menu || [], ix = t => mi.indexOf(t);
+    ok('Hick: Einstellungsmenü gliedert Bedienung und Objekte & Hilfen getrennt (Schalter für Objekte unter ihrer eigenen Überschrift)', ix('#Bedienung') >= 0 && ix('#Objekte & Hilfen') > ix('#Bedienung') && ix('Tastenkürzel') > ix('#Bedienung') && ix('Tastenkürzel') < ix('#Objekte & Hilfen') && ix('Tab wechselt zwischen Objekten') < ix('#Objekte & Hilfen') && ix('Objektleiste am gewählten Objekt') > ix('#Objekte & Hilfen') && ix('Auswahl nach dem Setzen') > ix('#Objekte & Hilfen'), mi);
+  }
   // S8: only pages near the viewport own full-size canvases; offscreen changes must show up when the page comes back; huge pages are capped
   {
     const vt = await ev(`(async()=>{
