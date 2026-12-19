@@ -3839,6 +3839,33 @@ else {
     ok('Tap pill glide: Tab-Linie gleitet nur per transform zum neuen Tab, Zwischenstellung, Ziel exakt, aria-hidden, alte Linie aus', gm.tab && gm.tab.has && gm.tab.before && /transform/.test(gm.tab.props) && !/left|width/.test(gm.tab.props) && gm.tab.mid && gm.tab.end && gm.tab.aria === 'true' && gm.tab.sel === 1 && gm.tab.oldBefore === 'none', gm.tab);
     ok('Tap pill glide: mit Reduced Motion springt alles sofort (keine Animation), Ziel exakt', gr.seg && gr.seg.props === '' && gr.seg.end && gr.seg.end2 && gr.tab && gr.tab.props === '' && gr.tab.end, gr);
   }
+  // skeleton handoff + Doherty: placeholders of the final shape pulse (opacity only) until the content is there, a slow open shows a progress bar within 400 ms
+  {
+    const sk = async reduce => {
+      await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: reduce ? 'reduce' : 'no-preference' }] });
+      try {
+        return await ev("(async()=>{const mo0=design.motion,w=n=>new Promise(r=>setTimeout(r,n)),out={},th0=thumbsOn;try{design.motion='on';applyDesign(true);"
+          + "const mk=async n=>{const d=await PDFLib.PDFDocument.create();for(let i=0;i<n;i++)d.addPage([595,842]);return d.save()};"
+          + "await openPdf(await mk(30),'sk30.pdf');await w(500);if(!thumbsOn)toggleThumbs(true);await w(500);"
+          + "const bt=buildThumbs(),ths=[...document.querySelectorAll('#thumbs .th')],t0=ths[0],k0=t0&&t0.querySelector('.th-sk');"
+          + "out.th={n:ths.length,sk:ths.filter(x=>x.classList.contains('sk')).length,skEl:ths.filter(x=>x.querySelector('.th-sk')).length,an:k0?k0.getAnimations().map(a=>a.animationName).join():null,cop:getComputedStyle(t0.querySelector('canvas')).opacity,hid:k0&&k0.getAttribute('aria-hidden')};"
+          + "await bt;for(let k=0;k<60&&t0.classList.contains('sk');k++)await w(50);await w(450);out.th.done={sk:t0.classList.contains('sk'),el:!!t0.querySelector('.th-sk'),cop:getComputedStyle(t0.querySelector('canvas')).opacity};"
+          + "if(thumbsOn&&!th0)toggleThumbs(false);"
+          + "openPgDlg(0);await w(30);{const tl=pgGrid.querySelector('.pgt');for(let k=0;k<80&&!tl.classList.contains('ready');k++)await w(50);tl.classList.remove('ready');await w(30);out.pg={an:getComputedStyle(tl.querySelector('.pgt-c'),'::before').animationName,ready:tl.classList.contains('ready')};tl.classList.add('ready');await w(450);out.pg.after=getComputedStyle(tl.querySelector('.pgt-c'),'::before').opacity;closePgDlg();await w(400)}"
+          + "imOpen('files');await w(300);{const g=document.getElementById('imGrid'),tl=imTile({u:9999,name:'x.png'});g.appendChild(tl);out.im={an:getComputedStyle(tl,'::before').animationName,sz:getComputedStyle(tl,'::before').width};tl.classList.add('ready');await w(400);out.im.after=getComputedStyle(tl,'::before').opacity;tl.remove();imClose();await w(400)}"
+          + "document.querySelector('.im-pv').classList.add('sk');out.imPv=getComputedStyle(document.querySelector('.im-pv canvas')).opacity;document.querySelector('.im-pv').classList.remove('sk');"
+          + "const big=await mk(2500);let tOn=-1,busy=null;const p=openPdf(big,'sk2500.pdf'),tt=performance.now();let fin=false;p.then(()=>fin=true);while(!fin&&performance.now()-tt<30000){await w(10);if(tOn<0&&document.getElementById('ldBar').classList.contains('on')){tOn=Math.round(performance.now()-tt);busy=document.getElementById('viewer').getAttribute('aria-busy')}}"
+          + "await p;await w(300);const bar=document.getElementById('ldBar');out.ld={tOn,busy,dur:Math.round(performance.now()-tt),off:!bar.classList.contains('on'),busyOff:!document.getElementById('viewer').hasAttribute('aria-busy'),an:getComputedStyle(bar,'::before').animationName,hid:bar.getAttribute('aria-hidden')};"
+          + "await openPdf(await mk(3),'sk3.pdf');for(let k=0;k<60&&!document.querySelector('.page canvas.pdf-in');k++)await w(50);out.fade=!!document.querySelector('.page canvas.pdf-in');"
+          + "}finally{design.motion=mo0;applyDesign(true);if(typeof closePgDlg==='function'&&!pgDlg.hidden)closePgDlg();if(!$('#imDlg').hidden)imClose();if(thumbsOn&&!th0)toggleThumbs(false)}return out})()", 120000);
+      } finally { await cdp('Emulation.setEmulatedMedia', { features: [] }); }
+    };
+    const sm = await sk(false), sr = await sk(true);
+    ok('Skeleton: Seitenvorschau zeigt Platzhalter (pulsiert per Opacity, aria-hidden, Canvas unsichtbar) und gibt an die Vorschau ab (Platzhalter weg, Canvas sichtbar)', sm.th && sm.th.n === 30 && sm.th.sk === 30 && sm.th.skEl === 30 && sm.th.an === 'lyr-skel' && sm.th.cop === '0' && sm.th.hid === 'true' && sm.th.done.sk === false && sm.th.done.el === false && sm.th.done.cop === '1', sm.th);
+    ok('Skeleton: Seiten-Dialog und Bilder-Dialog pulsieren bis zur Vorschau und blenden den Platzhalter aus', sm.pg && sm.pg.an === 'lyr-skel' && sm.pg.after === '0' && sm.im && sm.im.an === 'lyr-skel' && sm.im.sz === '84px' && sm.im.after === '0' && parseFloat(sm.imPv) < 0.5, { pg: sm.pg, im: sm.im, imPv: sm.imPv });
+    ok('Doherty: langsames Öffnen zeigt den Fortschrittsbalken (aria-busy) spätestens nach 400 ms und räumt danach auf; erste Seitendarstellung blendet ein', sm.ld && sm.ld.tOn > 0 && sm.ld.tOn <= 400 && sm.ld.busy === 'true' && sm.ld.dur > sm.ld.tOn && sm.ld.off && sm.ld.busyOff && sm.ld.hid === 'true' && /lyr-ld/.test(sm.ld.an) && sm.fade === true, { ld: sm.ld, fade: sm.fade });
+    ok('Skeleton/Doherty mit Reduced Motion: keine Animation (Platzhalter und Balken stehen still), Platzhalter wird trotzdem ersetzt, kein Einblenden', sr.th && sr.th.an === '' && sr.th.done.sk === false && sr.th.done.el === false && sr.pg && sr.pg.an === 'none' && sr.im && sr.im.an === 'none' && sr.ld && sr.ld.an === 'none' && sr.ld.off && sr.fade === false, sr);
+  }
   // S8: only pages near the viewport own full-size canvases; offscreen changes must show up when the page comes back; huge pages are capped
   {
     const vt = await ev(`(async()=>{

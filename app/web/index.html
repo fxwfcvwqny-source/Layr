@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-inVoaMtBuNfn+k58mhgFIPfIADg2F0KM1HlpD8PUEGA=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-t/5dPOf8TD2H4otU9aiz1TIIJSBXfPoyvUAPOETkAVs=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -721,6 +721,19 @@ header .pill{transition:background .2s,color .2s,border-color .2s}
 /* Seitenvorschau: Seiten fächern sich auf bzw. zusammen */
 .thumbs.bar-in .th{animation:lyr-th-in .42s calc(.06s + var(--i,0) * 35ms) cubic-bezier(.2,.85,.25,1) backwards}
 .thumbs.bar-out .th{animation:lyr-th-out .2s calc(var(--i,0) * 14ms) cubic-bezier(.4,0,1,1) forwards}
+/* Skeleton handoff: a placeholder of the final shape pulses (opacity only) until the content is ready, then content fades in and the placeholder out */
+@keyframes lyr-skel{from{opacity:.5}to{opacity:1}}
+@keyframes lyr-ld{from{transform:translateX(-100%) scaleX(.35)}to{transform:translateX(100%) scaleX(.35)}}
+.th canvas{transition:opacity .18s}.th.sk canvas{opacity:0}
+.th-sk{position:absolute;top:6px;left:50%;transform:translateX(-50%);background:var(--fill);border-radius:2px;pointer-events:none;animation:lyr-skel .9s ease-in-out infinite alternate;transition:opacity .18s}
+.th.sk-out .th-sk{opacity:0}
+.pgt-c{position:relative}.pgt-c::before{content:"";position:absolute;inset:0;z-index:1;background:var(--fill);pointer-events:none;animation:lyr-skel .9s ease-in-out infinite alternate;transition:opacity .25s}.pgt.ready .pgt-c::before{opacity:0;animation:none}
+.im-t::before{content:"";position:absolute;inset:0;margin:auto;width:84px;height:110px;background:var(--fill);border-radius:2px;pointer-events:none;animation:lyr-skel .9s ease-in-out infinite alternate;transition:opacity .2s}.im-t.ready::before{opacity:0;animation:none}
+.im-pv canvas{transition:opacity .2s}.im-pv.sk canvas{opacity:.35}
+.page canvas.pdf-in{animation:lyr-skel-in .16s ease-out}@keyframes lyr-skel-in{from{opacity:0}to{opacity:1}}
+#ldBar{position:fixed;top:0;left:0;right:0;height:2px;z-index:650;pointer-events:none;overflow:hidden;opacity:0;transition:opacity .15s}#ldBar.on{opacity:1}
+#ldBar::before{content:"";position:absolute;inset:0;background:var(--accent);animation:lyr-ld 1.1s ease-in-out infinite}
+@media (forced-colors:active){.th-sk,.pgt-c::before,.im-t::before{background:Canvas;outline:1px dashed GrayText;outline-offset:-1px;forced-color-adjust:none}#ldBar::before{background:Highlight;forced-color-adjust:none}}
 /* Gleitende Auswahl in Umschaltern */
 .seg{position:relative;isolation:isolate}
 .seg-ind{position:absolute;top:0;bottom:0;left:0;width:0;transform-origin:0 50%;background:var(--accent-soft);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 32%,transparent);border-radius:calc(var(--r) - 2px);pointer-events:none;z-index:0;opacity:0;transition:transform .18s cubic-bezier(.2,0,0,1),opacity .15s}
@@ -1709,6 +1722,7 @@ header,.file{min-width:0}
 
   <aside class="thumbs" id="thumbs" aria-label="Seitenvorschau"></aside>
   <main class="viewwrap" id="wrap">
+    <div id="ldBar" aria-hidden="true"></div>
     <div id="viewer"><div id="pages"></div></div>
     <div class="findbar" id="findBar" role="search" hidden>
       <svg class="ph" aria-hidden="true"><use href="#ph-magnifying-glass"/></svg>
@@ -4397,7 +4411,7 @@ async function renderPage(i,g){
   {const v1=page.getViewport({scale:1}),W=P.ink&&P.ink.width;if(W&&Math.abs(v1.width-P.w)<1&&Math.abs(v1.height-P.h)<1)vp=page.getViewport({scale:W/v1.width});else{const z=pgSize(P);if(z.W<z.W0)vp=page.getViewport({scale:z.W/v1.width})}}
   cv.width=P.ink&&P.ink.width&&Math.abs(Math.round(vp.width)-P.ink.width)<=1?P.ink.width:Math.round(vp.width);cv.height=P.ink&&P.ink.height&&Math.abs(Math.round(vp.height)-P.ink.height)<=1?P.ink.height:Math.round(vp.height);
   try{await page.render({canvasContext:cv.getContext('2d'),viewport:vp,annotationMode:pdfjsLib.AnnotationMode.ENABLE_FORMS}).promise}catch(e){cv.width=cv.height=0;return}
-  if(g!==renderGen||!P.el||!P.pdf||!P.live||P.rtk!==tk){cv.width=cv.height=0;return}P.el.replaceChild(cv,P.pdf);P.pdf=cv;
+  if(g!==renderGen||!P.el||!P.pdf||!P.live||P.rtk!==tk){cv.width=cv.height=0;return}if(P.pdf.width<=1&&!motionOff())cv.classList.add('pdf-in');P.el.replaceChild(cv,P.pdf);P.pdf=cv;
 }
 // Liegt der Anker einer Textauswahl in einer Textebene?
 function inTL(n){const e=n&&(n.nodeType===1?n:n.parentElement);return !!(e&&e.closest('.textLayer'))}
@@ -5537,6 +5551,11 @@ async function openPdf(bytes,name,opt={}){
   try{if(FD.open)findSoon(false)}catch(e){}
   formsInit(opt.form!==undefined?opt.form:(opt.keepHist?S.form:null));try{rdBar()}catch(e){}if(!opt.keepHist){ocrHint();lkOnOpen()}try{spvDocChanged()}catch(e){}
 }
+// Doherty: opening a document that takes longer than a moment shows a slim indeterminate bar at the top (appears after 120 ms, so quick opens do not flicker)
+let ldN=0,ldT=0;
+function ldStart(){const bar=document.getElementById('ldBar');if(!bar)return()=>{};ldN++;if(ldN===1){clearTimeout(ldT);ldT=setTimeout(()=>{bar.classList.add('on');viewer.setAttribute('aria-busy','true')},120)}
+  let done=false;return()=>{if(done)return;done=true;if(--ldN>0)return;clearTimeout(ldT);bar.classList.remove('on');viewer.removeAttribute('aria-busy')}}
+{const op=openPdf;openPdf=async function(...a){const end=ldStart();try{return await op.apply(this,a)}finally{end()}}}
 function fitZoom(apply=true){S.autoFit=true;const mw=Math.max(...S.pages.map(p=>p.w),1);S.zoom=clamp((viewer.clientWidth-(innerWidth<=860?24:44))/mw,.25,1.5);if(apply)layout()}
 const fileIn=$('#fileIn');
 $('#bOpen').onclick=()=>fileIn.click();
@@ -8148,7 +8167,7 @@ async function buildThumbs(){
   S.pages.forEach((P,i)=>{
     const b=document.createElement('button');b.className='th';b.dataset.i=i;b.style.setProperty('--i',Math.min(i,14));b.title=`Seite ${i+1} (Rechtsklick für Optionen)`;
     const c=document.createElement('canvas'),W=110,Hh=Math.round(W*P.h/P.w);c.style.width=W+'px';c.style.height=Hh+'px';c.width=W*2;c.height=Hh*2;
-    const sp=document.createElement('span');sp.textContent=i+1;b.append(c,sp);el.appendChild(b);P.thumb=c;P.thumbBase=P.keep?P.keep.th:null;delete P.keep;drawThumb(i);
+    const sp=document.createElement('span');sp.textContent=i+1;b.append(c,sp);el.appendChild(b);P.thumb=c;P.thumbBase=P.keep?P.keep.th:null;delete P.keep;drawThumb(i);if(!P.thumbBase){b.classList.add('sk');const k=document.createElement('i');k.className='th-sk';k.setAttribute('aria-hidden','true');k.style.width=W+'px';k.style.height=Hh+'px';b.prepend(k)}
     b.onclick=()=>{if(Date.now()-thDragEnd<80)return;TM.sel=i;scrollToPage(i);if(innerWidth<=860)toggleThumbs(false)};b.oncontextmenu=e=>{e.preventDefault();pageMenu(i,e.clientX,e.clientY)}});
   if(S.pages.length){const add=document.createElement('button');add.type='button';add.className='th-add';add.id='thAdd';add.title=tr('Seite am Ende hinzufügen');add.setAttribute('aria-label',tr('Seite am Ende hinzufügen'));add.setAttribute('aria-haspopup','menu');add.innerHTML=PH('plus')+'<span>'+tr('Seite hinzufügen')+'</span>';
     add.onclick=()=>{const r=add.getBoundingClientRect();thAddMenu(r.left,r.bottom+4)};el.appendChild(add)}
@@ -8159,7 +8178,7 @@ async function buildThumbs(){
     const P=S.pages[i];if(!P||!P.thumb||P.thumbBase)continue;const page=await S.doc.getPage(i+1),vp=page.getViewport({scale:P.thumb.width/P.w});
     const base=document.createElement('canvas');base.width=P.thumb.width;base.height=P.thumb.height;
     try{await page.render({canvasContext:base.getContext('2d'),viewport:vp}).promise}catch(e){}
-    if(g!==thumbGen)return;P.thumbBase=base;drawThumb(i)}}finally{busy=false}};
+    if(g!==thumbGen)return;P.thumbBase=base;drawThumb(i);thReady(i)}}finally{busy=false}};
   const io=thIO=new IntersectionObserver(es=>{if(g!==thumbGen){io.disconnect();return}for(const e of es)if(e.isIntersecting){todo.add(+e.target.dataset.i);io.unobserve(e.target)}run()},{root:el,rootMargin:'400px 0px'});
   el.querySelectorAll('.th').forEach(b=>{if(S.pages[+b.dataset.i].thumbBase)pend.delete(+b.dataset.i);else io.observe(b)});
 }
@@ -8203,6 +8222,8 @@ async function thCommit(){const o=TM.order;TM.order=null;if(!o||TM.b0!==S.bytes)
 async function thFlush(){if(TM.order){clearTimeout(TM.t);await thCommit()}}
 // stopPropagation: sonst bewegt der globale Pfeiltasten-Handler die markierten Objekte
 $('#thumbs').addEventListener('keydown',e=>{if(e.altKey&&(e.key==='ArrowUp'||e.key==='ArrowDown')){e.preventDefault();e.stopPropagation();const th=e.target.closest&&e.target.closest('.th');if(th)TM.sel=+th.dataset.i;thMove(e.key==='ArrowUp'?-1:1)}});
+function thReady(i){const b=document.querySelector(`#thumbs .th[data-i="${i}"]`);if(!b||!b.classList.contains('sk'))return;b.classList.remove('sk');const k=b.querySelector('.th-sk');if(!k)return;
+  if(motionOff()){k.remove();return}b.classList.add('sk-out');setTimeout(()=>{k.remove();b.classList.remove('sk-out')},240)}
 function drawThumb(i){const P=S.pages[i];if(!P||!P.thumb)return;const c=P.thumb.getContext('2d',{willReadFrequently:true});c.setTransform(1,0,0,1,0,0);c.fillStyle='#fff';c.fillRect(0,0,P.thumb.width,P.thumb.height);if(P.thumbBase)c.drawImage(P.thumbBase,0,0);const k=P.thumb.width/P.w;c.setTransform(k,0,0,k,0,0);for(const o of P.objs)drawSafe(c,o)}
 function refreshThumbs(){if(!thumbsOn)return;clearTimeout(thT);thT=setTimeout(()=>S.pages.forEach((_,i)=>drawThumb(i)),300)}
 function markThumb(){if(!thumbsOn)return;const cp=curPage();document.querySelectorAll('.th').forEach(b=>b.classList.toggle('cur',+b.dataset.i===cp))}
@@ -9413,9 +9434,9 @@ function imRefresh(){const g=++IM.gen;if(IM.mode==='pages'){imPreview();return}f
 // Seiten-Modus: Vorher/Nachher der aktuellen Seite
 async function imPage(i,scale){const P=S.pages[i],page=await S.doc.getPage(i+1),k=Math.min(scale,imMAX/Math.max(P.w,P.h)),vp=page.getViewport({scale:k}),c=imCanvas(vp.width,vp.height),x=c.getContext('2d');
   x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await page.render({canvasContext:x,viewport:vp}).promise;return c}
-async function imPreview(){const g=++IM.gen,i=clamp(IM.pv|0,0,S.pages.length-1);let c;try{c=await imPage(i,1.2)}catch(e){return}if(g!==IM.gen)return;
+async function imPreview(){const g=++IM.gen,i=clamp(IM.pv|0,0,S.pages.length-1),pv=document.querySelector('.im-pv');let c;pv.classList.add('sk');try{c=await imPage(i,1.2)}catch(e){pv.classList.remove('sk');return}if(g!==IM.gen)return;
   const a=$('#imBefore'),b=$('#imAfter');a.width=c.width;a.height=c.height;a.getContext('2d').drawImage(c,0,0);
-  const p=imProcess(c,0,imOpts(),1400);b.width=c.width;b.height=c.height;b.getContext('2d').drawImage(p,0,0,c.width,c.height);$('#imPvL').textContent=tr('Seite ')+(i+1)}
+  const p=imProcess(c,0,imOpts(),1400);b.width=c.width;b.height=c.height;b.getContext('2d').drawImage(p,0,0,c.width,c.height);$('#imPvL').textContent=tr('Seite ')+(i+1);pv.classList.remove('sk')}
 function imPageDims(c){const a=c.width/c.height;if(IM.fmt==='img')return a>=1?[841.89,841.89/a]:[841.89*a,841.89];return a>1.05?[841.89,595.28]:[595.28,841.89]}
 async function imRun(){if(IM.busy)return;const go=$('#imGo');IM.busy=true;imUI();imSave();btnProg(go,tr('Bereitet vor'),null);const o=imOpts();
   try{if(IM.mode==='pages'){await imPagesRun(o);return}
