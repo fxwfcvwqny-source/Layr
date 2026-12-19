@@ -2938,6 +2938,26 @@ else {
     ok('Symbolauswahl: Knopf unten im kleinen Fenster -> komplett im Viewer, oben, Ursprung gesetzt, pop-grow, Schließen mit lyr-shrink <=250 ms', spo.sym && spo.sym.inside && spo.sym.up && spo.sym.grow && spo.sym.pox && /lyr-shrink/.test(spo.sym.cl) && spo.sym.hid && spo.sym.dt <= 250, spo);
     ok('Symbolauswahl: Gruppenwechsel im Aufwärtsfall (andere Höhe) hält die Unterkante und bleibt im Viewer', spo.symGrp && spo.symGrp.same && spo.symGrp.hdiff, spo.symGrp);
     ok('Zuletzt geöffnet: langer Verlauf im kleinen Fenster -> .rc-list-Begrenzung gesetzt, komplett im Viewer, Ursprung gesetzt, pop-grow, Schließen mit lyr-shrink <=250 ms', !rco.rcNoApi && !!rco.rcMax && rco.rc && rco.rc.inside && rco.rc.grow && rco.rc.pox && /lyr-shrink/.test(rco.rc.cl) && rco.rc.hid && rco.rc.dt <= 250, rco);
+    // page context menu (#ctx, not .hm): origin at the click point, >=8 px from left/top, grow/shrink; the header menu keeps its own animation
+    await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
+    await cdp('Emulation.setDeviceMetricsOverride', { width: 800, height: 600, deviceScaleFactor: 1, mobile: false }); await sleep(500);
+    let cxo;
+    try {
+      cxo = await ev("(async()=>{const mo0=design.motion,w=n=>new Promise(r=>setTimeout(r,n)),out={},c=document.getElementById('ctx');try{design.motion='on';applyDesign(true);"
+        + "const T=async(k,x,y)=>{pageMenu(0,x,y);await w(300);const q=c.getBoundingClientRect(),o={};o.inside=q.top>=0&&q.bottom<=innerHeight&&q.left>=0&&q.right<=innerWidth;o.left=Math.round(q.left);o.top=Math.round(q.top);o.grow=c.classList.contains('pop-grow');"
+        + "o.pox=parseFloat(c.style.getPropertyValue('--pox')),o.poy=parseFloat(c.style.getPropertyValue('--poy'));o.ex=Math.min(q.width,Math.max(0,x-q.left));o.ey=Math.min(q.height,Math.max(0,y-q.top));o.hm=c.classList.contains('hm');"
+        + "closeMenu();await w(20);o.cl=c.getAnimations().map(a=>a.animationName).join();const t0=performance.now();while(!c.hidden&&performance.now()-t0<600)await w(10);o.dt=Math.round(performance.now()-t0);o.hid=c.hidden;out[k]=o;await w(100)};"
+        + "await T('br',innerWidth-6,innerHeight-6);await T('tl',2,2);await T('mid',300,200);"
+        + "document.getElementById('bFileMenu').click();await w(20);const h={};h.hm=c.classList.contains('hm');h.an=c.getAnimations().map(a=>a.animationName).join();await w(300);h.grow=c.classList.contains('pop-grow');h.to=getComputedStyle(c).transformOrigin;closeMenu();await w(20);h.cl=c.getAnimations().map(a=>a.animationName).join();await w(400);h.hid=c.hidden;out.hm=h"
+        + "}finally{if(!c.hidden)animHide(c);design.motion=mo0;applyDesign(true)}return out})()");
+    } finally {
+      await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+      await cdp('Emulation.setEmulatedMedia', { features: [] });
+    }
+    const cxOk = k => { const o = cxo[k]; return o && o.inside && o.grow && !o.hm && Math.abs(o.pox - o.ex) <= 1 && Math.abs(o.poy - o.ey) <= 1 && /lyr-shrink/.test(o.cl) && o.hid && o.dt <= 250 };
+    ok('Seitenmenü: Rechtsklick nahe rechter unterer Ecke -> komplett im Fenster, Ursprung am Klickpunkt, pop-grow, Schließen mit lyr-shrink <=250 ms', cxOk('br') && cxOk('mid') && cxo.br.pox > 100, cxo);
+    ok('Seitenmenü: Rechtsklick nahe linkem/oberem Rand -> mindestens 8 px Abstand, Ursprung geklemmt', cxOk('tl') && cxo.tl.left >= 8 && cxo.tl.top >= 8, cxo.tl);
+    ok('Kopfmenü (.ctx.hm) behält eigene Animation und Ursprung', cxo.hm.hm && /hm-in/.test(cxo.hm.an) && !/lyr-grow/.test(cxo.hm.an) && /px -6px$/.test(cxo.hm.to) && /hm-out/.test(cxo.hm.cl) && cxo.hm.hid, cxo.hm);
   }
   // T1-09: a free resize handle dragged past the opposite corner flips the box instead of clamping
   {

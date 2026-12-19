@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-MsGzjIymL4jZfyN9upkUUhE9RFFtr/GvInFBLwjD1mo=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-AC5xEeP2Sb9JWbR4mBY7g+y0nS0vpxBTpvC6zacDBZA=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -690,7 +690,10 @@ header .pill{transition:background .2s,color .2s,border-color .2s}
 .drawer-bg:not([hidden]){animation:lyr-fade .2s ease-out}
 .studio:not([hidden]){animation:lyr-slide .3s cubic-bezier(.2,.85,.25,1)}
 .toast:not([hidden]){animation:lyr-toast .26s cubic-bezier(.2,.85,.25,1)}
-.edpal:not([hidden]),.tfpw:not([hidden]),.ctx:not([hidden]){animation:lyr-unfold .24s cubic-bezier(.2,.85,.25,1);transform-origin:top center}
+.edpal:not([hidden]),.tfpw:not([hidden]){animation:lyr-unfold .24s cubic-bezier(.2,.85,.25,1);transform-origin:top center}
+#ctx:not(.hm):not([hidden]){animation:none}
+#ctx:not(.hm).pop-grow:not([hidden]){animation:lyr-grow .16s ease-out;transform-origin:var(--pox,0) var(--poy,0)}
+#ctx:not(.hm).closing:not([hidden]){animation:lyr-shrink .12s ease-out forwards;transform-origin:var(--pox,0) var(--poy,0)}
 .tbx.flip .edpal:not([hidden]){animation-name:lyr-unfold-up}
 .tbx .edbar{animation:lyr-drop .2s ease-out}
 .tip:not([hidden]){animation:lyr-fade .14s ease-out}
@@ -751,7 +754,7 @@ header .pill{transition:background .2s,color .2s,border-color .2s}
 .modal.closing .card{animation:lyr-zoom-out .2s cubic-bezier(.4,0,1,1) forwards}
 .studio.closing{animation:lyr-slide-out .22s ease-in forwards}
 .drawer-bg.closing{animation:lyr-fade-out .22s ease-in forwards}
-.edpal.closing,.tfpw.closing,.ctx.closing{animation:lyr-fold .16s ease-in forwards}
+.edpal.closing,.tfpw.closing{animation:lyr-fold .16s ease-in forwards}
 .tbx .edpal:not([hidden]){animation:none}
 .tbx .edpal.up{top:auto;bottom:calc(100% + 6px)}
 .tbx .edpal.pop-grow:not([hidden]){animation:lyr-grow .16s ease-out;transform-origin:var(--pox,0) var(--poy,0)}
@@ -8201,8 +8204,9 @@ function ctxShow(items,x,y){
   for(const it of items){if(it==='-'){ctx.appendChild(document.createElement('hr'));continue}
     const b=document.createElement('button');b.setAttribute('role','menuitem');b.textContent=it[0];b.disabled=!!it[2];if(it[3])b.className=it[3];
     b.onclick=()=>{closeMenu();it[1]()};ctx.appendChild(b)}
-  showEl(ctx);
-  ctx.style.left=Math.min(x,innerWidth-ctx.offsetWidth-8)+'px';ctx.style.top=Math.min(y,innerHeight-ctx.offsetHeight-8)+'px';
+  ctx.classList.remove('pop-grow');showEl(ctx);
+  ctx.style.left=Math.max(8,Math.min(x,innerWidth-ctx.offsetWidth-8))+'px';ctx.style.top=Math.max(8,Math.min(y,innerHeight-ctx.offsetHeight-8))+'px';
+  popOrigin(ctx,x,y);ctx.classList.add('pop-grow');
 }
 addEventListener('pointerdown',e=>{if(!ctx.hidden&&!ctx.contains(e.target))closeMenu()},true);
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!ctx.hidden){const o=ctx.classList.contains('hm')&&ctx._owner;closeMenu();if(o)o.focus({preventScroll:true});e.stopImmediatePropagation()}},true);
