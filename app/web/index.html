@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-wuixjg/wtTdneo3zFKrQi6V9EPtzd9ZwfFUmCGWnTA8=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-uT6hXtZ6JusBFK7IZ2XLgFLou+0Q1KUZZZ/nhdeX8qA=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -878,8 +878,9 @@ header .pill{transition:background .2s,color .2s,border-color .2s}
 .edbar .edfont{display:inline-flex;align-items:center;gap:3px;padding:0 5px 0 8px;font-size:12.5px;max-width:132px}
 .edbar .edfont span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:104px}.edbar .edfont svg{width:12px;height:12px;margin:0;flex:none;color:var(--muted)}
 .fontPop{position:fixed;z-index:96;width:260px;max-height:min(440px,72vh);overflow-y:auto;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:6px;overscroll-behavior:contain}
-.fontPop:not([hidden]){animation:lyr-unfold .22s cubic-bezier(.2,.85,.25,1);transform-origin:top left}
-.fontPop.closing{animation:lyr-fold .16s ease-in forwards}
+.fontPop:not([hidden]){animation:none}
+.fontPop.pop-grow:not([hidden]){animation:lyr-grow .16s ease-out;transform-origin:var(--pox,0) var(--poy,0)}
+.fontPop.closing:not([hidden]){animation:lyr-shrink .12s ease-out forwards;transform-origin:var(--pox,0) var(--poy,0)}
 .charPop{width:auto;padding:8px 8px 6px}
 .cp-g{display:grid;grid-template-columns:repeat(8,34px);gap:2px}
 .cp-h{font:600 10.5px var(--f-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:8px 4px 3px}
@@ -3781,9 +3782,10 @@ function openFontPop(anchor,cur,cb){
   fontPop.innerHTML=h;
   fontPop.querySelectorAll('.fp-o').forEach(b=>{b.onclick=()=>{const k=b.dataset.k;closeFontPop();ensureFont(k);if(fontPopCb)fontPopCb(k)}});
   if(document.fonts&&document.fonts.load)FONTS.forEach(f=>{if(f.css)document.fonts.load('16px '+f.css).catch(()=>{})});
-  showEl(fontPop);const r=anchor.getBoundingClientRect(),w=fontPop.offsetWidth,hh=fontPop.offsetHeight;
+  fontPop.classList.remove('pop-grow');showEl(fontPop);const r=anchor.getBoundingClientRect(),w=fontPop.offsetWidth,hh=fontPop.offsetHeight;
   let x=Math.max(8,Math.min(r.left,innerWidth-w-8)),y=r.bottom+6;if(y+hh>innerHeight-8)y=Math.max(8,r.top-hh-6);
   fontPop.style.left=x+'px';fontPop.style.top=y+'px';anchor.setAttribute('aria-expanded','true');
+  popOrigin(fontPop,r.left+r.width/2,r.top+r.height/2);fontPop.classList.add('pop-grow');
   const sel=fontPop.querySelector('[aria-selected="true"]');if(sel)sel.scrollIntoView({block:'nearest'})}
 function closeFontPop(){if(fontPop&&!fontPop.hidden&&!fontPop._ah){animHide(fontPop);if(fontPopAnchor)fontPopAnchor.setAttribute('aria-expanded','false')}}
 /* Sonderzeichen-Auswahl: kleines Raster, per Maus oder Pfeiltasten + Enter; setzt das Zeichen über insert(ch) an die Schreibmarke */
@@ -3809,9 +3811,10 @@ function openCharPop(anchor,insert,back,kbd){
   charPopAnchor=anchor;charPopBack=back;const en=LANG==='en';charPop.setAttribute('aria-label',en?'Special characters':'Sonderzeichen');charPop.textContent='';
   for(const[gd,ge,L]of CHAR_GRP){const h=document.createElement('div');h.className='cp-h';h.textContent=en?ge:gd;charPop.appendChild(h);const g=document.createElement('div');g.className='cp-g';g.setAttribute('role','group');g.setAttribute('aria-label',en?ge:gd);
     for(const[ch,nd,ne]of L){const b=document.createElement('button');b.type='button';b.className='cp-b';b.textContent=ch;b.title=en?ne:nd;b.setAttribute('aria-label',b.title);b.onclick=()=>{closeCharPop();insert(ch);back&&back()};g.appendChild(b)}charPop.appendChild(g)}
-  showEl(charPop);const r=anchor.getBoundingClientRect(),w=charPop.offsetWidth,hh=charPop.offsetHeight;
+  charPop.classList.remove('pop-grow');showEl(charPop);const r=anchor.getBoundingClientRect(),w=charPop.offsetWidth,hh=charPop.offsetHeight;
   let x=Math.max(8,Math.min(r.left,innerWidth-w-8)),y=r.bottom+6;if(y+hh>innerHeight-8)y=Math.max(8,r.top-hh-6);
   charPop.style.left=x+'px';charPop.style.top=y+'px';if(anchor.setAttribute&&anchor.tagName==='BUTTON')anchor.setAttribute('aria-expanded','true');
+  popOrigin(charPop,r.left+r.width/2,r.top+r.height/2);charPop.classList.add('pop-grow');
   const f=charPop.querySelector('.cp-b');if(kbd&&f)f.focus({preventScroll:true})}
 function saveFontPref(){try{localStorage.setItem('pdfwerkbank:font',S.font||'')}catch(e){}}
 function setFontUI(k){const n=document.getElementById('fontBtnN');if(!n)return;n.textContent=fontName(k);const f=FONT_MAP[k||''];n.style.fontFamily=f&&f.css?f.css:''}
