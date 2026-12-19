@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-+gTsHJggv/hDVYdYu7mSUMa+XIwW4x3zJlALnGkcD/Q=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-vV719UlID1mI2pshA79O4kvaFzxR7uSpro/zHyvpB+M=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -68,6 +68,7 @@ button{cursor:pointer}
 #obBar .ob-sep{width:1px;align-self:stretch;background:var(--line);margin:3px 2px}
 #obBar .ob-al{display:contents}#obBar .ob-al[hidden]{display:none}
 #obBar .ob-pal{position:absolute;left:0;top:100%;margin-top:4px;width:max-content;max-width:min(280px,calc(100vw - 16px));display:flex;flex-wrap:wrap;gap:6px;padding:6px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)} /* overlay: opening it must not change the size of the bar */
+#obBar .ob-pal.up{top:auto;bottom:100%;margin:0 0 4px}
 #obBar .tsw{width:20px;height:20px;border-radius:50%;border:2px solid var(--panel);box-shadow:0 0 0 1px var(--line);padding:0}#obBar .tsw[aria-pressed=true]{box-shadow:0 0 0 2px var(--ink)}
 @media (forced-colors:active){#obBar .tsw{forced-color-adjust:none;border-color:ButtonText}}
 .ctx{position:fixed;z-index:95;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:4px;min-width:220px;display:flex;flex-direction:column;max-height:calc(100vh - 16px);overflow-y:auto}
@@ -4548,7 +4549,13 @@ setTimeout(()=>{try{alUI()}catch(e){}},0);
 var obBarOn=true;try{obBarOn=localStorage.getItem('pdfwerkbank:objBar')!=='0'}catch(e){}
 var obBusy=false,obRaf=0;const OB_TOOLS=['select','lasso','rect','ellipse','symbol']; // rect/ellipse/symbol keep the freshly placed object selected
 const obBar=$('#obBar');
-function obPalOpen(v){const pal=$('#obPal');pal.hidden=!v;$('#obCol').setAttribute('aria-expanded',v)}
+function obPalOpen(v){const pal=$('#obPal'),col=$('#obCol');pal.hidden=!v;col.setAttribute('aria-expanded',v);pal.classList.remove('up','pop-grow');pal.style.left='';
+  if(!v)return;
+  // flip above the bar when the palette would run past the viewer bottom (or the pager pill), shift left when it runs past the right edge
+  const vr=viewer.getBoundingClientRect(),pg=document.querySelector('.pager'),vb=Math.min(innerHeight,vr.bottom-(pg&&pg.getClientRects().length?pg.offsetHeight+8:0));
+  let r=pal.getBoundingClientRect();if(r.bottom>vb){pal.classList.add('up');r=pal.getBoundingClientRect()}
+  const lim=Math.min(innerWidth,vr.right)-8;if(r.right>lim)pal.style.left=Math.min(0,lim-r.right)+'px';
+  const c=col.getBoundingClientRect();popOrigin(pal,c.left+c.width/2,c.top+c.height/2);pal.classList.add('pop-grow')}
 function obHide(){if(!obBar.hidden){obBar.hidden=true;obPalOpen(false)}}
 function obSoon(){if(obRaf)return;obRaf=requestAnimationFrame(()=>{obRaf=0;try{obUpdate()}catch(e){}})}
 function obUpdate(){const sel=S.sel,P=sel&&S.pages[sel.p];
@@ -4581,7 +4588,7 @@ $('#obLock').onclick=()=>{if(!S.sel)return;const T=selItems(),lk=T.some(o=>!o.lo
 $('#obAl').addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(b)alignSel(b.dataset.a)});
 obBar.addEventListener('mousedown',e=>e.preventDefault());obBar.addEventListener('pointerdown',e=>e.preventDefault());
 const obFocusPage=()=>{viewer.tabIndex=-1;viewer.focus({preventScroll:true})};
-obBar.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(!$('#obPal').hidden)obPalOpen(false);obFocusPage()}
+obBar.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(!$('#obPal').hidden){obPalOpen(false);$('#obCol').focus()}else obFocusPage()}
   else if((e.key==='ArrowLeft'||e.key==='ArrowRight')&&!e.ctrlKey&&!e.altKey&&!e.metaKey){const b=[...obBar.querySelectorAll('button')].filter(x=>x.offsetParent),k=b.indexOf(e.target);if(k<0)return;e.preventDefault();b[(k+(e.key==='ArrowRight'?1:-1)+b.length)%b.length].focus()}});
 // F6 moves focus into the bar (Tab is used for stepping through objects)
 addEventListener('keydown',e=>{if(e.key!=='F6'||obBar.hidden)return;e.preventDefault();$('#obDup').focus()},true);

@@ -1533,6 +1533,9 @@ else {
     await key310('Escape', 'Escape', 27);
     const f3 = await ev("[document.activeElement.id,!!S.sel]");
     ok('Objektleiste: F6 fokussiert die Leiste, Tab wandert weiter, Esc gibt den Fokus zurück (Auswahl bleibt)', f1 === 'obDup' && f2 === 'obDel' && f3[0] === 'viewer' && f3[1] === true, { f1, f2, f3 });
+    // palette at the bottom edge: it must flip above the bar (class up) and stay inside the window; without the flip it would run past the viewer bottom
+    const palB = await ev("(async()=>{const P=S.pages[0],v=document.getElementById('viewer'),vr=v.getBoundingClientRect(),z=S.zoom,o=P.objs.find(x=>x.oid==='mB');const oy=o.y;o.y=(vr.bottom-P.ink.getBoundingClientRect().top)/z-4;redraw(0);setSel({p:0,o});obUpdate();await new Promise(r=>setTimeout(r,300));obUpdate();obPalOpen(true);const pal=document.getElementById('obPal'),up=pal.classList.contains('up'),a=pal.getBoundingClientRect(),inside=a.top>=0&&a.bottom<=innerHeight&&a.left>=0&&a.right<=innerWidth,grow=pal.classList.contains('pop-grow');pal.classList.remove('up');const w=pal.getBoundingClientRect().bottom;obPalOpen(false);o.y=oy;redraw(0);setSel({p:0,o});obUpdate();const pg=document.querySelector('.pager'),lim=vr.bottom-(pg&&pg.getClientRects().length?pg.offsetHeight+8:0);return JSON.stringify({up,inside,grow,vb:lim,innerH:innerHeight,after:a.bottom,before:w})})()").then(JSON.parse);
+    ok('Objektleiste: Palette am unteren Rand klappt nach oben (Klasse up) und bleibt im Fenster', palB.up === true && palB.inside === true && palB.grow === true && palB.before > palB.vb && palB.after <= palB.vb, palB);
     // clamped near the page top and the right window edge
     await click310([250, 18]); await sleep(150); b = await bar(); sb = await selBox();
     ok('Objektleiste: Objekt am oberen Rand: Leiste bleibt im Fenster (unterhalb)', !b.hidden && b.t >= b.vt && b.b > sb.b - 1, { b, sb });
