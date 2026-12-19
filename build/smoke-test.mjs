@@ -4159,6 +4159,9 @@ else {
       P.objs.push(C,ln,B,A);selectItems(0,[A,B,C]);r.ok=moveToPage(1);r.order=Q.objs.map(o=>o.oid).join()}
       finally{S.pages[0].objs=[];S.pages[1].objs=[];setSel(null);H.u=[];H.r=[];updUndo()}return r})()`);
     ok('Objekte zwischen Seiten: Z-Reihenfolge der Quellseite bleibt erhalten', mvz.ok && mvz.order === 'zC,zL,zB,zA', mvz);
+    // Objects between pages: the "moved" toast is one translatable sentence (no word-by-word English)
+    const mvt = await ev(`(()=>{const r={};try{r.de=tr('Auf Seite 3 verschoben. Rückgängig mit Strg+Z.');LANG='en';r.en=tr('Auf Seite 3 verschoben. Rückgängig mit Strg+Z.');LANG='de'}finally{LANG='de'}return r})()`);
+    ok('Objekte zwischen Seiten: Toast "Moved to page 3. Undo with Ctrl+Z." als ganzer Satz (de+en)', mvt.de === 'Auf Seite 3 verschoben. Rückgängig mit Strg+Z.' && mvt.en === 'Moved to page 3. Undo with Ctrl+Z.', mvt);
     const cp = await ev(`(async()=>{
       const{PDFDocument}=PDFLib,d=await PDFDocument.create();d.addPage([2384,3370]);
       await openPdf(await d.save(),'A0.pdf');const w=async f=>{for(let k=0;k<200;k++){if(f())return true;await new Promise(r=>setTimeout(r,100))}return false};
