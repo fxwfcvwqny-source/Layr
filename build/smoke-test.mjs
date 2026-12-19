@@ -3817,6 +3817,60 @@ else {
     ok('Pulse to confirm: prefers-reduced-motion: Ring statt Animation', pr && pr.ok && !pr.pulse && pr.an === 'none' && pr.ol === 'solid', pr);
     ok('Pulse to confirm: forced-colors: Pulse läuft, Ring ist sichtbar (2 px)', pf && pf.pulse && pf.an === 'lyr-btn-pulse' && pf.olw === '2px', pf);
   }
+  // S8: only pages near the viewport own full-size canvases; offscreen changes must show up when the page comes back; huge pages are capped
+  {
+    const vt = await ev(`(async()=>{
+      const{PDFDocument,StandardFonts}=PDFLib,d=await PDFDocument.create(),f=await d.embedFont(StandardFonts.Helvetica);
+      for(let i=0;i<40;i++)d.addPage([595,842]).drawText('Virt '+(i+1),{x:72,y:700,size:20,font:f});
+      await openPdf(await d.save(),'Virt.pdf');
+      const w=async f=>{for(let k=0;k<150;k++){if(f())return true;await new Promise(r=>setTimeout(r,100))}return false};
+      const rdy=P=>!!P.live&&P.ink.width>350&&Math.abs(P.pdf.width-P.ink.width)<=1;
+      const inked=(P,x,y)=>P.ictx.getImageData(Math.round(x*P.ink.width/P.w),Math.round(y*P.ink.width/P.w),1,1).data[3];
+      const r={};
+      viewer.scrollTop=0;r.first=await w(()=>rdy(S.pages[0]));
+      r.live=S.pages.filter(P=>P.live).length;r.farEmpty=S.pages[39].ink.width===1&&S.pages[39].pdf.width===1&&!S.pages[39].live;
+      // edit while offscreen: redraw is skipped, the page must still show it after scrolling back
+      S.pages[30].objs.push({type:'rect',x:100,y:100,w:100,h:100,color:'#000000',lw:1,fill:'solid',oid:'virt1'});redraw(30);
+      r.skipped=S.pages[30].ink.width===1;
+      zoomTo(0.8);await w(()=>rdy(S.pages[0]));
+      scrollToPage(30);r.near=await w(()=>rdy(S.pages[30]));
+      r.zoomOk=Math.abs(S.pages[30].ink.width-Math.round(595*0.8*DPR()))<=1;
+      r.inked=inked(S.pages[30],150,150);r.outside=inked(S.pages[30],400,400);
+      r.far0=S.pages[0].ink.width===1;
+      // back to the top, remove the object while page 30 is offscreen, come back: no stale drawing
+      viewer.scrollTop=0;await w(()=>!S.pages[30].live);
+      S.pages[30].objs=S.pages[30].objs.filter(o=>o.oid!=='virt1');redraw(30);
+      scrollToPage(30);await w(()=>rdy(S.pages[30]));r.gone=inked(S.pages[30],150,150);
+      return r})()`, 60000);
+    ok('S8: only pages near the viewport own canvases (first page rendered, far page 1x1)', vt && vt.first === true && vt.live < 40 && vt.live >= 2 && vt.farEmpty === true, vt);
+    ok('S8: redraw skips an offscreen page, the edit shows after zoom and scroll (invalidation)', vt && vt.skipped === true && vt.near === true && vt.zoomOk === true && vt.inked === 255 && vt.outside === 0 && vt.far0 === true, vt);
+    ok('S8: object removed while offscreen is gone when the page comes back', vt && vt.gone === 0, vt);
+    const og = await ev(`(async()=>{
+      const w=async f=>{for(let k=0;k<150;k++){if(f())return true;await new Promise(r=>setTimeout(r,100))}return false};
+      const orphans=P=>{const ids=new Set(P.objs.filter(o=>o.oid).map(o=>o.oid));return P.objs.filter(o=>o.link&&((o.link.a&&!ids.has(o.link.a))||(o.link.b&&!ids.has(o.link.b)))).length};
+      const mk=()=>ORG_TPL.find(t=>t.k==='einlinie').b();
+      const r={};viewer.scrollTop=0;r.off=await w(()=>!S.pages[30].live);
+      // box deleted while the page is offscreen: redraw is skipped for the canvas but the links must still be repaired in the model
+      const P=S.pages[30];P.objs.push(...mk());r.lines=P.objs.filter(o=>o.link).length;
+      const root=P.objs.find(o=>o.sym==='org_lead');P.objs=P.objs.filter(o=>o!==root);r.before=orphans(P);
+      redraw(30);r.after=orphans(P);r.skipped=P.ink.width===1&&!P.live;
+      // reorder with kept canvases: the offscreen page with an organigram moves to the front, its model stays consistent
+      const P2=S.pages[31];P2.objs.push(...mk());const root2=P2.objs.find(o=>o.sym==='org_lead');P2.objs=P2.objs.filter(o=>o!==root2);
+      const n=S.pages.length,e=[{i:31},...[...Array(n).keys()].filter(j=>j!==31).map(j=>({i:j}))];
+      r.rb=await rebuildPages(e,'',0);const Q=S.pages[0];Q&&Q.ictx&&redraw(0);
+      r.rbOrph=Q?orphans(Q):-1;r.rbLive=Q?!!Q.live:null;r.n=S.pages.length;
+      return r})()`, 90000);
+    ok('S8: org lines are repaired in the model while the page is offscreen (no orphan line)', og && og.off === true && og.lines > 0 && og.before > 0 && og.after === 0 && og.skipped === true, og);
+    ok('S8: reorder with kept canvases keeps the organigram model consistent', og && og.rb === true && og.rbOrph === 0 && og.n === 40, og);
+    const cp = await ev(`(async()=>{
+      const{PDFDocument}=PDFLib,d=await PDFDocument.create();d.addPage([2384,3370]);
+      await openPdf(await d.save(),'A0.pdf');const w=async f=>{for(let k=0;k<200;k++){if(f())return true;await new Promise(r=>setTimeout(r,100))}return false};
+      const P=S.pages[0];P.objs.push({type:'rect',x:100,y:100,w:200,h:200,color:'#000000',lw:1,fill:'solid',oid:'cap1'});
+      zoomTo(4);const ready=await w(()=>P.live&&P.pdf.width===P.ink.width&&P.ink.width>350);
+      const k=P.ink.width/P.w,a=P.ictx.getImageData(Math.round(200*k),Math.round(200*k),1,1).data[3],b=P.ictx.getImageData(Math.round(600*k),Math.round(600*k),1,1).data[3];
+      return{ready,px:P.ink.width*P.ink.height,box:[P.el.style.width,P.el.style.height],inked:a,outside:b,side:Math.max(P.ink.width,P.ink.height)}})()`, 90000);
+    ok('S8: A0 page at 400 % zoom: canvas capped (area and side), CSS box exact, drawing at the right place', cp && cp.ready === true && cp.px <= 64e6 && cp.side <= 16384 && cp.box[0] === '9536px' && cp.box[1] === '13480px' && cp.inked === 255 && cp.outside === 0, cp);
+  }
   await cdp('Emulation.clearDeviceMetricsOverride', {});
   ws.close();
   console.log(failed ?`${failed} Prüfung(en) fehlgeschlagen` : 'Alles in Ordnung');
