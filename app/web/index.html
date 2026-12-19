@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-odKT4RVYRBxjGypYL8ioS2/EF+7AqrA1zA1KhxL5tZ8=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-BC7k9Xz1/oUQuMk8H/w6IotOujZaMvBwQ8Io7vOf6Gk=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -7681,6 +7681,7 @@ function moveToPage(j){if(!S.sel)return false;const i=S.sel.p,P=S.pages[i],Q=S.p
   for(let k=mv.length-1;k>=0;k--){const L=mv[k].link;if(L&&((L.a&&!ids.has(L.a))||(L.b&&!ids.has(L.b))))mv.splice(k,1)} // a selected line with an end that stays behind does not move
   if(!mv.length){toast(tr('Verbindungslinien lassen sich nur zusammen mit ihren Kästen verschieben.'));return false}
   for(const o of P.objs){const L=o.link;if(L&&!set.has(o)&&!o.locked&&(L.a||L.b)&&(!L.a||ids.has(L.a))&&(!L.b||ids.has(L.b)))mv.push(o)}
+  {const ix=new Map(P.objs.map((o,k)=>[o,k]));mv.sort((a,b)=>ix.get(a)-ix.get(b))} // keep the stacking order of the source page
   const go=new Set(mv);let lost=0;for(const o of P.objs){const L=o.link;if(L&&!go.has(o)&&!o.locked&&((L.a&&ids.has(L.a))||(L.b&&ids.has(L.b))))lost++} // orgRelink drops the lines left behind
   const cutMsg=lost?(lost===1?tr('1 Verbindungslinie entfernt.'):tr(lost+' Verbindungslinien entfernt.')):'';
   pushHist();const used=new Set();for(const q of Q.objs){if(q.oid)used.add(q.oid);if(q.gid)used.add(q.gid);if(q.gg)used.add(q.gg)}

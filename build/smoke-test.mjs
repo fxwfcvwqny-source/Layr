@@ -4148,6 +4148,13 @@ else {
       delete b.locked;selectItems(0,[a]);r.free=moveToPage(1)===true&&Q.objs.length===2&&P.objs.length===2}
       finally{S.pages[0].objs=[];S.pages[1].objs=[];setSel(null);H.u=[];H.r=[];updUndo()}return r})()`);
     ok('Objekte zwischen Seiten: Gruppe (gg/gid) mit gesperrtem Mitglied wird nicht verschoben (Toast gesperrt), ohne Sperre geht sie ganz mit', mvk.gg && mvk.gid && mvk.free && mvk.t.includes('gesperrt'), mvk);
+    // Objects between pages: the stacking order of the source page is kept (a line below its boxes stays below)
+    const mvz = await ev(`(()=>{const r={},base={color:'#000000',lw:1,fill:'none'};
+      try{const P=S.pages[0],Q=S.pages[1];P.objs=[];Q.objs=[];setSel(null);H.u=[];H.r=[];
+      const A={type:'rect',x:50,y:50,w:40,h:40,...base,oid:'zA'},B={type:'rect',x:200,y:50,w:40,h:40,...base,oid:'zB'},C={type:'rect',x:300,y:50,w:40,h:40,...base,oid:'zC'},ln={type:'line',x1:90,y1:70,x2:200,y2:70,...base,link:{a:'zA',b:'zB'},oid:'zL'};
+      P.objs.push(C,ln,B,A);selectItems(0,[A,B,C]);r.ok=moveToPage(1);r.order=Q.objs.map(o=>o.oid).join()}
+      finally{S.pages[0].objs=[];S.pages[1].objs=[];setSel(null);H.u=[];H.r=[];updUndo()}return r})()`);
+    ok('Objekte zwischen Seiten: Z-Reihenfolge der Quellseite bleibt erhalten', mvz.ok && mvz.order === 'zC,zL,zB,zA', mvz);
     const cp = await ev(`(async()=>{
       const{PDFDocument}=PDFLib,d=await PDFDocument.create();d.addPage([2384,3370]);
       await openPdf(await d.save(),'A0.pdf');const w=async f=>{for(let k=0;k<200;k++){if(f())return true;await new Promise(r=>setTimeout(r,100))}return false};
