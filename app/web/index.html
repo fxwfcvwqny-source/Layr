@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-BbtWHXQv1Tnr5JV6ytH7Z+UxYs27ylJNZLhqW5Q+Kw8=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-inVoaMtBuNfn+k58mhgFIPfIADg2F0KM1HlpD8PUEGA=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -723,7 +723,7 @@ header .pill{transition:background .2s,color .2s,border-color .2s}
 .thumbs.bar-out .th{animation:lyr-th-out .2s calc(var(--i,0) * 14ms) cubic-bezier(.4,0,1,1) forwards}
 /* Gleitende Auswahl in Umschaltern */
 .seg{position:relative;isolation:isolate}
-.seg-ind{position:absolute;top:0;bottom:0;left:0;width:0;background:var(--accent-soft);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 32%,transparent);border-radius:calc(var(--r) - 2px);pointer-events:none;z-index:0;opacity:0;transition:left .18s cubic-bezier(.2,0,0,1),width .18s cubic-bezier(.2,0,0,1),opacity .15s}
+.seg-ind{position:absolute;top:0;bottom:0;left:0;width:0;transform-origin:0 50%;background:var(--accent-soft);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 32%,transparent);border-radius:calc(var(--r) - 2px);pointer-events:none;z-index:0;opacity:0;transition:transform .18s cubic-bezier(.2,0,0,1),opacity .15s}
 .seg.has-ind>button{position:relative;z-index:1;transition:color .2s}
 .seg.has-ind>button[aria-pressed="true"]{background:transparent}
 .seg.multi button[aria-pressed="true"]{box-shadow:inset 0 0 0 1.5px var(--accent)}
@@ -1038,6 +1038,10 @@ select.fm{padding:0 .1em;background-color:rgba(66,133,244,.11)}
 .tabbar .tab:hover{background:color-mix(in srgb,var(--ink) 6%,transparent);color:var(--ink)}
 .tabbar .tab.on{background:var(--panel);border-color:var(--line);color:var(--ink);font-weight:600;margin-bottom:-1px;height:31px}
 .tabbar .tab.on::before{content:"";position:absolute;left:8px;right:8px;top:-1px;height:2px;border-radius:2px;background:var(--accent)}
+.tabbar{position:relative}.tabbar.has-ind .tab.on::before{display:none}
+.tab-ind{position:absolute;left:0;top:0;width:0;height:2px;border-radius:2px;background:var(--accent);transform-origin:0 50%;pointer-events:none;z-index:2;opacity:0;transition:transform .18s cubic-bezier(.2,0,0,1),opacity .15s}
+@media (forced-colors:active){.tab-ind{background:Highlight;forced-color-adjust:none}}
+@media (forced-colors:active){.seg-ind{background:Highlight;box-shadow:none;forced-color-adjust:none}.seg.has-ind>button[aria-pressed="true"]{color:HighlightText;forced-color-adjust:none}}
 .tabbar .tab:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .tabbar .tn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tabbar .td{flex:none;width:7px;height:7px;border-radius:50%;background:var(--danger,#c2412d)}
@@ -7664,7 +7668,16 @@ function tabRender(force){const bar=document.getElementById('tabBar');if(!bar)re
     b.onclick=()=>tabSwitch(t);b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tabSwitch(t)}};bar.appendChild(b)}
   const plus=document.createElement('button');plus.type='button';plus.className='tplus';plus.title=tr('PDF in neuem Tab öffnen (Strg+O)');plus.setAttribute('aria-label',tr('PDF in neuem Tab öffnen (Strg+O)'));
   plus.innerHTML='<svg class="ph" aria-hidden="true"><use href="#ph-plus"/></svg>';plus.onclick=()=>fileIn.click();bar.appendChild(plus);
-  {const on=bar.querySelector('.tab.on');if(on&&on.scrollIntoView&&!bar.hidden)on.scrollIntoView({block:'nearest',inline:'nearest'})}}
+  {const on=bar.querySelector('.tab.on');if(on&&on.scrollIntoView&&!bar.hidden)on.scrollIntoView({block:'nearest',inline:'nearest'})}
+  tabInd()}
+// Tab pill: the accent line over the active tab glides to the new tab (transform only; tabRender rebuilds the tabs but keeps this element)
+var tabIndEl=null;
+function tabInd(){const bar=document.getElementById('tabBar');if(!bar)return;
+  if(!tabIndEl){tabIndEl=document.createElement('span');tabIndEl.className='tab-ind';tabIndEl.setAttribute('aria-hidden','true')}
+  if(tabIndEl.parentNode!==bar){bar.prepend(tabIndEl);bar.classList.add('has-ind')}
+  const on=bar.querySelector('.tab.on');if(bar.hidden||!on||!on.offsetWidth){tabIndEl.style.opacity=0;tabIndEl.dataset.on='';return}
+  tabIndEl.style.top=on.offsetTop+'px';glideTo(tabIndEl,on.offsetLeft+9,on.offsetWidth-18,bar)}
+try{new ResizeObserver(()=>tabInd()).observe(document.getElementById('tabBar'))}catch(e){}
 // Manuelles Speichern blockiert Tab-Wechsel, bis es fertig ist
 {const sv=save;save=async(...a)=>{saveHold++;try{return await sv(...a)}finally{saveHold--}}}
 {const ss=setSaveState;setSaveState=function(...a){ss(...a);tabRender()}}
@@ -7889,13 +7902,17 @@ $('#bDesign').onclick=()=>studioOpen(!studioIsOpen());
 applyDesign(false);
 document.querySelectorAll('.panel .sec').forEach((el,i)=>el.style.setProperty('--i',i));$('#tools').style.setProperty('--n',toolN);
 /* Umschalter (Segmente): ein Hintergrund gleitet zur gewählten Option */
+// Glide helper (shared by segments and tabs): the pill keeps its size and moves with transform only. The width is set at once, scaleX hides the jump
+// so the pill starts exactly where it was (FLIP) and slides to the new place.
+function glideTo(ind,x,w,host){const first=!ind.dataset.on;
+  let fx=x,fs=1;if(!first){const c=ind.getBoundingClientRect(),h=host.getBoundingClientRect();if(c.width>0&&h.width>0){fx=c.left-h.left-host.clientLeft+host.scrollLeft;fs=c.width/w}}
+  ind.style.transition='none';ind.style.width=w+'px';ind.style.transform=`translateX(${fx}px) scaleX(${fs})`;void ind.offsetWidth;ind.style.transition='';
+  ind.style.transform=`translateX(${x}px)`;ind.style.opacity=1;ind.dataset.on='1'}
 function segInd(seg){if(seg.classList.contains('multi'))return; // toggles: several can be pressed, so no sliding highlight
   let ind=seg.querySelector(':scope>.seg-ind');
   if(!ind){ind=document.createElement('span');ind.className='seg-ind';ind.setAttribute('aria-hidden','true');seg.prepend(ind);seg.classList.add('has-ind')}
   const b=seg.querySelector(':scope>button[aria-pressed="true"]');if(!b||!b.offsetWidth){ind.style.opacity=0;ind.dataset.on='';return}
-  const jump=!ind.dataset.on;if(jump)ind.style.transition='none';
-  ind.style.left=b.offsetLeft+'px';ind.style.width=b.offsetWidth+'px';ind.style.opacity=1;ind.dataset.on='1';
-  if(jump){void ind.offsetWidth;ind.style.transition=''}}
+  glideTo(ind,b.offsetLeft,b.offsetWidth,seg)}
 const segRO=window.ResizeObserver?new ResizeObserver(es=>es.forEach(e=>segInd(e.target))):null;
 function segAll(){document.querySelectorAll('.seg').forEach(seg=>{if(!seg._ind){seg._ind=1;segRO&&segRO.observe(seg)}segInd(seg)})}
 segAll();

@@ -3817,6 +3817,28 @@ else {
     ok('Pulse to confirm: prefers-reduced-motion: Ring statt Animation', pr && pr.ok && !pr.pulse && pr.an === 'none' && pr.ol === 'solid', pr);
     ok('Pulse to confirm: forced-colors: Pulse läuft, Ring ist sichtbar (2 px)', pf && pf.pulse && pf.an === 'lyr-btn-pulse' && pf.olw === '2px', pf);
   }
+  // tap pill glide: the highlight of segments and the accent line of tabs slide with transform only (no left/width), nothing moves with reduced motion
+  {
+    const glide = async reduce => {
+      await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: reduce ? 'reduce' : 'no-preference' }] });
+      try {
+        return await ev("(async()=>{const mo0=design.motion,w=n=>new Promise(r=>setTimeout(r,n)),out={},n0=TABS.length;try{design.motion='on';applyDesign(true);"
+          + "studioOpen(true);await w(600);const seg=document.getElementById('dDensity'),bt=[...seg.querySelectorAll(':scope>button')],ind=seg.querySelector(':scope>.seg-ind'),d0=design.density;bt[0].click();await w(400);const x0=ind.getBoundingClientRect().left;bt[2].click();await w(70);"
+          + "out.seg={props:ind.getAnimations().map(a=>a.transitionProperty).join(),mid:ind.getBoundingClientRect().left,x0};await w(400);const q=ind.getBoundingClientRect(),t=bt[2].getBoundingClientRect();out.seg.end=Math.abs(q.left-t.left)<=1&&Math.abs(q.width-t.width)<=1;bt[1].click();await w(400);const q2=ind.getBoundingClientRect(),t2=bt[1].getBoundingClientRect();out.seg.end2=Math.abs(q2.left-t2.left)<=1&&Math.abs(q2.width-t2.width)<=1;design.density=d0;applyDesign(true);studioOpen(false);await w(400);"
+          + "const mk=async()=>{const d=await PDFLib.PDFDocument.create();d.addPage([300,300]);return d.save()};const b=await mk();await tabOpenWith(()=>tabLoad(b,'glideB.pdf'));await w(500);"
+          + "const bar=document.getElementById('tabBar'),ti=bar.querySelector('.tab-ind'),tabs=[...bar.querySelectorAll('.tab')],on=tabs.find(x=>x.classList.contains('on')),other=tabs.find(x=>x!==on);"
+          + "out.tab={has:!!ti,n:tabs.length,before:!!ti&&Math.abs(ti.getBoundingClientRect().left-(on.getBoundingClientRect().left+9))<=1,oldBefore:getComputedStyle(on,'::before').display};"
+          + "const x0t=ti.getBoundingClientRect().left;other.click();let props='',mid=false,tt=performance.now();while(performance.now()-tt<1200){await w(15);const a=ti.getAnimations().map(z=>z.transitionProperty).join();if(a)props=a;const x=ti.getBoundingClientRect().left;if(Math.abs(x-x0t)>3&&Math.abs(x-(other.getBoundingClientRect().left+9))>3)mid=true}"
+          + "await w(400);out.tab.props=props;out.tab.mid=mid;out.tab.end=Math.abs(ti.getBoundingClientRect().left-(other.getBoundingClientRect().left+9))<=1;out.tab.aria=ti.getAttribute('aria-hidden');out.tab.sel=bar.querySelectorAll('[aria-selected=true]').length;"
+          + "for(const x of [...bar.querySelectorAll('.tab')].reverse()){if(TABS.length>n0){const tt2=TABS.find(z=>z.id===x.dataset.id);if(tt2){await tabClose(tt2);await w(300)}}}"
+          + "}finally{studioOpen(false);design.motion=mo0;applyDesign(true);for(let k=0;k<3&&TABS.length>n0;k++){const x=TABS[TABS.length-1];await tabClose(x);await w(300)}}return out})()", 60000);
+      } finally { await cdp('Emulation.setEmulatedMedia', { features: [] }); }
+    };
+    const gm = await glide(false), gr = await glide(true);
+    ok('Tap pill glide: Segment-Hintergrund gleitet nur per transform (kein left/width), Zwischenstellung, Ziel exakt (auch bei anderer Breite)', gm.seg && /transform/.test(gm.seg.props) && !/left|width/.test(gm.seg.props) && gm.seg.mid > gm.seg.x0 + 3 && gm.seg.end && gm.seg.end2, gm.seg);
+    ok('Tap pill glide: Tab-Linie gleitet nur per transform zum neuen Tab, Zwischenstellung, Ziel exakt, aria-hidden, alte Linie aus', gm.tab && gm.tab.has && gm.tab.before && /transform/.test(gm.tab.props) && !/left|width/.test(gm.tab.props) && gm.tab.mid && gm.tab.end && gm.tab.aria === 'true' && gm.tab.sel === 1 && gm.tab.oldBefore === 'none', gm.tab);
+    ok('Tap pill glide: mit Reduced Motion springt alles sofort (keine Animation), Ziel exakt', gr.seg && gr.seg.props === '' && gr.seg.end && gr.seg.end2 && gr.tab && gr.tab.props === '' && gr.tab.end, gr);
+  }
   // S8: only pages near the viewport own full-size canvases; offscreen changes must show up when the page comes back; huge pages are capped
   {
     const vt = await ev(`(async()=>{
