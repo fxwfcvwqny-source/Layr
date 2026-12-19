@@ -2916,6 +2916,21 @@ else {
       + "(k==='char'?closeCharPop:closeFontPop)();await w(20);o.cl=p.getAnimations().map(x=>x.animationName).join();const t0=performance.now();while(!p.hidden&&performance.now()-t0<600)await w(10);o.dt=Math.round(performance.now()-t0);o.hid=p.hidden;out[k]=o}b.remove()}finally{design.motion=mo0;applyDesign(true)}return out})()");
     await cdp('Emulation.setEmulatedMedia', { features: [] });
     ok('Sonderzeichen/Schriftliste: Knopf unten -> Liste oben, Ursprung an der Unterkante, pop-grow, Schließen mit lyr-shrink', ['char', 'font'].every(k => { const o = cpo[k]; return o && o.above && o.inside && o.grow && /lyr-grow/.test(o.an) && o.poyEnd && o.pox && /lyr-shrink/.test(o.cl) && o.hid && o.dt <= 250 }), cpo);
+    // symPop / rcpop: small window, symbol button near the bottom -> whole popup inside the viewport, origin set, grow; close with shrink <=250 ms
+    await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
+    await cdp('Emulation.setDeviceMetricsOverride', { width: 800, height: 420, deviceScaleFactor: 1, mobile: false });
+    let spo;
+    try {
+      spo = await ev("(async()=>{const mo0=design.motion,w=n=>new Promise(r=>setTimeout(r,n)),out={};let b;try{design.motion='on';applyDesign(true);b=document.createElement('button');b.type='button';b.textContent='x';b.style.cssText='position:fixed;left:300px;top:'+(innerHeight-60)+'px;width:40px;height:30px;z-index:90';document.body.appendChild(b);"
+        + "const T=async(k,open,P,close,br)=>{open();await w(300);const p=P(),o={};const q=p.getBoundingClientRect();o.inside=q.top>=0&&q.bottom<=innerHeight&&q.left>=0&&q.right<=innerWidth;o.grow=p.classList.contains('pop-grow');o.pox=p.style.getPropertyValue('--pox')!==''&&p.style.getPropertyValue('--poy')!=='';o.up=q.bottom<=br.top+1;close();await w(20);o.cl=p.getAnimations().map(x=>x.animationName).join();const t0=performance.now();while(!p.hidden&&performance.now()-t0<600)await w(10);o.dt=Math.round(performance.now()-t0);o.hid=p.hidden;out[k]=o};"
+        + "await T('sym',()=>openSymPop(b),()=>symPop,closeSymPop,b.getBoundingClientRect());"
+        + "if(window.werkbank&&werkbank.recent){const rb=document.getElementById('bRecent').offsetParent?document.getElementById('bRecent'):document.getElementById('bFileMenu');await T('rc',()=>openRecent(),()=>rcPop,closeRecent,{top:1e9});out.rcBtn=rb.id}}finally{if(b)b.remove();if(symPop&&!symPop.hidden)animHide(symPop);if(!rcPop.hidden)animHide(rcPop);design.motion=mo0;applyDesign(true)}return out})()");
+    } finally {
+      await cdp('Emulation.clearDeviceMetricsOverride', {});
+      await cdp('Emulation.setEmulatedMedia', { features: [] });
+    }
+    ok('Symbolauswahl: Knopf unten im kleinen Fenster -> komplett im Viewer, oben, Ursprung gesetzt, pop-grow, Schließen mit lyr-shrink <=250 ms', spo.sym && spo.sym.inside && spo.sym.up && spo.sym.grow && spo.sym.pox && /lyr-shrink/.test(spo.sym.cl) && spo.sym.hid && spo.sym.dt <= 250, spo);
+    ok('Zuletzt geöffnet: im kleinen Fenster komplett im Viewer, Ursprung gesetzt, pop-grow, Schließen mit lyr-shrink <=250 ms (nur mit Verlaufs-API)', !spo.rc || (spo.rc.inside && spo.rc.grow && spo.rc.pox && /lyr-shrink/.test(spo.rc.cl) && spo.rc.hid && spo.rc.dt <= 250), spo);
   }
   // T1-09: a free resize handle dragged past the opposite corner flips the box instead of clamping
   {
