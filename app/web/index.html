@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-IUxFrKQJoNHpE2gn15FOvLOtcORu0N11LRRjLxEhoOw=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-+gTsHJggv/hDVYdYu7mSUMa+XIwW4x3zJlALnGkcD/Q=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -677,6 +677,10 @@ header .pill{transition:background .2s,color .2s,border-color .2s}
 @keyframes lyr-slide{from{opacity:.4;transform:translateX(36px)}to{opacity:1;transform:none}}
 @keyframes lyr-toast{from{opacity:0;transform:translate(-50%,12px)}to{opacity:1;transform:translate(-50%,0)}}
 @keyframes lyr-pop{0%{opacity:0;transform:translateY(18px) scale(.97)}100%{opacity:1;transform:none}}
+@keyframes lyr-grow{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+@keyframes lyr-shrink{from{opacity:1;transform:none}to{opacity:0;transform:scale(.96)}}
+.pop-grow{transform-origin:var(--pox,50%) var(--poy,0);animation:lyr-grow .16s ease-out}
+.pop-shrink{transform-origin:var(--pox,50%) var(--poy,0);animation:lyr-shrink .12s ease-out forwards}
 .modal:not([hidden]){animation:lyr-fade .18s ease-out}
 .modal:not([hidden]) .card{animation:lyr-zoom .16s ease-out}
 .drawer-bg:not([hidden]){animation:lyr-fade .2s ease-out}
@@ -2338,6 +2342,10 @@ function showEl(el){if(!el)return;const was=el.hidden||!!el._ah;el._ah=null;el.c
     if(typeof segAll==='function')requestAnimationFrame(segAll);
     if(el.classList.contains('modal')&&!el.contains(document.activeElement)){const f=[...el.querySelectorAll('button,input,select,textarea,[tabindex]')].find(x=>!x.disabled&&x.tabIndex>=0&&x.getClientRects().length);f&&f.focus({preventScroll:true})}
   }finally{syncModal()}}
+/* Sets the grow origin of a popup to a viewport point (x,y), clamped to the popup rect */
+function popOrigin(el,x,y){if(!el)return;const r=el.getBoundingClientRect();
+  el.style.setProperty('--pox',Math.max(0,Math.min(r.width,x-r.left))+'px');
+  el.style.setProperty('--poy',Math.max(0,Math.min(r.height,y-r.top))+'px')}
 /* Tab bleibt im obersten offenen Fenster */
 addEventListener('keydown',e=>{if(e.key!=='Tab')return;const a=document.activeElement;if(a.tagName==='TEXTAREA'&&(a.classList.contains('sink')||a.id==='cdText'||a.id==='dgSrc'))return;
   const m=[...document.querySelectorAll('.modal'),document.getElementById('studio')].filter(x=>x&&!x.hidden&&!x._ah).pop();if(!m)return;
