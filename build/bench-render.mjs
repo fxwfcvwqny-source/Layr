@@ -151,8 +151,9 @@ else {
     const r = await ev(`(async()=>{const t0=performance.now();toggleThumbs(true);let tFirst=-1;while(performance.now()-t0<60000){if(S.pages.slice(0,6).every(P=>P.thumbBase)){tFirst=performance.now()-t0;break}await __B.raf()}return{tFirst}})()`);
     const busy = await settle(T0); const m = await snapMem();
     const n = await ev('S.pages.filter(P=>P.thumbBase).length');
+    const thumbMB = await ev('S.pages.reduce((b,P)=>b+(P.thumb?P.thumb.width*P.thumb.height*4:0)+(P.thumbBase?P.thumbBase.width*P.thumbBase.height*4:0),0)/1048576');
     await ev('toggleThumbs(false)');
-    return { tFirstThumbs: r.tFirst, busyMs: busy, thumbsDrawn: n, canvasMB: m.canvasMB - before.canvasMB, rssMB: m.rssMB, heapMB: m.heapMB };
+    return { tFirstThumbs: r.tFirst, busyMs: busy, thumbsDrawn: n, thumbMB, rssMB: m.rssMB, heapMB: m.heapMB };
   };
   S_.objs5000 = async () => {
     await ev('toggleThumbs(false)'); await ev('__B.open("one")'); await ev('__B.waitVis(performance.now())'); await settle(await taskMs());
