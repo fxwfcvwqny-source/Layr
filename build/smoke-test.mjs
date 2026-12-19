@@ -3804,6 +3804,14 @@ else {
     ok('S8: only pages near the viewport own canvases (first page rendered, far page 1x1)', vt && vt.first === true && vt.live < 40 && vt.live >= 2 && vt.farEmpty === true, vt);
     ok('S8: redraw skips an offscreen page, the edit shows after zoom and scroll (invalidation)', vt && vt.skipped === true && vt.near === true && vt.zoomOk === true && vt.inked === 255 && vt.outside === 0 && vt.far0 === true, vt);
     ok('S8: object removed while offscreen is gone when the page comes back', vt && vt.gone === 0, vt);
+    const cp = await ev(`(async()=>{
+      const{PDFDocument}=PDFLib,d=await PDFDocument.create();d.addPage([2384,3370]);
+      await openPdf(await d.save(),'A0.pdf');const w=async f=>{for(let k=0;k<200;k++){if(f())return true;await new Promise(r=>setTimeout(r,100))}return false};
+      const P=S.pages[0];P.objs.push({type:'rect',x:100,y:100,w:200,h:200,color:'#000000',lw:1,fill:'solid',oid:'cap1'});
+      zoomTo(4);const ready=await w(()=>P.live&&P.pdf.width===P.ink.width&&P.ink.width>350);
+      const k=P.ink.width/P.w,a=P.ictx.getImageData(Math.round(200*k),Math.round(200*k),1,1).data[3],b=P.ictx.getImageData(Math.round(600*k),Math.round(600*k),1,1).data[3];
+      return{ready,px:P.ink.width*P.ink.height,box:[P.el.style.width,P.el.style.height],inked:a,outside:b,side:Math.max(P.ink.width,P.ink.height)}})()`, 90000);
+    ok('S8: A0 page at 400 % zoom: canvas capped (area and side), CSS box exact, drawing at the right place', cp && cp.ready === true && cp.px <= 64e6 && cp.side <= 16384 && cp.box[0] === '9536px' && cp.box[1] === '13480px' && cp.inked === 255 && cp.outside === 0, cp);
   }
   await cdp('Emulation.clearDeviceMetricsOverride', {});
   ws.close();
