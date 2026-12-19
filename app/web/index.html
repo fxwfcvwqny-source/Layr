@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-PIMqnhJW+GUDe2IUGqXkYwFWI4VePmHpNjoEAWoVarM=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-NdPgKzEWVYPgVpK+HMzp2Hwf2dpffiOPvRFdS6l8JEU=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -23,9 +23,9 @@ html,body{margin:0}
 [hidden]{display:none!important}
 :root[data-accent="blue"]{--a-l:#2457c5;--a-d:#6f9dff}
 :root[data-accent="violet"]{--a-l:#6d3fc8;--a-d:#ab8ef6}
-:root[data-accent="green"]{--a-l:#2f7d32;--a-d:#6cc870}
-:root[data-accent="orange"]{--a-l:#c0560a;--a-d:#f59a4a}
-:root[data-accent="pink"]{--a-l:#b8336a;--a-d:#f17aa9}
+:root[data-accent="green"]{--a-l:#296d2b;--a-d:#6cc870}
+:root[data-accent="orange"]{--a-l:#9c4608;--a-d:#f59a4a}
+:root[data-accent="pink"]{--a-l:#a72e60;--a-d:#f17aa9}
 :root[data-accent="slate"]{--a-l:#3d4b5c;--a-d:#a9b7c6}
 :root[data-corners="square"]{--r:4px}
 :root[data-density="compact"]{--tool:34px;--tool-i:18px}
@@ -476,9 +476,9 @@ select{height:30px;border:1px solid transparent;border-radius:6px;background:var
 .card .end{justify-content:flex-end}
 .bgpick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 /* ---------- Layr 2.0: Personalisierung ---------- */
-:root[data-accent="indigo"]{--a-l:#4338ca;--a-d:#8f8cf7}
-:root[data-accent="coral"]{--a-l:#c2412d;--a-d:#fb8a70}
-:root[data-accent="gold"]{--a-l:#a16207;--a-d:#f2c14e}
+:root[data-accent="indigo"]{--a-l:#4338ca;--a-d:#9593f8}
+:root[data-accent="coral"]{--a-l:#a73827;--a-d:#fb8a70}
+:root[data-accent="gold"]{--a-l:#875206;--a-d:#f2c14e}
 :root[data-corners="pill"]{--r:16px}
 :root[data-deskc="sand"]{--desk:#ece5d9}
 :root[data-deskc="sky"]{--desk:#dfe8f3}
@@ -5787,7 +5787,7 @@ const dSan=d=>{const o={...d},opts=id=>[...document.querySelectorAll('#'+id+' bu
   if(o.accent!=='custom'&&!ACCENTS.some(a=>a[0]===o.accent))o.accent=DDEF.accent;
   for(const k of['accentC','barsC','toastC'])if(o[k]!==''&&!/^#[0-9a-f]{6}$/i.test(o[k]))o[k]=DDEF[k];
   return o};
-const ACCENTS=[['petrol','Petrol','#0b6570'],['blue','Blau','#2457c5'],['indigo','Indigo','#4338ca'],['violet','Violett','#6d3fc8'],['pink','Beere','#b8336a'],['coral','Koralle','#c2412d'],['orange','Orange','#c0560a'],['gold','Gold','#a16207'],['green','Grün','#2f7d32'],['slate','Schiefer','#3d4b5c']];
+const ACCENTS=[['petrol','Petrol','#0b6570'],['blue','Blau','#2457c5'],['indigo','Indigo','#4338ca'],['violet','Violett','#6d3fc8'],['pink','Beere','#a72e60'],['coral','Koralle','#a73827'],['orange','Orange','#9c4608'],['gold','Gold','#875206'],['green','Grün','#296d2b'],['slate','Schiefer','#3d4b5c']];
 const DKEYS=[['dTheme','theme'],['dToolbar','toolbar'],['dDensity','density'],['dCorners','corners'],['dDesk','desk'],['dDeskC','deskc'],['dSheet','sheet'],['dShadow','shadow'],['dMotion','motion'],['dLight','light'],['dDark','dark'],['dBars','bars'],['dTbStyle','tbstyle'],['dToast','toast'],['dToastPos','toastPos'],['dToastDur','toastDur'],['dQbar','qbar'],['dQbStyle','qbarStyle'],['dSaveStyle','saveStyle'],['dHints','hints'],['dPager','pager'],['dPagerPos','pagerPos']];
 let design={...DDEF};try{Object.assign(design,JSON.parse(localStorage.getItem('pdfwerkbank:design')||'{}'));if(design.desk==='dots')design.desk='plain'}catch(e){}design=dSan(qbSan(design));
 // Night mode state lives here (not at nightSet) because applyDesign reads it; see the matrix above nightSet.

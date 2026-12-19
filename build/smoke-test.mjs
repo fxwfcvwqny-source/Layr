@@ -3004,6 +3004,22 @@ else {
     await cdp('Emulation.setEmulatedMedia', { features: [] });
     ok('S3-10: Forced Colors: gedrückte/gewählte Zustände (Segmente, Chips, Farbfelder, Kacheln, Tabs) unterscheiden sich vom Normalzustand', r && r.bad && r.bad.length === 0 && r.n === 18, r);
   }
+  // S3-13: accent text on its tint, text on a filled accent and the accent on the panel reach 4.5:1 for every accent, light and dark
+  {
+    const r = await ev(`(()=>{const R=document.documentElement,p=document.createElement('div');document.body.appendChild(p);
+      const rgb=s=>{let m=/^rgba?\\(([^)]+)\\)/.exec(s);if(m){const v=m[1].split(/[ ,\\/]+/).map(Number);return v.slice(0,3)}m=/^color\\(srgb ([^)]+)\\)/.exec(s);if(m)return m[1].split(/ +/).slice(0,3).map(x=>Math.round(+x*255));return null};
+      const L=c=>{const f=v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4};return .2126*f(c[0])+.7152*f(c[1])+.0722*f(c[2])},cr=(a,b)=>{const x=L(a),y=L(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
+      const a0=R.getAttribute('data-accent'),t0=R.getAttribute('data-theme'),bad=[],mn={};
+      for(const th of['light','dark'])for(const ac of['blue','violet','green','orange','pink','slate','indigo','coral','gold','petrol']){R.setAttribute('data-theme',th);R.setAttribute('data-accent',ac);
+        p.style.cssText='color:var(--accent);background:var(--accent-soft)';const c1=getComputedStyle(p);const A=rgb(c1.color),S=rgb(c1.backgroundColor);
+        p.style.cssText='color:var(--on-accent);background:var(--accent)';const c2=getComputedStyle(p);const O=rgb(c2.color),F=rgb(c2.backgroundColor);
+        p.style.cssText='background:var(--panel)';const P=rgb(getComputedStyle(p).backgroundColor);
+        if(!A||!S||!O||!F||!P){bad.push(th+'/'+ac+' parse');continue}
+        const v=[['soft',cr(A,S)],['fill',cr(O,F)],['panel',cr(A,P)]];for(const [k,x] of v){mn[k]=Math.min(mn[k]||99,x);if(x<4.5)bad.push(th+'/'+ac+' '+k+' '+x.toFixed(2))}}
+      p.remove();if(a0===null)R.removeAttribute('data-accent');else R.setAttribute('data-accent',a0);if(t0===null)R.removeAttribute('data-theme');else R.setAttribute('data-theme',t0);
+      return {bad,mn}})()`, 30000);
+    ok('S3-13: Akzentfarben (alle 10, hell und dunkel): Akzenttext auf Tönung, Text auf Akzentfläche und Akzent auf Panel mindestens 4,5:1', r && r.bad && r.bad.length === 0, r);
+  }
   // S3-12: at 300-400 % UI zoom (640 and 480 CSS px wide) no header control is pushed out of the window and the page does not scroll sideways
   {
     const probe = `(()=>{const vw=innerWidth,out=[];for(const b of document.querySelectorAll('header button')){const q=b.getBoundingClientRect();if(!q.width||!b.offsetParent)continue;if(q.right>vw+1||q.left<-1)out.push((b.id||b.title||b.className).slice(0,20))}return {vw,out,sw:document.documentElement.scrollWidth}})()`;
