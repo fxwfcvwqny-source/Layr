@@ -3222,6 +3222,9 @@ else {
     await pickC('nBase', '2'); await pickC('nBits', '8'); await ev("(()=>{const e=document.getElementById('c_nSigned');if(!e.checked)e.click()})()"); await typeC('nIn', '11111111');
     r = await resC(); const stp = await ev("document.getElementById('calcSteps').textContent");
     ok('IT-Rechner: 11111111 binär mit Vorzeichen, 8 Bit = -1; Rechenweg nennt 1111 1111 → F F', r && r[0][1] === '-1' && /1111 1111 → F F/.test(stp) && /plus 1: 1111 1111/.test(stp), { r: r && r[0], stp });
+    await pickC('nBase', '16'); await pickC('nBits', 'auto'); await ev("(()=>{const e=document.getElementById('c_nSigned');if(!e.checked)e.click()})()"); await typeC('nIn', 'FFFF'); r = await resC();
+    ok('IT-Rechner: FFFF hexadezimal mit Vorzeichen, Bitbreite automatisch = 16 Bit = -1', r && r[0][1] === '-1' && r.find(x => x[0] === 'Bitbreite')[1] === '16 Bit · 2 Byte', r);
+    await typeC('nIn', '7F'); r = await resC(); ok('IT-Rechner: 7F hexadezimal mit Vorzeichen automatisch = 8 Bit = 127', r && r[0][1] === '127' && r.find(x => x[0] === 'Bitbreite')[1] === '8 Bit · 1 Byte', r);
     await ev("(()=>{const e=document.getElementById('c_nSigned');if(e.checked)e.click()})()");
     await ev("openCalcDlg('logic')"); await sleep(200); await typeC('lExpr', 'Y = A XOR B'); r = await resC(); ok('IT-Rechner: Logik A XOR B = 0,1,1,0', r && r.map(x => x[2]).join('') === '0110', r);
     // English formatting

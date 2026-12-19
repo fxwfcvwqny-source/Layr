@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-7ykhcgBG1hZkESB/BH1kUjjOqu1gGu0pRLIhKRxl0uk=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-xjV3EkvpDOeTo2Y6QW3d2x6RlAoHhbOToEHkm70weDg=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -7171,7 +7171,8 @@ function calcNum(){const raw=String(cval('nIn')).trim().replace(/[\s_']/g,'');le
   let mag=0n;for(const ch of t.toLowerCase())mag=mag*BigInt(B)+BigInt(parseInt(ch,16));
   let v=neg?-mag:mag,bits=cval('nBits')==='auto'?0:+cval('nBits');
   const need=x=>{if(x>=0n){let b=1;while((1n<<BigInt(b))<=x)b++;return b}let b=1;while(-(1n<<BigInt(b-1))>x)b++;return b};
-  if(!bits){const n=v<0n||signed?need(v)+(v>=0n&&signed?1:0):need(v);bits=[8,16,32,64].find(b=>b>=n)||0;if(!bits)return{err:'Die Zahl ist größer als 64 Bit.'}}
+  if(!bits){const nd=signed&&v>=0n&&(B===16||B===2)?t.length*(B===16?4:1):0; // signed hex/binary: the typed digits are the width (FFFF = 16 bit = -1)
+    const n=nd||(v<0n||signed?need(v)+(v>=0n&&signed?1:0):need(v));bits=[8,16,32,64].find(b=>b>=n)||0;if(!bits)return{err:'Die Zahl ist größer als 64 Bit.'}}
   const M=1n<<BigInt(bits);let u;
   if(v<0n){if(-v>M/2n)return{err:tr('Die Zahl passt nicht in')+' '+bits+' Bit.'};u=M+v}
   else{if(v>=M)return{err:tr('Die Zahl passt nicht in')+' '+bits+' Bit.'};u=v;if(signed&&B!==10&&u>=M/2n)v=u-M;else if(signed&&B===10&&u>=M/2n)return{err:tr('Mit Vorzeichen passt die Zahl nicht in')+' '+bits+' Bit.'}}
