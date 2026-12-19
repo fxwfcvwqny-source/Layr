@@ -2990,8 +2990,9 @@ else {
   }
   // S3-10: in forced colors every pressed/selected state must still look different from the unpressed one (Highlight fill or outline)
   {
+    let r;
     await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'forced-colors', value: 'active' }] });
-    const r = await ev(`(async()=>{const sleep=ms=>new Promise(r=>setTimeout(r,ms)),box=document.createElement('div');document.body.appendChild(box);
+    try { r = await ev(`(async()=>{const sleep=ms=>new Promise(r=>setTimeout(r,ms)),box=document.createElement('div');document.body.appendChild(box);
       const sig=e=>{const c=getComputedStyle(e);return [c.backgroundColor,c.color,c.outlineStyle,c.outlineWidth,c.outlineColor,c.borderTopColor].join('|')};
       const cases=[['seg','<div class="seg"><button type="button" aria-pressed="#">A</button></div>','button'],['seg-multi','<div class="seg multi"><button type="button" aria-pressed="#">A</button></div>','button'],['cat','<button type="button" class="cat" aria-pressed="#">A</button>'],['thc','<button type="button" class="thc" aria-pressed="#">A</button>'],['mode','<div class="mode"><button type="button" aria-pressed="#">A</button></div>','button'],['ppc','<button type="button" class="ppc" aria-pressed="#">A</button>'],['barb','<button type="button" class="barb" aria-pressed="#">A</button>'],['pal','<button type="button" class="pal" aria-pressed="#">A</button>'],['bgt','<button type="button" class="bgt" aria-pressed="#">A</button>'],['ptabs','<div class="ptabs"><button type="button" aria-pressed="#">A</button></div>','button'],['tblbar','<div class="tblbar"><button type="button" aria-pressed="#">A</button></div>','button'],
         ['sw','<button type="button" class="sw" aria-pressed="#"></button>'],['acc','<button type="button" class="acc" aria-pressed="#"></button>'],['edsw','<div class="edbar"><button type="button" class="edsw" aria-pressed="#"></button></div>','button'],['sym','<button type="button" class="sym" aria-pressed="#"></button>'],['fp-o','<div class="fp-o" aria-selected="#"></div>'],['pgt','<div class="pgt sel#"></div>'],['fn-i','<div class="fn-i sel#"></div>']];
@@ -3002,8 +3003,9 @@ else {
       box.innerHTML='<div class="tabbar"><div class="tab on"></div></div><div id="hlp" style="background:Highlight"></div>';const tb=getComputedStyle(box.querySelector('.tab'),'::before').backgroundColor,hl=getComputedStyle(box.querySelector('#hlp')).backgroundColor;if(tb!==hl)bad.push('tab.on '+tb+' vs '+hl);
       for(const [n,h] of [['sw','<button type="button" class="sw" aria-pressed="true"></button>'],['acc','<button type="button" class="acc" aria-pressed="true"></button>'],['pgt','<div class="pgt sel" tabindex="0"></div>'],['fn-i','<div class="fn-i sel" tabindex="0"></div>']]){
         box.innerHTML=h;const e=box.firstElementChild,a=sig(e);e.focus();const b=sig(e),fv=e.matches(':focus-visible');e.blur();if(!fv||a===b)bad.push(n+' focus '+fv)}
-      box.remove();return {bad,n:seen.length}})()`, 30000);
-    await cdp('Emulation.setEmulatedMedia', { features: [] });
+      for(const a of['bold','it','ul']){box.innerHTML='<div class="edbar"><button type="button" data-a="'+a+'" aria-pressed="true">B</button></div>';const c=getComputedStyle(box.querySelector('button'));if(c.borderTopColor===c.backgroundColor)bad.push(a+' frame')}
+      box.remove();return {bad,n:seen.length}})()`, 30000); }
+    finally { await cdp('Emulation.setEmulatedMedia', { features: [] }); }
     ok('S3-10: Forced Colors: gedrückte/gewählte Zustände (Segmente, Chips, Farbfelder, Kacheln, Tabs) unterscheiden sich vom Normalzustand', r && r.bad && r.bad.length === 0 && r.n === 18, r);
   }
   // S3-13: accent text on its tint, text on a filled accent and the accent on the panel reach 4.5:1 for every accent, light and dark
@@ -3683,11 +3685,11 @@ else {
       openPgDlg(0);await sleep(400);const d=document.getElementById('pgDlg');
       fire(d,'ф','KeyA',{ctrlKey:true});r.allSel=PG.every(p=>p.sel);PG.forEach(p=>p.sel=false);PG[0].sel=true;
       fire(d,'к','KeyR');r.rot=PG[0].rot;fire(d,'r','KeyR');r.rotLat=PG[0].rot;fire(d,'К','KeyR',{shiftKey:true});r.rotBack=PG[0].rot;
-      fire(d,'в','KeyD',{ctrlKey:true});r.dup=PG.length;closePgDlg();await sleep(500);
+      try{fire(d,'в','KeyD',{ctrlKey:true});r.dup=PG.length}finally{closePgDlg();await sleep(500)}
       const g0=window.cmpGo;let go=[];window.cmpGo=k=>{go.push(k)};
-      try{const v2=cmpView();fire(v2,'т','KeyN');fire(v2,'з','KeyP');r.cmpCyr=go.length;fire(v2,'n','KeyN');r.cmpLat=go.length}finally{window.cmpGo=g0}
+      const c0=CMP.cur,c=2;CMP.cur=c;try{const v2=cmpView();fire(v2,'т','KeyN');fire(v2,'з','KeyP');r.cmpCyr=go.length;fire(v2,'n','KeyN');r.cmpLat=go.length;r.cmpDir=JSON.stringify(go)===JSON.stringify([c+1,c-1,c+1])}finally{window.cmpGo=g0;CMP.cur=c0}
       return r})()`, 30000);
-    ok('S3-08: Seitenübersicht (Strg+A/D, R), Vergleichsansicht (N/P) und Strg+S im Notizenfeld auf kyrillischer Belegung, lateinische Tasten unverändert', r && r.notesSave === 1 && r.notesSaveLat === 2 && r.allSel === true && r.rot === 90 && r.rotLat === 180 && r.rotBack === 90 && r.dup === 3 && r.cmpCyr === 2 && r.cmpLat === 3, r);
+    ok('S3-08: Seitenübersicht (Strg+A/D, R), Vergleichsansicht (N/P) und Strg+S im Notizenfeld auf kyrillischer Belegung, lateinische Tasten unverändert', r && r.notesSave === 1 && r.notesSaveLat === 2 && r.allSel === true && r.rot === 90 && r.rotLat === 180 && r.rotBack === 90 && r.dup === 3 && r.cmpCyr === 2 && r.cmpLat === 3 && r.cmpDir === true, r);
   }
   // pageKeep: members of one template group (same gid, e.g. a Netzplan) stay rigid even when the group is wider than the page; loose objects are still pulled in one by one
   {

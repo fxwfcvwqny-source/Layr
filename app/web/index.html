@@ -1699,7 +1699,8 @@ header,.file{min-width:0}
 @media (forced-colors:active){#tfmt button[aria-pressed="true"],.edbar button:is([data-a="bold"],[data-a="it"],[data-a="ul"])[aria-pressed="true"]{forced-color-adjust:none;background:Highlight;color:HighlightText;border:2px solid ButtonText;box-shadow:none}}
 /* S3-10: forced colors drop background tints and box-shadows, so pressed/selected states drawn with them vanish: use Highlight fills for buttons and Highlight outlines for swatches, tiles and tabs */
 @media (forced-colors:active){
-:is(.seg:not(.has-ind) button,.seg.multi button,.cat,.thc,.dsk,.sht,.mode button,.ppc,.barb,.pal,.ptabs button,.tblbar button,.bgt,#bDesign,#bNotes,#bSplit,.edbar button,.tfbg button.on,.tfbg button[aria-expanded="true"])[aria-pressed="true"],.tfbg button.on,.tfbg button[aria-expanded="true"],.fp-o[aria-selected="true"]{forced-color-adjust:none;background:Highlight;color:HighlightText;border-color:Highlight}
+:is(.seg:not(.has-ind) button,.seg.multi button,.cat,.thc,.dsk,.sht,.mode button,.ppc,.barb,.pal,.ptabs button,.tblbar button,.bgt,.edbar button,.tfbg button.on,.tfbg button[aria-expanded="true"])[aria-pressed="true"],.tfbg button.on,.tfbg button[aria-expanded="true"],.fp-o[aria-selected="true"],#bDesign[aria-pressed="true"],#bNotes[aria-pressed="true"],#bSplit[aria-pressed="true"]{forced-color-adjust:none;background:Highlight;color:HighlightText;border-color:Highlight}
+.edbar button:is([data-a="bold"],[data-a="it"],[data-a="ul"])[aria-pressed="true"]{border-color:ButtonText}
 :is(.sw,.acc,.edsw,.tsw,.sym,.sig-colors button)[aria-pressed="true"],.pgt.sel,.fn-i.sel{outline:3px solid Highlight;outline-offset:1px}
 :is(.sw,.acc,.edsw,.tsw,.sym,.sig-colors button)[aria-pressed="true"]:focus-visible,.pgt.sel:focus-visible,.fn-i.sel:focus-visible{outline:3px double CanvasText;outline-offset:3px}
 .tabbar .tab.on::before{forced-color-adjust:none;background:Highlight;height:3px}
