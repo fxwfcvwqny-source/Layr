@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-dlxHMBPUxrWICRINFZ0wfkykPy3d5SHn1qzKIon9cTA=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-odKT4RVYRBxjGypYL8ioS2/EF+7AqrA1zA1KhxL5tZ8=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -7675,7 +7675,7 @@ function tblMenu(i,o,r,c,x,y){ctx.innerHTML='';const add=(t,f,dis)=>{const b=doc
   ctxPlace(x,y)}
 // move the selection to another page (model only, far pages keep their canvases): a gid/gg group moves as a whole, lines linked only to moved boxes go along, links to boxes left behind are repaired by orgRelink in redraw
 function moveToPage(j){if(!S.sel)return false;const i=S.sel.p,P=S.pages[i],Q=S.pages[j];if(!P||!Q||i===j)return false;
-  const set=new Set();for(const o of selItems())for(const m of grpOf(P,o))set.add(m);const mv=[...set].filter(o=>!o.locked);
+  const set=new Set();for(const o of selItems()){const g=grpOf(P,o);if(g.some(m=>m.locked))continue;for(const m of g)set.add(m)}const mv=[...set]; // a group with a locked member stays whole
   if(!mv.length){toast(tr('Das Objekt ist gesperrt.'));return false}
   const ids=new Set(mv.filter(o=>o.oid).map(o=>o.oid));
   for(let k=mv.length-1;k>=0;k--){const L=mv[k].link;if(L&&((L.a&&!ids.has(L.a))||(L.b&&!ids.has(L.b))))mv.splice(k,1)} // a selected line with an end that stays behind does not move

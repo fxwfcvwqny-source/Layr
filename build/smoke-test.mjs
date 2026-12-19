@@ -4139,6 +4139,15 @@ else {
       LANG='en';r.en=tr('2 Verbindungslinien entfernt.');r.en1=tr('1 Verbindungslinie entfernt.');r.en3=tr('Verbindungslinien lassen sich nur zusammen mit ihren Kästen verschieben.');LANG='de'}
       finally{LANG='de';S.pages[0].objs=[];S.pages[1].objs=[];setSel(null);H.u=[];H.r=[];updUndo()}return r})()`);
     ok('Objekte zwischen Seiten: Linie mit Ende auf der Quellseite wird nicht mitverschoben (Linienzahl, Toast mit Anzahl entfernter Linien de+en), Linie mit beiden Enden geht mit', mvl.ok && mvl.l0 === 2 && mvl.l1 === 0 && mvl.q && mvl.t.includes('2 Verbindungslinien entfernt.') && mvl.both && !mvl.t2.includes('Verbindungslinie') && mvl.only && mvl.t3.includes('nur zusammen') && mvl.en === '2 connector lines removed.' && mvl.en1 === '1 connector line removed.' && mvl.en3.startsWith('Connector lines'), mvl);
+    // Objects between pages: a gg/gid group with a locked member does not move at all (no split group)
+    const mvk = await ev(`(()=>{const r={},base={color:'#000000',lw:1,fill:'none'},tt=()=>document.querySelector('.toast').textContent;
+      try{const P=S.pages[0],Q=S.pages[1];P.objs=[];Q.objs=[];setSel(null);H.u=[];H.r=[];
+      const a={type:'rect',x:10,y:10,w:20,h:20,...base,gg:'lg',oid:'k1'},b={type:'rect',x:60,y:10,w:20,h:20,...base,gg:'lg',oid:'k2',locked:true},c={type:'rect',x:110,y:10,w:20,h:20,...base,gid:'lgi',oid:'k3'},d={type:'rect',x:160,y:10,w:20,h:20,...base,gid:'lgi',oid:'k4',locked:true};P.objs.push(a,b,c,d);
+      selectItems(0,[a]);r.gg=moveToPage(1)===false&&P.objs.length===4&&Q.objs.length===0;r.t=tt();
+      selectItems(0,[c]);r.gid=moveToPage(1)===false&&P.objs.length===4&&Q.objs.length===0;
+      delete b.locked;selectItems(0,[a]);r.free=moveToPage(1)===true&&Q.objs.length===2&&P.objs.length===2}
+      finally{S.pages[0].objs=[];S.pages[1].objs=[];setSel(null);H.u=[];H.r=[];updUndo()}return r})()`);
+    ok('Objekte zwischen Seiten: Gruppe (gg/gid) mit gesperrtem Mitglied wird nicht verschoben (Toast gesperrt), ohne Sperre geht sie ganz mit', mvk.gg && mvk.gid && mvk.free && mvk.t.includes('gesperrt'), mvk);
     const cp = await ev(`(async()=>{
       const{PDFDocument}=PDFLib,d=await PDFDocument.create();d.addPage([2384,3370]);
       await openPdf(await d.save(),'A0.pdf');const w=async f=>{for(let k=0;k<200;k++){if(f())return true;await new Promise(r=>setTimeout(r,100))}return false};
