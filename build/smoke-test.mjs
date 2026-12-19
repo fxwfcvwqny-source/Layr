@@ -21,7 +21,7 @@ if (importFile) { fs.writeFileSync(importFile, 'not a model package'); fs.symlin
 // Linux: fresh profile per run so objects stored by earlier runs (localStorage) cannot leak in; Windows keeps its profile (unverified, CI runs once)
 const profile = process.platform === 'linux' ? fs.mkdtempSync(os.tmpdir() + '/layr-smoke-') : null;
 if (profile) env.XDG_CONFIG_HOME = profile;
-if (await fetch(`http://127.0.0.1:${PORT}/json/version`).then(() => true, () => false)) { console.error(`port ${PORT} is already in use (stale Layr?)`); process.exit(1); }
+if (await fetch(`http://127.0.0.1:${PORT}/json/version`, { signal: AbortSignal.timeout(1000) }).then(() => true, () => false)) { console.error(`port ${PORT} is already in use (stale Layr?)`); process.exit(1); }
 const proc = spawn(exe, args, { env, stdio: 'ignore' });
 let failed = 0;
 let lastCheck = '';
@@ -29,13 +29,13 @@ const ok = (name, cond, extra) => { lastCheck = name; console.log(`${cond ? 'OK 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 // The launcher pid exits right after Electron re-parents itself into its own process group, so proc.kill() misses the app:
 // close it through the debug port (Browser.close), wait until the port is free, SIGKILL the launcher only as a fallback.
-const portUp = () => fetch(`http://127.0.0.1:${PORT}/json/version`).then(() => true, () => false);
+const portUp = () => fetch(`http://127.0.0.1:${PORT}/json/version`, { signal: AbortSignal.timeout(1000) }).then(() => true, () => false);
 const stopApp = async () => {
-  try { const v = await (await fetch(`http://127.0.0.1:${PORT}/json/version`)).json(); const w = new WebSocket(v.webSocketDebuggerUrl); await new Promise((res, rej) => { w.onopen = res; w.onerror = rej; setTimeout(rej, 3000); }); w.send(JSON.stringify({ id: 1, method: 'Browser.close' })); } catch (e) {}
+  try { const v = await (await fetch(`http://127.0.0.1:${PORT}/json/version`, { signal: AbortSignal.timeout(1000) })).json(); const w = new WebSocket(v.webSocketDebuggerUrl); await new Promise((res, rej) => { w.onopen = res; w.onerror = rej; setTimeout(rej, 3000); }); w.send(JSON.stringify({ id: 1, method: 'Browser.close' })); } catch (e) {}
   for (let i = 0; i < 100 && await portUp(); i++) await sleep(100);
   try { proc.kill('SIGKILL'); } catch (e) {}
 };
-const done = async code => { await stopApp(); if (importFile) { try { fs.rmSync(importFile, { force: true }); fs.rmSync(importLink, { force: true }); fs.rmSync(importFile + '.fifo', { force: true }); } catch (e) {} } if (profile) setTimeout(() => { try { fs.rmSync(profile, { recursive: true, force: true }); } catch (e) {} }, 300); setTimeout(() => process.exit(code), 500); };
+const done = async code => { setTimeout(() => process.exit(code), 20000).unref(); /* hard cap if cleanup hangs */ await stopApp(); if (importFile) { try { fs.rmSync(importFile, { force: true }); fs.rmSync(importLink, { force: true }); fs.rmSync(importFile + '.fifo', { force: true }); } catch (e) {} } if (profile) setTimeout(() => { try { fs.rmSync(profile, { recursive: true, force: true }); } catch (e) {} }, 300); setTimeout(() => process.exit(code), 500); };
 setTimeout(() => { console.error('Zeitüberschreitung (last finished check: ' + lastCheck + ')'); done(1); }, 900000);
 
 let target = null;
