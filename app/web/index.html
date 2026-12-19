@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Rq8fMX+8zDOhfCjL9FmRBCsvQD/69L/1HLUdcGR7RMc=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-S/XG8kkamad+ulXN3dr+haLLTTKZntloEifFLUcro8o=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -9491,7 +9491,7 @@ function imRefresh(){const g=++IM.gen;if(IM.mode==='pages'){imPreview();return}f
 // Seiten-Modus: Vorher/Nachher der aktuellen Seite
 async function imPage(i,scale){const P=S.pages[i],page=await S.doc.getPage(i+1),k=Math.min(scale,imMAX/Math.max(P.w,P.h)),vp=page.getViewport({scale:k}),c=imCanvas(vp.width,vp.height),x=c.getContext('2d');
   x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await page.render({canvasContext:x,viewport:vp}).promise;return c}
-async function imPreview(){const g=++IM.gen,i=clamp(IM.pv|0,0,S.pages.length-1),pv=document.querySelector('.im-pv');let c;pv.classList.add('sk');try{c=await imPage(i,1.2)}catch(e){pv.classList.remove('sk');return}if(g!==IM.gen)return;
+async function imPreview(){const g=++IM.gen,i=clamp(IM.pv|0,0,S.pages.length-1),pv=document.querySelector('.im-pv');if(!pv)return;let c;IM.pvRun=g;pv.classList.add('sk');try{c=await imPage(i,1.2)}catch(e){pv.classList.remove('sk');return}if(g!==IM.gen){if(IM.pvRun===g)pv.classList.remove('sk');return}
   const a=$('#imBefore'),b=$('#imAfter');a.width=c.width;a.height=c.height;a.getContext('2d').drawImage(c,0,0);
   const p=imProcess(c,0,imOpts(),1400);b.width=c.width;b.height=c.height;b.getContext('2d').drawImage(p,0,0,c.width,c.height);$('#imPvL').textContent=tr('Seite ')+(i+1);pv.classList.remove('sk')}
 function imPageDims(c){const a=c.width/c.height;if(IM.fmt==='img')return a>=1?[841.89,841.89/a]:[841.89*a,841.89];return a>1.05?[841.89,595.28]:[595.28,841.89]}
