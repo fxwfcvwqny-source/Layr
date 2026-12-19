@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-lVBElcwmTeeZ2wf4HP+gioOroUm8ZGYvRMGi0ESVywU=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-wSRXtLS1YT//Fk+rLzvSTgw3JO3NJkac3E6nyY1JDMU=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -2647,7 +2647,7 @@ const I18N_EN={'12,5':'12.5','Passt nicht auf die Seite':'Does not fit on the pa
 'Auswählen':'Select','Klicken wählt aus, Ziehen verschiebt, Ecken ändern die Größe. Auf freier Fläche ein Rechteck aufziehen wählt alles aus, was es berührt (wie auf dem Desktop). In den Form-Werkzeugen genügt ein Klick auf eine Beschriftung, um sie zu verschieben. Über PDF-Text ziehen markiert ihn, Strg+C kopiert. Umschalt- oder Strg-Klick (Mac: Cmd) fügt ein Objekt zur Auswahl hinzu oder nimmt es heraus, auch in anderen Werkzeugen. Alt-Klick wählt nacheinander die übereinanderliegenden Objekte. Alt gedrückt: Lasso auch über Text. Zurück hierher: Esc, V oder Rechtsklick.':'Click selects, drag moves, corners resize. On an empty spot, drag a rectangle to select everything it touches (like on the desktop). In the shape tools, a click on an annotation is enough to move it. Drag over PDF text to select it, Ctrl+C copies. Shift or Ctrl click (Mac: Cmd) adds an object to the selection or removes it, in other tools too. Alt click steps through overlapping objects. Hold Alt: lasso over text too. Back here: Esc, V or right-click.',
 'Auswählen mit Rechteck. Noch einmal klicken: umkreisen.':'Select with a rectangle. Click again: circle to select.','Auswählen durch Umkreisen. Noch einmal klicken: Rechteck.':'Select by circling. Click again: rectangle.',
 'Zelle bearbeiten':'Edit cell','Zeile darüber einfügen':'Insert row above','Zeile darunter einfügen':'Insert row below','Spalte links einfügen':'Insert column left','Spalte rechts einfügen':'Insert column right',
-'Zeile löschen':'Delete row','Spalte löschen':'Delete column','Zelleninhalt leeren':'Clear cell',
+'Zeile löschen':'Delete row','Zeile markieren':'Mark row','Zeile markiert. Entf löscht sie, Pfeil hoch/runter wechselt, Umschalt erweitert.':'Row marked. Delete removes it, Up/Down switches, Shift extends.','Spalte löschen':'Delete column','Zelleninhalt leeren':'Clear cell',
 'Tabelle anklicken, dann in eine Zelle klicken zum Schreiben; Tab springt zur nächsten. Rechtsklick auf eine Zelle: Zeilen und Spalten an dieser Stelle einfügen oder löschen. Trennlinien ziehen ändert Breite und Höhe.':'Click the table, then click a cell to type; Tab jumps to the next one. Right-click a cell to insert or delete rows and columns there. Drag the dividers to change width and height.',
 // 3.2
 'Geöffnete Dateien':'Open files','Nicht gespeichert':'Not saved','Tab schließen (Strg+W)':'Close tab (Ctrl+W)','PDF in neuem Tab öffnen (Strg+O)':'Open PDF in a new tab (Ctrl+O)',
@@ -4353,6 +4353,7 @@ function drawSel(c,o){
   for(const h of hl){c.fillStyle='#fff';c.beginPath();if(h.k==='rot')c.arc(h.x,h.y,hs/2/z,0,7);else c.rect(h.x-hs/2/z,h.y-hs/2/z,hs/z,hs/z);c.fill();c.stroke()}
   const RH=S.rotHint;if(RH&&RH.o===o&&rh){const t=Math.round(RH.deg)+'°',hh=22/z,px=7/z;c.font=`600 ${11/z}px ${FONT}`;const tw=c.measureText(t).width;
     c.fillStyle=accentCol();rr(c,rh.x+12/z,rh.y-hh/2,tw+2*px,hh,6/z);c.fill();c.fillStyle='#fff';c.textBaseline='middle';c.textAlign='left';c.fillText(t,rh.x+12/z+px,rh.y)}
+  if(S.trow&&S.trow.o===o&&o.type==='table'){const Y=tblRows(o),a=Math.min(S.trow.a,S.trow.b),b2=Math.max(S.trow.a,S.trow.b);if(Y[a]!==undefined&&Y[b2+1]!==undefined){c.save();c.globalAlpha=.22;c.fillStyle=accentCol();c.fillRect(o.x,Y[a],o.w,Y[b2+1]-Y[a]);c.globalAlpha=1;c.strokeStyle=accentCol();c.lineWidth=2/z;c.strokeRect(o.x,Y[a],o.w,Y[b2+1]-Y[a]);c.restore()}}
   c.restore();
 }
 
@@ -4555,7 +4556,7 @@ function recSaved(rev,name){if(name&&name!==S.name){const ok=storeKey();S.name=n
   if(S.rev!==rev)return;clearTimeout(saveT);try{localStorage.removeItem(storeKey())}catch(e){}imgLsSweep()}
 /* ---------- Auswahl ---------- */
 let selAnim=null;
-function setSel(sel){const prev=S.sel;S.sel=sel;if(sel&&inTL(getSelection().anchorNode))getSelection().removeAllRanges();if(prev)redraw(prev.p);
+function setSel(sel){const prev=S.sel;S.sel=sel;if(S.trow&&(!sel||sel.o!==S.trow.o))S.trow=null;if(sel&&inTL(getSelection().anchorNode))getSelection().removeAllRanges();if(prev)redraw(prev.p);
   if(sel&&(!prev||prev.o!==sel.o)&&!motionOff()){const a={o:sel.o,p:sel.p,t0:performance.now()};selAnim=a;
     const step=()=>{if(selAnim!==a)return;redraw(a.p);if(performance.now()-a.t0<300)requestAnimationFrame(step);else{selAnim=null;redraw(a.p)}};requestAnimationFrame(step)}
   if(sel){redraw(sel.p);syncControls(sel.o)}try{updTblUI()}catch(e){}try{ffBar()}catch(e){}try{alUI()}catch(e){}try{selSay(sel)}catch(e){}obSoon()}
@@ -7651,9 +7652,18 @@ function tblInsert(o,dim,at){const R=dim==='r',n=R?o.rows:o.cols;if(n>=(R?200:60
   if(R){delete o.__rh0;o.rh=f;o.h=nl;o.rows++;o.cells.splice(at,0,Array(o.cols).fill(''))}else{o.cw=f;o.w=nl;o.cols++;o.cells.forEach(r=>r.splice(at,0,''))}tblKeepAdd(o,was)}
 function tblDelete(o,dim,at){const R=dim==='r',n=R?o.rows:o.cols;if(n<=1)return;const fr=R?o.rh:o.cw,len=R?o.h:o.w,g=fr[at],nl=len*(1-g);
   const f=fr.filter((_,k)=>k!==at).map(v=>v/(1-g));if(R){delete o.__rh0;o.rh=f;o.h=nl;o.rows--;o.cells.splice(at,1)}else{o.cw=f;o.w=nl;o.cols--;o.cells.forEach(r=>r.splice(at,1))}}
+// marked table rows: Entf/Backspace deletes them (one undo step); Netzplan/Gantt tables (gid/np/gt) and locked tables are never marked
+function tblMarkOk(o){return !!o&&o.type==='table'&&!o.gid&&!o.np&&!o.gt&&!o.locked}
+function tblMark(o,a,b){if(!tblMarkOk(o)||!S.sel||S.sel.o!==o)return false;a=clamp(a,0,o.rows-1);b=clamp(b,0,o.rows-1);S.trow={o,a,b};redraw(S.sel.p);return true}
+function tblRowKey(e){const o=S.sel.o,up=e.key==='ArrowUp',dn=e.key==='ArrowDown';if(!(up||dn)||!tblMarkOk(o)||editorEl)return false;
+  const t=S.trow&&S.trow.o===o?S.trow:null;if(!t){if(!e.altKey)return false;tblMark(o,dn?0:o.rows-1,dn?0:o.rows-1);return true}
+  const d=dn?1:-1;if(e.shiftKey)tblMark(o,t.a,t.b+d);else{const n=clamp(t.b+d,0,o.rows-1);tblMark(o,n,n)}return true}
+function tblRowsDel(){const t=S.trow;if(!t||editorEl||!S.sel||S.sel.o!==t.o||!tblMarkOk(t.o))return false;const o=t.o,lo=Math.min(t.a,t.b),hi=Math.max(t.a,t.b);
+  if(hi-lo+1>=o.rows)return false;pushHist();for(let k=hi;k>=lo;k--)tblDelete(o,'r',k);S.trow=null;tblFit(o);redraw(S.sel.p);markDirty();updTblUI();return true}
 function tblMenu(i,o,r,c,x,y){ctx.innerHTML='';const add=(t,f,dis)=>{const b=document.createElement('button');b.setAttribute('role','menuitem');b.textContent=tr(t);b.disabled=!!dis;b.onclick=()=>{closeMenu();pushHist();f();redraw(i);markDirty();updTblUI()};ctx.appendChild(b)};
   const sep=()=>ctx.appendChild(document.createElement('hr'));
-  {const b=document.createElement('button');b.setAttribute('role','menuitem');b.textContent=tr('Zelle bearbeiten');b.onclick=()=>{closeMenu();editCell(i,o,r,c)};ctx.appendChild(b)}sep();
+  {const b=document.createElement('button');b.setAttribute('role','menuitem');b.textContent=tr('Zelle bearbeiten');b.onclick=()=>{closeMenu();editCell(i,o,r,c)};ctx.appendChild(b)}
+  {const b=document.createElement('button');b.setAttribute('role','menuitem');b.textContent=tr('Zeile markieren');b.disabled=!tblMarkOk(o)||o.rows<=1;b.onclick=()=>{closeMenu();if(!S.sel||S.sel.o!==o)setSel({p:i,o});if(tblMark(o,r,r))toast(tr('Zeile markiert. Entf löscht sie, Pfeil hoch/runter wechselt, Umschalt erweitert.'))};ctx.appendChild(b)}sep();
   add('Zeile darüber einfügen',()=>tblInsert(o,'r',r),o.rows>=200);add('Zeile darunter einfügen',()=>tblInsert(o,'r',r+1),o.rows>=200);
   add('Spalte links einfügen',()=>tblInsert(o,'c',c),o.cols>=60);add('Spalte rechts einfügen',()=>tblInsert(o,'c',c+1),o.cols>=60);sep();
   add('Zeile löschen',()=>tblDelete(o,'r',r),o.rows<=1);add('Spalte löschen',()=>tblDelete(o,'c',c),o.cols<=1);
@@ -8087,9 +8097,10 @@ addEventListener('keydown',e=>{
   else if(mod&&(k==='+'||k==='=')){e.preventDefault();zoomTo(S.zoom*1.2)}
   else if(mod&&k==='-'){e.preventDefault();zoomTo(S.zoom/1.2)}
   else if(mod)return;
-  else if(k==='delete'||k==='backspace'){if(S.sel){e.preventDefault();delSel()}}
+  else if(k==='delete'||k==='backspace'){if(S.sel){e.preventDefault();if(!tblRowsDel())delSel()}}
   else if(k==='escape'){obNav=-1;if(FD.open&&!S.sel)closeFind();setSel(null);S.pages.forEach(P=>{if(P.ink)P.ink.style.pointerEvents=''});if(inTL(getSelection().anchorNode))getSelection().removeAllRanges();if(S.tool!=='select')setTool('select')}
   else if(k==='u')toggleRuler();
+  else if(S.sel&&S.sel.o.type==='table'&&e.key.startsWith('Arrow')&&tblRowKey(e)){e.preventDefault()}
   else if(S.sel&&e.key.startsWith('Arrow')){e.preventDefault();if(S.sel.o.locked)return;pushHist();const d=e.shiftKey?10:1;moveObj(S.sel.o,k==='arrowleft'?-d:k==='arrowright'?d:0,k==='arrowup'?-d:k==='arrowdown'?d:0);pageKeep([S.sel.o],S.pages[S.sel.p]);redraw(S.sel.p);markDirty()}
   else if(k==='n'&&!e.altKey&&!e.shiftKey)notesOpen();
   else if(k==='i'&&!e.altKey&&!e.shiftKey)openIpDlg();
