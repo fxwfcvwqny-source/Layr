@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-t4WWNNbC2kbiGZhjOBRjPtMIsom0ox8O5Ow4t5hSygc=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-MsGzjIymL4jZfyN9upkUUhE9RFFtr/GvInFBLwjD1mo=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -5479,7 +5479,7 @@ function openSymPop(btn){
   const r=btn.getBoundingClientRect(),w=symPop.offsetWidth;let x=r.left+r.width/2-w/2;x=Math.max(8,Math.min(x,innerWidth-w-8));
   const below=innerHeight-r.bottom-16,above=r.top-16,up=below<220&&above>below;
   symPop.style.left=x+'px';symPop.style.maxHeight=Math.max(120,up?above:below)+'px';
-  symPop.style.top=(up?Math.max(8,r.top-8-symPop.offsetHeight):r.bottom+8)+'px';
+  if(up){symPop.style.top='auto';symPop.style.bottom=(innerHeight-r.top+8)+'px'}else{symPop.style.bottom='';symPop.style.top=(r.bottom+8)+'px'}
   popOrigin(symPop,r.left+r.width/2,r.top+r.height/2);symPop.classList.add('pop-grow');
   const cur=symPop.querySelector('.sym[aria-pressed="true"]')||symPop.querySelector('select');setTimeout(()=>cur&&cur.focus({preventScroll:false}),0);
 }
@@ -6365,6 +6365,7 @@ async function openRecent(){const W=window.werkbank;if(!W||!W.recent)return;cons
   popOrigin(rcPop,r.left+r.width/2,r.top+r.height/2);rcPop.classList.add('pop-grow');
   const f=rcPop.querySelector('.rc-open')||rcPop;setTimeout(()=>f.focus(),30)}
 function closeRecent(){if(rcPop.hidden||rcPop._ah)return;animHide(rcPop);$('#bRecent').setAttribute('aria-expanded','false')}
+addEventListener('resize',closeRecent);
 async function flushAuto(){clearTimeout(autoT);if(S.dirty&&window.werkbank&&S.autoSave&&!S.sample&&S.bytes){closeEditor();try{await autoSaveNow()}catch(e){}}}
 {const W=window.werkbank;
   if(W&&W.recent){$('#bRecent').hidden=false;$('#rcRow').hidden=false;
