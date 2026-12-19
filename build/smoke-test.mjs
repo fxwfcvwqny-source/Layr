@@ -4172,6 +4172,14 @@ else {
       LANG='en';r.en1=tr('Keine weitere Seite in dieser Richtung.');r.en2=tr('Die Auswahl ist schon auf dieser Seite.');LANG='de'}
       finally{LANG='de';S.pages.forEach(X=>X.objs=X.objs.filter(o=>o.oid!=='hl'&&o.oid!=='hh'));setSel(null);H.u=[];H.r=[];updUndo()}return r})()`);
     ok('Objekte zwischen Seiten: Hinweis-Toast an erster/letzter Seite und beim Verschieben auf die eigene Seite (de+en), nichts wird veraendert', mvh.first === 'Keine weitere Seite in dieser Richtung.' && mvh.last === 'Keine weitere Seite in dieser Richtung.' && mvh.firstStay && mvh.lastStay && mvh.self && mvh.selfT === 'Die Auswahl ist schon auf dieser Seite.' && mvh.pickT === 'Die Auswahl ist schon auf dieser Seite.' && mvh.en1 === 'There is no further page in this direction.' && mvh.en2 === 'The selection is already on this page.', mvh);
+    // Objects between pages: a redaction that goes along is mentioned in the toast, nothing extra otherwise
+    const mvr = await ev(`(()=>{const r={},base={color:'#000000',lw:1,fill:'none'},tt=()=>document.querySelector('.toast').textContent;
+      try{const P=S.pages[0],Q=S.pages[1];P.objs=[];Q.objs=[];setSel(null);H.u=[];H.r=[];
+      const rd={type:'redact',x:10,y:10,w:50,h:20,color:'#000000',lw:1,fill:'solid'};P.objs.push(rd);selectItems(0,[rd]);r.ok=moveToPage(1);r.rd=tt();
+      const pl={type:'rect',x:10,y:10,w:9,h:9,...base,oid:'rp'};S.pages[0].objs.push(pl);selectItems(0,[pl]);moveToPage(1);r.pl=tt();
+      LANG='en';r.en=tr('Schwärzung mitverschoben.');LANG='de'}
+      finally{LANG='de';S.pages[0].objs=[];S.pages[1].objs=[];setSel(null);H.u=[];H.r=[];updUndo()}return r})()`);
+    ok('Objekte zwischen Seiten: Hinweis "Schwaerzung mitverschoben" nur wenn eine Schwaerzung dabei ist (de+en)', mvr.ok && mvr.rd === 'Auf Seite 2 verschoben. Rückgängig mit Strg+Z. Schwärzung mitverschoben.' && mvr.pl === 'Auf Seite 2 verschoben. Rückgängig mit Strg+Z.' && mvr.en === 'Redaction moved along.', mvr);
     const cp = await ev(`(async()=>{
       const{PDFDocument}=PDFLib,d=await PDFDocument.create();d.addPage([2384,3370]);
       await openPdf(await d.save(),'A0.pdf');const w=async f=>{for(let k=0;k<200;k++){if(f())return true;await new Promise(r=>setTimeout(r,100))}return false};
