@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-GFhi8seDczZz81XStiEEiTyrjc5TCs+BckIGQJ5EfTE=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-wuixjg/wtTdneo3zFKrQi6V9EPtzd9ZwfFUmCGWnTA8=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -755,7 +755,7 @@ header .pill{transition:background .2s,color .2s,border-color .2s}
 .tfpw:not([hidden]){animation:lyr-rows-in .24s cubic-bezier(.2,.85,.25,1);transform-origin:top left}
 .tfpw.closing{animation:lyr-rows-out .16s ease-in forwards}
 .tfpw .edpal:not([hidden]){animation:none}
-.tbx .edpal.closing{animation:lyr-shrink .12s ease-out forwards;transform-origin:var(--pox,0) var(--poy,0)}
+.tbx .edpal.closing:not([hidden]){animation:lyr-shrink .12s ease-out forwards;transform-origin:var(--pox,0) var(--poy,0)}
 .toast.closing{animation:lyr-toast-out .22s ease-in forwards}
 /* Aufklappbare Abschnitte im Seitenbereich */
 .panel .sec{overflow:hidden;transition:height .32s cubic-bezier(.3,.9,.3,1),padding .32s}
@@ -5327,8 +5327,8 @@ function openTextEditor(i,o,isNew,at){
   bLb.onclick=()=>{eng.list('b');eng.focus()};bLn.onclick=()=>{eng.list('n');eng.focus()};
   root.querySelector('[data-a=in]').onclick=()=>{eng.indent(1);eng.focus()};root.querySelector('[data-a=out]').onclick=()=>{eng.indent(-1);eng.focus()};
   const palFit=(p,btn)=>{const bar=root.querySelector('.edbar'),vw=$('#viewer');p.classList.remove('pop-grow','up');p.style.left='';if(!bar||!vw)return;
-    // palette box measured without animation: flip above the button only when it would pass the viewer bottom or pager and there is room above, shift left/right to stay inside the viewer; the grow origin is the button (divided by the --qb scale k)
-    const k=bar.getBoundingClientRect().width/bar.offsetWidth||1,v=vw.getBoundingClientRect(),pg=document.querySelector('.pager'),vb=Math.min(innerHeight,v.bottom-(pg&&pg.getClientRects().length?pg.offsetHeight+8:0)),w=btn.parentNode.getBoundingClientRect();let r=p.getBoundingClientRect();
+    // palette box measured without animation: flip above the button only when it would pass the viewer bottom or pager and there is room above, shift left/right to stay inside the viewer; the grow origin is the button (divided by the --qb scale k, read from the scale property so a running lyr-drop does not skew it)
+    const k=parseFloat(getComputedStyle(bar).scale)||1,v=vw.getBoundingClientRect(),pg=document.querySelector('.pager'),vb=Math.min(innerHeight,v.bottom-(pg&&pg.getClientRects().length?pg.offsetHeight+8:0)),w=btn.parentNode.getBoundingClientRect();let r=p.getBoundingClientRect();
     if(r.bottom>vb&&w.top-6*k-r.height>=v.top+4){p.classList.add('up');r=p.getBoundingClientRect()}
     const sh=Math.min(0,v.left+vw.clientWidth-4-r.right)+Math.max(0,v.left+4-r.left);if(sh){p.style.left=sh/k+'px';r=p.getBoundingClientRect()}
     const c=btn.getBoundingClientRect();popOrigin(p,c.left+c.width/2,c.top+c.height/2);for(const n of['--pox','--poy'])p.style.setProperty(n,parseFloat(p.style.getPropertyValue(n))/k+'px');p.classList.add('pop-grow')};
