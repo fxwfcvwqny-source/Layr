@@ -29,7 +29,12 @@ if (profile) env.XDG_CONFIG_HOME = profile;
 if (await fetch(`http://127.0.0.1:${PORT}/json/version`).then(() => true, () => false)) { console.error(`port ${PORT} is already in use (stale Layr?)`); process.exit(1); }
 const proc = spawn(exe, args, { env, stdio: 'ignore', detached: process.platform !== 'win32' }); // own process group so all Electron children can be stopped
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const done = code => { try { process.platform === 'win32' ? proc.kill() : process.kill(-proc.pid); } catch (e) {} if (profile) { try { fs.rmSync(profile, { recursive: true, force: true }); } catch (e) {} } process.exit(code); };
+// The launcher pid exits right after Electron re-parents itself into its own process group, so killing the pid/group misses the app:
+// close it through the debug port (Browser.close), wait until the port is free, kill launcher/group only as a fallback.
+const done = async code => {
+  try { const v = await (await fetch(`http://127.0.0.1:${PORT}/json/version`)).json(); const w = new WebSocket(v.webSocketDebuggerUrl); await new Promise((res, rej) => { w.onopen = res; w.onerror = rej; setTimeout(rej, 3000); }); w.send(JSON.stringify({ id: 1, method: 'Browser.close' })); } catch (e) {}
+  for (let i = 0; i < 100 && await fetch(`http://127.0.0.1:${PORT}/json/version`).then(() => true, () => false); i++) await sleep(100);
+  try { process.platform === 'win32' ? proc.kill() : process.kill(-proc.pid, 'SIGKILL'); } catch (e) {} if (profile) { try { fs.rmSync(profile, { recursive: true, force: true }); } catch (e) {} } process.exit(code); };
 setTimeout(() => { console.error('timeout'); done(1); }, 300000);
 
 // Runs inside the page. Returns { px:{id:hash}, geo:{name:number|string} }
