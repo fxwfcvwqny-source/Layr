@@ -3776,6 +3776,35 @@ else {
     ok('Pulse to confirm: prefers-reduced-motion: Ring statt Animation', pr && pr.ok && !pr.pulse && pr.an === 'none' && pr.ol === 'solid', pr);
     ok('Pulse to confirm: forced-colors: Pulse läuft, Ring ist sichtbar (2 px)', pf && pf.pulse && pf.an === 'lyr-btn-pulse' && pf.olw === '2px', pf);
   }
+  // S8: only pages near the viewport own full-size canvases; offscreen changes must show up when the page comes back; huge pages are capped
+  {
+    const vt = await ev(`(async()=>{
+      const{PDFDocument,StandardFonts}=PDFLib,d=await PDFDocument.create(),f=await d.embedFont(StandardFonts.Helvetica);
+      for(let i=0;i<40;i++)d.addPage([595,842]).drawText('Virt '+(i+1),{x:72,y:700,size:20,font:f});
+      await openPdf(await d.save(),'Virt.pdf');
+      const w=async f=>{for(let k=0;k<150;k++){if(f())return true;await new Promise(r=>setTimeout(r,100))}return false};
+      const rdy=P=>!!P.live&&P.ink.width>350&&Math.abs(P.pdf.width-P.ink.width)<=1;
+      const inked=(P,x,y)=>P.ictx.getImageData(Math.round(x*P.ink.width/P.w),Math.round(y*P.ink.width/P.w),1,1).data[3];
+      const r={};
+      viewer.scrollTop=0;r.first=await w(()=>rdy(S.pages[0]));
+      r.live=S.pages.filter(P=>P.live).length;r.farEmpty=S.pages[39].ink.width===1&&S.pages[39].pdf.width===1&&!S.pages[39].live;
+      // edit while offscreen: redraw is skipped, the page must still show it after scrolling back
+      S.pages[30].objs.push({type:'rect',x:100,y:100,w:100,h:100,color:'#000000',lw:1,fill:'solid',oid:'virt1'});redraw(30);
+      r.skipped=S.pages[30].ink.width===1;
+      zoomTo(0.8);await w(()=>rdy(S.pages[0]));
+      scrollToPage(30);r.near=await w(()=>rdy(S.pages[30]));
+      r.zoomOk=Math.abs(S.pages[30].ink.width-Math.round(595*0.8*DPR()))<=1;
+      r.inked=inked(S.pages[30],150,150);r.outside=inked(S.pages[30],400,400);
+      r.far0=S.pages[0].ink.width===1;
+      // back to the top, remove the object while page 30 is offscreen, come back: no stale drawing
+      viewer.scrollTop=0;await w(()=>!S.pages[30].live);
+      S.pages[30].objs=S.pages[30].objs.filter(o=>o.oid!=='virt1');redraw(30);
+      scrollToPage(30);await w(()=>rdy(S.pages[30]));r.gone=inked(S.pages[30],150,150);
+      return r})()`, 60000);
+    ok('S8: only pages near the viewport own canvases (first page rendered, far page 1x1)', vt && vt.first === true && vt.live < 40 && vt.live >= 2 && vt.farEmpty === true, vt);
+    ok('S8: redraw skips an offscreen page, the edit shows after zoom and scroll (invalidation)', vt && vt.skipped === true && vt.near === true && vt.zoomOk === true && vt.inked === 255 && vt.outside === 0 && vt.far0 === true, vt);
+    ok('S8: object removed while offscreen is gone when the page comes back', vt && vt.gone === 0, vt);
+  }
   await cdp('Emulation.clearDeviceMetricsOverride', {});
   ws.close();
   console.log(failed ?`${failed} Prüfung(en) fehlgeschlagen` : 'Alles in Ordnung');

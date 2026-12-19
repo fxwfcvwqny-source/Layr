@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-q4bZ+ucXlmUkCjGO4DaWq7gQOCuw+7Nel3ibiyB1tp8=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-iVbDRlm2PRD+zsJgfSTzCqFcRLGLi5KnwBDhV5VQLA0=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -4322,14 +4322,33 @@ function buildPages(){
     const ink=document.createElement('canvas');ink.className='ink';
     const no=document.createElement('span');no.className='pno';no.textContent=(i+1);
     el.append(pdf,ink,no);pagesEl.appendChild(el);
-    Object.assign(P,{el,pdf,ink,tl:null,ictx:ink.getContext('2d',{willReadFrequently:true})});attachInk(P,i);
+    ink.width=ink.height=1;if(!P.keep||!P.keep.pdf)pdf.width=pdf.height=1;
+    Object.assign(P,{el,pdf,ink,tl:null,live:false,ictx:ink.getContext('2d',{willReadFrequently:true})});attachInk(P,i);
   });
   if(S.pages.length){const a=document.createElement('button');a.type='button';a.className='addpage';a.id='addPageCard';a.innerHTML='<svg class="ph" aria-hidden="true"><use href="#ph-plus"/></svg><span>Leere Seite hinzufügen</span>';a.onclick=()=>openAddDlg('end');pagesEl.appendChild(a)}
   layout();
 }
+/* Canvas size per page (S8): the CSS box is exact, the backing store is capped (side and area) so a huge page at high zoom cannot exhaust memory;
+   the browser scales the capped canvas to the box, redraw/renderPage derive their scale from the canvas width */
+const CV_SIDE=1/0,CV_AREA=1/0;
+function pgSize(P){const k=DPR(),W0=Math.max(1,Math.round(P.w*S.zoom*k)),H0=Math.max(1,Math.round(P.h*S.zoom*k));
+  const f=Math.min(1,CV_SIDE/Math.max(W0,H0),Math.sqrt(CV_AREA/(W0*H0)));
+  return{W0,H0,k,W:f<1?Math.max(1,Math.floor(W0*f)):W0,H:f<1?Math.max(1,Math.floor(H0*f)):H0}}
+/* Only pages near the viewport own full-size canvases (ink and rendered PDF); the others keep a 1x1 canvas and are redrawn/rendered when they come back.
+   Every state change reaches the screen through redraw(i), which skips pages that are not live: becoming live always redraws and renders, so nothing goes stale. */
+const LIVE_M=1600;let liveY=-1e9,liveT=0;
+function pgLive(i,on,noRender){const P=S.pages[i];if(!P||!P.ink||!!P.live===on)return;P.live=on;
+  if(on){const z=pgSize(P);P.ink.width=z.W;P.ink.height=z.H;redraw(i);if(!noRender)renderPage(i,renderGen)}
+  else{P.ink.width=P.ink.height=1;if(P.pdf){P.pdf.width=P.pdf.height=1}P.rtk=(P.rtk||0)+1;if(P.tl&&!(getSelection().rangeCount&&getSelection().containsNode(P.tl,true))){P.tl.remove();P.tl=null}}}
+function liveSync(){if(!S.doc||!S.pages.length)return;liveY=viewer.scrollTop;const vr=viewer.getBoundingClientRect(),lo=vr.top-LIVE_M,hi=vr.bottom+LIVE_M;
+  S.pages.forEach((P,i)=>{if(!P.el||!P.ink)return;const r=P.el.getBoundingClientRect();pgLive(i,r.bottom>lo&&r.top<hi)})}
+const liveSoon=()=>{if(liveT||Math.abs(viewer.scrollTop-liveY)<200)return;liveT=requestAnimationFrame(()=>{liveT=0;liveSync()})};
+viewer.addEventListener('scroll',liveSoon,{passive:true});
+if(window.ResizeObserver)new ResizeObserver(()=>{liveY=-1e9;liveSoon()}).observe(viewer);
 function layout(){try{decoEnsure()}catch(e){}
-  const k=DPR();
-  S.pages.forEach((P,i)=>{if(!P.el||!P.ink)return;const W=Math.max(1,Math.round(P.w*S.zoom*k)),Hh=Math.max(1,Math.round(P.h*S.zoom*k));P.el.style.width=(W/k)+'px';P.el.style.height=(Hh/k)+'px';P.el.style.setProperty('--scale-factor',S.zoom);P.ink.width=W;P.ink.height=Hh;redraw(i)});
+  S.pages.forEach(P=>{if(!P.el||!P.ink)return;const z=pgSize(P);P.el.style.width=(z.W0/z.k)+'px';P.el.style.height=(z.H0/z.k)+'px';P.el.style.setProperty('--scale-factor',S.zoom);if(P.live){P.ink.width=z.W;P.ink.height=z.H}else if(P.pdf&&P.pdf.width>1)P.pdf.width=P.pdf.height=1});
+  {const vr=viewer.getBoundingClientRect(),lo=vr.top-LIVE_M,hi=vr.bottom+LIVE_M;liveY=viewer.scrollTop;
+    S.pages.forEach((P,i)=>{if(!P.el||!P.ink)return;const r=P.el.getBoundingClientRect(),on=r.bottom>lo&&r.top<hi;if(on===!!P.live){if(on)redraw(i)}else pgLive(i,on,true)})}
   try{spvZoom()}catch(e){}
   {const a=$('#addPageCard'),L=S.pages[S.pages.length-1];if(a&&L)a.style.width=Math.max(220,L.w*S.zoom)+'px'}
   $('#bFit').textContent=Math.round(S.zoom*100)+' %';
@@ -4350,7 +4369,7 @@ function drawSafe(c,o,out){let m=DSD.get(c);if(!m){m={d:0};DSD.set(c,m);const sv
 // after a save: tell the user once per document when an object could not be drawn into the file
 function drawErrNotify(){if(S.drawErrOut&&!S.drawErrToast){S.drawErrToast=1;toast(tr('Ein Objekt konnte nicht gezeichnet werden und fehlt eventuell in der Datei.'),1)}S.drawErrOut=false}
 function redraw(i){
-  const P=S.pages[i];if(!P||!P.ictx)return;orgRelink(P);if(DRAG&&redrawDrag(i))return;const c=P.ictx;c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,P.ink.width,P.ink.height);
+  const P=S.pages[i];if(!P||!P.ictx||!P.live)return;orgRelink(P);if(DRAG&&redrawDrag(i))return;const c=P.ictx;c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,P.ink.width,P.ink.height);
   const k=P.ink.width/(P.w*S.zoom)*S.zoom;c.setTransform(k,0,0,k,0,0);
   for(const o of P.objs)drawSafe(c,o);
   for(const o of P.objs)if(o.locked)drawLockMark(c,o);
@@ -4374,17 +4393,17 @@ let renderGen=0;
 async function renderAll(){
   if(!S.doc)return;const g=++renderGen;
   // sichtbare Seiten zuerst
-  const order=S.pages.map((_,i)=>i).filter(i=>S.pages[i].el);const vr=viewer.getBoundingClientRect();
+  const order=S.pages.map((_,i)=>i).filter(i=>S.pages[i].el&&S.pages[i].live);const vr=viewer.getBoundingClientRect();
   order.sort((a,b)=>Math.abs(S.pages[a].el.getBoundingClientRect().top-vr.top)-Math.abs(S.pages[b].el.getBoundingClientRect().top-vr.top));
   for(const i of order){if(g!==renderGen)return;await renderPage(i,g)}
 }
 async function renderPage(i,g){
-  const P=S.pages[i];if(!P)return;let page;try{page=await S.doc.getPage(i+1)}catch(e){return}if(g!==renderGen||S.pages[i]!==P)return;
+  const P=S.pages[i];if(!P||!P.live)return;const tk=P.rtk=(P.rtk||0)+1;let page;try{page=await S.doc.getPage(i+1)}catch(e){return}if(g!==renderGen||S.pages[i]!==P||!P.live||P.rtk!==tk)return;
   let vp=page.getViewport({scale:S.zoom*DPR()});const cv=document.createElement('canvas');cv.className='pdf';
   {const v1=page.getViewport({scale:1}),W=P.ink&&P.ink.width;if(W&&Math.abs(v1.width-P.w)<1&&Math.abs(v1.height-P.h)<1)vp=page.getViewport({scale:W/v1.width})}
   cv.width=P.ink&&P.ink.width&&Math.abs(Math.round(vp.width)-P.ink.width)<=1?P.ink.width:Math.round(vp.width);cv.height=P.ink&&P.ink.height&&Math.abs(Math.round(vp.height)-P.ink.height)<=1?P.ink.height:Math.round(vp.height);
   try{await page.render({canvasContext:cv.getContext('2d'),viewport:vp,annotationMode:pdfjsLib.AnnotationMode.ENABLE_FORMS}).promise}catch(e){return}
-  if(g!==renderGen||!P.el||!P.pdf)return;P.el.replaceChild(cv,P.pdf);P.pdf=cv;
+  if(g!==renderGen||!P.el||!P.pdf||!P.live||P.rtk!==tk)return;P.el.replaceChild(cv,P.pdf);P.pdf=cv;
 }
 // Liegt der Anker einer Textauswahl in einer Textebene?
 function inTL(n){const e=n&&(n.nodeType===1?n:n.parentElement);return !!(e&&e.closest('.textLayer'))}
