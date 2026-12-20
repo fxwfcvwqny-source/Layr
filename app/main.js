@@ -76,11 +76,12 @@ const T = s => (getLang() === 'en' && DLG_EN[s]) || s;
 const pdfArg = argv => argv.slice(1).find(a => !a.startsWith('-') && isPdfPath(path.resolve(a)));
 // Tabs: Speicherort je Tab (Schlüssel = zufällige Tab-Kennung aus der Oberfläche). Die Oberfläche bekommt nie Pfade.
 const DOCS = new Map(); let activeTab = null; const TICKETS = new Map();
+const MDS = new Map();   // Markdown tabs: tab id -> { p: path, bom, eol }; separate from DOCS/currentFile/savedPath (see the md handlers below)
 const TAB_RX = /^[a-z0-9]{1,24}$/;
 const realOf = p => { try { return fs.realpathSync(p); } catch (e) { try { return path.join(fs.realpathSync(path.dirname(p)), path.basename(p)); } catch (e2) { return null; } } };
 const samePath = (a, b) => { if (!a || !b) return false; const win32 = process.platform === 'win32', eq = (x, y) => win32 ? x.toLowerCase() === y.toLowerCase() : x === y;
   const x = path.resolve(a), y = path.resolve(b); if (eq(x, y)) return true; const rx = realOf(x), ry = realOf(y); return !!rx && !!ry && eq(rx, ry); };
-function dupOf(p) { for (const [id, d] of DOCS) if (id !== activeTab && (samePath(d.s, p) || (!d.s && samePath(d.c, p)))) return id; return null; }
+function dupOf(p) { for (const [id, m] of MDS) if (samePath(m.p, p)) return id; for (const [id, d] of DOCS) if (id !== activeTab && (samePath(d.s, p) || (!d.s && samePath(d.c, p)))) return id; return null; }
 const readPdf = f => { if (fs.statSync(f).size > 2e9) throw new Error('size'); savedPath = null; currentFile = path.resolve(f); lastDir = path.dirname(currentFile); const data = fs.readFileSync(f); addRecent(currentFile); return { name: path.basename(f), data }; };
 
 // Zuletzt geöffnet: nur Dateipfade, nur auf diesem Rechner (recent.json im privaten Programmordner).
@@ -223,14 +224,14 @@ else {
 }
 
 handle('initial-file', () => {
-  DOCS.clear(); activeTab = null; TICKETS.clear();   // Seite neu geladen (Start oder nach Absturz): Tabs beginnen von vorn
+  DOCS.clear(); MDS.clear(); activeTab = null; TICKETS.clear();   // Seite neu geladen (Start oder nach Absturz): Tabs beginnen von vorn
   if (!initialFile) return null;
   const r = readPdf(initialFile); initialFile = null; return r;
 });
 handle('set-file', (_e, p) => { if (!isPdfPath(p)) return null; const dup = dupOf(p); if (dup) { addRecent(path.resolve(p)); return { dup }; }
   savedPath = null; currentFile = path.resolve(p); lastDir = path.dirname(currentFile); addRecent(currentFile); return { ok: true }; });
 handle('tab-activate', (_e, id) => {
-  if (typeof id !== 'string' || !TAB_RX.test(id)) return false;
+  if (typeof id !== 'string' || !TAB_RX.test(id) || MDS.has(id)) return false;   // Markdown tabs never become the PDF tab of the main process
   if (activeTab === null) { activeTab = id; return true; }          // erster Tab übernimmt den bisherigen Zustand
   if (id === activeTab) return true;
   DOCS.set(activeTab, { c: currentFile, s: savedPath });
@@ -239,7 +240,7 @@ handle('tab-activate', (_e, id) => {
   while (DOCS.size > 200) DOCS.delete(DOCS.keys().next().value);
   return true;
 });
-listen('tab-close', (_e, id) => { if (typeof id === 'string' && id !== activeTab) DOCS.delete(id); });
+listen('tab-close', (_e, id) => { if (typeof id === 'string' && id !== activeTab) { DOCS.delete(id); MDS.delete(id); } });
 handle('tab-claim', (_e, t) => {
   const p = typeof t === 'string' ? TICKETS.get(t) : null; if (!p) return null; TICKETS.delete(t);
   const dup = dupOf(p); if (dup) { addRecent(p); return { dup }; }
@@ -267,6 +268,75 @@ handle('save', async (_e, name, data, saveAs) => {
   return path.basename(target);
 });
 
+// ---------- Markdown tabs (3.11) ----------
+// The page only ever sees names and text, never paths. Open: a File from the page (path via webUtils in the preload) or the system dialog.
+// Text files only: .md/.markdown, regular file, <= 10 MB, strict UTF-8 without NUL. BOM and line ending style are remembered per tab and restored on save.
+const MD_MAX = 10 * 1024 * 1024, MD_SLACK = 1024 * 1024, MD_EXT = /\.(md|markdown)$/i;
+// test hook (unpackaged only): the "dialog" answer is the file name in <dir>/pick.txt (a name inside <dir>), no native dialog
+const MD_TEST_DIR = !app.isPackaged && path.isAbsolute(process.env.LAYR_MD_TEST_DIR || '') ? path.resolve(process.env.LAYR_MD_TEST_DIR) : null;
+const mdTestPick = () => { try { const n = fs.readFileSync(path.join(MD_TEST_DIR, 'pick.txt'), 'utf8').trim(); return n ? path.join(MD_TEST_DIR, path.basename(n)) : null; } catch (e) { return null; } };
+// a path that a PDF tab or another Markdown tab already uses (never open it twice, never write over it)
+function mdClash(p, id) {
+  for (const [k, m] of MDS) if (k !== id && samePath(m.p, p)) return k;
+  if (samePath(savedPath, p) || samePath(currentFile, p)) return activeTab || 'pdf';
+  for (const [k, d] of DOCS) if (samePath(d.s, p) || samePath(d.c, p)) return k;
+  return null;
+}
+handle('md-state', () => ({ testHook: !!MD_TEST_DIR }));
+handle('md-open', async (_e, id, p) => {
+  if (typeof id !== 'string' || !TAB_RX.test(id) || id === activeTab || DOCS.has(id)) return { error: 'tab' };
+  if (p !== null && p !== undefined && (typeof p !== 'string' || !path.isAbsolute(p))) return { error: 'path' };
+  if (!MDS.has(id) && MDS.size >= 200) return { error: 'tabs' };
+  if (p === null || p === undefined) {
+    if (MD_TEST_DIR) p = mdTestPick();
+    else { const r = await dialog.showOpenDialog(win, { defaultPath: lastDir, filters: [{ name: T('Markdown-Text'), extensions: ['md', 'markdown'] }], properties: ['openFile'] }); p = r.canceled || !r.filePaths[0] ? null : r.filePaths[0]; }
+    if (!p) return null;
+  }
+  p = path.resolve(p);
+  if (!MD_EXT.test(p)) return { error: 'ext' };
+  let buf;
+  try { const st = fs.statSync(p); if (!st.isFile()) return { error: 'read' }; if (st.size > MD_MAX) return { error: 'size' };
+    const dup = mdClash(p, id); if (dup) return { dup };
+    buf = fs.readFileSync(p); } catch (e) { return { error: 'read' }; }
+  if (buf.length > MD_MAX) return { error: 'size' };
+  if (buf.includes(0)) return { error: 'nul' };
+  const bom = buf.length >= 3 && buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf;
+  let text; try { text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bom ? buf.subarray(3) : buf); } catch (e) { return { error: 'utf8' }; }
+  let crlf = 0, lf = 0, cr = 0;
+  for (let i = 0; i < text.length; i++) { const c = text.charCodeAt(i); if (c === 13) { if (text.charCodeAt(i + 1) === 10) { crlf++; i++; } else cr++; } else if (c === 10) lf++; }
+  if (crlf || cr) text = text.replace(/\r\n?/g, '\n');
+  const eol = crlf > lf + cr ? 'crlf' : 'lf';
+  MDS.set(id, { p, bom, eol });
+  return { ok: true, name: path.basename(p), text, bom, eol, mixed: (crlf > 0) + (lf > 0) + (cr > 0) > 1 };
+});
+handle('md-save', async (_e, id, text, saveAs) => {
+  if (typeof id !== 'string' || !TAB_RX.test(id) || !MDS.has(id)) return { error: 'tab' };
+  if (typeof text !== 'string' || typeof saveAs !== 'boolean') return { error: 'arg' };
+  if (text.length > MD_MAX + MD_SLACK) return { error: 'size' };
+  if (text.includes('\0')) return { error: 'nul' };
+  if (typeof text.isWellFormed === 'function' && !text.isWellFormed()) return { error: 'utf8' };
+  const m = MDS.get(id);
+  let body = text.replace(/\r\n?/g, '\n'); if (m.eol === 'crlf') body = body.replace(/\n/g, '\r\n');
+  const buf = Buffer.concat([m.bom ? Buffer.from([0xef, 0xbb, 0xbf]) : Buffer.alloc(0), Buffer.from(body, 'utf8')]);
+  if (buf.length > MD_MAX + MD_SLACK) return { error: 'size' };
+  let target = m.p, appended = false;
+  if (saveAs) {
+    if (MD_TEST_DIR) target = mdTestPick();
+    else { const r = await dialog.showSaveDialog(win, { title: T('Speichern unter'), defaultPath: m.p, filters: [{ name: T('Markdown-Text'), extensions: ['md', 'markdown'] }], properties: ['showOverwriteConfirmation', 'createDirectory'] }); target = r.canceled || !r.filePath ? null : r.filePath; }
+    if (!target) return null;
+    target = path.resolve(target);
+    if (/\.pdf$/i.test(target)) return { error: 'ext' };
+    appended = !MD_EXT.test(target); if (appended) target += '.md';
+    if (MDS.get(id) !== m) return { error: 'tab' };   // the tab was closed while the dialog was open
+  }
+  if (mdClash(target, id)) return { error: 'dup' };
+  if (isReadOnly(target)) return { ro: path.basename(target) };
+  if (appended && !MD_TEST_DIR && fs.existsSync(target) && (await dialog.showMessageBox(win, { type: 'warning', buttons: [T('Überschreiben'), T('Abbrechen')], defaultId: 1, cancelId: 1, message: T('Die Datei existiert bereits. Überschreiben?') })).response !== 0) return null;
+  try { writeSafe(target, buf); } catch (e) { return { error: 'write' }; }
+  if (MDS.get(id) === m) MDS.set(id, { ...m, p: target });
+  return { ok: true, name: path.basename(target) };
+});
+
 // 3.5: Exportieren (Bilder, ZIP, kleinere PDF-Kopie). Ändert nie die geöffnete Datei; der Ort kommt immer aus dem Dialog des Systems.
 // Nur bekannte Dateiarten anhand der ersten Bytes, die Endung passt immer dazu.
 const EXPORT_KINDS = { pdf: ['PDF', 'pdf'], png: ['PNG-Bild', 'png'], jpg: ['JPEG-Bild', 'jpg'], zip: ['ZIP-Archiv', 'zip'], csv: ['CSV-Tabelle', 'csv'], md: ['Markdown-Text', 'md'] };
@@ -290,7 +360,7 @@ handle('export', async (_e, name, data) => {
   if (r.canceled || !r.filePath) return null;
   let target = path.resolve(r.filePath); if (path.extname(target).toLowerCase() !== '.' + ext && !(ext === 'jpg' && /\.jpe?g$/i.test(target))) target += '.' + ext;
   // nie eine geöffnete Datei überschreiben (auch nicht die eines anderen Tabs)
-  const open = [savedPath, currentFile, ...[...DOCS.values()].flatMap(d => [d.c, d.s])].filter(Boolean);
+  const open = [savedPath, currentFile, ...[...DOCS.values()].flatMap(d => [d.c, d.s]), ...[...MDS.values()].map(m => m.p)].filter(Boolean);
   if (open.some(p => samePath(p, target))) return null;
   writeSafe(target, data); lastDir = path.dirname(target);
   return path.basename(target);

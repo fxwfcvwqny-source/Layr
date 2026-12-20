@@ -22,6 +22,9 @@ if (importFile) { fs.writeFileSync(importFile, 'not a model package'); fs.symlin
 // Linux: fresh profile per run so objects stored by earlier runs (localStorage) cannot leak in; Windows keeps its profile (unverified, CI runs once)
 const profile = process.platform === 'linux' ? fs.mkdtempSync(os.tmpdir() + '/layr-smoke-') : null;
 if (profile) env.XDG_CONFIG_HOME = profile;
+// Markdown IPC test: directory for the unpackaged-only test hook (replaces the native open/save dialog; the answer is the file name in pick.txt)
+const mdDir = fs.mkdtempSync(os.tmpdir() + '/layr-smoke-md-');
+env.LAYR_MD_TEST_DIR = mdDir;
 // stalled-download test (Linux, unpackaged hooks only): a local server that sends a few bytes of a huge body and then hangs
 const stallSrv = process.platform === 'linux' ? http.createServer((q, res) => { res.writeHead(200, { 'content-length': String(q.url.startsWith('/asr') ? 488251891 : 4e6) }); res.write(Buffer.alloc(100)); }) : null;
 if (stallSrv) { await new Promise(res => stallSrv.listen(0, '127.0.0.1', res)); const sp = stallSrv.address().port; env.LAYR_ASR_URL = `http://127.0.0.1:${sp}/asr.bin`; env.LAYR_DICT_URL = `http://127.0.0.1:${sp}/dict.tgz`; env.LAYR_DL_IDLE_MS = '1500'; }
@@ -39,7 +42,7 @@ const stopApp = async () => {
   for (let i = 0; i < 100 && await portUp(); i++) await sleep(100);
   try { proc.kill('SIGKILL'); } catch (e) {}
 };
-const done = async code => { setTimeout(() => process.exit(code), 20000).unref(); /* hard cap if cleanup hangs */ await stopApp(); if (stallSrv) { try { stallSrv.closeAllConnections(); stallSrv.close(); } catch (e) {} } if (importFile) { try { fs.rmSync(importFile, { force: true }); fs.rmSync(importLink, { force: true }); fs.rmSync(importFile + '.fifo', { force: true }); } catch (e) {} } if (profile) setTimeout(() => { try { fs.rmSync(profile, { recursive: true, force: true }); } catch (e) {} }, 300); setTimeout(() => process.exit(code), 500); };
+const done = async code => { setTimeout(() => process.exit(code), 20000).unref(); /* hard cap if cleanup hangs */ await stopApp(); if (stallSrv) { try { stallSrv.closeAllConnections(); stallSrv.close(); } catch (e) {} } if (importFile) { try { fs.rmSync(importFile, { force: true }); fs.rmSync(importLink, { force: true }); fs.rmSync(importFile + '.fifo', { force: true }); } catch (e) {} } try { fs.rmSync(mdDir, { recursive: true, force: true }); } catch (e) {} if (profile) setTimeout(() => { try { fs.rmSync(profile, { recursive: true, force: true }); } catch (e) {} }, 300); setTimeout(() => process.exit(code), 500); };
 setTimeout(() => { console.error('Zeitüberschreitung (last finished check: ' + lastCheck + ')'); done(1); }, 900000);
 
 let target = null;
@@ -4312,6 +4315,57 @@ else {
   ok('Markdown: der Parser nutzt keine HTML-Senken (innerHTML, outerHTML, insertAdjacentHTML, DOMParser, href/src setzen)', mdr.noSinks === true);
   ok('Markdown: 1 MB pathologische Eingaben (18 Muster) brauchen je unter 2 s', mdr.worst < 2000 && Object.keys(mdr.slow || {}).length === 0, [mdr.worst, mdr.slow]);
   ok('Markdown: tiefe Verschachtelung bleibt begrenzt (DOM-Tiefe unter 200)', mdr.deep < 200, mdr.deep);
+  // Markdown tabs (part 1): IPC md-open / md-save in the main process. Rejections always; the good case only when the unpackaged test hook is active.
+  { const unk = await ev("werkbank.mdSave('mdunknown1','x',false)");
+    ok('Markdown: md-save mit fremder Tab-ID wird abgelehnt', unk && unk.error === 'tab', unk);
+    const bad = await ev("(async()=>[await werkbank.mdOpen('Bad/Id'),await werkbank.mdOpen(''),await werkbank.mdSave(5,'x',false),await werkbank.mdSave({},'x',true)])()");
+    ok('Markdown: ungueltige Tab-IDs (kein a-z0-9, leer, Nicht-String) werden abgelehnt', Array.isArray(bad) && bad.every(r => r && (r.error === 'tab')), bad);
+    const st = await ev('werkbank.mdState()');
+    if (st && st.testHook) {
+      const D = mdDir + '/', rd = n => fs.readFileSync(D + n), sleep0 = ms => new Promise(r => setTimeout(r, ms));
+      const pick = n => fs.writeFileSync(D + 'pick.txt', n);
+      const orig = Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('# T\u00fctle\r\nzwei\r\n', 'utf8')]);
+      try {
+        fs.writeFileSync(D + 'a.md', orig); fs.writeFileSync(D + 'b.md', 'plain\nlf\n'); fs.writeFileSync(D + 'ro.md', 'readonly\n');
+        fs.writeFileSync(D + 'badutf.md', Buffer.from([0x61, 0xff, 0xfe, 0x62])); fs.writeFileSync(D + 'nul.md', Buffer.from('a\u0000b')); fs.writeFileSync(D + 'big.md', Buffer.alloc(10 * 1024 * 1024 + 1, 0x61));
+        fs.writeFileSync(D + 'x.txt', 'text'); fs.mkdirSync(D + 'dir.md');
+        const open = async (id, n) => { pick(n); return await ev(`werkbank.mdOpen(${JSON.stringify(id)})`, 60000); };
+        const ra = await open('mdtesta', 'a.md');
+        ok('Markdown: md-open liest UTF-8 mit BOM und CRLF, meldet beides, liefert Text mit LF', ra && ra.ok === true && ra.name === 'a.md' && ra.bom === true && ra.eol === 'crlf' && ra.mixed === false && ra.text === '# T\u00fctle\nzwei\n' && !('p' in ra) && JSON.stringify(ra).indexOf(mdDir) < 0, ra && { ...ra, text: undefined });
+        const rb = await open('mdtestb', 'b.md');
+        ok('Markdown: md-open LF-Datei ohne BOM', rb && rb.ok === true && rb.bom === false && rb.eol === 'lf' && rb.text === 'plain\nlf\n', rb);
+        const dup = await open('mdtestc', 'a.md');
+        ok('Markdown: dieselbe Datei in einem zweiten Tab wird als Dublette abgelehnt', dup && dup.dup === 'mdtesta' && !dup.ok, dup);
+        const errs = [];
+        for (const [n, e] of [['badutf.md', 'utf8'], ['nul.md', 'nul'], ['big.md', 'size'], ['x.txt', 'ext'], ['dir.md', 'read'], ['missing.md', 'read']]) { const r = await open('mdtestd', n); errs.push(r && r.error === e ? 'ok' : n + ':' + JSON.stringify(r)); }
+        ok('Markdown: md-open lehnt ungueltiges UTF-8, NUL, >10 MB, falsche Endung, Ordner und fehlende Datei ab', errs.every(x => x === 'ok'), errs);
+        ok('Markdown: md-open mit Datei ohne Pfad (File aus Speicher) wird abgelehnt', (await ev("werkbank.mdOpen('mdtestd',new File(['x'],'m.md'))")).error === 'path');
+        ok('Markdown: ein Markdown-Tab kann nie PDF-Tab des Hauptprozesses werden', await ev("werkbank.tabActivate('mdtesta')") === false);
+        const rej = await ev(`(async()=>{const o=[],big='a'.repeat(11*1024*1024+1);
+          o.push(await werkbank.mdSave('mdtesta',5,false),await werkbank.mdSave('mdtesta',null,false),await werkbank.mdSave('mdtesta','a\\u0000b',false),await werkbank.mdSave('mdtesta',big,false),await werkbank.mdSave('mdtesta','x\\ud800y',false));return o})()`, 60000);
+        ok('Markdown: md-save lehnt Nicht-String, NUL, zu grossen Text und kaputtes UTF-16 ab', Array.isArray(rej) && ['arg', 'arg', 'nul', 'size', 'utf8'].every((e, i) => rej[i] && rej[i].error === e), rej);
+        pick('x.pdf'); const rpdf = await ev("werkbank.mdSave('mdtesta','new',true)");
+        pick('b.md'); const rdup = await ev("werkbank.mdSave('mdtesta','new',true)");
+        ok('Markdown: md-save lehnt ein .pdf-Ziel und die Datei eines anderen Markdown-Tabs ab, nichts wird geschrieben', rpdf && rpdf.error === 'ext' && rdup && rdup.error === 'dup' && rd('a.md').equals(orig) && rd('b.md').toString() === 'plain\nlf\n' && !fs.existsSync(D + 'x.pdf'), [rpdf, rdup]);
+        const rs = await ev("werkbank.mdSave('mdtesta','# Neu \\u00e4\\nzeile\\n',false)");
+        ok('Markdown: md-save schreibt mit BOM und CRLF wie geladen (atomar, keine Reste)', rs && rs.ok === true && rs.name === 'a.md' && rd('a.md').equals(Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('# Neu \u00e4\r\nzeile\r\n', 'utf8')])) && fs.readdirSync(mdDir).every(f => !/layr-tmp/.test(f)), rs);
+        const rsb = await ev("werkbank.mdSave('mdtestb','x\\ny',false)");
+        ok('Markdown: md-save LF ohne BOM bleibt LF ohne BOM', rsb && rsb.ok === true && rd('b.md').toString('latin1') === 'x\ny', rsb);
+        pick('c'); const rsa = await ev("werkbank.mdSave('mdtestb','sa\\n',true)");
+        pick('c.md'); const rop = await open('mdteste', 'c.md');
+        ok('Markdown: Speichern unter haengt .md an, der Tab folgt der neuen Datei (c.md ist dann belegt)', rsa && rsa.ok === true && rsa.name === 'c.md' && rd('c.md').toString() === 'sa\n' && rd('b.md').toString() === 'x\ny' && rop && rop.dup === 'mdtestb', [rsa, rop && rop.dup]);
+        fs.chmodSync(D + 'ro.md', 0o444); await open('mdtestf', 'ro.md'); const rro = await ev("werkbank.mdSave('mdtestf','changed',false)");
+        ok('Markdown: schreibgeschuetzte Datei wird nicht ueberschrieben ({ro})', rro && rro.ro === 'ro.md' && rd('ro.md').toString() === 'readonly\n', rro);
+        await ev("werkbank.tabClose('mdtesta')"); await sleep0(300);
+        const cl = await ev("werkbank.mdSave('mdtesta','x',false)");
+        const re = await open('mdtestg', 'a.md');
+        ok('Markdown: tab-close raeumt auf (Tab unbekannt, Datei wieder frei)', cl && cl.error === 'tab' && re && re.ok === true, [cl, re && re.ok]);
+      } finally {
+        try { fs.chmodSync(D + 'ro.md', 0o644); } catch (e) {}
+        for (const f of fs.readdirSync(mdDir)) { try { fs.rmSync(D + f, { recursive: true, force: true }); } catch (e) {} }
+      }
+    }
+  }
   await cdp('Emulation.clearDeviceMetricsOverride', {});
   ws.close();
   console.log(failed ?`${failed} Prüfung(en) fehlgeschlagen` : 'Alles in Ordnung');
