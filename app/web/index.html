@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-QHkkTv14U6kOaqpbMHlH45NArzt6tFMiF8H7+RUHyw0=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-G428BLJAgvY8+JiEfhpRyL4L2+A8lxkdE19ssFOjlRM=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -7123,7 +7123,7 @@ function fnStart(){if(fnEdit||!S.bytes||S.sample)return;closeEditor();const cur=
     toast(r&&r.disk?(LANG==='en'?`Renamed to “${name}”.`:`Umbenannt in „${name}“.`):(LANG==='en'?`The sheet is now called “${name}” and will be saved under this name.`:`Das Blatt heißt jetzt „${name}“ und wird unter diesem Namen gespeichert.`))};
   inp.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();fin(true)}else if(e.key==='Escape'){e.preventDefault();fin(false)}});
   inp.addEventListener('blur',()=>fin(true))}
-fnEl.addEventListener('click',fnStart);fnEl.addEventListener('mouseenter',()=>{fnEl.title=S.name+' · '+tr('Klicken zum Umbenennen (F2)')});fnEl.tabIndex=0;fnEl.setAttribute('role','button');
+fnEl.addEventListener('click',fnStart);fnEl.addEventListener('mouseenter',()=>{if(MDON())return;fnEl.title=S.name+' · '+tr('Klicken zum Umbenennen (F2)')});fnEl.tabIndex=0;fnEl.setAttribute('role','button');
 fnEl.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key==='F2'){e.preventDefault();fnStart()}});
 addEventListener('keydown',e=>{if(e.key==='F2'&&!fnEdit&&!e.target.closest('input,textarea,select,.modal')&&!editorEl){e.preventDefault();fnStart()}});
 
