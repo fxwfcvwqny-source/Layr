@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-v4VQjLV+qU8PyifTVXdza4Q9O2fDYGPXdGVl6RiYGQ0=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-m0z9VIAPOwPihq0JmaLFLj31+cJP0ZS3cfOiLqAaoo8=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -8212,7 +8212,7 @@ function mdDropFiles(fs){const md=fs.filter(f=>isMdName(f.name));
 async function mdCopyUrl(url){let ok=false;try{await navigator.clipboard.writeText(url);ok=true}catch(e){}
   if(!ok){try{const x=document.createElement('textarea');x.value=url;x.style.cssText='position:fixed;opacity:0;left:-1000px';document.body.appendChild(x);x.select();ok=document.execCommand('copy');x.remove()}catch(e){}}
   if(ok)toast('Adresse kopiert: '+(url.length>80?url.slice(0,77)+'…':url));else toast('Die Adresse konnte nicht kopiert werden.',1)}
-function mdLinkGo(e,a){e.preventDefault();const u=a.getAttribute('data-md-url');if(e.shiftKey||!(window.werkbank&&werkbank.mdOpenLink)){mdCopyUrl(u);return}try{werkbank.mdOpenLink(u).catch(()=>{})}catch(x){}}
+function mdLinkGo(e,a){e.preventDefault();const u=a.getAttribute('data-md-url');if(e.shiftKey||!(window.werkbank&&werkbank.mdOpenLink)){let h=null;try{h=new URL(u).href}catch(x){}if(h)mdCopyUrl(h);else toast('Die Adresse konnte nicht kopiert werden.',1);return}try{werkbank.mdOpenLink(u).catch(()=>{})}catch(x){}}
 function mdLinkClick(e){const a=e.target&&e.target.closest?e.target.closest('a[data-md-url]'):null;if(!a)return;mdLinkGo(e,a)}
 function mdLinkAux(e){const a=e.target&&e.target.closest?e.target.closest('a[data-md-url]'):null;if(a)e.preventDefault()}
 function mdLinkKey(e){const a=e.target;if((e.key==='Enter'||e.key===' ')&&a&&a.matches&&a.matches('a[data-md-url]'))mdLinkGo(e,a)}
