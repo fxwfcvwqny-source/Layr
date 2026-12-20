@@ -25,6 +25,7 @@ if (profile) env.XDG_CONFIG_HOME = profile;
 // Markdown IPC test: directory for the unpackaged-only test hook (replaces the native open/save dialog; the answer is the file name in pick.txt)
 const mdDir = fs.mkdtempSync(os.tmpdir() + '/layr-smoke-md-');
 env.LAYR_MD_TEST_DIR = mdDir;
+env.LAYR_MD_TEST_LINKS = '1';   // Markdown link test hook (unpackaged only): stub dialog and shell.openExternal, recorded in the main process
 // stalled-download test (Linux, unpackaged hooks only): a local server that sends a few bytes of a huge body and then hangs
 const stallSrv = process.platform === 'linux' ? http.createServer((q, res) => { res.writeHead(200, { 'content-length': String(q.url.startsWith('/asr') ? 488251891 : 4e6) }); res.write(Buffer.alloc(100)); }) : null;
 if (stallSrv) { await new Promise(res => stallSrv.listen(0, '127.0.0.1', res)); const sp = stallSrv.address().port; env.LAYR_ASR_URL = `http://127.0.0.1:${sp}/asr.bin`; env.LAYR_DICT_URL = `http://127.0.0.1:${sp}/dict.tgz`; env.LAYR_DL_IDLE_MS = '1500'; }
@@ -4506,8 +4507,43 @@ else {
           ok('Markdown-UI: eine offene Vergleichsansicht wird beim Wechsel in einen Markdown-Tab geschlossen', !!s5d && s5d.cmp0 === true && s5d.cmpHid === true && s5d.cmpCls === false && s5d.md === true, s5d);
           const s6 = await ev(`(async()=>{const t=TAB,a=t.md.doc.querySelector('a[data-md-url]');let got=null;const orig=navigator.clipboard.writeText;
             try{navigator.clipboard.writeText=async v=>{got=v}}catch(e){}
-            if(a)a.click();await w2();return{got,toast:${toastTx},href:a&&a.getAttribute('href')};function w2(){return new Promise(r=>setTimeout(r,300))}})()`, 20000);
-          ok('Markdown-UI: Klick auf einen Link kopiert die Adresse in die Zwischenablage (Toast), nichts wird geoeffnet', !!s6 && s6.got === 'https://example.org/x' && /Adresse kopiert|Address copied/.test(s6.toast) && s6.href === null, s6);
+            if(a)a.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,shiftKey:true}));await w2();return{got,toast:${toastTx},href:a&&a.getAttribute('href')};function w2(){return new Promise(r=>setTimeout(r,300))}})()`, 20000);
+          ok('Markdown-UI: Shift+Klick auf einen Link kopiert die Adresse in die Zwischenablage (Toast), nichts wird geoeffnet', !!s6 && s6.got === 'https://example.org/x' && /Adresse kopiert|Address copied/.test(s6.toast) && s6.href === null, s6);
+          // link opening: the main process validates again, asks in a (stubbed) dialog, opens only after "Open"
+          const L = (c, v) => ev(`werkbank.mdLinkTest(${JSON.stringify(c)},${JSON.stringify(v)})`);
+          const open1 = u => ev(`werkbank.mdOpenLink(${JSON.stringify(u)})`);
+          await L('reset'); await L('set', 0);
+          const l1 = await open1('HTTPS://Example.ORG/a b'.replace(' ', '%20')); const l1s = await L('get');
+          ok('Markdown-Link: erlaubte URL + "Oeffnen" -> true, genau ein openExternal mit normalisierter URL, ein Dialog mit voller Adresse, Abbrechen ist Standard', l1 === true && l1s.opened.length === 1 && l1s.opened[0] === 'https://example.org/a%20b' && l1s.dialogs.length === 1 && l1s.dialogs[0].detail.includes('https://example.org/a%20b') && l1s.dialogs[0].defaultId === 1 && l1s.dialogs[0].cancelId === 1 && l1s.dialogs[0].modal === true, [l1, l1s]);
+          await L('reset'); await L('set', 1);
+          const l2 = await open1('https://example.org/'); const l2s = await L('get');
+          ok('Markdown-Link: "Abbrechen" -> false, kein openExternal', l2 === false && l2s.opened.length === 0 && l2s.dialogs.length === 1, [l2, l2s]);
+          await L('reset'); await L('set', 0);
+          const l3 = await open1('https://b\u00fccher.example/x'); const l3s = await L('get');
+          ok('Markdown-Link: Nicht-ASCII-Host: Dialog nennt zusaetzlich den Punycode-Host, geoeffnet wird die Punycode-URL', l3 === true && l3s.opened[0] === 'https://xn--bcher-kva.example/x' && l3s.dialogs[0].detail.includes('xn--bcher-kva.example') && l3s.dialogs[0].detail.split('\n').length === 2, [l3, l3s]);
+          await L('reset');
+          const badU = ['javascript:alert(1)', 'file:///etc/passwd', 'data:text/html,x', 'https://user:pw@example.org/', 'https://user@example.org/', 'https://example.org/' + 'a'.repeat(2048), 'mailto:a@b.c?subject=x', 'ftp://example.org/', 'https://', ''];
+          const lb = []; for (const u of badU) lb.push(await open1(u));
+          lb.push(await ev('werkbank.mdOpenLink(5)'), await ev('werkbank.mdOpenLink({})'), await ev('werkbank.mdOpenLink(null)'), await ev('werkbank.mdOpenLink()'));
+          const lbs = await L('get');
+          ok('Markdown-Link: javascript:, file:, data:, Userinfo, >2048 Zeichen, mailto mit Query, ftp, leer, Nicht-String -> false ohne Dialog und ohne openExternal', lb.length === 14 && lb.every(x => x === false) && lbs.dialogs.length === 0 && lbs.opened.length === 0, [lb, lbs]);
+          await L('reset'); await L('set', 0); await L('hold');
+          const l5a = ev(`werkbank.mdOpenLink('https://example.org/one')`, 30000); await sleep0(400);
+          const l5b = await open1('https://example.org/two'); const l5m = await L('get');
+          await L('release'); const l5r = await l5a; const l5e = await L('get');
+          const l5c = await open1('https://example.org/three'); const l5f = await L('get');
+          ok('Markdown-Link: zweiter Aufruf bei offenem Dialog -> false (nur ein Dialog); nach Schliessen geht es wieder', l5b === false && l5m.dialogs.length === 1 && l5m.busy === true && l5r === true && l5e.opened.join() === 'https://example.org/one' && l5c === true && l5f.busy === false && l5f.opened.length === 2, [l5b, l5m, l5r, l5e, l5c, l5f]);
+          await L('reset'); await L('set', 0);
+          const l6 = await ev(`(async()=>{const a=TAB.md.doc.querySelector('a[data-md-url]'),r={};if(!a)return null;r.url=a.getAttribute('data-md-url');
+            let nav=0;const h=()=>{nav++};window.addEventListener('beforeunload',h);
+            const mk=(t,o)=>{const x=new MouseEvent(t,{bubbles:true,cancelable:true,...o});a.dispatchEvent(x);return x.defaultPrevented};
+            r.click=mk('click',{});await new Promise(q=>setTimeout(q,300));
+            r.mid=mk('auxclick',{button:1});r.ctrl=mk('click',{ctrlKey:true});await new Promise(q=>setTimeout(q,300));
+            const k=new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true});a.dispatchEvent(k);r.enter=k.defaultPrevented;await new Promise(q=>setTimeout(q,300));
+            window.removeEventListener('beforeunload',h);r.href=a.getAttribute('href');r.nav=nav;return r})()`, 20000);
+          const l6s = await L('get');
+          ok('Markdown-Link: Klick, Strg+Klick und Enter loesen md-open-link aus (je ein Dialog), Mittelklick nur preventDefault, kein href', !!l6 && l6.click && l6.mid && l6.ctrl && l6.enter && l6.href === null && l6.nav === 0 && l6s.dialogs.length === 3 && l6s.opened.length === 3 && l6s.opened.every(u => u === l6.url), [l6, l6s]);
+          await L('reset');
           // second Markdown tab, PDF opened while a Markdown tab is active, closing picks the right neighbour
           pick('sm2.md');
           const s7 = await ev(`(async()=>{${KD}const r={};const md1=TAB;__ms.p1.snap.dirty=false;await mdOpenFile(null);const md2=TAB;
