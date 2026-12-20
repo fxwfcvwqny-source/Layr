@@ -312,13 +312,17 @@ handle('md-open', async (_e, id, p) => {
   for (let i = 0; i < text.length; i++) { const c = text.charCodeAt(i); if (c === 13) { if (text.charCodeAt(i + 1) === 10) { crlf++; i++; } else cr++; } else if (c === 10) lf++; }
   if (crlf || cr) text = text.replace(/\r\n?/g, '\n');
   const eol = crlf > lf + cr ? 'crlf' : 'lf';
+  const mixed = (crlf > 0) + (lf > 0) + (cr > 0) > 1;
   if (gen !== mdGen || id === activeTab || DOCS.has(id) || mdClash(p, id)) return { error: 'tab' };   // the page was reloaded / a tab closed while the dialog was open
-  MDS.set(id, { p, bom, eol });
-  return { ok: true, name: path.basename(p), text, bom, eol, mixed: (crlf > 0) + (lf > 0) + (cr > 0) > 1 };
+  MDS.set(id, { p, bom, eol, mixed });
+  return { ok: true, name: path.basename(p), text, bom, eol, mixed };
 });
-handle('md-save', async (_e, id, text, saveAs) => {
+// Line endings on save: the page only gets LF text, the per-line original endings of a file with mixed endings cannot be rebuilt.
+// So the whole file is written in the majority style recorded at open (eol) and the answer carries normalized:true when the file was mixed
+// (the page should not write back an unchanged document; that is the UI's job). The optional 4th argument 'eol' only accepts 'keep' (= this behaviour).
+handle('md-save', async (_e, id, text, saveAs, eolMode) => {
   if (typeof id !== 'string' || !TAB_RX.test(id) || !MDS.has(id)) return { error: 'tab' };
-  if (typeof text !== 'string' || typeof saveAs !== 'boolean') return { error: 'arg' };
+  if (typeof text !== 'string' || typeof saveAs !== 'boolean' || (eolMode !== undefined && eolMode !== null && eolMode !== 'keep')) return { error: 'arg' };
   if (text.length > MD_MAX + MD_SLACK) return { error: 'size' };
   if (text.includes('\0')) return { error: 'nul' };
   if (typeof text.isWellFormed === 'function' && !text.isWellFormed()) return { error: 'utf8' };
@@ -344,7 +348,7 @@ handle('md-save', async (_e, id, text, saveAs) => {
   if (mdClash(target, id)) return { error: 'dup' };
   try { writeSafe(target, buf); } catch (e) { return { error: 'write' }; }
   if (MDS.get(id) === m) MDS.set(id, { ...m, p: target });
-  return { ok: true, name: path.basename(target) };
+  return m.mixed ? { ok: true, name: path.basename(target), normalized: true } : { ok: true, name: path.basename(target) };
 });
 
 // 3.5: Exportieren (Bilder, ZIP, kleinere PDF-Kopie). Ändert nie die geöffnete Datei; der Ort kommt immer aus dem Dialog des Systems.
