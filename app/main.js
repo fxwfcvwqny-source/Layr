@@ -189,7 +189,8 @@ else {
       title: 'Layr', backgroundColor: '#e6eaee',
       icon: process.platform === 'win32' ? path.join(__dirname, 'icon-transparent.ico').replace('app.asar' + path.sep, 'app.asar.unpacked' + path.sep) : path.join(__dirname, 'icon-transparent.png'), // .ico lets Windows pick the hand-tuned 16/20/24 px entries; the native window icon loader cannot read inside app.asar, so only the (asarUnpack'd) .ico is redirected; the Linux PNG stays in app.asar
       webPreferences: { preload: path.join(__dirname, 'preload.js'), spellcheck: false, contextIsolation: true, nodeIntegration: false, sandbox: true,
-        webSecurity: true, navigateOnDragDrop: false, safeDialogs: true, devTools: process.env.LAYR_DEBUG === '1' },
+        webSecurity: true, navigateOnDragDrop: false, safeDialogs: true, devTools: process.env.LAYR_DEBUG === '1',
+        additionalArguments: MD_LINK_TEST ? ['--layr-md-link-test'] : [] },   // lets the preload expose the Markdown link test hook only in test runs
     });
     win.loadFile(path.join(__dirname, 'web', 'index.html'));
     win.on('close', e => { if (allowClose) return; e.preventDefault(); handleClose(); });
