@@ -107,7 +107,7 @@ else {
   ok('Symbol tile images stay inside their tiles at 1440 px (panel and Netzwerk popover)', JSON.stringify(await ev("(async()=>{const old=S.cat,bad=[];const chk=tag=>{for(const b of document.querySelectorAll('.symgrid .sym')){const t=b.getBoundingClientRect();if(!t.width)continue;const c=b.querySelector('canvas,svg').getBoundingClientRect();if(c.left<t.left-.5||c.right>t.right+.5)bad.push(tag+':'+(b.dataset.s||b.title))}};for(const c of ['Formen','Netzwerk','Topologien']){S.cat=c;buildCats();await new Promise(r=>setTimeout(r,80));chk('panel '+c)}S.cat='Netzwerk';openSymPop($('#tools'));await new Promise(r=>setTimeout(r,500));chk('pop');closeSymPop();S.cat=old;buildCats();return bad})()", 15000)) === '[]');
   ok('Symbol tiles: uniform 72x48 icon, name at most 2 lines', JSON.stringify(await ev("(async()=>{const old=S.cat;let bad=[];for(const c of CATS){S.cat=c;buildCats();await new Promise(r=>setTimeout(r,50));for(const b of document.querySelectorAll('#symgrid .sym:not(.tpl):not(.symtbl)')){const cv=b.querySelector('canvas').getBoundingClientRect(),sp=b.querySelector('span'),lh=parseFloat(getComputedStyle(sp).lineHeight);if(Math.round(cv.width)!==72||Math.round(cv.height)!==48||sp.getBoundingClientRect().height>2*lh+1)bad.push(c+':'+b.dataset.s)}}S.cat=old;buildCats();return bad})()", 15000)) === '[]');
   ok('Table tile only under Formen', JSON.stringify(await ev("(()=>{const old=S.cat,n=c=>{S.cat=c;buildCats();return document.querySelectorAll('#symgrid .symtbl').length},r=[n('Formen'),n('Topologien')];S.cat=old;buildCats();return r})()")) === '[1,0]');
-  await cdp('Emulation.clearDeviceMetricsOverride', {});
+  await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(500);
   ok('PDF-Text aus dem Worker',await ev('S.doc.getPage(1).then(p=>p.getTextContent()).then(t=>t.items.map(x=>x.str).join(" "))').then(t => /Rauchtest Router/.test(String(t))));
   await ev("document.getElementById('langDlg').hidden=true"); // Erststart-Sprachdialog ist modal und sperrt die App; der Test arbeitet ohne ihn
   ok('Text auswählen: Textebene vorhanden', await ev("(async()=>{setTool('select');let s=[];for(let k=0;k<50&&!s.length;k++){await new Promise(r=>setTimeout(r,200));s=[...S.pages[0].el.querySelectorAll('.textLayer span')]}const hit=s.some(x=>x.textContent.includes('Router'));const under=S.pages[0].tl.nextSibling===S.pages[0].ink;getSelection().selectAllChildren(S.pages[0].el.querySelector('.textLayer'));const sel=String(getSelection()).includes('Router');setTool('pen');const gone=!document.querySelector('.textLayer');setTool('select');return hit&&under&&sel&&gone})()", 20000));
@@ -330,7 +330,7 @@ else {
   ok('Text-Leiste: echter Mausklick auf Schalter blendet Knopf aus', hidOk === true, hidOk ? undefined : await ev("JSON.stringify({hide:design.qbarHide,checked:document.querySelector('#dQbItems input[data-id=\"bold\"]').checked,inert:!!document.querySelector('#app').inert,vw:innerWidth,vh:innerHeight,at:(()=>{const k=document.querySelector('#dQbItems input[data-id=\"bold\"]').closest('label').querySelector('.knob').getBoundingClientRect();const e=document.elementFromPoint(k.left+k.width/2,k.top+k.height/2);return [Math.round(k.left),Math.round(k.top),e&&e.tagName+'.'+e.className]})()})"));
   await clickSw();
   ok('Text-Leiste: zweiter Mausklick blendet Knopf wieder ein', await waitFor("!design.qbarHide.includes('bold')&&document.querySelector('#dQbItems input[data-id=\"bold\"]').checked===true") === true);
-  await cdp('Emulation.clearDeviceMetricsOverride', {});
+  await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(500);
   await ev("document.querySelector('#dQbItems input[data-id=\"bold\"]').focus()");
   await key(' ', 'Space', 32, ' ');
   await sleep(300);
@@ -365,7 +365,7 @@ else {
   ok('Schalter: alle haben einen Namen bei 1000 px', await ev("[...document.querySelectorAll('input[role=switch]')].every(i=>(i.getAttribute('aria-label')||'').trim().length>0)") === true);
   const axNodes = (await cdp('Accessibility.getFullAXTree', {})).result.nodes;
   ok('Schalter im Barrierefreiheitsbaum bei 1000 px: „Auto“ benannt', axNodes.some(n => n.role && n.role.value === 'switch' && n.name && n.name.value === 'Auto'));
-  await cdp('Emulation.clearDeviceMetricsOverride', {});
+  await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(500);
   await sleep(300);
   // Seitenleiste: kein horizontaler Scrollbalken bei 1000 px, hell und dunkel
   await cdp('Emulation.setDeviceMetricsOverride', { width: 1000, height: 900, deviceScaleFactor: 1, mobile: false });
@@ -377,7 +377,7 @@ else {
     ok(`Seitenleiste 1000 px ${th}: kein horizontaler Scrollbalken`, await ev("(()=>{const t=document.querySelector('.thumbs');return t.offsetHeight-t.clientHeight<=0})()") === true);
   }
   await ev("applyDesign(true)");
-  await cdp('Emulation.clearDeviceMetricsOverride', {});
+  await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(500);
   await sleep(300);
   // Datei-Menü ist in niedrigen Fenstern nicht abgeschnitten: Mausrad und Pfeiltasten erreichen „Drucken“
   const ctxBox = "(()=>{const c=document.getElementById('ctx'),r=c.getBoundingClientRect();return [r.top,r.bottom,innerHeight,c.scrollHeight>c.clientHeight]})()";
