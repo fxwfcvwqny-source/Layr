@@ -7,7 +7,7 @@ Kennzeichnung: **[auto]** lässt sich in der Cloud mit Electron, Xvfb und CDP pr
 ## 0. Vorbereitung
 - [ ] `git log --oneline` und Version in `package.json` notieren. Arbeitsbaum sauber, Branch gepusht.
 - [ ] `build/smoke-test.mjs` (Rauchtest) dreimal hintereinander grün [auto].
-  - Gesamte lokale Suite (Rauchtest, Fingerprint, Close-Timeout, ensure-draft): `LAYR_BIN=<Layr-Programm oder Wrapper> npm test` (Display nötig, Abbruch beim ersten Fehler; Zeitlimit Rauchtest 25 min, übrige Schritte 5 min). Unter Windows kein `.cmd`-Wrapper als `LAYR_BIN` verwenden (die Datei muss ein ausführbares Programm sein).
+  - Gesamte lokale Suite (Rauchtest, Fingerprint, Close-Timeout, ensure-draft, Timeout-Abbruch der Prozessgruppe): `LAYR_BIN=<Layr-Programm oder Wrapper> npm test` (Display nötig, Abbruch beim ersten Fehler; Zeitlimit Rauchtest 25 min, übrige Schritte 5 min; bei Zeitüberschreitung wird die ganze Prozessgruppe beendet, auch Electron-Kindprozesse). Unter Windows kein `.cmd`-Wrapper als `LAYR_BIN` verwenden (die Datei muss ein ausführbares Programm sein).
 - [ ] Dock-Baseline (`baseline.mjs check`) unverändert [auto].
 - [ ] CSP-Hash stimmt (`node build/update-csp-hash.mjs` meldet "already current") [auto].
 - [ ] `npm audit --package-lock-only` ohne High/Critical (Electron zählt als Laufzeit!) [auto].
