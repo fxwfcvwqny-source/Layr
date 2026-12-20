@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-y8z2IzcNitldIiLd7Lzvgp16y+xkYIvkSUFELybfnQw=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-DRpG3Zuu/uxRxZX+8yJUB6e86GdrlfDHLrDjCAqwzvY=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -2502,13 +2502,14 @@ function mdInline(src,parent){
       flush(p);
       let k=frames.length-1;while(frames[k].c!=='['&&frames[k].c!=='!')k--;
       const f=frames[k];let res=null;
+      if(f.dead){popTo(k+1);frames.pop();cnt[f.c]--;mdPush(tgt(),'[');mdCat(tgt(),f.l);mdPush(tgt(),']');i=last=p+1;continue} // an inner link was made inside: this [ can no longer become a link, written literally, the destination is not consumed
       if(src.charCodeAt(p+1)===40)res=mdDest(src,p+2,cc);
       popTo(k+1);frames.pop();cnt[f.c]--;
       if(res){
         const url=mdSafeUrl(res.url);
         if(f.c==='!'){const alt=src.slice(f.at,p).replace(/\\(.)/g,'$1').replace(/\s+/g,' ').trim().slice(0,200),e=mdEl('span','md-img');e.textContent=alt?'[Bild: '+alt+']':'[Bild]';mdPush(tgt(),e)}
-        else if(url&&cnt['[']===0&&f.l.d<MD_MAXINL){const e=mdEl('a','md-link');e.setAttribute('data-md-url',url);e.setAttribute('role','link');e.setAttribute('tabindex','0');const dd=f.l.d+1;mdToDom(f.l,e);mdPush(tgt(),e,dd)}
-        else mdCat(tgt(),f.l); // unsafe or unknown scheme, link inside a link (the inner one) or too deep: label only, as plain text
+        else if(url&&f.l.d<MD_MAXINL){for(const x of frames)if(x.c==='[')x.dead=true;const e=mdEl('a','md-link');e.setAttribute('data-md-url',url);e.setAttribute('role','link');e.setAttribute('tabindex','0');const dd=f.l.d+1;mdToDom(f.l,e);mdPush(tgt(),e,dd)}
+        else mdCat(tgt(),f.l); // unsafe or unknown scheme or too deep: label only, as plain text
         i=last=res.end}
       else{mdPush(tgt(),f.c==='!'?'![':'[');mdCat(tgt(),f.l);mdPush(tgt(),']');i=last=p+1}
       continue}
