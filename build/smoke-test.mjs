@@ -3309,6 +3309,12 @@ else {
       for(const t of T){mctx.font=t.fs+'px '+famOf(t);const L=wrapLines(mctx,t.cells[1][1],Math.max(10,t.w*t.cw[1]-8));if(L.soft.size)bad.push(t.cells[1][1])}
       return JSON.stringify({n:T.length,sc:b.sc,bad})})()`).then(JSON.parse);
     ok('NP-05: NP_EXAMPLE auf A4 hoch: kein Wort wird mitten getrennt', exChk.n === 8 && exChk.bad.length === 0, exChk);
+    // tiny page (50x50): scale is clamped, no negative or non-finite sizes (Netzplan and Gantt)
+    const tinyChk = await ev(`(()=>{const rows=NP_EXAMPLE.map(([n,name,d,p])=>({n,name:tr(name),d:String(d),p:npParseP(p)})),pg={w:50,h:50,top:40},
+      np=npBuild(npCalc(rows),pg),gt=ganttBuild(ganttCalc(rows),pg,{u:'w',sd:'2026-01-01',st:5,tt:'Plan',o:{prog:true,float:true,who:true,dur:true,crit:true,legend:true}});
+      const okO=o=>['w','h'].every(k=>o[k]==null||(Number.isFinite(o[k])&&o[k]>=0))&&['x','y'].every(k=>o[k]==null||Number.isFinite(o[k]));
+      return JSON.stringify({np:np.sc,gt:gt.sc,okN:np.objs.every(okO),okG:gt.objs.every(okO)})})()`).then(JSON.parse);
+    ok('NP/GT: sehr kleine Seite (50x50): Maßstab >= .05, keine negativen oder unendlichen Größen', tinyChk.np >= .05 && tinyChk.gt >= .05 && tinyChk.okN && tinyChk.okG, tinyChk);
     const pl = await ev(`(async()=>{const P=S.pages[0];P.objs=[];H.u=[];H.r=[];S.dirty=false;const r=npPlace(__npR);const n=P.objs.length,hist=H.u.length,sel=S.sel&&S.sel.o.type==='group'?S.sel.o.items.length:-1,dirty=S.dirty;
       undo();const afterUndo=P.objs.length;redo();const afterRedo=P.objs.length;
       const js=JSON.stringify(P.objs),re=sanPages([JSON.parse(js)],1)[0],keep=re.length===20&&re.filter(o=>o.link).length===11&&re.every(o=>o.gid===P.objs[0].gid)&&re.filter(o=>o.oid).length===9;

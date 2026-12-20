@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-0c4SqdPVEA8tb/JFc9UeB8zAPP05TMRZpAljPMurxRg=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-nMm7ejhmmNFu2x9QBOPoE2kRn+4x8pGxICEm6hqRJ+8=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -7314,7 +7314,7 @@ function npBuild(res,pg){
   const L=npLayout(res),N=res.nodes,m=npWordW(N),Ht=L.maxRows*NP_H+(L.maxRows-1)*NP_GY;
   /* drawTable zieht 8 px Innenabstand ab (maßstabsunabhängig): bei kleinem Maßstab die Knoten weiter verbreitern (höchstens 2*NP_W), bis das längste Wort passt */
   let NPW=npNodeW(N,m),Wt,sc;
-  for(let k=0;k<4;k++){Wt=L.nc*NPW+(L.nc-1)*NP_GX;sc=Math.min(1.4,(pg.w-60)/Wt,(pg.h-60)/Ht);
+  for(let k=0;k<4;k++){Wt=L.nc*NPW+(L.nc-1)*NP_GX;sc=Math.max(.05,Math.min(1.4,(pg.w-60)/Wt,(pg.h-60)/Ht));
     const need=m*Math.max(5,9*sc)/9+8;if(NPW*sc*.5>=need||NPW>=2*NP_W)break;NPW=Math.min(2*NP_W,Math.max(NPW+1,Math.ceil(2*need/sc)))}
   const W=NPW*sc,Hn=NP_H*sc,gx=NP_GX*sc,gy=NP_GY*sc,bw=Wt*sc,bh=Ht*sc;
   const x0=(pg.w-bw)/2,y0=Math.min(Math.max(30,pg.top),Math.max(30,pg.h-bh-30)),fs=Math.max(5,9*sc),gid=newGid(),fmt=npFmt;
@@ -7503,7 +7503,7 @@ function ganttBuild(res,pg,opt){
     if(o.prog&&R.some(r=>r.pr>0))leg.push(['#1d3f8f','Fortschritt','b']);if(o.float&&N.some(v=>!isM(v)&&v.fp>NP_EPS))leg.push([GT_BLUE,'Freier Puffer','f']);if(N.some(isM))leg.push(['#111111','Meilenstein','m'])}
   const legW=leg.reduce((a,l)=>a+32+tr(l[1]).length*GT_CHAR,0),Wt=Math.max(Wl+Wg+GT_RH*.35,legW),tl=gt.tt?Math.max(1,Math.ceil(gt.tt.length*7.2/Wt)):0;
   const Ht=gt.tt?tl*15+6:0,Hb=(n+1)*GT_RH,Hs=gt.st!=null?14:0,Hl=leg.length?26:0,Hu=Ht+Hb+Hs+Hl;
-  const sc=Math.min(1.4,(pg.w-60)/Wt,(pg.h-60)/Hu),rh=GT_RH*sc,fs=Math.max(5,GT_FS*sc),bw=Wt*sc,bh=Hu*sc,x0=(pg.w-bw)/2,y0=Math.min(Math.max(30,pg.top),Math.max(30,pg.h-bh-30)),ty=y0+Ht*sc;
+  const sc=Math.max(.05,Math.min(1.4,(pg.w-60)/Wt,(pg.h-60)/Hu)),rh=GT_RH*sc,fs=Math.max(5,GT_FS*sc),bw=Wt*sc,bh=Hu*sc,x0=(pg.w-bw)/2,y0=Math.min(Math.max(30,pg.top),Math.max(30,pg.h-bh-30)),ty=y0+Ht*sc;
   const gid=newGid(),gx=x0+Wl*sc,pw=Wg*sc/(ax.n*ax.step),X=t=>gx+t*pw,out=[];
   const tbl=(x,rows,cols,w,cells,cwf,color)=>{const t=newTable(x,ty,rows,cols);t.cells=cells;t.w=w;t.h=rows*rh;t.cw=cwf;t.rh=Array.from({length:rows},()=>1/rows);t.fs=fs;t.head=true;t.fill='white';t.color=color;t.lw=.6;t.gid=gid;return t};
   const gr=o.grid?n+1:1,grid=tbl(gx,gr,ax.n,Wg*sc,Array.from({length:gr},(_,r)=>r?Array(ax.n).fill(''):ax.labels.slice()),Array(ax.n).fill(1/ax.n),GT_GRID);
