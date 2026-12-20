@@ -4338,6 +4338,7 @@ else {
         fs.writeFileSync(D + 'a.md', orig); fs.writeFileSync(D + 'b.md', 'plain\nlf\n'); fs.writeFileSync(D + 'ro.md', 'readonly\n');
         fs.writeFileSync(D + 'badutf.md', Buffer.from([0x61, 0xff, 0xfe, 0x62])); fs.writeFileSync(D + 'nul.md', Buffer.from('a\u0000b')); fs.writeFileSync(D + 'big.md', Buffer.alloc(10 * 1024 * 1024 + 1, 0x61));
         fs.writeFileSync(D + 'x.txt', 'text'); fs.mkdirSync(D + 'dir.md');
+        fs.writeFileSync(D + 'mixcrlf.md', 'a\r\nb\r\nc\n'); fs.writeFileSync(D + 'mixlf.md', 'a\nb\nc\r\n');
         const open = async (id, n) => { pick(n); return await ev(`werkbank.mdOpen(${JSON.stringify(id)})`, 60000); };
         const ra = await open('mdtesta', 'a.md');
         ok('Markdown: md-open liest UTF-8 mit BOM und CRLF, meldet beides, liefert Text mit LF', ra && ra.ok === true && ra.name === 'a.md' && ra.bom === true && ra.eol === 'crlf' && ra.mixed === false && ra.text === '# T\u00fctle\nzwei\n' && !('p' in ra) && JSON.stringify(ra).indexOf(mdDir) < 0, ra && { ...ra, text: undefined });
@@ -4363,6 +4364,10 @@ else {
         pick('c'); const rsa = await ev("werkbank.mdSave('mdtestb','sa\\n',true)");
         pick('c.md'); const rop = await open('mdteste', 'c.md');
         ok('Markdown: Speichern unter haengt .md an, der Tab folgt der neuen Datei (c.md ist dann belegt)', rsa && rsa.ok === true && rsa.name === 'c.md' && rd('c.md').toString() === 'sa\n' && rd('b.md').toString() === 'x\ny' && rop && rop.dup === 'mdtestb', [rsa, rop && rop.dup]);
+        const rm1 = await open('mdtesth', 'mixcrlf.md'), rm2 = await open('mdtesti', 'mixlf.md');
+        ok('Markdown: md-open meldet gemischte Zeilenenden (mixed:true) und den Mehrheitsstil, eine Datei ohne Mischung mixed:false', rm1 && rm1.ok === true && rm1.mixed === true && rm1.eol === 'crlf' && rm1.text === 'a\nb\nc\n' && rm2 && rm2.mixed === true && rm2.eol === 'lf' && rb.mixed === false, [rm1 && { ...rm1, text: undefined }, rm2 && { ...rm2, text: undefined }, rb.mixed]);
+        const sm1 = await ev("werkbank.mdSave('mdtesth','a\\nb\\nc\\n',false,'keep')"), sm2 = await ev("werkbank.mdSave('mdtesti','a\\nb\\nc\\n',false)"), sm3 = await ev("werkbank.mdSave('mdtesti','x',false,'lf')"), sm4 = await ev("werkbank.mdSave('mdtestb','x\\ny',false,'keep')");
+        ok('Markdown: md-save bei gemischten Zeilenenden schreibt den Mehrheitsstil und meldet normalized:true; nur eol "keep" ist erlaubt', sm1 && sm1.ok === true && sm1.normalized === true && rd('mixcrlf.md').toString('latin1') === 'a\r\nb\r\nc\r\n' && sm2 && sm2.normalized === true && rd('mixlf.md').toString('latin1') === 'a\nb\nc\n' && sm3 && sm3.error === 'arg' && sm4 && sm4.ok === true && !('normalized' in sm4), [sm1, sm2, sm3, sm4]);
         fs.chmodSync(D + 'ro.md', 0o444); await open('mdtestf', 'ro.md'); const rro = await ev("werkbank.mdSave('mdtestf','changed',false)");
         ok('Markdown: schreibgeschuetzte Datei wird nicht ueberschrieben ({ro})', rro && rro.ro === 'ro.md' && rd('ro.md').toString() === 'readonly\n', rro);
         await ev("werkbank.tabClose('mdtesta')"); await sleep0(300);
@@ -4370,10 +4375,11 @@ else {
         const re = await open('mdtestg', 'a.md');
         ok('Markdown: tab-close raeumt auf (Tab unbekannt, Datei wieder frei)', cl && cl.error === 'tab' && re && re.ok === true, [cl, re && re.ok]);
       } finally {
+        for (const id of ['mdtesta', 'mdtestb', 'mdtestc', 'mdtestd', 'mdteste', 'mdtestf', 'mdtestg', 'mdtesth', 'mdtesti']) { try { await ev(`werkbank.tabClose(${JSON.stringify(id)})`); } catch (e) {} }
         try { fs.chmodSync(D + 'ro.md', 0o644); } catch (e) {}
         for (const f of fs.readdirSync(mdDir)) { try { fs.rmSync(D + f, { recursive: true, force: true }); } catch (e) {} }
       }
-    }
+    } else console.log('SKIP Markdown: md-open/md-save-Gutfaelle uebersprungen (Test-Hook LAYR_MD_TEST_DIR nicht aktiv)');
   }
   await cdp('Emulation.clearDeviceMetricsOverride', {});
   ws.close();
