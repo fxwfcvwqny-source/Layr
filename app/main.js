@@ -65,7 +65,7 @@ function idleGuard(ac) { let t = null, hit = false;
 const DLG_EN = { 'Ohne Speichern schließen': 'Close without saving', 'Abbrechen': 'Cancel', 'Es gibt ungespeicherte Beschriftungen.': 'There are unsaved annotations.',
   'Sie bleiben im Zwischenspeicher und kommen beim nächsten Öffnen derselben Datei wieder.': 'They stay in the cache and come back the next time you open the same file.',
   'Speichern unter': 'Save as', 'Speichern': 'Save', 'Nicht speichern': "Don't save", 'Änderungen speichern?': 'Save changes?',
-  'Deine Beschriftungen sind noch nicht in der PDF gespeichert.': 'Your annotations are not saved in the PDF yet.',
+  'Es gibt ungespeicherte Änderungen.': 'There are unsaved changes.',
   'Diese Datei ist in einem anderen Tab geöffnet. Bitte einen anderen Namen wählen.': 'This file is open in another tab. Please choose a different name.', 'Überschreiben': 'Overwrite', 'Die Datei existiert bereits. Überschreiben?': 'The file already exists. Overwrite it?',
   'Exportieren': 'Export', 'Modell aus Datei laden': 'Load model from file', 'Parakeet-Modellpaket': 'Parakeet model package', 'PNG-Bild': 'PNG image', 'JPEG-Bild': 'JPEG image', 'ZIP-Archiv': 'ZIP archive', 'CSV-Tabelle': 'CSV table', 'Markdown-Text': 'Markdown text' };
 const installLang = () => { try { const v = fs.readFileSync(path.join(process.resourcesPath, 'install-language.txt'), 'utf8').replace(/\0/g, '').trim(); return v === '1031' ? 'de' : v === '1033' ? 'en' : null; } catch (e) { return null; } };
@@ -448,7 +448,7 @@ async function handleClose() {
     if (!st || st.dirty) {
       {
         const c = await dialog.showMessageBox(win, { type: 'question', buttons: [T('Speichern'), T('Nicht speichern'), T('Abbrechen')], defaultId: 0, cancelId: 2,
-          message: T('Änderungen speichern?'), detail: T('Deine Beschriftungen sind noch nicht in der PDF gespeichert.') });
+          message: T('Änderungen speichern?'), detail: T('Es gibt ungespeicherte Änderungen.') });
         if (c.response === 2) return;
         if (c.response === 0 && !(await askRenderer('window.__wbSaveForClose()', 120000))) return;
       }
