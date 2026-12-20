@@ -4431,6 +4431,16 @@ else {
             return r})()`, 30000);
           ok('Markdown-UI: eigene Tastenbelegungen (Rueckgaengig, Wiederholen, Notizen, Speichern) beruehren im Markdown-Tab weder S noch Notizen noch Autosave, Standardtasten im Textfeld bleiben unberuehrt', !!s2b && !!s2b.read && !!s2b.edit && !!s2b.after && [s2b.read, s2b.edit, s2b.after].every(c => c.bytes && c.auto && c.notes && c.dirty && c.dlg && c.calls === 0) && s2b.keep.every(v => v === false), s2b);
           ok('Markdown-UI: eigene Speichern-Taste speichert die .md-Datei im Markdown-Tab', !!s2b && !!s2b.saved && s2b.saved.prevented === true && s2b.saved.dirty === false && s2b.saved.calls === 0 && /KB-Test$/.test(rd('sm1.md').toString()), [s2b && s2b.saved, rd('sm1.md').toString()]);
+          // own tabNext/tabClose bindings on plain letters must not fire while typing in the Markdown text field
+          const s2d = await ev(`(async()=>{${KD}const t=TAB,m=t.md,r={};const K0=JSON.stringify(KB_USER),L0=localStorage.getItem('pdfwerkbank:keys');
+            const n0=TABS.length,v0=m.ta.value;
+            try{KB_USER.tabNext='X';KB_USER.tabClose='Y';kbSave();document.getElementById('mdBtnEdit').click();m.ta.focus();
+              const ex=kd(m.ta,'x'),ey=kd(m.ta,'y');
+              r.res={xPrev:ex.defaultPrevented,yPrev:ey.defaultPrevented,same:TAB===t,n:TABS.length===n0,on:MDON()};
+              document.getElementById('mdBtnRead').click();
+            }finally{for(const k of Object.keys(KB_USER))delete KB_USER[k];Object.assign(KB_USER,JSON.parse(K0));kbSave();if(L0===null)localStorage.removeItem('pdfwerkbank:keys');else localStorage.setItem('pdfwerkbank:keys',L0);m.ta.value=v0}
+            return r})()`, 30000);
+          ok('Markdown-UI: eigene tabNext-/tabClose-Belegung auf Buchstabentasten (X/Y) loest beim Tippen im Textfeld keinen Tab-Wechsel und kein Schliessen aus', !!s2d && !!s2d.res && s2d.res.xPrev === false && s2d.res.yPrev === false && s2d.res.same === true && s2d.res.n === true && s2d.res.on === true, s2d);
           // large text: the dirty comparison is debounced, but every authoritative read (tab state, save) is exact
           const s2c = await ev(`(async()=>{${KD}const t=TAB,m=t.md,r={},b0=m.base,v0=m.ta.value;
             try{document.getElementById('mdBtnEdit').click();const big='a'.repeat(30000);m.base=big;m.ta.value=big;mdDirtyCheck(t,true);r.clean=m.dirty;
