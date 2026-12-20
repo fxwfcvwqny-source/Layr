@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-NoICyw/U5ypOPVOEcmSVtflMGfRrexyQqPQkop+Aue8=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-0Ijp2LnvA2E4D99cZSeH7/I4wzTrM/5hc6LHvBEzvK0=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -8993,6 +8993,13 @@ const kbTyping=t=>!!editorEl||!!(t&&(t.tagName==='TEXTAREA'||t.isContentEditable
 const kbModalOpen=()=>[...document.querySelectorAll('.modal')].some(m=>!m.hidden&&!m._ah)||(typeof studioIsOpen==='function'&&studioIsOpen());
 addEventListener('keydown',e=>{
   if(kbRec){e.preventDefault();e.stopImmediatePropagation();kbRecKey(e);return}
+  if(MDON()){   // Markdown tab: S is parked, only tab/file/save actions may run (own bindings included); everything else stays with the text field
+    if(e.key==='Escape'||(e.repeat&&!e.ctrlKey&&!e.altKey)||kbModalOpen())return;
+    const c=kbCombo(e),a=c&&KB_DEF.find(x=>kbGet(x)===c&&(!x.when||x.when()));
+    if(!a||(kbGet(a)===a.def&&a.native))return;   // default keys of native actions: the Markdown handlers below deal with them
+    const md=a.id==='save'||a.id==='saveAs';
+    if(md||['tabNext','tabPrev','tabClose','open','recent'].includes(a.id)){e.preventDefault();e.stopImmediatePropagation();if(md)mdSaveCur(a.id==='saveAs');else a.run()}
+    return}
   if(e.key==='Escape'&&(ctx.hidden||ctx._ah)){const vis=id=>{const d=document.getElementById(id);return d&&!d.hidden&&!d._ah};
     if(vis('kbDlg')){e.preventDefault();e.stopImmediatePropagation();kbOpen(false);return}if(vis('wrDlg')&&!vis('asrDlg')){e.preventDefault();e.stopImmediatePropagation();wrOpen(false);return}}
   if(e.repeat&&!e.ctrlKey&&!e.altKey)return;

@@ -4399,17 +4399,38 @@ else {
           const s1 = await ev(`(async()=>{const ok=await mdOpenFile(null);const m=TAB.md;return{ok,on:MDON(),kind:TAB.kind,bytes:S.bytes,dirty:S.dirty,sel:S.sel,arm:ARM,lnpre:LNPRE,crp:CRP,tools:getComputedStyle(document.querySelector('.tools')).display,thumbs:getComputedStyle(document.querySelector('.thumbs')).display,viewer:getComputedStyle(document.getElementById('viewer')).display,area:!document.getElementById('mdArea').hidden,h1:(m.doc.querySelector('h1')||{}).textContent,links:m.doc.querySelectorAll('a[data-md-url]').length,hrefs:m.doc.querySelectorAll('a[href]').length,kinds:TABS.map(t=>t.kind||'pdf').join(','),fname:document.getElementById('fname').textContent,tabIcon:!!document.querySelector('.tab.on .tmd'),name:m.name,view:m.view}})()`, 60000);
           ok('Markdown-UI: PDF -> Markdown-Tab: S geparkt (kein S.bytes, nicht dirty, keine Auswahl), Armed-Zustaende geleert, PDF-Bereich ausgeblendet', s1 && s1.ok === true && s1.on === true && s1.kind === 'md' && s1.bytes === null && s1.dirty === false && s1.sel === null && s1.arm === null && s1.lnpre === null && s1.crp === null && s1.tools === 'none' && s1.thumbs === 'none' && s1.viewer === 'none' && s1.area === true, s1);
           ok('Markdown-UI: Leseansicht rendert (Ueberschrift, Link ohne href), Tab mit Symbol und Name, Ansicht startet in Lesen', s1 && s1.h1 === 'Titel' && s1.links === 1 && s1.hrefs === 0 && s1.kinds.endsWith('md') && s1.fname === 'sm1.md' && s1.tabIcon === true && s1.name === 'sm1.md' && s1.view === 'read', s1);
-          const s2 = await ev(`(async()=>{${KD}const t=TAB,m=t.md,r={};const snapObjs=JSON.stringify(__ms.p1.snap.objs),pd0=__ms.p1.snap.dirty;__ms.p1.snap.dirty=false;r.clean0=window.__wbState().dirty;
-            for(const el of [m.rd,document.getElementById('fname'),document.body]){for(const k of ['Delete','Backspace','p','e','t','l','r','v','n','b','c','i','u','w','Escape'])kd(el,k);for(const k of ['z','y','f','a','g','d','n'])kd(el,k,{ctrlKey:true});kd(el,'F3');kd(el,'ArrowRight');kd(el,'+',{ctrlKey:true})}
-            r.iso={tool:S.tool===__ms.tool,bytes:S.bytes===null,dirty:S.dirty,sel:S.sel,u:H.u.length,find:FD.open,notes:notesIsOpen(),dlg:!!document.querySelector('.modal:not([hidden])'),snapSame:JSON.stringify(__ms.p1.snap.objs)===snapObjs,still:TAB===t,on:MDON()};
+          const s2 = await ev(`(async()=>{${KD}const t=TAB,m=t.md,r={};const snapObjs=JSON.stringify(__ms.p1.snap.objs),pd0=__ms.p1.snap.dirty;__ms.p1.snap.dirty=false;r.clean0=window.__wbState().dirty;const bars0=JSON.stringify(bars),pc={n:0},po=window.prOpen;window.prOpen=function(){pc.n++;return po.apply(this,arguments)};
+            for(const el of [m.rd,document.getElementById('fname'),document.body]){for(const k of ['Delete','Backspace','p','e','t','l','r','v','n','b','c','i','u','w','Escape'])kd(el,k);for(const k of ['z','y','f','a','g','d','n','p'])kd(el,k,{ctrlKey:true});kd(el,'.',{ctrlKey:true,code:'Period'});kd(el,'D',{ctrlKey:true,shiftKey:true});kd(el,'F3');kd(el,'ArrowRight');kd(el,'+',{ctrlKey:true})}
+            r.iso={tool:S.tool===__ms.tool,bytes:S.bytes===null,dirty:S.dirty,sel:S.sel,u:H.u.length,find:FD.open,notes:notesIsOpen(),dlg:!!document.querySelector('.modal:not([hidden])'),snapSame:JSON.stringify(__ms.p1.snap.objs)===snapObjs,still:TAB===t,on:MDON(),print:pc.n===0,bars:JSON.stringify(bars)===bars0};window.prOpen=po;
             document.getElementById('mdBtnEdit').click();r.edit={view:m.view,ta:!m.ta.hidden,rd:m.rd.hidden,focus:document.activeElement===m.ta};
             m.ta.value=m.ta.value+'Neue Zeile'+String.fromCharCode(10);m.ta.dispatchEvent(new Event('input'));
             r.dirty={m:m.dirty,dot:!document.getElementById('mdDot').hidden,tab:!!document.querySelector('.tab.on .td'),wb:window.__wbState().dirty,tabDirty:tabDirty(t)};
             document.getElementById('mdBtnRead').click();r.read={new:m.doc.textContent.includes('Neue Zeile'),view:m.view};
             m.ta.value=m.base;m.ta.dispatchEvent(new Event('input'));r.reverted={dirty:m.dirty,wb:window.__wbState().dirty};__ms.p1.snap.dirty=pd0;
             return r})()`, 60000);
-          ok('Markdown-UI: Tastatur-Isolation (Entf, Werkzeugbuchstaben, Strg+Z/F/A/G, Esc, F3) aendert S.tool, S, Objekte und Undo-Stand nicht', s2 && s2.iso && s2.iso.tool && s2.iso.bytes && s2.iso.dirty === false && s2.iso.sel === null && s2.iso.u === 1 && s2.iso.find === false && s2.iso.notes === false && s2.iso.dlg === false && s2.iso.snapSame && s2.iso.still && s2.iso.on, s2 && s2.iso);
+          ok('Markdown-UI: Tastatur-Isolation (Entf, Werkzeugbuchstaben, Strg+Z/F/A/G/P/., Esc, F3) aendert S.tool, S, Objekte und Undo-Stand nicht', s2 && s2.iso && s2.iso.tool && s2.iso.bytes && s2.iso.dirty === false && s2.iso.sel === null && s2.iso.u === 1 && s2.iso.find === false && s2.iso.notes === false && s2.iso.dlg === false && s2.iso.snapSame && s2.iso.still && s2.iso.on && s2.iso.print === true && s2.iso.bars === true, s2 && s2.iso);
           ok('Markdown-UI: Bearbeiten zeigt das Textfeld, Aenderung setzt Dirty (Punkt, Tab, __wbState), Lesen zeigt die neue Fassung, Rueckaenderung ist wieder sauber', s2 && s2.edit && s2.edit.view === 'edit' && s2.edit.ta && s2.edit.rd && s2.edit.focus && s2.dirty && s2.dirty.m && s2.dirty.dot && s2.dirty.tab && s2.clean0 === false && s2.dirty.wb && s2.dirty.tabDirty && s2.read && s2.read.new && s2.read.view === 'read' && s2.reverted && s2.reverted.dirty === false && s2.reverted.wb === false, s2);
+          // own key bindings (KB_USER) must not reach the parked PDF state while a Markdown tab is shown
+          const s2b = await ev(`(async()=>{${KD}const t=TAB,m=t.md,r={};const K0=JSON.stringify(KB_USER),L0=localStorage.getItem('pdfwerkbank:keys');
+            const calls={undo:0,redo:0,save:0,saveAs:0,prOpen:0},orig={};
+            for(const k of Object.keys(calls)){orig[k]=window[k];window[k]=function(){calls[k]++;return orig[k].apply(this,arguments)}}
+            const chk=()=>({bytes:S.bytes===null,auto:!autoT,notes:!notesIsOpen(),dirty:S.dirty===false,dlg:!document.querySelector('.modal:not([hidden])'),calls:calls.undo+calls.redo+calls.save+calls.saveAs+calls.prOpen});
+            try{clearTimeout(autoT);autoT=0;
+              KB_USER.undo='Alt+J';KB_USER.redo='Alt+K';KB_USER.notes='Alt+L';KB_USER.save='Alt+H';kbSave();
+              for(const el of [m.rd,document.body])for(const k of ['j','k','l','h'])kd(el,k,{altKey:true});
+              r.read=chk();
+              document.getElementById('mdBtnEdit').click();
+              for(const k of ['j','k','l'])kd(m.ta,k,{altKey:true});
+              r.edit=chk();
+              r.keep=['z','y','a','c','v','x','n'].map(k=>kd(m.ta,k,{ctrlKey:true}).defaultPrevented).concat([kd(m.ta,'n').defaultPrevented,kd(m.ta,'ArrowLeft').defaultPrevented]);
+              r.after=chk();
+              m.ta.value=m.ta.value+'KB-Test';m.ta.dispatchEvent(new Event('input'));
+              const e=kd(m.ta,'h',{altKey:true});await w(700);r.saved={prevented:e.defaultPrevented,dirty:m.dirty,calls:calls.save};
+              document.getElementById('mdBtnRead').click();
+            }finally{for(const k of Object.keys(orig))window[k]=orig[k];for(const k of Object.keys(KB_USER))delete KB_USER[k];Object.assign(KB_USER,JSON.parse(K0));kbSave();if(L0===null)localStorage.removeItem('pdfwerkbank:keys');else localStorage.setItem('pdfwerkbank:keys',L0)}
+            return r})()`, 30000);
+          ok('Markdown-UI: eigene Tastenbelegungen (Rueckgaengig, Wiederholen, Notizen, Speichern) beruehren im Markdown-Tab weder S noch Notizen noch Autosave, Standardtasten im Textfeld bleiben unberuehrt', !!s2b && !!s2b.read && !!s2b.edit && !!s2b.after && [s2b.read, s2b.edit, s2b.after].every(c => c.bytes && c.auto && c.notes && c.dirty && c.dlg && c.calls === 0) && s2b.keep.every(v => v === false), s2b);
+          ok('Markdown-UI: eigene Speichern-Taste speichert die .md-Datei im Markdown-Tab', !!s2b && !!s2b.saved && s2b.saved.prevented === true && s2b.saved.dirty === false && s2b.saved.calls === 0 && /KB-Test$/.test(rd('sm1.md').toString()), [s2b && s2b.saved, rd('sm1.md').toString()]);
           const mt0 = fs.statSync(D + 'sm1.md').mtimeMs, b0 = rd('sm1.md');
           const s3 = await ev(`(async()=>{const r=await mdSaveCur(false);return{r,toast:${toastTx}}})()`);
           await sleep0(150);
