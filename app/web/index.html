@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-cubLTtPQO+pWthp16qfmmOKSXKGRyX5Vo36Jxfjtj3o=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-f4/i0hdwGEbEdNM0jUkfSMt8ZpB9UAkauoQEQ1O5M+U=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -2912,7 +2912,7 @@ const I18N_EN={'12,5':'12.5','Passt nicht auf die Seite':'Does not fit on the pa
 'Der Server hat den Download abgelehnt (':'The server refused the download (',
 '). Bitte später noch einmal versuchen.':'). Please try again later.',
 'Modell aus Datei laden …':'Load model from file …','Das Modellpaket (.tar.bz2) von dieser Layr-Version von der Festplatte laden, ganz ohne Internet':'Load the model package (.tar.bz2) for this Layr version from disk, without any internet',
-'Die Einrichtung läuft schon.':'Setup is already running.','Diese Datei ist nicht das erwartete Modellpaket (Größe oder Prüfsumme stimmt nicht). Es wurde nichts installiert.':'This file is not the expected model package (size or checksum does not match). Nothing was installed.','Die Datei konnte nicht gelesen werden.':'The file could not be read.','Prüft und installiert das Sprachmodell …':'Checking and installing the speech model …','Das Entpacken hat nicht geklappt.':'Unpacking failed.',
+'Die Einrichtung läuft schon.':'Setup is already running.','Verbindung abgebrochen (keine Daten mehr). Bitte erneut versuchen.':'Connection lost (no more data). Please try again.','Diese Datei ist nicht das erwartete Modellpaket (Größe oder Prüfsumme stimmt nicht). Es wurde nichts installiert.':'This file is not the expected model package (size or checksum does not match). Nothing was installed.','Die Datei konnte nicht gelesen werden.':'The file could not be read.','Prüft und installiert das Sprachmodell …':'Checking and installing the speech model …','Das Entpacken hat nicht geklappt.':'Unpacking failed.',
 'Der Download hat nicht geklappt. Keine Verbindung. Bitte Internet prüfen.':'The download failed. No connection. Please check the internet.',
 'Diktieren ist eingerichtet. Einfach sprechen – Strg+Umschalt+D beendet.':'Dictation is set up. Just speak – Ctrl+Shift+D stops.',
 'Sprachmodell NVIDIA Parakeet v3 ist eingerichtet (belegt ':'Speech model NVIDIA Parakeet v3 is set up (uses ','). Erkannt wird nur auf diesem Rechner.':'). Recognition runs only on this computer.',
@@ -8193,6 +8193,7 @@ function asrErrText(r){const e=String(r&&r.error||'');
     :e==='import-read'?tr('Die Datei konnte nicht gelesen werden.')
     :e==='busy'?tr('Die Einrichtung läuft schon.')
     :e==='unpack'?tr('Das Entpacken hat nicht geklappt.')
+    :e==='timeout'?tr('Verbindung abgebrochen (keine Daten mehr). Bitte erneut versuchen.')
     :/^http \d+$/.test(e)?tr('Der Server hat den Download abgelehnt (')+e.slice(5)+tr('). Bitte später noch einmal versuchen.')
     :tr('Der Download hat nicht geklappt. Keine Verbindung. Bitte Internet prüfen.')}
 function asrDlgOpen(v,auto){const d=document.getElementById('asrDlg');if(!d)return;
