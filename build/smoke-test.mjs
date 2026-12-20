@@ -4526,6 +4526,51 @@ else {
             setLang('de');await w(300);r.de=document.getElementById('mdBtnRead').textContent.trim();return r})()`, 60000);
           ok('Markdown-UI: Fehlercode ext liefert einen verstaendlichen Hinweis (de)', !!s11 && s11.ext === false && /keine Markdown-Datei/.test(s11.extToast), s11 && s11.extToast);
           ok('Markdown-UI: EN-Texte (Leiste Read/Edit/Save/Save as, Fehlerhinweis, keine Aenderungen), Dateiname in Kopf und Tab bleiben unuebersetzt, danach wieder Deutsch', !!s11 && !!s11.en && s11.en.read === 'Read' && s11.en.edit === 'Edit' && s11.en.save === 'Save' && s11.en.saveAs === 'Save as' && s11.en.fname === 'smmix.md' && s11.en.tabName === 'smmix.md' && /not a Markdown file/.test(s11.extEn) && /No changes to save/.test(s11.noChange) && s11.de === 'Lesen', s11);
+          // tab bookkeeping with a Markdown tab active: the main process must always know the right PDF (checked through its dup detection)
+          const mkPdf = async n => { const arr = await ev("(async()=>{const d=await PDFLib.PDFDocument.create();d.addPage([300,300]);return Array.from(await d.save())})()"); fs.writeFileSync(D + n, Buffer.from(arr)); };
+          const setFile = async n => { const o = await cdp('Runtime.evaluate', { expression: "document.getElementById('fileIn')", returnByValue: false }); await cdp('DOM.setFileInputFiles', { files: [D + n], objectId: o.result.result.objectId }); await sleep0(400); await waitFor('tabBusy===false', 15000); };
+          const nm = "TABS.map(t=>t.kind==='md'?'md:'+t.md.name:(t===TAB?S.name:t.snap&&t.snap.name)).join(',')";
+          let s12 = null;
+          try {
+            await mkPdf('wa.pdf'); await mkPdf('wb.pdf'); fs.writeFileSync(D + 'bad.pdf', 'this is not a pdf');
+            await cdp('DOM.enable', {});
+            // (b) closing the last tab when it is a Markdown tab gives a new sheet
+            const q1 = await ev(`(async()=>{const w=n=>new Promise(r=>setTimeout(r,n));const r={};
+              for(const t of TABS.slice())if(t.kind!=='md'){if(t.snap)t.snap.dirty=false;await tabClose(t)}
+              r.left=TABS.length===1&&TABS[0].kind==='md'&&TAB===TABS[0];const md=TABS[0];md.md.dirty=false;
+              await tabClose(md);await w(600);
+              r.b={n:TABS.length,pdf:TAB.kind!=='md',on:MDON(),pages:S.pages.length,hidden:document.getElementById('mdArea').hidden,gone:!document.querySelector('.md-pane')};return r})()`, 60000);
+            await setFile('wa.pdf'); await setFile('wb.pdf');
+            pick('sm1.md');
+            const q2 = await ev(`(async()=>{const w=n=>new Promise(r=>setTimeout(r,n));const r={};r.pdfs=${nm};await mdOpenFile(null);r.tabs=${nm};r.on=MDON();
+              const B=TABS.find(t=>t!==TAB&&t.kind!=='md'&&t.snap&&t.snap.name==='wb.pdf');window.__ms.mdT=TAB;r.lastIsB=LASTPDF===B;
+              await tabClose(B);await w(300);r.afterClose=${nm};r.lastIsA=!!LASTPDF&&LASTPDF.snap&&LASTPDF.snap.name==='wa.pdf';return r})()`, 60000);
+            await setFile('wa.pdf');
+            const q3 = await ev(`(async()=>{const r={};r.dup={n:TABS.length,name:S.name,on:MDON(),toast:${toastTx}};await tabSwitch(window.__ms.mdT);r.md={on:MDON(),last:!!LASTPDF&&LASTPDF.snap&&LASTPDF.snap.name==='wa.pdf'};return r})()`, 30000);
+            // (c) a broken PDF while the Markdown tab is active: back to the Markdown tab, main process still knows wa.pdf
+            await setFile('bad.pdf');
+            const q4 = await ev(`(async()=>{const r={on:MDON(),isMd:TAB===window.__ms.mdT,n:TABS.length,bytes:S.bytes===null,last:!!LASTPDF&&LASTPDF.snap&&LASTPDF.snap.name==='wa.pdf',area:!document.getElementById('mdArea').hidden,toast:${toastTx}};return r})()`, 30000);
+            await setFile('wa.pdf');
+            const q5 = await ev(`(async()=>{const r={n:TABS.length,name:S.name,on:MDON(),toast:${toastTx}};await tabSwitch(window.__ms.mdT);return r})()`, 30000);
+            await setFile('wb.pdf');
+            const q6 = await ev(`(async()=>{return{n:TABS.length,name:S.name,on:MDON(),tabs:${nm}}})()`, 30000);
+            ok('Markdown-UI: letzten Tab schliessen, wenn er ein Markdown-Tab ist: neues Blatt statt Fehler, Markdown-Bereich weg', !!q1 && q1.left === true && q1.b && q1.b.n === 1 && q1.b.pdf === true && q1.b.on === false && q1.b.pages >= 1 && q1.b.hidden === true && q1.b.gone === true, q1);
+            ok('Markdown-UI: PDF-Tab schliessen bei aktivem Markdown-Tab (LASTPDF): der Hauptprozess kennt danach wa.pdf (erneutes Oeffnen meldet "schon geoeffnet", kein neuer Tab)', !!q2 && q2.lastIsB === true && q2.lastIsA === true && !!q3 && q3.dup.n === 2 && q3.dup.name === 'wa.pdf' && q3.dup.on === false && /schon geöffnet|already open/.test(q3.dup.toast) && q3.md.on === true && q3.md.last === true, [q2, q3]);
+            ok('Markdown-UI: kaputte PDF bei aktivem Markdown-Tab: tabBack kehrt zum Markdown-Tab zurueck (S geparkt, kein Zusatztab), der Hauptprozess kennt weiter wa.pdf', !!q4 && q4.on === true && q4.isMd === true && q4.n === 2 && q4.bytes === true && q4.last === true && q4.area === true && !!q5 && q5.n === 2 && q5.name === 'wa.pdf' && q5.on === false && /schon geöffnet|already open/.test(q5.toast) && !!q6 && q6.n === 3 && q6.name === 'wb.pdf' && q6.on === false, [q4, q5, q6]);
+            // (d) save-for-close fails for a read-only file: false, the tab stays dirty, the file is untouched
+            const before = rd('sm1.md');
+            await ev(`(async()=>{await tabSwitch(window.__ms.mdT);return MDON()})()`, 30000);
+            fs.chmodSync(D + 'sm1.md', 0o444);
+            const q7 = await ev(`(async()=>{const m=TAB.md,r={};m.ta.value=m.ta.value+'ro-change';m.ta.dispatchEvent(new Event('input'));
+              r.pre=m.dirty;r.ok=await window.__wbSaveForClose();r.dirty=m.dirty;r.state=window.__wbState().dirty;r.toast=${toastTx};return r})()`, 60000);
+            fs.chmodSync(D + 'sm1.md', 0o644);
+            ok('Markdown-UI: __wbSaveForClose bei schreibgeschuetzter Datei liefert false, der Tab bleibt dirty, die Datei bleibt unveraendert', !!q7 && q7.pre === true && q7.ok === false && q7.dirty === true && q7.state === true && /schreibgeschützt|read-only/.test(q7.toast) && rd('sm1.md').equals(before), [q7, rd('sm1.md').equals(before)]);
+          } finally {
+            try { fs.chmodSync(D + 'sm1.md', 0o644); } catch (e) {}
+            await cdp('DOM.disable', {}).catch(() => {});
+            await ev(`(async()=>{for(let k=0;k<20&&TABS.length>1;k++){const t=TABS[TABS.length-1];if(t.md)t.md.dirty=false;if(t.snap)t.snap.dirty=false;if(t===TAB)S.dirty=false;await tabClose(t);if(TABS.includes(t)){if(t.md)t.md.dirty=false;await tabClose(t)}}
+              const t=TABS[0];if(t&&t.kind==='md'){t.md.dirty=false;await tabClose(t)}delete window.__ms.mdT;document.querySelectorAll('.toast').forEach(x=>{x.textContent=''})})()`, 60000).catch(() => {});
+          }
         } finally {
           await ev(`(async()=>{try{setLang('de')}catch(e){}for(let k=0;k<12;k++){const t=TABS.find(x=>x.kind==='md');if(!t)break;if(t.md)t.md.dirty=false;await tabClose(t)}
             const ms=window.__ms;if(ms){for(let k=0;k<6;k++){const t=TABS.find(x=>x.id&&(x===ms.p1||x===ms.p2));if(!t||TABS.length<=ms.n0)break;if(t===TAB)S.dirty=false;if(t.snap)t.snap.dirty=false;await tabClose(t);if(TABS.includes(t)){if(t.snap)t.snap.dirty=false;S.dirty=false;await tabClose(t)}}delete window.__ms}
