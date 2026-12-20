@@ -302,9 +302,11 @@ handle('md-open', async (_e, id, p) => {
   let fd = -1;   // one descriptor for check and read (no gap between stat and read); O_NONBLOCK so a FIFO cannot hang the open
   try { fd = fs.openSync(p, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
     const st = fs.fstatSync(fd); if (!st.isFile()) return { error: 'read' }; if (st.size > MD_MAX) return { error: 'size' };
-    buf = fs.readFileSync(fd); } catch (e) { return { error: 'read' }; }
+    const tmp = Buffer.allocUnsafe(MD_MAX + 1); let got = 0;   // the file may have grown since fstat: read at most MD_MAX + 1 bytes, more means too big
+    while (got < tmp.length) { const n = fs.readSync(fd, tmp, got, tmp.length - got, null); if (n === 0) break; got += n; }
+    if (got > MD_MAX) return { error: 'size' };
+    buf = tmp.subarray(0, got); } catch (e) { return { error: 'read' }; }
   finally { if (fd >= 0) { try { fs.closeSync(fd); } catch (e) {} } }
-  if (buf.length > MD_MAX) return { error: 'size' };
   if (buf.includes(0)) return { error: 'nul' };
   const bom = buf.length >= 3 && buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf;
   let text; try { text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bom ? buf.subarray(3) : buf); } catch (e) { return { error: 'utf8' }; }
