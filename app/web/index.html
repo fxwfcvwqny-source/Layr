@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-f4/i0hdwGEbEdNM0jUkfSMt8ZpB9UAkauoQEQ1O5M+U=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-1iW6yHb4dUTmuOjQj46KTwb/gRv0NKEhyy0mNwzBK98=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -2376,7 +2376,7 @@ const $=s=>document.querySelector(s);
 /* Markdown (reader): mdRender(text) builds a DocumentFragment with createElement/textContent/setAttribute only (no innerHTML, no raw HTML, no img, no href).
    Links carry the target only as data-md-url and only for https/http/mailto; images are text placeholders. Limits: block nesting MD_MAXDEPTH, inline nesting MD_MAXFRAMES,
    link destinations MD_MAXURL; every scan is a single pass (no regex over unbounded input that can backtrack). */
-const MD_MAXDEPTH=12,MD_MAXFRAMES=32,MD_MAXURL=2048;
+const MD_MAXDEPTH=12,MD_MAXFRAMES=32,MD_MAXURL=2048,MD_MAXINL=32,MD_MAXWRAP=3; // inline element depth per paragraph / emphasis wraps per delimiter frame
 const mdEl=(tag,cls)=>{const e=document.createElement(tag);if(cls)e.className=cls;return e};
 const mdIsPunct=c=>(c>=33&&c<=47)||(c>=58&&c<=64)||(c>=91&&c<=96)||(c>=123&&c<=126);
 const mdIsWs=c=>c===32||c===9||c===10||c===13||c===0xa0||c===0x3000||(c>=0x2000&&c<=0x200a);
@@ -2388,9 +2388,10 @@ function mdSafeUrl(u){
   if(/^https?:\/\/[^\/?#]/i.test(u)||/^mailto:[^\s]/i.test(u))return u;
   return null}
 /* simple chained list: O(1) append of whole lists (frames are flattened without copying) */
-const mdList=()=>({h:null,t:null});
-function mdPush(l,v){const n={v,n:null};if(l.t)l.t.n=n;else l.h=n;l.t=n}
-function mdCat(l,m){if(!m.h)return;if(l.t)l.t.n=m.h;else l.h=m.h;l.t=m.t;m.h=m.t=null}
+/* d = depth of the deepest element in the list (an element itself counts 1); the inline parser refuses to nest beyond MD_MAXINL */
+const mdList=()=>({h:null,t:null,d:0});
+function mdPush(l,v,d){const n={v,n:null};if(l.t)l.t.n=n;else l.h=n;l.t=n;if(typeof v!=='string'){const x=d||1;if(x>l.d)l.d=x}}
+function mdCat(l,m){if(!m.h)return;if(l.t)l.t.n=m.h;else l.h=m.h;l.t=m.t;if(m.d>l.d)l.d=m.d;m.h=m.t=null}
 function mdToDom(l,parent){let s='';for(let n=l.h;n;n=n.n){if(typeof n.v==='string')s+=n.v;else{if(s){parent.appendChild(document.createTextNode(s));s=''}parent.appendChild(n.v)}}if(s)parent.appendChild(document.createTextNode(s))}
 const MD_SPECIAL=/[\\`*_~\[\]!\n]/g;
 /* inline: text -> children of parent */
@@ -2441,8 +2442,8 @@ function mdInline(src,parent){
       if(res){
         const url=mdSafeUrl(res.url);
         if(f.c==='!'){const alt=src.slice(f.at,p).replace(/\\(.)/g,'$1').replace(/\s+/g,' ').trim().slice(0,200),e=mdEl('span','md-img');e.textContent=alt?'[Bild: '+alt+']':'[Bild]';mdPush(tgt(),e)}
-        else if(url){const e=mdEl('a','md-link');e.setAttribute('data-md-url',url);e.setAttribute('role','link');e.setAttribute('tabindex','0');mdToDom(f.l,e);mdPush(tgt(),e)}
-        else mdCat(tgt(),f.l); // unsafe or unknown scheme: label only, as plain text
+        else if(url&&cnt['[']===0&&f.l.d<MD_MAXINL){const e=mdEl('a','md-link');e.setAttribute('data-md-url',url);e.setAttribute('role','link');e.setAttribute('tabindex','0');const dd=f.l.d+1;mdToDom(f.l,e);mdPush(tgt(),e,dd)}
+        else mdCat(tgt(),f.l); // unsafe or unknown scheme, link inside a link (the inner one) or too deep: label only, as plain text
         i=last=res.end}
       else{mdPush(tgt(),f.c==='!'?'![':'[');mdCat(tgt(),f.l);mdPush(tgt(),']');i=last=p+1}
       continue}
@@ -2459,9 +2460,10 @@ function mdInline(src,parent){
         let k=frames.length-1;while(frames[k].c!==ch)k--;
         const f=frames[k];if(c===126&&(f.len<2||rest<2))break;
         popTo(k+1);
+        if(f.w>=MD_MAXWRAP||f.l.d>=MD_MAXINL)break; // too many wraps or too deep: the rest stays plain text
         const use=c===126?2:(f.len>=2&&rest>=2?2:1);
         const e=mdEl(c===126?'del':use===2?'strong':'em');mdToDom(f.l,e);
-        f.l=mdList();mdPush(f.l,e);f.len-=use;rest-=use;
+        const dd=f.l.d+1;f.l=mdList();mdPush(f.l,e,dd);f.w=(f.w||0)+1;f.len-=use;rest-=use;
         if(f.len===0){frames.pop();cnt[ch]--;mdCat(tgt(),f.l)}}
     }
     if(rest>0){

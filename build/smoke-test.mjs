@@ -4305,6 +4305,13 @@ else {
     r.big={};let worst=0,deep=0;
     for(const [n,t] of big){const t0=performance.now(),d=box(t),dt=performance.now()-t0;worst=Math.max(worst,dt);deep=Math.max(deep,depth(d));if(dt>2000)r.big[n]=Math.round(dt)}
     r.slow=r.big;r.worst=Math.round(worst);r.deep=deep;
+    // 8 long delimiter runs closed at once: every pattern at 400000 characters must stay shallow (iterative depth counter, the DOM may be deep in the old parser)
+    const dfast=d=>{let m=0;const st=[[d,0]];while(st.length){const [e,k]=st.pop();if(k>m)m=k;for(let c=e.firstElementChild;c;c=c.nextElementSibling)st.push([c,k+1])}return m};
+    const H=200000,pr=(a,b,c)=>a.repeat(H/a.length)+'a'+c.repeat(H/c.length),LK='[a](https://x.y)';
+    const pats=[['star',pr('*','a','*')],['under',pr('_','a','_')],['mixed *_',pr('*_','a','_*')],['tilde',pr('~','a','~')],['ticks',pr('\`','a','\`')],['brackets',pr('[','a',']')],['parens',pr('[a](','a',')')],['link in link','['.repeat(30000)+'a'+'](https://x.y)'.repeat(30000)],['link chain',('['+LK).repeat(10000)+'](https://x.y)'.repeat(10000)],['star+link','*['.repeat(H/2)+'a'+'](https://x.y)*'.repeat(H/15|0)]];
+    r.pat={};r.patBad=[];
+    for(const [n,t] of pats){const t0=performance.now(),d=box(t),dt=Math.round(performance.now()-t0),dp=dfast(d);r.pat[n]=[t.length,dp,dt];if(dp>=64||dt>=2000)r.patBad.push(n)}
+    const nest=box('[a [b](https://x.y) c](https://z.w)');r.noNestedA=nest.querySelectorAll('a a').length===0&&nest.querySelectorAll('a').length===1;
   }finally{}return r})()`, 120000);
   ok('Markdown: Beispieltext ergibt die erwartete DOM-Struktur (Ueberschrift, Inline, Listen, Aufgaben, Zitate, Code, Trennlinie, Tabelle mit Ausrichtung)', JSON.stringify(mdr.struct) === JSON.stringify(['Title', 3, 'c', 1, '3', 2, true, 1, 'let a=1', 1, 'md-al-l,md-al-c,md-al-r,md-al-l,md-al-c,md-al-r']) && mdr.structClean === true, mdr);
   ok('Markdown: rohes HTML (script, img onerror, svg, a href) erscheint nur als Text', Array.isArray(mdr.rawHtml) && mdr.rawHtml.every(v => v === true), mdr.rawHtml);
@@ -4316,6 +4323,7 @@ else {
   ok('Markdown: der Parser nutzt keine HTML-Senken (innerHTML, outerHTML, insertAdjacentHTML, DOMParser, href/src setzen)', mdr.noSinks === true);
   ok('Markdown: 1 MB pathologische Eingaben (18 Muster) brauchen je unter 2 s', mdr.worst < 2000 && Object.keys(mdr.slow || {}).length === 0, [mdr.worst, mdr.slow]);
   ok('Markdown: tiefe Verschachtelung bleibt begrenzt (DOM-Tiefe unter 200)', mdr.deep < 200, mdr.deep);
+  ok('Markdown: lange Sternfolgen/Klammern/Links (400000 Zeichen, 10 Muster) bleiben unter Tiefe 64 und 2 s, kein Link im Link', Array.isArray(mdr.patBad) && mdr.patBad.length === 0 && mdr.noNestedA === true, [mdr.patBad, mdr.noNestedA, mdr.pat]);
   // Markdown tabs (part 1): IPC md-open / md-save in the main process. Rejections always; the good case only when the unpackaged test hook is active.
   { const unk = await ev("werkbank.mdSave('mdunknown1','x',false)");
     ok('Markdown: md-save mit fremder Tab-ID wird abgelehnt', unk && unk.error === 'tab', unk);
