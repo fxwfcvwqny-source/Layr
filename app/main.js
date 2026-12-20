@@ -319,10 +319,10 @@ handle('md-open', async (_e, id, p) => {
 });
 // Line endings on save: the page only gets LF text, the per-line original endings of a file with mixed endings cannot be rebuilt.
 // So the whole file is written in the majority style recorded at open (eol) and the answer carries normalized:true when the file was mixed
-// (the page should not write back an unchanged document; that is the UI's job). The optional 4th argument 'eol' only accepts 'keep' (= this behaviour).
-handle('md-save', async (_e, id, text, saveAs, eolMode) => {
+// (the page should not write back an unchanged document; that is the UI's job). After a successful save the file is uniform, so the tab is no longer mixed.
+handle('md-save', async (_e, id, text, saveAs) => {
   if (typeof id !== 'string' || !TAB_RX.test(id) || !MDS.has(id)) return { error: 'tab' };
-  if (typeof text !== 'string' || typeof saveAs !== 'boolean' || (eolMode !== undefined && eolMode !== null && eolMode !== 'keep')) return { error: 'arg' };
+  if (typeof text !== 'string' || typeof saveAs !== 'boolean') return { error: 'arg' };
   if (text.length > MD_MAX + MD_SLACK) return { error: 'size' };
   if (text.includes('\0')) return { error: 'nul' };
   if (typeof text.isWellFormed === 'function' && !text.isWellFormed()) return { error: 'utf8' };

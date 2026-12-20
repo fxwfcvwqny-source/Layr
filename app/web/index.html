@@ -8207,7 +8207,7 @@ async function mdSaveTab(t,saveAs,quiet){const m=t&&t.md,W=window.werkbank;if(!m
   if(!saveAs&&!m.dirty){if(!quiet)toast('Keine Änderungen zu speichern.');return true}
   if(!quiet&&m.mixed&&!m.warned){m.warned=true;toast('Diese Datei hat gemischte Zeilenenden. Beim Speichern werden sie vereinheitlicht. Zum Speichern noch einmal auf Speichern klicken.');return false}
   const text=m.ta.value;m.busy=true;let r=null;
-  try{r=await W.mdSave(t.id,text,!!saveAs,'keep')}catch(e){r=null}finally{m.busy=false}
+  try{r=await W.mdSave(t.id,text,!!saveAs)}catch(e){r=null}finally{m.busy=false}
   if(!r)return false;                                  // dialog cancelled
   if(!m.ta)return !!r.ok;                              // tab was closed meanwhile
   if(r.ro){toast(`„${r.ro}“ ist schreibgeschützt und wurde nicht überschrieben. Mit „Speichern unter“ sicherst du eine Kopie.`,1);return false}
