@@ -4459,6 +4459,16 @@ else {
           ok('Markdown-UI: Tab-Wechsel von einem Markdown-Textfeld laesst den Fokus nicht im versteckten Feld', !!s5b && s5b.f0 === true && s5b.blur === true && s5b.back === true, s5b);
           ok('Markdown-UI: Lese-Scrollposition bleibt beim Tab-Wechsel hin und zurueck erhalten', !!s5b && s5b.s0 === 150 && s5b.s1 === 150 && s5b.s2 === 150, s5b);
           ok('Markdown-UI: Dateiname im Kopf zeigt im Markdown-Tab keinen Umbenennen-Hinweis', !!s5b && s5b.tip === s5b.nm && !/Umbenennen|rename/i.test(s5b.tip), s5b);
+          // pending task change / recovery snapshot timers are run before the PDF state is parked
+          const s5c = await ev(`(async()=>{${KD}const r={},md1=TAB,p1=__ms.p1,d0=p1.snap.dirty;
+            await tabSwitch(p1);await w(300);const key=storeKey();
+            S.dirty=false;S.tasks=[{t:'smoke',d:false}];tasksChanged();r.pend=tkT!==0;
+            await tabSwitch(md1);await w(300);
+            r.state=window.__wbState().dirty;r.snapDirty=p1.snap.dirty;r.on=MDON();r.timers=tkT===0&&saveT===0;r.stored=localStorage.getItem(key+':tasks');
+            await w(600);r.state2=window.__wbState().dirty;r.bytes=S.bytes===null;
+            p1.snap.dirty=d0;p1.snap.tasks=[];try{localStorage.removeItem(key);localStorage.removeItem(key+':tasks')}catch(e){}
+            return r})()`, 30000);
+          ok('Markdown-UI: ausstehende Aufgaben-Aenderung wird vor dem Parken uebernommen (Beenden-Zustand bleibt dirty, keine Timer uebrig)', !!s5c && s5c.pend === true && s5c.on === true && s5c.state === true && s5c.snapDirty === true && s5c.state2 === true && s5c.timers === true && s5c.bytes === true && /smoke/.test(s5c.stored || ''), s5c);
           const s6 = await ev(`(async()=>{const t=TAB,a=t.md.doc.querySelector('a[data-md-url]');let got=null;const orig=navigator.clipboard.writeText;
             try{navigator.clipboard.writeText=async v=>{got=v}}catch(e){}
             if(a)a.click();await w2();return{got,toast:${toastTx},href:a&&a.getAttribute('href')};function w2(){return new Promise(r=>setTimeout(r,300))}})()`, 20000);

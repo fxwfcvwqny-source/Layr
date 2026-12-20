@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-G428BLJAgvY8+JiEfhpRyL4L2+A8lxkdE19ssFOjlRM=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-oq+swNRCPef2vLC8n3QsBWCboTkTzBvW+SsKZRlBSP4=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -4357,7 +4357,7 @@ async function rdApply(){const rd=S.pages.map(P=>P.objs.filter(o=>o.type==='reda
       const np=out.addPage([P.w,P.h]);np.drawImage(img,{x:0,y:0,width:P.w,height:P.h})}
     fixAcroForm(src,out);pdfPrune(out);H.u.push(docSnap());capDocHist();H.r=[];S.rdPurge=true;
     animHide($('#rdDlg'));
-    clearTimeout(saveT);try{localStorage.removeItem(storeKey());if(S.fpOld)localStorage.removeItem(storeKeyOld()+':'+S.fpOld)}catch(e){} // the snapshot of the unredacted document still holds the removed annotations
+    clearTimeout(saveT);saveT=0;try{localStorage.removeItem(storeKey());if(S.fpOld)localStorage.removeItem(storeKeyOld()+':'+S.fpOld)}catch(e){} // the snapshot of the unredacted document still holds the removed annotations
     await openPdf(await out.save(),S.name,{isNew:S.isNew,bg:S.bg,paper:S.paper,sample:S.sample,objs,keepHist:true});
     updUndo();markDirty();rdBar();imgLsSweep();
     toast(tr('Geschwärzt. Beim nächsten Speichern ist der Inhalt dauerhaft entfernt.')+(removed?' '+(removed===1?tr('1 Beschriftung, die den Bereich berührte, wurde mit entfernt.'):removed+tr(' Beschriftungen, die den Bereich berührten, wurden mit entfernt.')):''))}
@@ -4841,13 +4841,15 @@ function storeAdopt(){if(!S.fp)return;try{const k=storeKeyOld(),n=storeKey();for
   for(const suf of['',':notes',':tasks']){const v=localStorage.getItem(o+suf);if(v!=null&&localStorage.getItem(n+suf)==null){localStorage.setItem(n+suf,v);if(localStorage.getItem(n+suf)===v)localStorage.removeItem(o+suf)}}
   const I=JSON.parse(localStorage.getItem('pdfwerkbank:cardsdue')||'{}');if(I&&I[o]&&!I[n]){I[n]=I[o];localStorage.setItem('pdfwerkbank:cardsdue',JSON.stringify(I));delete I[o];localStorage.setItem('pdfwerkbank:cardsdue',JSON.stringify(I))}}}catch(e){}}
 let saveT=0;
-function markDirty(){try{spvDocChanged()}catch(e){}try{rdBar()}catch(e){}try{if(FD.open&&FD.q)findSoon(true)}catch(e){}S.dirty=true;S.rev=(S.rev||0)+1;refreshThumbs();scheduleAutoSave();setSaveState();clearTimeout(saveT);saveT=setTimeout(()=>{if(S.sample||crNoStore())return;try{localStorage.setItem(storeKey(),snapshot())}catch(e){}},400)}
+function markDirty(){try{spvDocChanged()}catch(e){}try{rdBar()}catch(e){}try{if(FD.open&&FD.q)findSoon(true)}catch(e){}S.dirty=true;S.rev=(S.rev||0)+1;refreshThumbs();scheduleAutoSave();setSaveState();clearTimeout(saveT);saveT=setTimeout(saveRun,400)}
+function saveRun(){saveT=0;if(S.sample||crNoStore())return;try{localStorage.setItem(storeKey(),snapshot())}catch(e){}}
+function saveFlush(){if(saveT){clearTimeout(saveT);saveRun()}}   // run the pending recovery-snapshot write now (before S is parked or replaced)
 
 // A successful save makes the local recovery snapshot obsolete (it may belong to a file that was saved elsewhere); edits made during the save keep theirs
 // With a name (Save As): the document now is that file, so name, file name field/tab and the key of notes and pending edits follow it
 function recSaved(rev,name){if(name&&name!==S.name){const ok=storeKey();S.name=name;const f=$('#fname');f.textContent=name;f.title=name+' · '+tr('Klicken zum Umbenennen (F2)');
     try{const nk=storeKey();for(const suf of['',':notes',':tasks']){const v=localStorage.getItem(ok+suf);if(v!=null&&localStorage.getItem(nk+suf)==null){localStorage.setItem(nk+suf,v);localStorage.removeItem(ok+suf)}}}catch(e){}}
-  if(S.rev!==rev)return;clearTimeout(saveT);try{localStorage.removeItem(storeKey())}catch(e){}imgLsSweep()}
+  if(S.rev!==rev)return;clearTimeout(saveT);saveT=0;try{localStorage.removeItem(storeKey())}catch(e){}imgLsSweep()}
 /* ---------- Auswahl ---------- */
 let selAnim=null;
 function setSel(sel){const prev=S.sel;S.sel=sel;if(S.trow&&(!sel||sel.o!==S.trow.o))S.trow=null;if(sel&&inTL(getSelection().anchorNode))getSelection().removeAllRanges();if(prev)redraw(prev.p);
@@ -6190,7 +6192,9 @@ function tasksMigrate(){if((S.tasks||[]).length)return;const keep=[],T=[];for(co
   if(T.length){S.tasks=T;notesSet(keep.join('\n').replace(/^\n+/,''));renderTasks();try{if(!S.sample&&!crNoStore()){localStorage.setItem(storeKey()+':tasks',JSON.stringify(S.tasks));localStorage.setItem(storeKey()+':notes',S.notes)}}catch(e){}}}
 let tkT=0;
 function tasksChanged(){notesUpd();const ns=document.getElementById('ntState');if(ns){ns.textContent='Wird mit dem PDF gespeichert …';ns.classList.add('dirty')}
-  clearTimeout(tkT);tkT=setTimeout(()=>{try{if(!S.sample&&!crNoStore())localStorage.setItem(storeKey()+':tasks',JSON.stringify(S.tasks||[]))}catch(e){}markDirty()},350)}
+  clearTimeout(tkT);tkT=setTimeout(tkRun,350)}
+function tkRun(){tkT=0;try{if(!S.sample&&!crNoStore())localStorage.setItem(storeKey()+':tasks',JSON.stringify(S.tasks||[]))}catch(e){}markDirty()}
+function tkFlush(){if(tkT){clearTimeout(tkT);tkRun()}}   // apply a pending task change now (before S is parked or replaced)
 function tasksProg(){const T=S.tasks||[],d=T.filter(t=>t.d).length,sec=document.getElementById('ntTasks');if(!sec)return;
   sec.classList.toggle('any',T.length>0);document.getElementById('ntProg').innerHTML=T.length?'<b>'+d+'</b> von '+T.length+' erledigt':'';
   document.getElementById('ntBar').style.width=T.length?(d/T.length*100)+'%':'0';notesUpd()}
@@ -8030,7 +8034,7 @@ const tabPristine=()=>!!S.isNew&&!S.dirty&&!S.savedName&&S.pages.every(P=>!P.obj
 async function tabMain(id){if(window.werkbank&&werkbank.tabActivate){try{await werkbank.tabActivate(id)}catch(e){}}}
 const tabMainClose=id=>{try{window.werkbank&&werkbank.tabClose&&werkbank.tabClose(id)}catch(e){}};
 // Vor einem Wechsel: Eingabe übernehmen, laufendes Speichern abwarten (sonst landet es im falschen Tab), offenes Auto-Speichern erledigen
-async function tabQuiet(){closeEditor();for(let n=0;(autoBusy||saveHold)&&n<2400;n++)await tabSleep(25);await flushAuto();clearTimeout(autoT)}
+async function tabQuiet(){closeEditor();tkFlush();saveFlush();for(let n=0;(autoBusy||saveHold)&&n<2400;n++)await tabSleep(25);await flushAuto();clearTimeout(autoT)}
 // Nur eine Tab-Aktion gleichzeitig
 async function tabGate(fn){if(tabBusy||rbBusy){toast(tr('Bitte kurz warten, es läuft noch eine Seitenänderung.'));return false}tabBusy=true;try{await tabQuiet();return await fn()}finally{tabBusy=false;tabRender()}}
 // Neuen Tab beginnen; S bleibt dabei unverändert (der alte Tab ist so per tabBack sofort wieder da)
@@ -8117,7 +8121,7 @@ window.__wbSaveForClose=async()=>{closeEditor();
    snapshot (tabCapture) and comes back through tabRestore. The main process refuses tab-activate for md ids and keeps the last PDF tab as its active one (LASTPDF). */
 function MDON(){return document.body.classList.contains('md-on')}
 // stop everything that belongs to the PDF workspace (editor, crop, armed tools, find, notes, split view); safe to call repeatedly
-function mdQuietS(){armOff();lnPreOff();try{if(CRP)cropEnd(false)}catch(e){}try{closeEditor()}catch(e){}clearTimeout(autoT);
+function mdQuietS(){tkFlush();saveFlush();armOff();lnPreOff();try{if(CRP)cropEnd(false)}catch(e){}try{closeEditor()}catch(e){}clearTimeout(autoT);
   try{if(FD.open)closeFind()}catch(e){}try{if(notesIsOpen())notesOpen(false)}catch(e){}try{if(SPV.on)spvOpen(false)}catch(e){}
   try{setSel(null)}catch(e){}try{tsHide()}catch(e){}}
 function mdParkS(){mdQuietS();S.bytes=null;S.dirty=false;S.sel=null;S.draft=null;S.trow=null}
