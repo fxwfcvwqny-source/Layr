@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-oq+swNRCPef2vLC8n3QsBWCboTkTzBvW+SsKZRlBSP4=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-B4ybQdIg0X+pRtQ7DZjjYSoxTzxcQn4PxaQXDpHh51U=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -8067,7 +8067,7 @@ async function tabOpenWith(fn,noReuse){const h=await tabOpen_(noReuse);let r=fal
   return true}
 // openPdf meldet keinen Fehler zurück; geklappt hat es, wenn danach andere Bytes geladen sind
 async function tabLoad(bytes,name,opt){const b0=S.bytes;await openPdf(bytes,name,opt);return S.bytes!==b0}
-const tabDirty=t=>t.kind==='md'?!!(t.md&&t.md.dirty):t===TAB?!!(S.dirty&&!S.sample&&S.bytes):!!(t.snap&&t.snap.dirty&&!t.snap.sample);
+const tabDirty=t=>t.kind==='md'?!!(t.md&&(t.md.dT&&mdDirtyCheck(t,true),t.md.dirty)):t===TAB?!!(S.dirty&&!S.sample&&S.bytes):!!(t.snap&&t.snap.dirty&&!t.snap.sample);
 function tabSwitch(t){return tabGate(()=>tabSwitch_(t))}
 function tabStep(d){if(TABS.length<2)return;const k=TABS.indexOf(TAB);tabSwitch(TABS[(k+d+TABS.length)%TABS.length])}
 function tabClose(t){if(!t)return;return tabGate(async()=>{armOff();lnPreOff();
@@ -8148,12 +8148,16 @@ function mdBuild(t){const m=t.md,pane=document.createElement('div');pane.classNa
   const ta=document.createElement('textarea');ta.className='md-ta';ta.hidden=true;ta.spellcheck=false;ta.setAttribute('autocomplete','off');ta.setAttribute('autocapitalize','off');ta.setAttribute('aria-label','Markdown-Text bearbeiten');ta.value=m.base;
   pane.append(rd,ta);$('#mdStack').appendChild(pane);Object.assign(m,{pane,rd,doc,ta});
   ta.addEventListener('input',()=>mdDirtyCheck(t));doc.addEventListener('click',mdLinkClick);doc.addEventListener('keydown',mdLinkKey)}
-function mdDirtyCheck(t){const m=t&&t.md;if(!m||!m.ta)return;const d=m.ta.value!==m.base;if(d!==m.dirty){m.dirty=d;tabRender();mdBar(t)}}
+// Large text of the same length as the saved one is compared debounced (150 ms), not on every input; now=true forces the exact answer (save, tab state, quit)
+const MD_BIG=20000;
+function mdDirtyCheck(t,now){const m=t&&t.md;if(!m||!m.ta)return;clearTimeout(m.dT);m.dT=0;const v=m.ta.value;
+  if(!now&&v.length>=MD_BIG&&v.length===m.base.length){m.dT=setTimeout(()=>mdDirtyCheck(t),150);return}
+  const d=v.length!==m.base.length||v!==m.base;if(d!==m.dirty){m.dirty=d;tabRender();mdBar(t)}}
 // register a freshly opened file (answer of werkbank.mdOpen) as a new Markdown tab behind the current one; call inside tabGate
 function mdEnterNew(id,r){const from=TAB;mdLeavePdf();
   const t={id,kind:'md',snap:null,md:{name:String(r.name||'').slice(0,255),base:String(r.text),bom:!!r.bom,eol:r.eol==='crlf'?'crlf':'lf',mixed:!!r.mixed,view:'read',dirty:false,rtext:null,sRead:0,sEdit:0,warned:false,busy:false}};
   TABS.splice(from?TABS.indexOf(from)+1:TABS.length,0,t);TAB=t;mdBuild(t);mdShow(t);return t}
-function mdDrop(t){const m=t.md;if(!m)return;try{m.pane&&m.pane.remove()}catch(e){}m.pane=m.rd=m.doc=m.ta=null}
+function mdDrop(t){const m=t.md;if(!m)return;clearTimeout(m.dT);m.dT=0;try{m.pane&&m.pane.remove()}catch(e){}m.pane=m.rd=m.doc=m.ta=null}
 // the main process must forget a PDF tab it still holds as its active one (a Markdown tab is in front): hand over to another PDF tab, or reset
 async function tabMainDrop(t){const y=TABS.find(x=>x!==t&&x.kind!=='md');
   if(y){await tabMain(y.id);LASTPDF=y}else{LASTPDF=null;try{window.werkbank&&werkbank.newDoc&&werkbank.newDoc()}catch(e){}}
@@ -8209,6 +8213,7 @@ function mdLinkKey(e){const a=e.target;if((e.key==='Enter'||e.key===' ')&&a&&a.m
 // Saving: a document that was not changed is never written back (Save as still allows a copy). Mixed line endings are announced once before the first save.
 // quiet = called while closing the app (no hints, no second click)
 async function mdSaveTab(t,saveAs,quiet){const m=t&&t.md,W=window.werkbank;if(!m||!m.ta||!W||!W.mdSave||m.busy)return false;
+  mdDirtyCheck(t,true);
   if(!saveAs&&!m.dirty){if(!quiet)toast('Keine Änderungen zu speichern.');return true}
   if(!quiet&&m.mixed&&!m.warned){m.warned=true;toast('Diese Datei hat gemischte Zeilenenden. Beim Speichern werden sie vereinheitlicht. Zum Speichern noch einmal auf Speichern klicken.');return false}
   const text=m.ta.value;m.busy=true;let r=null;
@@ -8218,7 +8223,7 @@ async function mdSaveTab(t,saveAs,quiet){const m=t&&t.md,W=window.werkbank;if(!m
   if(r.ro){toast(`„${r.ro}“ ist schreibgeschützt und wurde nicht überschrieben. Mit „Speichern unter“ sicherst du eine Kopie.`,1);return false}
   if(r.error||!r.ok){toast(mdErrText(r.error,true),1);return false}
   m.base=text;if(r.name)m.name=r.name;if(r.normalized)m.mixed=false;
-  mdDirtyCheck(t);tabRender();mdBar(t);
+  mdDirtyCheck(t,true);tabRender();mdBar(t);
   toast(r.normalized?`Gespeichert in „${m.name}“. Die Zeilenenden wurden vereinheitlicht.`:`Gespeichert in „${m.name}“.`);return !m.dirty}
 function mdSaveCur(saveAs){return TAB&&TAB.kind==='md'?mdSaveTab(TAB,!!saveAs):false}
 // Keys while a Markdown tab is shown (also called from the global handler when focus is outside the area). Returns true when handled.

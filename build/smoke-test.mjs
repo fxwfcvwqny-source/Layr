@@ -4431,6 +4431,15 @@ else {
             return r})()`, 30000);
           ok('Markdown-UI: eigene Tastenbelegungen (Rueckgaengig, Wiederholen, Notizen, Speichern) beruehren im Markdown-Tab weder S noch Notizen noch Autosave, Standardtasten im Textfeld bleiben unberuehrt', !!s2b && !!s2b.read && !!s2b.edit && !!s2b.after && [s2b.read, s2b.edit, s2b.after].every(c => c.bytes && c.auto && c.notes && c.dirty && c.dlg && c.calls === 0) && s2b.keep.every(v => v === false), s2b);
           ok('Markdown-UI: eigene Speichern-Taste speichert die .md-Datei im Markdown-Tab', !!s2b && !!s2b.saved && s2b.saved.prevented === true && s2b.saved.dirty === false && s2b.saved.calls === 0 && /KB-Test$/.test(rd('sm1.md').toString()), [s2b && s2b.saved, rd('sm1.md').toString()]);
+          // large text: the dirty comparison is debounced, but every authoritative read (tab state, save) is exact
+          const s2c = await ev(`(async()=>{${KD}const t=TAB,m=t.md,r={},b0=m.base,v0=m.ta.value;
+            try{document.getElementById('mdBtnEdit').click();const big='a'.repeat(30000);m.base=big;m.ta.value=big;mdDirtyCheck(t,true);r.clean=m.dirty;
+              m.ta.value=big.slice(0,-1)+'b';m.ta.dispatchEvent(new Event('input'));r.pendLate=m.dirty;r.state=window.__wbState().dirty;r.after=m.dirty;
+              m.ta.value=big;m.ta.dispatchEvent(new Event('input'));await w(300);r.back=m.dirty;
+              m.ta.value=big+'c';m.ta.dispatchEvent(new Event('input'));r.longer=m.dirty;
+            }finally{clearTimeout(m.dT);m.dT=0;m.base=b0;m.ta.value=v0;mdDirtyCheck(t,true);document.getElementById('mdBtnRead').click()}
+            r.restored=m.dirty;return r})()`, 30000);
+          ok('Markdown-UI: grosser Text (gleiche Laenge) wird entprellt verglichen, Tab-Zustand (Beenden/Schliessen) ist trotzdem sofort exakt, Laengenunterschied sofort dirty', !!s2c && s2c.clean === false && s2c.pendLate === false && s2c.state === true && s2c.after === true && s2c.back === false && s2c.longer === true && s2c.restored === false, s2c);
           const mt0 = fs.statSync(D + 'sm1.md').mtimeMs, b0 = rd('sm1.md');
           const s3 = await ev(`(async()=>{const r=await mdSaveCur(false);return{r,toast:${toastTx}}})()`);
           await sleep0(150);
