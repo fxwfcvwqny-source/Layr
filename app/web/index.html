@@ -65,7 +65,6 @@ button{cursor:pointer}
 /* object bar (3.10): small floating toolbar above the selected object */
 #obBar{position:fixed;z-index:87;display:flex;align-items:center;flex-wrap:wrap;gap:2px;max-width:calc(100vw - 16px);background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:3px}
 #obBar .ib{width:30px;height:30px}#obBar .ib svg{width:18px;height:18px}
-#obBar .ob-sep{width:1px;align-self:stretch;background:var(--line);margin:3px 2px}
 #obBar .ob-al{display:contents}#obBar .ob-al[hidden]{display:none}
 /* groups: a thin divider before every group that shows a button after another group that does too (hidden buttons leave no gap) */
 #obBar .ob-g{display:contents}#obBar .ob-g:not(:has(>.ib:not([hidden]))){display:none}
