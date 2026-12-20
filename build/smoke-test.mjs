@@ -4340,7 +4340,7 @@ else {
       try {
         fs.writeFileSync(D + 'a.md', orig); fs.writeFileSync(D + 'b.md', 'plain\nlf\n'); fs.writeFileSync(D + 'ro.md', 'readonly\n');
         fs.writeFileSync(D + 'badutf.md', Buffer.from([0x61, 0xff, 0xfe, 0x62])); fs.writeFileSync(D + 'nul.md', Buffer.from('a\u0000b')); fs.writeFileSync(D + 'big.md', Buffer.alloc(10 * 1024 * 1024 + 1, 0x61));
-        fs.writeFileSync(D + 'x.txt', 'text'); fs.mkdirSync(D + 'dir.md');
+        fs.writeFileSync(D + 'x.txt', 'text'); fs.mkdirSync(D + 'dir.md'); const fifo = process.platform !== 'win32' && spawnSync('mkfifo', [D + 'fifo.md']).status === 0;   // a FIFO must be refused without blocking
         fs.writeFileSync(D + 'mixcrlf.md', 'a\r\nb\r\nc\n'); fs.writeFileSync(D + 'mixlf.md', 'a\nb\nc\r\n');
         const open = async (id, n) => { pick(n); return await ev(`werkbank.mdOpen(${JSON.stringify(id)})`, 60000); };
         const ra = await open('mdtesta', 'a.md');
@@ -4350,8 +4350,8 @@ else {
         const dup = await open('mdtestc', 'a.md');
         ok('Markdown: dieselbe Datei in einem zweiten Tab wird als Dublette abgelehnt', dup && dup.dup === 'mdtesta' && !dup.ok, dup);
         const errs = [];
-        for (const [n, e] of [['badutf.md', 'utf8'], ['nul.md', 'nul'], ['big.md', 'size'], ['x.txt', 'ext'], ['dir.md', 'read'], ['missing.md', 'read']]) { const r = await open('mdtestd', n); errs.push(r && r.error === e ? 'ok' : n + ':' + JSON.stringify(r)); }
-        ok('Markdown: md-open lehnt ungueltiges UTF-8, NUL, >10 MB, falsche Endung, Ordner und fehlende Datei ab', errs.every(x => x === 'ok'), errs);
+        for (const [n, e] of [['badutf.md', 'utf8'], ['nul.md', 'nul'], ['big.md', 'size'], ['x.txt', 'ext'], ['dir.md', 'read'], ['missing.md', 'read'], ...(fifo ? [['fifo.md', 'read']] : [])]) { const r = await open('mdtestd', n); errs.push(r && r.error === e ? 'ok' : n + ':' + JSON.stringify(r)); }
+        ok('Markdown: md-open lehnt ungueltiges UTF-8, NUL, >10 MB, falsche Endung, Ordner, FIFO (ohne zu blockieren) und fehlende Datei ab', errs.every(x => x === 'ok'), errs);
         ok('Markdown: md-open mit Datei ohne Pfad (File aus Speicher) wird abgelehnt', (await ev("werkbank.mdOpen('mdtestd',new File(['x'],'m.md'))")).error === 'path');
         ok('Markdown: ein Markdown-Tab kann nie PDF-Tab des Hauptprozesses werden', await ev("werkbank.tabActivate('mdtesta')") === false);
         const rej = await ev(`(async()=>{const o=[],big='a'.repeat(11*1024*1024+1);
