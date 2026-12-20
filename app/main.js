@@ -69,7 +69,7 @@ const DLG_EN = { 'Ohne Speichern schließen': 'Close without saving', 'Abbrechen
   'Diese Datei ist in einem anderen Tab geöffnet. Bitte einen anderen Namen wählen.': 'This file is open in another tab. Please choose a different name.', 'Überschreiben': 'Overwrite', 'Die Datei existiert bereits. Überschreiben?': 'The file already exists. Overwrite it?',
   'Exportieren': 'Export', 'Modell aus Datei laden': 'Load model from file', 'Parakeet-Modellpaket': 'Parakeet model package', 'PNG-Bild': 'PNG image', 'JPEG-Bild': 'JPEG image', 'ZIP-Archiv': 'ZIP archive', 'CSV-Tabelle': 'CSV table', 'Markdown-Text': 'Markdown text',
   'Öffnen': 'Open', 'Diesen Link im Systembrowser öffnen?': 'Open this link in your system browser?', 'Adresse': 'Address', 'Host (ASCII/Punycode)': 'Host (ASCII/Punycode)',
-  'Link zu': 'Link to', 'E-Mail an': 'Email to', 'Achtung: Adresse im lokalen Netz oder auf diesem Rechner (Loopback)': 'Warning: address on the local network or on this computer (loopback)' };
+  'Datei wurde extern geändert – überschreiben?': 'The file was changed externally – overwrite?', 'Link zu': 'Link to', 'E-Mail an': 'Email to', 'Achtung: Adresse im lokalen Netz oder auf diesem Rechner (Loopback)': 'Warning: address on the local network or on this computer (loopback)' };
 const installLang = () => { try { const v = fs.readFileSync(path.join(process.resourcesPath, 'install-language.txt'), 'utf8').replace(/\0/g, '').trim(); return v === '1031' ? 'de' : v === '1033' ? 'en' : null; } catch (e) { return null; } };
 let uiLang = null;
 const langFile = () => path.join(app.getPath('userData'), 'lang.txt');
@@ -325,6 +325,10 @@ if (MD_LINK_TEST) handle('md-link-test', (_e, cmd, v) => {
   return { dialogs: mdLinkRec.dialogs, opened: mdLinkRec.opened, busy: mdLinkBusy };
 });
 let mdGen = 0;   // bumped by initial-file (page reload) and tab-close: an md-open that waited for its dialog across one of them must not register a tab
+// state of the file when it was read or last written by us: a save over a file that changed meanwhile (other program, sync client) asks first
+const mdSig = st => ({ mt: st.mtimeMs, sz: st.size, ino: st.ino });
+const mdSigSame = (a, b) => !!a && !!b && a.mt === b.mt && a.sz === b.sz && a.ino === b.ino;
+const mdStatSig = f => { try { return mdSig(fs.statSync(f)); } catch (e) { return null; } };
 handle('md-open', async (_e, id, p) => {
   const gen = mdGen;
   if (typeof id !== 'string' || !TAB_RX.test(id) || id === activeTab || DOCS.has(id)) return { error: 'tab' };
@@ -342,9 +346,10 @@ handle('md-open', async (_e, id, p) => {
   try { if (fs.lstatSync(p).isSymbolicLink() && !MD_EXT.test(fs.realpathSync(p))) return { error: 'ext' }; } catch (e) { return { error: 'read' }; }   // a link named .md must not lead to some other kind of file
   let buf;
   const dup = mdClash(p, id); if (dup) return { dup };
-  let fd = -1;   // one descriptor for check and read (no gap between stat and read); O_NONBLOCK so a FIFO cannot hang the open
+  let fd = -1, sig = null;   // one descriptor for check and read (no gap between stat and read); O_NONBLOCK so a FIFO cannot hang the open
   try { fd = fs.openSync(p, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
     const st = fs.fstatSync(fd); if (!st.isFile()) return { error: 'read' }; if (st.size > MD_MAX) return { error: 'size' };
+    sig = mdSig(st);
     const tmp = Buffer.allocUnsafe(MD_MAX + 1); let got = 0;   // the file may have grown since fstat: read at most MD_MAX + 1 bytes, more means too big
     while (got < tmp.length) { const n = fs.readSync(fd, tmp, got, tmp.length - got, null); if (n === 0) break; got += n; }
     if (got > MD_MAX) return { error: 'size' };
@@ -359,7 +364,7 @@ handle('md-open', async (_e, id, p) => {
   const eol = crlf > lf + cr ? 'crlf' : 'lf';
   const mixed = (crlf > 0) + (lf > 0) + (cr > 0) > 1;
   if (gen !== mdGen || id === activeTab || DOCS.has(id) || mdClash(p, id)) return { error: 'tab' };   // the page was reloaded / a tab closed while the dialog was open
-  MDS.set(id, { p, bom, eol, mixed });
+  MDS.set(id, { p, bom, eol, mixed, sig });
   return { ok: true, name: path.basename(p), text, bom, eol, mixed };
 });
 // Line endings on save: the page only gets LF text, the per-line original endings of a file with mixed endings cannot be rebuilt.
@@ -389,10 +394,14 @@ handle('md-save', async (_e, id, text, saveAs) => {
   if (mdClash(target, id)) return { error: 'dup' };
   if (isReadOnly(target)) return { ro: path.basename(target) };
   if (appended && !MD_TEST_DIR && fs.existsSync(target) && (await dialog.showMessageBox(win, { type: 'warning', buttons: [T('Überschreiben'), T('Abbrechen')], defaultId: 1, cancelId: 1, message: T('Die Datei existiert bereits. Überschreiben?') })).response !== 0) return null;
+  if (samePath(target, m.p)) {
+    const now = mdStatSig(target);
+    if (now && !mdSigSame(m.sig, now) && (await mdLinkAsk({ type: 'warning', buttons: [T('Überschreiben'), T('Abbrechen')], defaultId: 1, cancelId: 1, noLink: true, message: T('Datei wurde extern geändert – überschreiben?'), detail: path.basename(target) })).response !== 0) return null;
+  }
   if (MDS.get(id) !== m) return { error: 'tab' };   // re-check right before writing: the overwrite dialog above was awaited (tab closed, or the path taken meanwhile)
   if (mdClash(target, id)) return { error: 'dup' };
   try { writeSafe(target, buf); } catch (e) { return { error: 'write' }; }
-  if (MDS.get(id) === m) MDS.set(id, { ...m, p: target, mixed: false });
+  if (MDS.get(id) === m) MDS.set(id, { ...m, p: target, mixed: false, sig: mdStatSig(target) });
   return m.mixed ? { ok: true, name: path.basename(target), normalized: true } : { ok: true, name: path.basename(target) };
 });
 

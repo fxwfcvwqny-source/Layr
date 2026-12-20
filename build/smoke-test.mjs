@@ -4384,12 +4384,26 @@ else {
         ok('Markdown: md-save bei gemischten Zeilenenden schreibt den Mehrheitsstil und meldet normalized:true (ein zweites Speichern nicht mehr)', sm1 && sm1.ok === true && sm1.normalized === true && rd('mixcrlf.md').toString('latin1') === 'a\r\nb\r\nc\r\n' && sm2 && sm2.normalized === true && rd('mixlf.md').toString('latin1') === 'a\nb\nc\n' && sm4 && sm4.ok === true && !('normalized' in sm4) && sm5 && sm5.ok === true && !('normalized' in sm5), [sm1, sm2, sm4, sm5]);
         fs.chmodSync(D + 'ro.md', 0o444); await open('mdtestf', 'ro.md'); const rro = await ev("werkbank.mdSave('mdtestf','changed',false)");
         ok('Markdown: schreibgeschuetzte Datei wird nicht ueberschrieben ({ro})', rro && rro.ro === 'ro.md' && rd('ro.md').toString() === 'readonly\n', rro);
+        // external change: saving over a file that changed since it was read or last written asks first (stubbed dialog, Cancel is the default)
+        { const LT = (c, v) => ev(`werkbank.mdLinkTest(${JSON.stringify(c)},${JSON.stringify(v)})`);
+          fs.writeFileSync(D + 'ext.md', 'one\n'); await LT('reset'); await LT('set', 1);
+          await open('mdtestj', 'ext.md');
+          const e1 = await ev("werkbank.mdSave('mdtestj','two\\n',false)"), e1d = await LT('get'), e1f = rd('ext.md').toString();
+          fs.writeFileSync(D + 'ext.md', 'external\n'); const fut = new Date(Date.now() + 5000); fs.utimesSync(D + 'ext.md', fut, fut);
+          await LT('reset');
+          const e2 = await ev("werkbank.mdSave('mdtestj','mine\\n',false)"), e2d = await LT('get'), e2f = rd('ext.md').toString();
+          await LT('reset'); await LT('set', 0);
+          const e3 = await ev("werkbank.mdSave('mdtestj','mine\\n',false)"), e3d = await LT('get'), e3f = rd('ext.md').toString();
+          await LT('reset'); const e4 = await ev("werkbank.mdSave('mdtestj','mine2\\n',false)"), e4d = await LT('get'), e4f = rd('ext.md').toString();
+          await LT('reset'); await LT('set', 0);
+          ok('Markdown: md-save ohne externe Aenderung fragt nicht (auch nach eigenem Speichern nicht)', e1 && e1.ok === true && e1d.dialogs.length === 0 && e1f === 'two\n' && e4 && e4.ok === true && e4d.dialogs.length === 0 && e4f === 'mine2\n', [e1, e1d.dialogs.length, e4, e4d.dialogs.length]);
+          ok('Markdown: md-save nach externer Aenderung fragt (Abbrechen ist Standard); Abbrechen laesst die Datei unveraendert (null), Ueberschreiben schreibt', e2 === null && e2d.dialogs.length === 1 && e2d.dialogs[0].defaultId === 1 && e2d.dialogs[0].cancelId === 1 && /extern|externally/.test(e2d.dialogs[0].message) && e2f === 'external\n' && e3 && e3.ok === true && e3d.dialogs.length === 1 && e3f === 'mine\n', [e2, e2d.dialogs, e2f, e3, e3d.dialogs.length, e3f]); }
         await ev("werkbank.tabClose('mdtesta')"); await sleep0(300);
         const cl = await ev("werkbank.mdSave('mdtesta','x',false)");
         const re = await open('mdtestg', 'a.md');
         ok('Markdown: tab-close raeumt auf (Tab unbekannt, Datei wieder frei)', cl && cl.error === 'tab' && re && re.ok === true, [cl, re && re.ok]);
       } finally {
-        for (const id of ['mdtesta', 'mdtestb', 'mdtestc', 'mdtestd', 'mdteste', 'mdtestf', 'mdtestg', 'mdtesth', 'mdtesti']) { try { await ev(`werkbank.tabClose(${JSON.stringify(id)})`); } catch (e) {} }
+        for (const id of ['mdtesta', 'mdtestb', 'mdtestc', 'mdtestd', 'mdteste', 'mdtestf', 'mdtestg', 'mdtesth', 'mdtesti', 'mdtestj', 'mdtestl']) { try { await ev(`werkbank.tabClose(${JSON.stringify(id)})`); } catch (e) {} }
         try { fs.chmodSync(D + 'ro.md', 0o644); } catch (e) {}
         for (const f of fs.readdirSync(mdDir)) { try { fs.rmSync(D + f, { recursive: true, force: true }); } catch (e) {} }
       }
