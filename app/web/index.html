@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Lxm07/LX8s4CEUqzAhUmah+/LWfdAf2mfy6oByrNHh8=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Too2Z0GiWPVWANiSKL37H2BgeP4iQtg9C4la6X52YWc=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -2373,6 +2373,230 @@ input[type=range]{height:24px}
 'use strict';
 pdfjsLib.GlobalWorkerOptions.workerSrc='pdfjs/pdf.worker.min.mjs';
 const $=s=>document.querySelector(s);
+/* Markdown (reader): mdRender(text) builds a DocumentFragment with createElement/textContent/setAttribute only (no innerHTML, no raw HTML, no img, no href).
+   Links carry the target only as data-md-url and only for https/http/mailto; images are text placeholders. Limits: block nesting MD_MAXDEPTH, inline nesting MD_MAXFRAMES,
+   link destinations MD_MAXURL; every scan is a single pass (no regex over unbounded input that can backtrack). */
+const MD_MAXDEPTH=12,MD_MAXFRAMES=32,MD_MAXURL=2048;
+const mdEl=(tag,cls)=>{const e=document.createElement(tag);if(cls)e.className=cls;return e};
+const mdIsPunct=c=>(c>=33&&c<=47)||(c>=58&&c<=64)||(c>=91&&c<=96)||(c>=123&&c<=126);
+const mdIsWs=c=>c===32||c===9||c===10||c===13||c===0xa0||c===0x3000||(c>=0x2000&&c<=0x200a);
+const mdIsAlnum=c=>(c>=48&&c<=57)||(c>=65&&c<=90)||(c>=97&&c<=122)||c>127;
+/* link target: only https/http/mailto, no control/space/format characters; anything else is not a link */
+function mdSafeUrl(u){
+  if(typeof u!=='string'||u.length>MD_MAXURL)return null;
+  if(/[\u0000-\u0020\u007f-\u009f\u00ad\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\\<>"]/.test(u))return null;
+  if(/^https?:\/\/[^\/?#]/i.test(u)||/^mailto:[^\s]/i.test(u))return u;
+  return null}
+/* simple chained list: O(1) append of whole lists (frames are flattened without copying) */
+const mdList=()=>({h:null,t:null});
+function mdPush(l,v){const n={v,n:null};if(l.t)l.t.n=n;else l.h=n;l.t=n}
+function mdCat(l,m){if(!m.h)return;if(l.t)l.t.n=m.h;else l.h=m.h;l.t=m.t;m.h=m.t=null}
+function mdToDom(l,parent){let s='';for(let n=l.h;n;n=n.n){if(typeof n.v==='string')s+=n.v;else{if(s){parent.appendChild(document.createTextNode(s));s=''}parent.appendChild(n.v)}}if(s)parent.appendChild(document.createTextNode(s))}
+const MD_SPECIAL=/[\\`*_~\[\]!\n]/g;
+/* inline: text -> children of parent */
+function mdInline(src,parent){
+  const out=mdList(),frames=[],cnt={'*':0,_:0,'~':0,'[':0,'!':0};
+  const tgt=()=>frames.length?frames[frames.length-1].l:out;
+  const flatten=f=>{const p=tgt();if(f.c==='!')mdPush(p,'![');else if(f.c==='[')mdPush(p,'[');else mdPush(p,f.c.repeat(f.len));mdCat(p,f.l)};
+  const popTo=k=>{while(frames.length>k){const f=frames.pop();cnt[f.c]--;flatten(f)}}; // flatten unmatched frames above k
+  const cc={v:-1};let runs=null,rp={}; // backtick runs: positions grouped by length, each group read with an advancing pointer
+  const findTick=(from,len)=>{
+    if(!runs){runs={};for(let i=0;i<src.length;i++)if(src.charCodeAt(i)===96){let j=i;while(j<src.length&&src.charCodeAt(j)===96)j++;(runs[j-i]||(runs[j-i]=[])).push(i);i=j-1}}
+    const a=runs[len];if(!a)return -1;let p=rp[len]||0;while(p<a.length&&a[p]<from)p++;rp[len]=p;return p<a.length?a[p]:-1};
+  let i=0,last=0;const n=src.length;
+  const flush=e=>{if(e>last)mdPush(tgt(),src.slice(last,e))};
+  while(true){
+    MD_SPECIAL.lastIndex=i;const m=MD_SPECIAL.exec(src);
+    if(!m){flush(n);break}
+    const p=m.index,c=src.charCodeAt(p);
+    if(c===92){ // backslash
+      const d=src.charCodeAt(p+1);
+      if(d===10){flush(p);mdPush(tgt(),mdEl('br'));i=last=p+2;continue}
+      if(mdIsPunct(d)){flush(p);last=p+1;i=p+2;continue} // keep the escaped char as literal text
+      i=p+1;continue}
+    if(c===10){
+      let e=p;while(e>last&&src.charCodeAt(e-1)===32)e--;
+      const hard=p-e>=2;if(e>last)mdPush(tgt(),src.slice(last,e));
+      if(hard)mdPush(tgt(),mdEl('br'));else mdPush(tgt(),'\n');
+      i=last=p+1;continue}
+    if(c===96){ // code span
+      let j=p;while(j<n&&src.charCodeAt(j)===96)j++;const len=j-p,q=findTick(j,len);
+      if(q<0){i=j;continue}
+      flush(p);let s=src.slice(j,q).replace(/\n/g,' ');
+      if(s.length>1&&s[0]===' '&&s[s.length-1]===' '&&s.trim()!=='')s=s.slice(1,-1);
+      const e=mdEl('code');e.textContent=s;mdPush(tgt(),e);i=last=q+len;continue}
+    if(c===33){ // image: ![alt](url) becomes a placeholder
+      if(src.charCodeAt(p+1)===91&&frames.length<MD_MAXFRAMES){flush(p);frames.push({c:'!',len:2,l:mdList(),at:p+2});cnt['!']++;i=last=p+2;continue}
+      i=p+1;continue}
+    if(c===91){
+      if(frames.length<MD_MAXFRAMES){flush(p);frames.push({c:'[',len:1,l:mdList(),at:p+1});cnt['[']++;i=last=p+1;continue}
+      i=p+1;continue}
+    if(c===93){ // ]: close the nearest [ or ![ frame
+      if(cnt['[']+cnt['!']===0){i=p+1;continue}
+      flush(p);
+      let k=frames.length-1;while(frames[k].c!=='['&&frames[k].c!=='!')k--;
+      const f=frames[k];let res=null;
+      if(src.charCodeAt(p+1)===40)res=mdDest(src,p+2,cc);
+      popTo(k+1);frames.pop();cnt[f.c]--;
+      if(res){
+        const url=mdSafeUrl(res.url);
+        if(f.c==='!'){const alt=src.slice(f.at,p).replace(/\\(.)/g,'$1').replace(/\s+/g,' ').trim().slice(0,200),e=mdEl('span','md-img');e.textContent=alt?'[Bild: '+alt+']':'[Bild]';mdPush(tgt(),e)}
+        else if(url){const e=mdEl('a','md-link');e.setAttribute('data-md-url',url);e.setAttribute('role','link');e.setAttribute('tabindex','0');mdToDom(f.l,e);mdPush(tgt(),e)}
+        else mdCat(tgt(),f.l); // unsafe or unknown scheme: label only, as plain text
+        i=last=res.end}
+      else{mdPush(tgt(),f.c==='!'?'![':'[');mdCat(tgt(),f.l);mdPush(tgt(),']');i=last=p+1}
+      continue}
+    // * _ ~ runs
+    let j=p;while(j<n&&src.charCodeAt(j)===c)j++;
+    const ch=String.fromCharCode(c),len=j-p;
+    const before=p>0?src.charCodeAt(p-1):32,after=j<n?src.charCodeAt(j):32;
+    let canO=!mdIsWs(after),canC=!mdIsWs(before);
+    if(c===95){canO=canO&&!mdIsAlnum(before);canC=canC&&!mdIsAlnum(after)}
+    if(c===126&&len<2){i=j;continue}
+    flush(p);let rest=len;
+    if(canC){
+      while(rest>0&&cnt[ch]>0){
+        let k=frames.length-1;while(frames[k].c!==ch)k--;
+        const f=frames[k];if(c===126&&(f.len<2||rest<2))break;
+        popTo(k+1);
+        const use=c===126?2:(f.len>=2&&rest>=2?2:1);
+        const e=mdEl(c===126?'del':use===2?'strong':'em');mdToDom(f.l,e);
+        f.l=mdList();mdPush(f.l,e);f.len-=use;rest-=use;
+        if(f.len===0){frames.pop();cnt[ch]--;mdCat(tgt(),f.l)}}
+    }
+    if(rest>0){
+      if(canO&&frames.length<MD_MAXFRAMES){frames.push({c:ch,len:rest,l:mdList()});cnt[ch]++}
+      else mdPush(tgt(),ch.repeat(rest))}
+    i=last=j}
+  popTo(0);mdToDom(out,parent)}
+/* ( url "title" ) starting after the opening paren; scans at most MD_MAXURL+100 characters */
+function mdDest(s,i,cc){ // cc: {v} caches the next ')' so a text full of unclosed "[a](" costs one indexOf, not one scan per bracket
+  const lim=Math.min(s.length,i+MD_MAXURL+100);let p=i;
+  if(cc.v<i){const q=s.indexOf(')',i);cc.v=q<0?Infinity:q}
+  if(cc.v>=lim)return null;
+  while(p<lim&&(s.charCodeAt(p)===32||s.charCodeAt(p)===10))p++;
+  let url='';
+  if(s.charCodeAt(p)===60){const q=s.indexOf('>',p+1);if(q<0||q>=lim)return null;url=s.slice(p+1,q);if(url.indexOf('\n')>=0||url.indexOf('<')>=0)return null;p=q+1}
+  else{let d=0,st=p;for(;p<lim;p++){const c=s.charCodeAt(p);if(c===92&&p+1<lim){p++;continue}if(c===40)d++;else if(c===41){if(d===0)break;d--}else if(c<=32)break}
+    if(p>=lim)return null;url=s.slice(st,p).replace(/\\([!-\/:-@\[-`{-~])/g,'$1')}
+  while(p<lim&&(s.charCodeAt(p)===32||s.charCodeAt(p)===10))p++;
+  const q=s.charCodeAt(p);
+  if(q===34||q===39||q===40){const close=q===40?41:q;let r=p+1;for(;r<lim;r++){const c=s.charCodeAt(r);if(c===92){r++;continue}if(c===close)break}if(r>=lim)return null;p=r+1;while(p<lim&&(s.charCodeAt(p)===32||s.charCodeAt(p)===10))p++}
+  if(s.charCodeAt(p)!==41)return null;
+  return{url,end:p+1}}
+/* ---- blocks ---- */
+function mdIndent(l){let k=0;while(k<l.length&&l.charCodeAt(k)===32)k++;return k}
+const mdBlank=l=>{for(let k=0;k<l.length;k++){const c=l.charCodeAt(k);if(c!==32&&c!==9)return false}return true};
+function mdHr(l){const ind=mdIndent(l);if(ind>3)return false;const ch=l[ind];if(ch!=='-'&&ch!=='*'&&ch!=='_')return false;let n=0;for(let k=ind;k<l.length;k++){const c=l[k];if(c===ch)n++;else if(c!==' '&&c!=='\t')return false}return n>=3}
+function mdFence(l){const ind=mdIndent(l);if(ind>3)return null;const ch=l[ind];if(ch!=='`'&&ch!=='~')return null;let k=ind;while(l[k]===ch)k++;if(k-ind<3)return null;const info=l.slice(k).trim();if(ch==='`'&&info.indexOf('`')>=0)return null;return{ch,len:k-ind,ind,info}}
+function mdAtx(l){const ind=mdIndent(l);if(ind>3||l[ind]!=='#')return null;let k=ind;while(l[k]==='#')k++;const lv=k-ind;if(lv>6)return null;if(k<l.length&&l[k]!==' '&&l[k]!=='\t')return null;let t=l.slice(k).trim(),e=t.length;while(e>0&&t[e-1]==='#')e--;if(e<t.length&&(e===0||t[e-1]===' '||t[e-1]==='\t'))t=t.slice(0,e).trim();return{lv,text:t}}
+/* list marker at line start: {ind, w (content column), ord, start, ch, empty} */
+function mdMarker(l){
+  const ind=mdIndent(l);if(ind>3)return null;let k=ind,ord=false,start=0,ch=l[k];
+  if(ch==='-'||ch==='*'||ch==='+')k++;
+  else{let d=0;while(k<l.length&&d<10&&l.charCodeAt(k)>=48&&l.charCodeAt(k)<=57){k++;d++}if(d===0||d>9||(l[k]!=='.'&&l[k]!==')'))return null;start=+l.slice(ind,k);ch=l[k];k++;ord=true}
+  if(k<l.length&&l[k]!==' '&&l[k]!=='\t')return null;
+  let sp=0;while(l[k+sp]===' ')sp++;
+  const empty=k+sp>=l.length||mdBlank(l.slice(k));
+  const w=empty||sp>4?k+1:k+sp;
+  return{ind,w,ord,start,ch,empty}}
+function mdTableCells(l){
+  let s=l.trim();if(s[0]==='|')s=s.slice(1);
+  const cells=[];let cur='',i=0;
+  for(;i<s.length;i++){const c=s[i];if(c==='\\'&&s[i+1]==='|'){cur+='\\|';i++}else if(c==='|'){cells.push(cur.trim());cur=''}else cur+=c}
+  if(cur.trim()!==''||cells.length===0)cells.push(cur.trim());
+  return cells}
+function mdDelimRow(l,n){
+  if(l.indexOf('-')<0)return null;const cs=mdTableCells(l);if(cs.length!==n)return null;const al=[];
+  for(const c of cs){const a=c[0]===':',b=c[c.length-1]===':';let k=a?1:0,e=c.length-(b&&c.length>1?1:0);if(e<=k)return null;for(let x=k;x<e;x++)if(c[x]!=='-')return null;al.push(a&&b?'c':b?'r':a?'l':'')}
+  return al}
+function mdIsStart(l,nest){ // can this line interrupt a paragraph? (quotes and lists only while nesting is still allowed)
+  if(mdFence(l)||mdAtx(l)||mdHr(l))return true;
+  if(!nest)return false;
+  const ind=mdIndent(l);if(ind<=3&&l[ind]==='>')return true;
+  const m=mdMarker(l);if(m&&!m.empty&&(!m.ord||m.start===1))return true;
+  return false}
+function mdBlocks(lines,parent,depth,tight){
+  const n=lines.length,nest=depth<MD_MAXDEPTH;let i=0;
+  while(i<n){
+    const l=lines[i];
+    if(mdBlank(l)){i++;continue}
+    const f=mdFence(l);
+    if(f){ // code fence
+      let j=i+1;const body=[];
+      for(;j<n;j++){const x=lines[j],ind=mdIndent(x);if(ind<=3&&x[ind]===f.ch){let k=ind;while(x[k]===f.ch)k++;if(k-ind>=f.len&&mdBlank(x.slice(k)))break}body.push(x.slice(Math.min(f.ind,mdIndent(x))))}
+      const pre=mdEl('pre','md-code'),code=mdEl('code'),lang=f.info.split(/[ \t]/,1)[0].slice(0,20).replace(/[^A-Za-z0-9_+#.\-]/g,'');
+      if(lang){pre.setAttribute('data-lang',lang);code.className='md-lang-'+lang.replace(/[^A-Za-z0-9_\-]/g,'_')}
+      code.textContent=body.join('\n');pre.appendChild(code);parent.appendChild(pre);i=j+1;continue}
+    const at=mdAtx(l);
+    if(at){const h=mdEl('h'+at.lv);mdInline(at.text,h);parent.appendChild(h);i++;continue}
+    if(mdHr(l)){parent.appendChild(mdEl('hr'));i++;continue}
+    const ind=mdIndent(l);
+    if(ind>=4){ // indented code
+      const body=[];let j=i;
+      for(;j<n;j++){const x=lines[j];if(mdBlank(x)){body.push('');continue}if(mdIndent(x)<4)break;body.push(x.slice(4))}
+      while(body.length&&body[body.length-1]==='')body.pop();
+      const pre=mdEl('pre','md-code'),code=mdEl('code');code.textContent=body.join('\n');pre.appendChild(code);parent.appendChild(pre);i=j;continue}
+    if(nest&&l[ind]==='>'){ // quote (lazy continuation lines allowed)
+      const body=[];let j=i,prevText=false;
+      for(;j<n;j++){const x=lines[j],xi=mdIndent(x);
+        if(xi<=3&&x[xi]==='>'){let k=xi+1;if(x[k]===' ')k++;const r=x.slice(k);body.push(r);prevText=!mdBlank(r)&&!mdFence(r)}
+        else if(prevText&&!mdBlank(x)&&!mdIsStart(x,true)){body.push(x)}
+        else break}
+      const q=mdEl('blockquote');mdBlocks(body,q,depth+1,false);parent.appendChild(q);i=j;continue}
+    const mk=nest?mdMarker(l):null;
+    if(mk){ // list
+      const list=mdEl(mk.ord?'ol':'ul');if(mk.ord&&mk.start!==1)list.setAttribute('start',String(mk.start));
+      const items=[];let loose=false,j=i;
+      while(j<n){
+        const m=mdMarker(lines[j]);if(!m||m.ord!==mk.ord||m.ch!==mk.ch)break;
+        const body=[lines[j].slice(m.w)];let k=j+1,sawBlank=false;
+        for(;k<n;k++){
+          const x=lines[k];
+          if(mdBlank(x)){body.push('');continue}
+          const xi=mdIndent(x);
+          if(xi>=m.w){body.push(x.slice(m.w));continue}
+          if(!mdBlank(body[body.length-1])&&!mdIsStart(x,true)&&!mdMarker(x)){body.push(x.trimStart());continue} // lazy continuation
+          break}
+        let e=body.length;while(e>0&&body[e-1]==='')e--;
+        const gap=body.length>e;body.length=e;if(body.indexOf('')>=0)loose=true;
+        items.push({body,gap,m});j=k;
+        if(gap&&k<n&&mdMarker(lines[k])&&mdMarker(lines[k]).ord===mk.ord&&mdMarker(lines[k]).ch===mk.ch)loose=true}
+      for(const it of items){
+        const li=mdEl('li'),b=it.body;
+        if(b.length&&/^\[[ xX]\]([ \t]|$)/.test(b[0].slice(0,5))){
+          const cb=mdEl('input');cb.type='checkbox';cb.disabled=true;cb.checked=b[0][1]!==' ';cb.setAttribute('aria-label',cb.checked?'erledigt':'offen');
+          li.className='md-task';li.appendChild(cb);b[0]=b[0].slice(3).trimStart()}
+        mdBlocks(b,li,depth+1,!loose);list.appendChild(li)}
+      parent.appendChild(list);i=j;continue}
+    // table: header row + delimiter row
+    if(l.indexOf('|')>=0&&i+1<n){
+      const hc=mdTableCells(l),al=mdDelimRow(lines[i+1],hc.length);
+      if(al){
+        const wrap=mdEl('div','md-tablewrap'),t=mdEl('table'),th=mdEl('thead'),tb=mdEl('tbody');
+        const row=(cells,tag,body)=>{const tr=mdEl('tr');for(let c=0;c<hc.length&&c<cells.length;c++){const cell=mdEl(tag);if(al[c])cell.className='md-al-'+al[c];mdInline(cells[c],cell);tr.appendChild(cell)}body.appendChild(tr)};
+        row(hc,'th',th);let j=i+2;
+        for(;j<n;j++){const x=lines[j];if(mdBlank(x)||mdFence(x)||mdAtx(x)||mdHr(x)||x.trimStart()[0]==='>')break;row(mdTableCells(x),'td',tb)}
+        t.appendChild(th);if(tb.firstChild)t.appendChild(tb);wrap.appendChild(t);parent.appendChild(wrap);i=j;continue}}
+    // paragraph (+ setext heading)
+    const pl=[l.trimStart()];let j=i+1,setext=0;
+    for(;j<n;j++){
+      const x=lines[j];if(mdBlank(x))break;
+      const xi=mdIndent(x);
+      if(xi<=3){let k=xi,ch=x[k];if((ch==='='||ch==='-')){while(x[k]===ch)k++;if(mdBlank(x.slice(k))){setext=ch==='='?1:2;j++;break}}}
+      if(mdIsStart(x,nest))break;
+      pl.push(x.trimStart())}
+    const txt=pl.join('\n').trimEnd();
+    if(setext){const h=mdEl('h'+setext);mdInline(txt,h);parent.appendChild(h)}
+    else if(tight)mdInline(txt,parent);
+    else{const p=mdEl('p');mdInline(txt,p);parent.appendChild(p)}
+    i=j}}
+function mdRender(text){
+  const frag=document.createDocumentFragment();
+  if(typeof text!=='string')return frag;
+  const lines=text.replace(/\r\n?/g,'\n').replace(/\u0000/g,'\ufffd').split('\n');
+  for(let k=0;k<lines.length;k++){const l=lines[k],c0=l.charCodeAt(0);if(c0!==9&&c0!==32)continue;const w=/^[ \t]*/.exec(l)[0];if(w.indexOf('\t')<0)continue;let c=0;for(const ch of w)c=ch==='\t'?(c+4)-(c%4):c+1;lines[k]=' '.repeat(c)+l.slice(w.length)}
+  mdBlocks(lines,frag,0,false);return frag}
 /* Ausblenden mit kurzer Schließen-Animation; ohne Bewegung sofort */
 function motionOff(){return document.documentElement.dataset.motion==='off'||matchMedia('(prefers-reduced-motion: reduce)').matches}
 /* Offene Fenster (Dialoge, Studio, Menü): solange eins offen ist, ist die App inert; Fokus kehrt zum Auslöser zurück */

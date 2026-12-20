@@ -4260,6 +4260,58 @@ else {
       return{ready,px:P.ink.width*P.ink.height,box:[P.el.style.width,P.el.style.height],inked:a,outside:b,side:Math.max(P.ink.width,P.ink.height)}})()`, 90000);
     ok('S8: A0 page at 400 % zoom: canvas capped (area and side), CSS box exact, drawing at the right place', cp && cp.ready === true && cp.px <= 64e6 && cp.side <= 16384 && cp.box[0] === '9536px' && cp.box[1] === '13480px' && cp.inked === 255 && cp.outside === 0, cp);
   }
+  // Markdown reader (part 1): mdRender builds DOM with createElement/textContent only; calls run directly in the page and leave no state behind
+  const mdr = await ev(`(()=>{const r={};try{
+    const TAGS=new Set('H1 H2 H3 H4 H5 H6 P BR UL OL LI INPUT TABLE THEAD TBODY TR TH TD DIV PRE CODE BLOCKQUOTE HR EM STRONG DEL A SPAN'.split(' '));
+    const ATTR=new Set(['class','data-md-url','data-lang','role','tabindex','type','disabled','aria-label','start']);
+    const box=t=>{const d=document.createElement('div');d.appendChild(mdRender(t));return d};
+    const all=d=>[...d.querySelectorAll('*')];
+    const clean=d=>all(d).every(e=>TAGS.has(e.tagName)&&[...e.attributes].every(a=>ATTR.has(a.name)&&!/^on/i.test(a.name)));
+    const links=d=>d.querySelectorAll('a').length;
+    const depth=d=>{let m=0;for(const e of all(d)){let k=0;for(let x=e;x&&x!==d;x=x.parentNode)k++;if(k>m)m=k}return m};
+    // 1 structure
+    const s=box('# Title\\n\\nA **b** *i* ~~d~~ \`c\` [l](https://a.b/c)\\n\\n- x\\n- y\\n  - z\\n\\n3. one\\n4. two\\n\\n- [ ] t\\n- [x] u\\n\\n> q\\n> > n\\n\\n\`\`\`js\\nlet a=1\\n\`\`\`\\n\\n---\\n\\n|a|b|c|\\n|:-|:-:|-:|\\n|1|2|3|\\n');
+    r.struct=[s.querySelector('h1')&&s.querySelector('h1').textContent,s.querySelectorAll('strong,em,del').length,s.querySelector('p code').textContent,s.querySelectorAll('ul > li > ul > li').length,s.querySelector('ol').getAttribute('start'),s.querySelectorAll('input[type=checkbox][disabled]').length,s.querySelector('input:checked')!==null,s.querySelectorAll('blockquote blockquote').length,s.querySelector('pre[data-lang=js] code').textContent,s.querySelectorAll('hr').length,[...s.querySelectorAll('th,td')].map(c=>c.className).join()];
+    r.structClean=clean(s);
+    // 2 hostile corpus: everything stays text
+    const x=box('<script>alert(1)<\\/script>\\n\\n<img src=x onerror=alert(1)>\\n\\n<a href="javascript:alert(1)">x</a> <svg onload=1>');
+    r.rawHtml=[x.querySelector('script,img,svg,a')===null,x.textContent.includes('<script>alert(1)</script>'),x.textContent.includes('<img src=x onerror=alert(1)>'),clean(x)];
+    const c=box('\`\`\`\\n<script>alert(1)</script>\\n\`\`\`\\n\\n    <img src=x onerror=1>\\n\\n\`<b>x</b>\`\\n\\n|<b>h</b>|<i>j</i>|\\n|-|-|\\n|<script>1</script>|<img src=x onerror=1>|\\n\\n> <iframe src=javascript:1>\\n');
+    r.htmlInBlocks=[c.querySelector('script,img,iframe,b,i')===null,c.querySelectorAll('pre').length===2,c.querySelector('table td').textContent==='<script>1</script>',c.querySelector('blockquote').textContent.includes('<iframe'),clean(c)];
+    // 3 links: only https/http/mailto carry a target, never a href
+    const bad=['javascript:alert(1)','JaVaScRiPt:alert(1)','java\\tscript:alert(1)','javascript&#58;alert(1)','&#106;avascript:alert(1)','data:text/html,<script>alert(1)<\\/script>','vbscript:msgbox(1)','file:///etc/passwd','//evil.example/x','https://\\u200bx','https://x y','\\u0001javascript:1','https:javascript:1','ftp://x.y/z','about:blank','blob:https://x/y','https://','mailto:'];
+    r.badLinks=bad.map(u=>{const d=box('[x]('+u+') [y](<'+u+'>) <'+u+'>');return links(d)+d.querySelectorAll('[data-md-url]').length+d.querySelectorAll('[href]').length}).join('');
+    const g=box('[a](https://a.b) [b](http://c.d/e?f=g#h) [c](mailto:u@v.w) [d](HTTPS://X.Y)');
+    r.goodLinks=[...g.querySelectorAll('a')].map(a=>a.dataset.mdUrl).join(' ');
+    r.noHref=all(box('[a](https://a.b) ![i](http://e.v/x.png) <https://a.b> https://a.b')).every(e=>!e.hasAttribute('href')&&!e.hasAttribute('src')&&!e.hasAttribute('srcset'));
+    // 4 images are placeholders only
+    const im=box('![alt text](http://evil.example/p.png) ![](https://evil.example/q.png)');
+    r.images=[im.querySelector('img,picture,video,audio,source,iframe,object,embed')===null,[...im.querySelectorAll('.md-img')].map(e=>e.textContent).join('|'),!im.innerHTML.includes('evil')];
+    // 5 escapes, tabs, CRLF, NUL, odd input
+    const e=box('\\\\*lit\\\\* \\\\[a\\\\](https://x) a\\\\\\\\b');
+    r.escapes=[e.querySelector('em,a')===null,e.textContent];
+    r.crlf=box('a\\r\\nb\\r\\n\\r\\n\\tcode\\r\\n').querySelectorAll('p,pre').length;
+    r.nul=box('a\\u0000b').textContent;
+    r.nonString=[mdRender(null).childNodes.length,mdRender(undefined).childNodes.length,mdRender(5).childNodes.length,mdRender('').childNodes.length];
+    // 6 no HTML sinks in the parser code
+    const src=[mdRender,mdInline,mdBlocks,mdDest,mdSafeUrl,mdTableCells,mdDelimRow,mdMarker,mdFence,mdAtx,mdToDom].map(f=>f.toString()).join('\\n');
+    r.noSinks=!/innerHTML|outerHTML|insertAdjacentHTML|createContextualFragment|DOMParser|document\\.write|\\.src\\s*=|\\.href\\s*=|setAttribute\\(\\s*['"](href|src|style|on)/i.test(src);
+    // 7 pathological input: time and nesting depth (1 MB each)
+    const M=1<<20,big=[['quotes','>'.repeat(M)],['quotes spaced','> '.repeat(M>>1)],['lists','- '.repeat(M>>1)],['ordered','1. '.repeat(M/3|0)],['one long line','word '.repeat(M/5|0)],['emphasis open','*a '.repeat(M/3|0)],['emphasis mix','*_~~'.repeat(M>>2)],['brackets','['.repeat(M)],['links','[a](x'.repeat(M/5|0)],['images','![a'.repeat(M/3|0)],['backticks','\`a\`\`b\`\`\`'.repeat(M/9|0)],['escapes','\\\\'.repeat(M)],['table cols','|a'.repeat(M>>2)+'|\\n'+'|-'.repeat(M>>2)+'|\\n|x|'],['many rows','|a|b|\\n|-|-|\\n'+'|x\\n'.repeat(M/3|0)],['fences','\`\`\`\\n'.repeat(M/4|0)],['headings','# a\\n'.repeat(M/4|0)],['spaces',' '.repeat(M)+'x'],['nested emphasis','*a**a***a****a'.repeat(M/14|0)]];
+    r.big={};let worst=0,deep=0;
+    for(const [n,t] of big){const t0=performance.now(),d=box(t),dt=performance.now()-t0;worst=Math.max(worst,dt);deep=Math.max(deep,depth(d));if(dt>2000)r.big[n]=Math.round(dt)}
+    r.slow=r.big;r.worst=Math.round(worst);r.deep=deep;
+  }finally{}return r})()`, 120000);
+  ok('Markdown: Beispieltext ergibt die erwartete DOM-Struktur (Ueberschrift, Inline, Listen, Aufgaben, Zitate, Code, Trennlinie, Tabelle mit Ausrichtung)', JSON.stringify(mdr.struct) === JSON.stringify(['Title', 3, 'c', 1, '3', 2, true, 1, 'let a=1', 1, 'md-al-l,md-al-c,md-al-r,md-al-l,md-al-c,md-al-r']) && mdr.structClean === true, mdr);
+  ok('Markdown: rohes HTML (script, img onerror, svg, a href) erscheint nur als Text', Array.isArray(mdr.rawHtml) && mdr.rawHtml.every(v => v === true), mdr.rawHtml);
+  ok('Markdown: HTML in Code, Tabellen und Zitaten bleibt Text', Array.isArray(mdr.htmlInBlocks) && mdr.htmlInBlocks.every(v => v === true), mdr.htmlInBlocks);
+  ok('Markdown: javascript:, data:, file:, vbscript: und Tricks (Gross/Klein, Tab, Steuerzeichen, Entities, //) werden nie zum Link', /^0+$/.test(String(mdr.badLinks)), mdr.badLinks);
+  ok('Markdown: nur https/http/mailto bekommen ein data-md-url (ohne href)', mdr.goodLinks === 'https://a.b http://c.d/e?f=g#h mailto:u@v.w HTTPS://X.Y' && mdr.noHref === true, [mdr.goodLinks, mdr.noHref]);
+  ok('Markdown: Bilder sind Text-Platzhalter, kein img und keine Ziel-URL im DOM', Array.isArray(mdr.images) && mdr.images[0] === true && mdr.images[1] === '[Bild: alt text]|[Bild]' && mdr.images[2] === true, mdr.images);
+  ok('Markdown: Backslash-Escapes, CRLF/Tabs, NUL-Zeichen und Nicht-Strings sind sicher', Array.isArray(mdr.escapes) && mdr.escapes[0] === true && mdr.escapes[1] === '*lit* [a](https://x) a\\b' && mdr.crlf === 2 && mdr.nul === 'a\ufffdb' && String(mdr.nonString) === '0,0,0,0', [mdr.escapes, mdr.crlf, mdr.nul, mdr.nonString]);
+  ok('Markdown: der Parser nutzt keine HTML-Senken (innerHTML, outerHTML, insertAdjacentHTML, DOMParser, href/src setzen)', mdr.noSinks === true);
+  ok('Markdown: 1 MB pathologische Eingaben (18 Muster) brauchen je unter 2 s', mdr.worst < 2000 && Object.keys(mdr.slow || {}).length === 0, [mdr.worst, mdr.slow]);
+  ok('Markdown: tiefe Verschachtelung bleibt begrenzt (DOM-Tiefe unter 200)', mdr.deep < 200, mdr.deep);
   await cdp('Emulation.clearDeviceMetricsOverride', {});
   ws.close();
   console.log(failed ?`${failed} Prüfung(en) fehlgeschlagen` : 'Alles in Ordnung');
