@@ -273,7 +273,7 @@ handle('save', async (_e, name, data, saveAs) => {
 // ---------- Markdown tabs (3.11) ----------
 // The page only ever sees names and text, never paths. Open: a File from the page (path via webUtils in the preload) or the system dialog.
 // Text files only: .md/.markdown, regular file, <= 10 MB, strict UTF-8 without NUL. BOM and line ending style are remembered per tab and restored on save.
-const { mdWinNameBad, mdLinkOk, mdHostLocal } = require('./mdlink.js');
+const { mdWinNameBad, mdLinkOk, mdHostLocal, mdWinPathBad } = require('./mdlink.js');
 const MD_MAX = 10 * 1024 * 1024, MD_SLACK = 1024 * 1024, MD_EXT = /\.(md|markdown)$/i;
 // test hook (unpackaged only): the "dialog" answer is the file name in <dir>/pick.txt (a name inside <dir>), no native dialog
 const MD_TEST_DIR = !app.isPackaged && path.isAbsolute(process.env.LAYR_MD_TEST_DIR || '') ? path.resolve(process.env.LAYR_MD_TEST_DIR) : null;
@@ -334,8 +334,11 @@ handle('md-open', async (_e, id, p) => {
     else { const r = await dialog.showOpenDialog(win, { defaultPath: lastDir, filters: [{ name: T('Markdown-Text'), extensions: ['md', 'markdown'] }], properties: ['openFile'] }); p = r.canceled || !r.filePaths[0] ? null : r.filePaths[0]; }
     if (!p) return null;
   }
+  if (process.platform === 'win32' && mdWinPathBad(p)) return { error: 'name' };   // UNC, \\?\ and alternate data streams: only plain local paths
   p = path.resolve(p);
   if (!MD_EXT.test(p)) return { error: 'ext' };
+  if (process.platform === 'win32' && (mdWinPathBad(p) || mdWinNameBad(path.basename(p)))) return { error: 'name' };
+  try { if (fs.lstatSync(p).isSymbolicLink() && !MD_EXT.test(fs.realpathSync(p))) return { error: 'ext' }; } catch (e) { return { error: 'read' }; }   // a link named .md must not lead to some other kind of file
   let buf;
   const dup = mdClash(p, id); if (dup) return { dup };
   let fd = -1;   // one descriptor for check and read (no gap between stat and read); O_NONBLOCK so a FIFO cannot hang the open

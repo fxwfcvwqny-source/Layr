@@ -40,4 +40,10 @@ function mdHostLocal(host) {
   const w = parseInt(first[1], 16);
   return (w & 0xffc0) === 0xfe80 || (w & 0xfe00) === 0xfc00;   // fe80::/10 link-local, fc00::/7 unique local
 }
-module.exports = { mdLinkOk, mdWinNameBad, mdHostLocal };
+// Windows paths that are not a plain "C:\\dir\\file": UNC (\\\\server\\share, also //), device/extended prefixes (\\\\?\\, \\\\.\\) and ':' anywhere but right after the drive letter.
+function mdWinPathBad(p) {
+  if (typeof p !== 'string' || p === '' || /^[\\/]{2}/.test(p)) return true;
+  const rest = /^[a-z]:/i.test(p) ? p.slice(2) : p;
+  return rest.includes(':');
+}
+module.exports = { mdLinkOk, mdWinNameBad, mdHostLocal, mdWinPathBad };
