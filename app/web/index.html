@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-33z9wOM5QDYGJ6ck5a8PkCfLr07X9/qpyqMVcQczOF4=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Lxm07/LX8s4CEUqzAhUmah+/LWfdAf2mfy6oByrNHh8=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -6318,6 +6318,7 @@ function rotatePages(list,d){const n=S.pages.length,set=new Set(list);if(!set.si
 
 /* ---------- Seiten ordnen (Fenster) ---------- */
 let pgIO=null,PG=[],PGuid=0,PGlast=-1,PGgen=0,PGdrag=null;
+const PGT_ANIM=48; // only the first tiles (above the fold) play the entrance animation: 3000 simultaneous animations cost ~180 ms for nothing
 const pgDlg=$('#pgDlg'),pgGrid=$('#pgGrid');
 const PG_ROT_L=PH('arrow-counter-clockwise'),
   PG_ROT_R=PH('arrow-clockwise'),
@@ -6363,7 +6364,7 @@ function openPgDlg(focus){if(!S.doc||!S.pages.length)return;closeEditor();closeM
   PGdrag=null;cancelAnimationFrame(PGauto);cancelAnimationFrame(PGraf);PGauto=PGraf=0;pgGrid.classList.remove('dragging');
   PG=S.pages.map((_,i)=>({i,rot:0,u:++PGuid,sel:i===focus,dup:false}));PGlast=focus!=null?focus:-1;pgGrid.innerHTML='';pgGrid.classList.remove('settled');
   if(pgIO)pgIO.disconnect();pgIO=new IntersectionObserver(es=>{for(const e of es)e.target.classList.toggle('pv',e.isIntersecting)},{root:pgGrid});
-  PG.forEach((p,k)=>{const el=pgTile(p);el.style.setProperty('--i',Math.min(k,18));pgGrid.appendChild(el);pgIO.observe(el)});pgSync();showEl(pgDlg);
+  PG.forEach((p,k)=>{const el=pgTile(p);el.style.setProperty('--i',Math.min(k,18));if(k>=PGT_ANIM)el.style.animation='none';pgGrid.appendChild(el);pgIO.observe(el)});pgSync();showEl(pgDlg);
   const gen=++PGgen;requestAnimationFrame(()=>{pgRender(gen);const f=focus!=null&&pgGrid.children[focus];if(f)f.scrollIntoView({block:'nearest'})});setTimeout(()=>(pgGrid.querySelector('.pgt.sel')||pgGrid.querySelector('.pgt')||$('#pgCancel')).focus(),60)}
 function closePgDlg(){PGgen++;if(pgIO){pgIO.disconnect();pgIO=null}PGdrag=null;cancelAnimationFrame(PGauto);cancelAnimationFrame(PGraf);PGauto=PGraf=0;pgGrid.classList.remove('dragging');animHide(pgDlg)}
 async function pgApply(){if(!pgChanged()){closePgDlg();return}const entries=PG.map(p=>({i:p.i,rot:p.rot}));
