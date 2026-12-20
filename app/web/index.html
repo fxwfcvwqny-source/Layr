@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Ixewn5LlWUR6WfgKemb2j9nG3zURECiz4XH5aqVJAz0=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-w1+rfcSSQ9rjfYQ6X9FCe0Po8q8BOW0Et3zkED7KXc0=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -7317,7 +7317,7 @@ function npBuild(res,pg){
   /* drawTable zieht 8 px Innenabstand ab (maßstabsunabhängig): bei kleinem Maßstab die Knoten weiter verbreitern (höchstens 2*NP_W), bis das längste Wort passt */
   let NPW=npNodeW(N,m),Wt,sc;
   for(let k=0;k<4;k++){Wt=L.nc*NPW+(L.nc-1)*NP_GX;sc=Math.max(.05,Math.min(1.4,(pg.w-60)/Wt,(pg.h-60)/Ht));
-    const need=m*Math.max(5,9*sc)/9+8;if(NPW*sc*.5>=need||NPW>=2*NP_W)break;NPW=Math.min(2*NP_W,Math.max(NPW+1,Math.ceil(2*need/sc)))}
+    const need=m*Math.max(5,9*sc)/9+8;if(!(m>0)||NPW*sc*.5>=need||NPW>=2*NP_W)break;NPW=Math.min(2*NP_W,Math.max(NPW+1,Math.ceil(2*need/sc)))}
   const W=NPW*sc,Hn=NP_H*sc,gx=NP_GX*sc,gy=NP_GY*sc,bw=Wt*sc,bh=Ht*sc;
   const x0=(pg.w-bw)/2,y0=Math.min(Math.max(30,pg.top),Math.max(30,pg.h-bh-30)),fs=Math.max(5,9*sc),gid=newGid(),fmt=npFmt;
   const slot=i=>{const c=L.cols[L.dep[i]];return[x0+L.dep[i]*(W+gx),y0+(bh-(c.length*Hn+(c.length-1)*gy))/2+c.indexOf(i)*(Hn+gy)]};
