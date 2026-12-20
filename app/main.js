@@ -240,7 +240,7 @@ handle('tab-activate', (_e, id) => {
   while (DOCS.size > 200) DOCS.delete(DOCS.keys().next().value);
   return true;
 });
-listen('tab-close', (_e, id) => { if (typeof id === 'string' && id !== activeTab) { mdGen++; DOCS.delete(id); MDS.delete(id); } });
+listen('tab-close', (_e, id) => { if (typeof id === 'string' && id !== activeTab) { if (MDS.has(id)) mdGen++; DOCS.delete(id); MDS.delete(id); } });
 handle('tab-claim', (_e, t) => {
   const p = typeof t === 'string' ? TICKETS.get(t) : null; if (!p) return null; TICKETS.delete(t);
   const dup = dupOf(p); if (dup) { addRecent(p); return { dup }; }
