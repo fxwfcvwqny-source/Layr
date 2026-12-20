@@ -3298,6 +3298,12 @@ else {
     ok('NP-05: kritisch rot+dick (#c62828, 2.2), sonst #1b2a3a/1; weiss, 3x3, ohne Kopfzeile', chk.crit === true, chk);
     ok('NP-05: IHK-Zellen (Zeile 1 FAZ|Dauer|FEZ, 2 Nr|Bezeichnung|leer, 3 SAZ|GP|SEZ)', chk.A === '0|3|3/A|VA|/0|0|3' && chk.E === '7|3|10/E|VE|/9|2|12', chk);
     ok('NP-05: 30 Knoten in einer Spalte: Hinweis (>25, Faktor <.45), trotzdem auf dem Blatt; 60er Kette auf dem Blatt', chk.wideHint === true && chk.wideSc < .45 && chk.wideInside === true && chk.hint === false && chk.chainInside === true, chk);
+    // long activity names must wrap at spaces only (never cut a word), de and en; very long single words are capped at 2x node width
+    const wrapChk = await ev(`(()=>{const out={};for(const [k,nm] of [['de','Anforderungen klären'],['en','Clarify requirements'],['long','Donaudampfschifffahrtsgesellschaftskapitän']]){
+      const b=npBuild(npCalc([{n:'A',name:nm,d:3,p:[]}]),{w:595,h:842,top:40}),t=b.objs.find(o=>o.type==='table');
+      mctx.font=t.fs+'px '+famOf(t);const L=wrapLines(mctx,nm,Math.max(10,t.w*t.cw[1]-8));out[k]={soft:L.soft.size,whole:L.every(l=>nm.split(' ').some(w=>w===l)||nm.includes(l)&&l.split(' ').every(w=>nm.split(' ').includes(w))),w:t.w/b.sc}}
+      return JSON.stringify(out)})()`).then(JSON.parse);
+    ok('NP-05: langer Vorgangsname bricht nur an Leerzeichen um (de, en), Knoten wird breiter statt Wort zu trennen', wrapChk.de.soft === 0 && wrapChk.de.whole === true && wrapChk.en.soft === 0 && wrapChk.en.whole === true && wrapChk.de.w > 110 && wrapChk.long.w <= 220.01, wrapChk);
     const pl = await ev(`(async()=>{const P=S.pages[0];P.objs=[];H.u=[];H.r=[];S.dirty=false;const r=npPlace(__npR);const n=P.objs.length,hist=H.u.length,sel=S.sel&&S.sel.o.type==='group'?S.sel.o.items.length:-1,dirty=S.dirty;
       undo();const afterUndo=P.objs.length;redo();const afterRedo=P.objs.length;
       const js=JSON.stringify(P.objs),re=sanPages([JSON.parse(js)],1)[0],keep=re.length===20&&re.filter(o=>o.link).length===11&&re.every(o=>o.gid===P.objs[0].gid)&&re.filter(o=>o.oid).length===9;
