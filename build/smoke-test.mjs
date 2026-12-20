@@ -3332,6 +3332,12 @@ else {
       np=npBuild(npCalc(rows),pg),gt=ganttBuild(ganttCalc(rows),pg,{u:'w',sd:'2026-01-01',st:5,tt:'Plan',o:{prog:true,float:true,who:true,dur:true,crit:true,legend:true}});
       const okO=o=>['w','h'].every(k=>o[k]==null||(Number.isFinite(o[k])&&o[k]>=0))&&['x','y'].every(k=>o[k]==null||Number.isFinite(o[k]));
       return JSON.stringify({np:np.sc,gt:gt.sc,okN:np.objs.every(okO),okG:gt.objs.every(okO)})})()`).then(JSON.parse);
+    // long chains of named nodes: the scale-aware widening must not shrink the plan further once the scale is small (A4 portrait, 40 and 60 nodes); a short plan still widens
+    const chainChk = await ev(`(()=>{const mk=(n,nm)=>Array.from({length:n},(_,i)=>({n:'V'+(i+1),name:nm,d:'2',p:i?['V'+i]:[]})),pg={w:595,h:842,top:40},r={};
+      for(const [k,n,nm] of [['c40',40,'Rohbau'],['c60',60,'Rohbau'],['s8',8,'Genehmigung']]){const rows=mk(n,nm),res=npCalc(rows),L=npLayout(res),Ht=L.maxRows*NP_H+(L.maxRows-1)*NP_GY,b=npBuild(res,pg),t=b.objs.find(o=>o.type==='table'),
+        sc0=Math.max(.05,Math.min(1.4,(pg.w-60)/(L.nc*npNodeW(res.nodes)+(L.nc-1)*NP_GX),(pg.h-60)/Ht));r[k]={sc:+b.sc.toFixed(3),sc0:+sc0.toFixed(3),w:Math.round(t.w/b.sc)}}
+      return JSON.stringify(r)})()`).then(JSON.parse);
+    ok('NP: lange Kette benannter Knoten (40/60): maßstabsbewusste Verbreiterung schrumpft den Plan nicht weiter (Maßstab wie ohne), kurzer Plan wird weiterhin verbreitert', chainChk.c40.sc >= chainChk.c40.sc0 - .002 && chainChk.c40.sc > .08 && chainChk.c60.sc >= chainChk.c60.sc0 - .002 && chainChk.c60.sc > .05 && chainChk.c40.w <= 2 * 110 && chainChk.s8.w > 200 && chainChk.s8.sc > .2, chainChk);
     ok('NP/GT: sehr kleine Seite (50x50): Maßstab >= .05, keine negativen oder unendlichen Größen', tinyChk.np >= .05 && tinyChk.gt >= .05 && tinyChk.okN && tinyChk.okG, tinyChk);
     const pl = await ev(`(async()=>{const P=S.pages[0];P.objs=[];H.u=[];H.r=[];S.dirty=false;const r=npPlace(__npR);const n=P.objs.length,hist=H.u.length,sel=S.sel&&S.sel.o.type==='group'?S.sel.o.items.length:-1,dirty=S.dirty;
       undo();const afterUndo=P.objs.length;redo();const afterRedo=P.objs.length;

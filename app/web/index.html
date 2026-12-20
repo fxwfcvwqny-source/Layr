@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-AWnYfVlXus8RZKE+tZA7ZwzmgMl0U4q8odnRFn8Eyb4=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-33z9wOM5QDYGJ6ck5a8PkCfLr07X9/qpyqMVcQczOF4=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -7293,7 +7293,7 @@ function npCalc(rows){
   return{nodes:N,T,crit:ord.filter(a=>N[a].crit).map(a=>N[a].n),edges}}
 /* Layout: Spalte = längster Weg, Reihenfolge je Spalte per Schwerpunkt (2 Durchgänge), Gleichstand nach Eingabe.
    Kanten über mehr als eine Spalte bekommen je übersprungener Spalte einen Platzhalter (Id >= N.length) mit eigenem Reihenplatz, damit sie keinen Knoten kreuzen */
-const NP_W=110,NP_H=54,NP_GX=46,NP_GY=26,NP_CW=[.25,.5,.25];
+const NP_W=110,NP_H=54,NP_GX=46,NP_GY=26,NP_CW=[.25,.5,.25],NP_SC_WIDEN=.2;
 function npLayout(res){const N=res.nodes,nc=Math.max(...N.map(v=>v.depth))+1,cols=Array.from({length:nc},()=>[]);
   const pr=N.map(v=>v.p.slice()),su=N.map(v=>v.s.slice()),chain=new Map(),dep=N.map(v=>v.depth);
   for(const v of N)cols[v.depth].push(v.i);
@@ -7314,9 +7314,11 @@ function npNodeW(N,m){if(m==null)m=npWordW(N);return Math.min(2*NP_W,Math.max(NP
 function npBuild(res,pg){
   const L=npLayout(res),N=res.nodes,m=npWordW(N),Ht=L.maxRows*NP_H+(L.maxRows-1)*NP_GY;
   /* drawTable zieht 8 px Innenabstand ab (maßstabsunabhängig): bei kleinem Maßstab die Knoten weiter verbreitern (höchstens 2*NP_W), bis das längste Wort passt */
-  let NPW=npNodeW(N,m),Wt,sc;
-  for(let k=0;k<4;k++){Wt=L.nc*NPW+(L.nc-1)*NP_GX;sc=Math.max(.05,Math.min(1.4,(pg.w-60)/Wt,(pg.h-60)/Ht));
-    const need=m*Math.max(5,9*sc)/9+8;if(!(m>0)||NPW*sc*.5>=need||NPW>=2*NP_W)break;NPW=Math.min(2*NP_W,Math.max(NPW+1,Math.ceil(2*need/sc)))}
+  /* ... aber nur, solange der Maßstab dadurch nicht unter NP_SC_WIDEN fällt (sonst schrumpft ein langer Plan nur noch weiter, ohne lesbarer zu werden): dann bleibt die Breite, lange Wörter werden wie bisher zeichenweise umbrochen */
+  let NPW=npNodeW(N,m),Wt,sc;const fit=w=>{const t=L.nc*w+(L.nc-1)*NP_GX;return[t,Math.max(.05,Math.min(1.4,(pg.w-60)/t,(pg.h-60)/Ht))]};
+  [Wt,sc]=fit(NPW);
+  for(let k=0;k<4;k++){const need=m*Math.max(5,9*sc)/9+8;if(!(m>0)||NPW*sc*.5>=need||NPW>=2*NP_W)break;
+    const nw=Math.min(2*NP_W,Math.max(NPW+1,Math.ceil(2*need/sc))),[t2,sc2]=fit(nw);if(sc2<NP_SC_WIDEN)break;NPW=nw;Wt=t2;sc=sc2}
   const W=NPW*sc,Hn=NP_H*sc,gx=NP_GX*sc,gy=NP_GY*sc,bw=Wt*sc,bh=Ht*sc;
   const x0=(pg.w-bw)/2,y0=Math.min(Math.max(30,pg.top),Math.max(30,pg.h-bh-30)),fs=Math.max(5,9*sc),gid=newGid(),fmt=npFmt;
   const slot=i=>{const c=L.cols[L.dep[i]];return[x0+L.dep[i]*(W+gx),y0+(bh-(c.length*Hn+(c.length-1)*gy))/2+c.indexOf(i)*(Hn+gy)]};
