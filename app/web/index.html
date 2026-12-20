@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-jWBkYLber+an7jezSE08K0lgNs8MDWKR5A/6pLxo60g=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-QHkkTv14U6kOaqpbMHlH45NArzt6tFMiF8H7+RUHyw0=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -8129,13 +8129,14 @@ function mdBar(t){t=t||TAB;if(!t||t!==TAB||t.kind!=='md'||!t.md||!t.md.rd)return
   $('#mdBtnRead').setAttribute('aria-pressed',m.view==='read'?'true':'false');$('#mdBtnEdit').setAttribute('aria-pressed',m.view==='edit'?'true':'false');
   $('#mdName').textContent=m.name;$('#mdName').title=m.name;$('#mdDot').hidden=!m.dirty;$('#mdNote').hidden=!m.mixed;
   const f=$('#fname');if(f.textContent!==m.name){f.textContent=m.name;f.title=m.name}}
-function mdShow(t){const on=!!t&&t.kind==='md';document.body.classList.toggle('md-on',on);$('#mdArea').hidden=!on;
+function mdShow(t){const on=!!t&&t.kind==='md';const wasHidden=on&&!!t.md.pane&&t.md.pane.hidden;document.body.classList.toggle('md-on',on);$('#mdArea').hidden=!on;
   for(const x of TABS)if(x.kind==='md'&&x.md&&x.md.pane){const hide=!(on&&x===t);if(hide&&x.md.pane.contains(document.activeElement))document.activeElement.blur();x.md.pane.hidden=hide}   // never leave the focus in a hidden text field
-  if(on){const f=$('#fname');f.textContent=t.md.name;f.title=t.md.name;mdView(t,t.md.view)}
+  if(on){const f=$('#fname');f.textContent=t.md.name;f.title=t.md.name;mdView(t,t.md.view,false,wasHidden)}
   tabRender()}
 function mdRenderRead(t){const m=t.md,v=m.ta.value;if(m.rtext===v)return;m.rtext=v;m.doc.replaceChildren(mdRender(v));
   for(const a of m.doc.querySelectorAll('a[data-md-url]'))a.title=a.getAttribute('data-md-url')}
-function mdView(t,v,focus){const m=t.md;if(!m||!m.rd)return;mdLeave(t);if(v==='read')mdRenderRead(t);m.view=v;m.rd.hidden=v!=='read';m.ta.hidden=v==='read';
+function mdView(t,v,focus,fresh){const m=t.md;if(!m||!m.rd)return;if(!fresh)mdLeave(t);   // fresh: the pane was just unhidden, its scrollTop reads 0 and must not overwrite the remembered position
+  if(v==='read')mdRenderRead(t);m.view=v;m.rd.hidden=v!=='read';m.ta.hidden=v==='read';
   const sc=v==='read'?m.rd:m.ta;sc.scrollTop=v==='read'?m.sRead:m.sEdit;if(focus)sc.focus({preventScroll:true});mdBar(t)}
 function mdBuild(t){const m=t.md,pane=document.createElement('div');pane.className='md-pane';pane.hidden=true;pane.dataset.id=t.id;
   const rd=document.createElement('div');rd.className='md-read';rd.tabIndex=0;rd.setAttribute('data-noi18n','');rd.setAttribute('role','region');rd.setAttribute('aria-label',m.name);   // the document is user content: never translated

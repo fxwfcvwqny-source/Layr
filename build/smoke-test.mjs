@@ -4451,8 +4451,12 @@ else {
             document.getElementById('mdBtnEdit').click();m.ta.focus();r.f0=document.activeElement===m.ta;
             await tabSwitch(__ms.p1);await w(300);r.blur=!m.pane.contains(document.activeElement)&&document.activeElement!==m.ta;
             await tabSwitch(md1);await w(300);document.getElementById('mdBtnRead').click();r.back=TAB===md1&&MDON();
+            m.doc.style.minHeight='4000px';m.rd.scrollTop=150;r.s0=m.rd.scrollTop;
+            await tabSwitch(__ms.p1);await w(300);await tabSwitch(md1);await w(300);r.s1=m.rd.scrollTop;
+            document.getElementById('mdBtnEdit').click();document.getElementById('mdBtnRead').click();r.s2=m.rd.scrollTop;m.doc.style.minHeight='';
             return r})()`, 30000);
           ok('Markdown-UI: Tab-Wechsel von einem Markdown-Textfeld laesst den Fokus nicht im versteckten Feld', !!s5b && s5b.f0 === true && s5b.blur === true && s5b.back === true, s5b);
+          ok('Markdown-UI: Lese-Scrollposition bleibt beim Tab-Wechsel hin und zurueck erhalten', !!s5b && s5b.s0 === 150 && s5b.s1 === 150 && s5b.s2 === 150, s5b);
           const s6 = await ev(`(async()=>{const t=TAB,a=t.md.doc.querySelector('a[data-md-url]');let got=null;const orig=navigator.clipboard.writeText;
             try{navigator.clipboard.writeText=async v=>{got=v}}catch(e){}
             if(a)a.click();await w2();return{got,toast:${toastTx},href:a&&a.getAttribute('href')};function w2(){return new Promise(r=>setTimeout(r,300))}})()`, 20000);
