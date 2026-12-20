@@ -4447,6 +4447,13 @@ else {
           ok('Markdown-UI: gemischte Zeilenenden zeigen einen Hinweis und vor dem ersten Speichern eine Meldung, es wird noch nichts geschrieben', s8 && s8.mixed === true && s8.note === true && s8.first && s8.first.r === false && /gemischte Zeilenenden|mixed line endings/.test(s8.first.toast) && s8.first.dirty === true && mixOnDisk1 === 'a\r\nb\r\nc\n', [s8, mixOnDisk1]);
           const s9 = await ev(`(async()=>{const t=TAB,m=t.md;const r2=await mdSaveCur(false);return{r:r2,toast:${toastTx},dirty:m.dirty,note:!document.getElementById('mdNote').hidden}})()`, 30000);
           ok('Markdown-UI: zweites Speichern schreibt im Mehrheitsstil, meldet die Vereinheitlichung, der Hinweis verschwindet', s9 && s9.r === true && /vereinheitlicht|uniform/.test(s9.toast) && s9.dirty === false && s9.note === false && rd('smmix.md').toString('latin1') === 'a\r\nb\r\nc\r\nd', [s9, rd('smmix.md').toString('latin1')]);
+          // close handling: dirty Markdown tab asks (second click), app close state and save-for-close include Markdown tabs
+          const s10 = await ev(`(async()=>{${KD}const r={};const t=TAB,m=t.md;document.getElementById('mdBtnEdit').click();m.ta.value='gespeichert beim Beenden';m.ta.dispatchEvent(new Event('input'));
+            r.state=window.__wbState().dirty;
+            await tabClose(t);r.armed={still:TABS.includes(t),toast:${toastTx}};
+            const ok=await window.__wbSaveForClose();r.save={ok,dirty:m.dirty,state:window.__wbState().dirty};
+            return r})()`, 60000);
+          ok('Markdown-UI: ungespeicherter Markdown-Tab: __wbState ist dirty, Schliessen fragt (Tab bleibt), __wbSaveForClose speichert ueber md-save und macht den Zustand sauber', s10 && s10.state === true && s10.armed && s10.armed.still === true && /Nicht gespeichert|Not saved/.test(s10.armed.toast) && s10.save && s10.save.ok === true && s10.save.dirty === false && s10.save.state === false && rd('smmix.md').toString('latin1') === 'gespeichert beim Beenden', [s10, rd('smmix.md').toString('latin1')]);
           // error hints and English texts
           pick('sm.txt');
           const s11 = await ev(`(async()=>{${KD}const r={};r.ext=await mdOpenFile(null);r.extToast=${toastTx};

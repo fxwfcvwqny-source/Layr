@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-uOZVJQ2sMmnib55jV7di3qsYyZodfhHnENUnfRT1XDs=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-y8z2IzcNitldIiLd7Lzvgp16y+xkYIvkSUFELybfnQw=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -8106,7 +8106,8 @@ try{new MutationObserver(()=>tabRender()).observe($('#fname'),{childList:true,ch
 window.__wbState=()=>({dirty:TABS.some(tabDirty)||!!(S.dirty&&!S.sample&&S.bytes),auto:!!S.autoSave});
 window.__wbSaveForClose=async()=>{closeEditor();
   const saveCur=async()=>{if(!(S.dirty&&!S.sample&&S.bytes))return true;if(S.autoSave){if(await autoSaveNow())return true}return save()};
-  for(const t of TABS.slice()){if(t===TAB||!tabDirty(t))continue;await tabSwitch(t);if(TAB!==t)return false;if(!await saveCur())return false}
+  for(const t of TABS.slice()){if(t.kind==='md'&&tabDirty(t)&&!await mdSaveTab(t,false,true))return false}   // Markdown tabs are saved in place (md-save), no tab switch needed
+  for(const t of TABS.slice()){if(t===TAB||t.kind==='md'||!tabDirty(t))continue;await tabSwitch(t);if(TAB!==t)return false;if(!await saveCur())return false}
   return saveCur()};
 
 /* ---------- Markdown tabs (3.11) ----------
