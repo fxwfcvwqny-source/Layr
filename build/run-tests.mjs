@@ -14,11 +14,11 @@ catch (e) { console.error(`LAYR_BIN is not an executable file: ${bin}`); process
 
 // [name, args, timeout in ms]
 const steps = [
+  ['Markdown link check', ['build/test-md-link.mjs'], 60e3],
   ['Smoke test', ['build/smoke-test.mjs', bin], 25 * 60e3],
   ['Fingerprint check', ['build/fingerprint.mjs', bin, 'check', 'build/fingerprint-ref-3.10.0-main.json'], 5 * 60e3],
   ['Close timeout', ['build/test-close-timeout.mjs', bin], 5 * 60e3],
   ['Ensure draft', ['build/test-ensure-draft.mjs'], 5 * 60e3],
-  ['Markdown link check', ['build/test-md-link.mjs'], 60e3],
   ['Timeout kills process group', ['build/test-run-tests-timeout.mjs'], 2 * 60e3],
 ];
 // Test hook for build/test-run-tests-timeout.mjs: run only this (hanging) dummy script with a short timeout instead of the real steps
