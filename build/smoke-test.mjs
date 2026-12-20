@@ -4535,8 +4535,8 @@ else {
           ok('Markdown-UI: Shift+Klick auf einen Link kopiert die Adresse in die Zwischenablage (Toast), nichts wird geoeffnet', !!s6 && s6.got === 'https://example.org/x' && /Adresse kopiert|Address copied/.test(s6.toast) && s6.href === null, s6);
           const s6b = await ev(`(async()=>{const orig=navigator.clipboard.writeText,got=[];try{navigator.clipboard.writeText=async v=>{got.push(v)}}catch(e){}
             const mk=u=>{const a=document.createElement('a');a.setAttribute('data-md-url',u);return a},ev1={preventDefault(){},shiftKey:true};
-            mdLinkGo(ev1,mk('HTTPS://Example.ORG/a%20b'));mdLinkGo(ev1,mk('https://b\u00fccher.example/x'));mdLinkGo(ev1,mk('https://'));
-            await new Promise(r=>setTimeout(r,300));try{navigator.clipboard.writeText=orig}catch(e){}return{got,toast:${toastTx}}})()`, 20000);
+            mdLinkGo(ev1,mk('HTTPS://Example.ORG/a%20b'));mdLinkGo(ev1,mk('https://b\u00fccher.example/x'));
+            await new Promise(r=>setTimeout(r,300));mdLinkGo(ev1,mk('https://'));await new Promise(r=>setTimeout(r,300));try{navigator.clipboard.writeText=orig}catch(e){}return{got,toast:${toastTx}}})()`, 20000);
           ok('Markdown-UI: Shift+Klick kopiert die normalisierte Adresse (Host klein, Punycode), eine nicht parsbare Adresse wird nicht kopiert', !!s6b && s6b.got.length === 2 && s6b.got[0] === 'https://example.org/a%20b' && s6b.got[1] === 'https://xn--bcher-kva.example/x' && /konnte nicht kopiert|could not be copied/.test(s6b.toast), s6b);
           // link opening: the main process validates again, asks in a (stubbed) dialog, opens only after "Open"
           const L = (c, v) => ev(`werkbank.mdLinkTest(${JSON.stringify(c)},${JSON.stringify(v)})`);
