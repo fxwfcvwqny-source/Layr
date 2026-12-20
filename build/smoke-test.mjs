@@ -3203,6 +3203,9 @@ else {
       ['TB', (Number(9n * TiB) / 1e12).toLocaleString(l, { maximumFractionDigits: 3 })], ['KiB', fmt(9n * TiB / 1024n, l)], ['MiB', fmt(9n * TiB / 1024n ** 2n, l)], ['GiB', fmt(9n * TiB / 1024n ** 3n, l)], ['TiB', '9']];
     const same = (r, l, exp = dataRows(l)) => !!r && r.length === exp.length && exp.every((e, i) => r[i][1] === e[1]);
     await ev("document.querySelectorAll('.modal').forEach(m=>{m.hidden=true;m._ah=null});setLang('de');localStorage.removeItem('pdfwerkbank:calc');CALC.v={};openCalcDlg('data')"); await sleep(300);
+    // unit suffix spelling: exact Mb/Gb/Tb/kb/Kb are bits, MB/kB/mb/gb stay bytes
+    const sfx = await ev(`(()=>{const o={},old=CALC.v.dVal;for(const t of ['100 Mb','100Mb','100 MB','100 mb','100 Gb','100 gb','2 kb','2 Kb','2 kB','2 KB','100 b']){CALC.v.dVal=t;const a=cAmt('dVal','dUnit');o[t]=a.u[0]+'|'+Number((a.v*a.u[2]/8e6).toPrecision(10))}if(old===undefined)delete CALC.v.dVal;else CALC.v.dVal=old;return JSON.stringify(o)})()`).then(JSON.parse);
+    ok('IT-Rechner: "100 Mb" = 100 Mbit = 12,5 MB; "100 MB"/"100 mb" bleiben Byte-Einheiten; kb/Kb = kbit, kB/KB = Byte', sfx['100 Mb'] === 'Mbit|12.5' && sfx['100Mb'] === 'Mbit|12.5' && sfx['100 MB'] === 'MB|100' && sfx['100 mb'] === 'MB|100' && sfx['100 Gb'] === 'Gbit|12500' && sfx['100 gb'] === 'GB|100000' && sfx['2 kb'] === 'kbit|0.00025' && sfx['2 Kb'] === 'kbit|0.00025' && sfx['2 kB'] === 'KB|0.002' && sfx['2 KB'] === 'KB|0.002' && sfx['100 b'] === 'B|0.0001', sfx);
     ok('IT-Rechner: Datenmengen listet bit, B, KB, MB, GB, TB, PB, KiB, MiB, GiB, TiB, PiB, kbit, Mbit, Gbit, Tbit', await ev("[...document.querySelectorAll('#c_dUnit option')].map(o=>o.value).join()") === 'bit,B,KB,MB,GB,TB,PB,KiB,MiB,GiB,TiB,PiB,kbit,Mbit,Gbit,Tbit');
     await pickC('dUnit', 'TiB'); await typeC('dVal', '9');
     const r9 = await resC(); ok('IT-Rechner: 9 TiB (de) = Eingabe-Zeile + exakte Umrechnung in 10 Einheiten', same(r9, 'de') && r9[0][0] === 'Eingabe', r9);
