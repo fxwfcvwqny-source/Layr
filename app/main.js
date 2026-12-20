@@ -224,7 +224,7 @@ else {
 }
 
 handle('initial-file', () => {
-  DOCS.clear(); MDS.clear(); activeTab = null; TICKETS.clear();   // Seite neu geladen (Start oder nach Absturz): Tabs beginnen von vorn
+  mdGen++; DOCS.clear(); MDS.clear(); activeTab = null; TICKETS.clear();   // Seite neu geladen (Start oder nach Absturz): Tabs beginnen von vorn
   if (!initialFile) return null;
   const r = readPdf(initialFile); initialFile = null; return r;
 });
@@ -240,7 +240,7 @@ handle('tab-activate', (_e, id) => {
   while (DOCS.size > 200) DOCS.delete(DOCS.keys().next().value);
   return true;
 });
-listen('tab-close', (_e, id) => { if (typeof id === 'string' && id !== activeTab) { DOCS.delete(id); MDS.delete(id); } });
+listen('tab-close', (_e, id) => { if (typeof id === 'string' && id !== activeTab) { mdGen++; DOCS.delete(id); MDS.delete(id); } });
 handle('tab-claim', (_e, t) => {
   const p = typeof t === 'string' ? TICKETS.get(t) : null; if (!p) return null; TICKETS.delete(t);
   const dup = dupOf(p); if (dup) { addRecent(p); return { dup }; }
@@ -271,6 +271,7 @@ handle('save', async (_e, name, data, saveAs) => {
 // ---------- Markdown tabs (3.11) ----------
 // The page only ever sees names and text, never paths. Open: a File from the page (path via webUtils in the preload) or the system dialog.
 // Text files only: .md/.markdown, regular file, <= 10 MB, strict UTF-8 without NUL. BOM and line ending style are remembered per tab and restored on save.
+const { mdWinNameBad } = require('./mdlink.js');
 const MD_MAX = 10 * 1024 * 1024, MD_SLACK = 1024 * 1024, MD_EXT = /\.(md|markdown)$/i;
 // test hook (unpackaged only): the "dialog" answer is the file name in <dir>/pick.txt (a name inside <dir>), no native dialog
 const MD_TEST_DIR = !app.isPackaged && path.isAbsolute(process.env.LAYR_MD_TEST_DIR || '') ? path.resolve(process.env.LAYR_MD_TEST_DIR) : null;
@@ -283,7 +284,9 @@ function mdClash(p, id) {
   return null;
 }
 handle('md-state', () => ({ testHook: !!MD_TEST_DIR }));
+let mdGen = 0;   // bumped by initial-file (page reload) and tab-close: an md-open that waited for its dialog across one of them must not register a tab
 handle('md-open', async (_e, id, p) => {
+  const gen = mdGen;
   if (typeof id !== 'string' || !TAB_RX.test(id) || id === activeTab || DOCS.has(id)) return { error: 'tab' };
   if (p !== null && p !== undefined && (typeof p !== 'string' || !path.isAbsolute(p))) return { error: 'path' };
   if (!MDS.has(id) && MDS.size >= 200) return { error: 'tabs' };
@@ -309,6 +312,7 @@ handle('md-open', async (_e, id, p) => {
   for (let i = 0; i < text.length; i++) { const c = text.charCodeAt(i); if (c === 13) { if (text.charCodeAt(i + 1) === 10) { crlf++; i++; } else cr++; } else if (c === 10) lf++; }
   if (crlf || cr) text = text.replace(/\r\n?/g, '\n');
   const eol = crlf > lf + cr ? 'crlf' : 'lf';
+  if (gen !== mdGen || id === activeTab || DOCS.has(id) || mdClash(p, id)) return { error: 'tab' };   // the page was reloaded / a tab closed while the dialog was open
   MDS.set(id, { p, bom, eol });
   return { ok: true, name: path.basename(p), text, bom, eol, mixed: (crlf > 0) + (lf > 0) + (cr > 0) > 1 };
 });
@@ -330,11 +334,14 @@ handle('md-save', async (_e, id, text, saveAs) => {
     target = path.resolve(target);
     if (/\.pdf$/i.test(target)) return { error: 'ext' };
     appended = !MD_EXT.test(target); if (appended) target += '.md';
+    if (process.platform === 'win32' && mdWinNameBad(path.basename(target))) return { error: 'name' };
     if (MDS.get(id) !== m) return { error: 'tab' };   // the tab was closed while the dialog was open
   }
   if (mdClash(target, id)) return { error: 'dup' };
   if (isReadOnly(target)) return { ro: path.basename(target) };
   if (appended && !MD_TEST_DIR && fs.existsSync(target) && (await dialog.showMessageBox(win, { type: 'warning', buttons: [T('Überschreiben'), T('Abbrechen')], defaultId: 1, cancelId: 1, message: T('Die Datei existiert bereits. Überschreiben?') })).response !== 0) return null;
+  if (MDS.get(id) !== m) return { error: 'tab' };   // re-check right before writing: the overwrite dialog above was awaited (tab closed, or the path taken meanwhile)
+  if (mdClash(target, id)) return { error: 'dup' };
   try { writeSafe(target, buf); } catch (e) { return { error: 'write' }; }
   if (MDS.get(id) === m) MDS.set(id, { ...m, p: target });
   return { ok: true, name: path.basename(target) };
