@@ -4446,6 +4446,13 @@ else {
             return r})()`, 60000);
           ok('Markdown-UI: Strg+Umschalt+Tab / Strg+Tab wechseln Markdown <-> PDF, Strg+Bild auf/ab ebenso', s5 && s5.toPdf && s5.toPdf.prevented && s5.toPdf.pdf && s5.toMd && s5.toMd.md && s5.toMd.on && s5.pgUp && s5.pgUp.pdf && s5.pgDn && s5.pgDn.md && s5.again && s5.again.md && s5.again.on, s5);
           ok('Markdown-UI: Rueckweg zur PDF ohne Verlust (S.bytes identisch, Objektzahl, Undo-/Redo-Stand, Dirty wiederhergestellt, PDF-Bereich wieder sichtbar)', !!s5 && !!s5.toPdf && s5.toPdf.on === false && s5.toPdf.same === true && s5.toPdf.lenOk === true && s5.toPdf.cnt === 1 && s5.toPdf.u === 1 && s5.toPdf.rr === 0 && s5.toPdf.dirty === true && s5.toPdf.areaHidden === true && s5.toPdf.viewer !== 'none', s5 && s5.toPdf);
+          // focus must not stay in the hidden text field after a tab switch
+          const s5b = await ev(`(async()=>{${KD}const r={},md1=TAB,m=md1.md;
+            document.getElementById('mdBtnEdit').click();m.ta.focus();r.f0=document.activeElement===m.ta;
+            await tabSwitch(__ms.p1);await w(300);r.blur=!m.pane.contains(document.activeElement)&&document.activeElement!==m.ta;
+            await tabSwitch(md1);await w(300);document.getElementById('mdBtnRead').click();r.back=TAB===md1&&MDON();
+            return r})()`, 30000);
+          ok('Markdown-UI: Tab-Wechsel von einem Markdown-Textfeld laesst den Fokus nicht im versteckten Feld', !!s5b && s5b.f0 === true && s5b.blur === true && s5b.back === true, s5b);
           const s6 = await ev(`(async()=>{const t=TAB,a=t.md.doc.querySelector('a[data-md-url]');let got=null;const orig=navigator.clipboard.writeText;
             try{navigator.clipboard.writeText=async v=>{got=v}}catch(e){}
             if(a)a.click();await w2();return{got,toast:${toastTx},href:a&&a.getAttribute('href')};function w2(){return new Promise(r=>setTimeout(r,300))}})()`, 20000);
