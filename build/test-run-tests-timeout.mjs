@@ -27,6 +27,23 @@ const gAlive = gpid > 0 && alive(gpid);
 if (gAlive) { try { process.kill(gpid, 'SIGKILL'); } catch (e) {} } // clean up after a failing run
 ok('run-tests ends a hanging step after its timeout with a non-zero exit', r.status === 1 && ms < 15000 && /timed out after 1\.5 s/.test(r.stderr), { status: r.status, ms });
 ok('the grandchild of the hanging step was started and is gone after the timeout', gpid > 0 && !gAlive, { gpid, gAlive });
+// SIGHUP (closing the terminal) must also end the step's process group: no orphaned Electron
+if (process.platform !== 'win32') {
+  fs.rmSync(pidFile, { force: true });
+  const rt = spawn(process.execPath, [path.join(root, 'build/run-tests.mjs')], { cwd: root, stdio: 'ignore',
+    env: { ...process.env, LAYR_BIN: process.execPath, LAYR_RUN_TESTS_DUMMY: dummy, LAYR_RUN_TESTS_DUMMY_MS: '60000' } });
+  const rtExit = new Promise(res => rt.on('close', (code, sig) => res({ code, sig })));
+  for (let k = 0; k < 100 && !fs.existsSync(pidFile); k++) await new Promise(res => setTimeout(res, 100));
+  await new Promise(res => setTimeout(res, 200));
+  let hpid = 0; try { hpid = +fs.readFileSync(pidFile, 'utf8'); } catch (e) {}
+  rt.kill('SIGHUP');
+  const ex = await Promise.race([rtExit, new Promise(res => setTimeout(() => res(null), 10000))]);
+  await new Promise(res => setTimeout(res, 500));
+  const hAlive = hpid > 0 && alive(hpid);
+  if (hAlive) { try { process.kill(hpid, 'SIGKILL'); } catch (e) {} }
+  if (!ex) { try { rt.kill('SIGKILL'); } catch (e) {} }
+  ok('SIGHUP ends run-tests and the grandchild of the running step is gone', hpid > 0 && !!ex && ex.code === 130 && !hAlive, { hpid, hAlive, ex });
+}
 try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) {}
 console.log(failed ? `\n${failed} check(s) failed` : '\nAlles in Ordnung');
 process.exit(failed ? 1 : 0);

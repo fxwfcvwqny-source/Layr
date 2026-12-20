@@ -26,7 +26,7 @@ if (process.env.LAYR_RUN_TESTS_DUMMY) steps.splice(0, steps.length, ['Dummy', [p
 // Runs one step in its own process group, so a timeout also ends grandchildren (Electron and its helpers), not only the node process.
 const killTree = child => { try { if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); else process.kill(-child.pid, 'SIGKILL'); } catch (e) { try { child.kill('SIGKILL'); } catch (x) {} } };
 let current = null;
-for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { if (current) killTree(current); process.exit(130); });
+for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => { if (current) killTree(current); process.exit(130); });
 const runStep = (argv, ms) => new Promise(resolve => {
   const child = current = spawn(process.execPath, argv, { stdio: 'inherit', cwd: root, detached: process.platform !== 'win32' });
   let timedOut = false;
