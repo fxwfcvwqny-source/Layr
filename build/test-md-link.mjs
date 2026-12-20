@@ -1,6 +1,6 @@
 // Unit test for app/mdlink.js (Markdown link check of the main process). No Electron needed.  Usage: node build/test-md-link.mjs
 import { createRequire } from 'node:module';
-const { mdLinkOk, mdWinNameBad } = createRequire(import.meta.url)('../app/mdlink.js');
+const { mdLinkOk, mdWinNameBad, mdHostLocal } = createRequire(import.meta.url)('../app/mdlink.js');
 let bad = 0;
 const t = (name, ok) => { console.log((ok ? 'OK   ' : 'FAIL ') + name); if (!ok) bad++; };
 for (const u of ['https://a.b', 'http://c.d/e?f=g#h', 'mailto:u@v.w', 'HTTPS://X.Y/Z', 'https://[::1]/x', 'http://127.0.0.1:8080/']) t('accepts ' + u, typeof mdLinkOk(u) === 'string');
@@ -14,5 +14,9 @@ t('Punycode host', mdLinkOk('https://b\u00fccher.example/') === 'https://xn--bch
 t('limit 2048 accepted', mdLinkOk('https://x.y/' + 'a'.repeat(2048 - 12)) !== null);
 for (const n of ['a.md', 'notes.markdown', 'console.md', 'a b.md', 'nul2.md']) t('win name ok ' + n, mdWinNameBad(n) === false);
 for (const n of ['a.md:stream', 'a:b.md', 'NUL.md', 'con', 'Aux.markdown', 'com1.md', 'LPT9.md', 'CON .md', 'nul .md', 'CONIN$.md', 'conout$', 'COM\u00b9.md', 'lpt\u00b3.txt', 'a.md.', 'a.md ', '', null]) t('win name bad ' + n, mdWinNameBad(n) === true);
+const hostOf = u => new URL(u).hostname;
+for (const u of ['http://localhost/', 'http://LOCALHOST./', 'http://a.localhost/', 'http://printer.local/', 'http://127.0.0.1/', 'http://127.1/', 'http://0x7f.1/', 'http://2130706433/', 'http://10.1.2.3/', 'http://172.16.0.1/', 'http://172.31.255.255/', 'http://192.168.1.1/', 'http://169.254.169.254/', 'http://100.64.0.1/', 'http://0.0.0.0/', 'http://[::1]/', 'http://[::]/', 'http://[fe80::1]/', 'http://[fd12:3456::1]/', 'http://[fc00::1]/', 'http://[::ffff:127.0.0.1]/', 'http://[::ffff:192.168.0.1]/']) t('local host ' + u, mdHostLocal(hostOf(u)) === true);
+for (const u of ['https://example.org/', 'http://8.8.8.8/', 'http://172.15.0.1/', 'http://172.32.0.1/', 'http://192.169.0.1/', 'http://100.128.0.1/', 'http://[2001:db8::1]/', 'http://[::ffff:8.8.8.8]/', 'http://locale.example/', 'http://mylocal.com/', 'http://xn--bcher-kva.example/']) t('public host ' + u, mdHostLocal(hostOf(u)) === false);
+t('local host non-string', mdHostLocal(null) === false);
 console.log(bad ? bad + ' failed' : 'All fine');
 process.exit(bad ? 1 : 0);

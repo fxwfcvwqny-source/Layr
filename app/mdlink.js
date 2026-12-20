@@ -22,4 +22,22 @@ function mdLinkOk(url) {
 function mdWinNameBad(name) {
   return typeof name !== 'string' || name === '' || name.includes(':') || /[. ]$/.test(name) || /^(con|prn|aux|nul|conin\$|conout\$|(com|lpt)[1-9\u00b9\u00b2\u00b3])\s*(\..*)?$/i.test(name);
 }
-module.exports = { mdLinkOk, mdWinNameBad };
+// Host (as URL.hostname gives it: lower case, IPv4 in dotted form, IPv6 in brackets) that points into the local machine or network: loopback, private, link-local, localhost, .local.
+function mdHostLocal(host) {
+  if (typeof host !== 'string') return false;
+  let h = host.toLowerCase().replace(/\.$/, '');
+  if (h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local')) return true;
+  const v4 = a => a[0] === 0 || a[0] === 10 || a[0] === 127 || (a[0] === 100 && a[1] >= 64 && a[1] <= 127) || (a[0] === 169 && a[1] === 254) || (a[0] === 172 && a[1] >= 16 && a[1] <= 31) || (a[0] === 192 && a[1] === 168);
+  let m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(h);
+  if (m) return v4(m.slice(1).map(Number));
+  m = /^\[(.*)\]$/.exec(h);
+  if (!m) return false;
+  h = m[1];
+  const mapped = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(h);   // IPv4-mapped, URL() writes it in hex
+  if (mapped) { const x = parseInt(mapped[1], 16), y = parseInt(mapped[2], 16); return v4([x >> 8, x & 255, y >> 8, y & 255]); }
+  if (h === '::' || h === '::1') return true;
+  const first = /^([0-9a-f]{1,4}):/.exec(h); if (!first) return false;
+  const w = parseInt(first[1], 16);
+  return (w & 0xffc0) === 0xfe80 || (w & 0xfe00) === 0xfc00;   // fe80::/10 link-local, fc00::/7 unique local
+}
+module.exports = { mdLinkOk, mdWinNameBad, mdHostLocal };

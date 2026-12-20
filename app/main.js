@@ -68,7 +68,8 @@ const DLG_EN = { 'Ohne Speichern schließen': 'Close without saving', 'Abbrechen
   'Es gibt ungespeicherte Änderungen.': 'There are unsaved changes.',
   'Diese Datei ist in einem anderen Tab geöffnet. Bitte einen anderen Namen wählen.': 'This file is open in another tab. Please choose a different name.', 'Überschreiben': 'Overwrite', 'Die Datei existiert bereits. Überschreiben?': 'The file already exists. Overwrite it?',
   'Exportieren': 'Export', 'Modell aus Datei laden': 'Load model from file', 'Parakeet-Modellpaket': 'Parakeet model package', 'PNG-Bild': 'PNG image', 'JPEG-Bild': 'JPEG image', 'ZIP-Archiv': 'ZIP archive', 'CSV-Tabelle': 'CSV table', 'Markdown-Text': 'Markdown text',
-  'Öffnen': 'Open', 'Diesen Link im Systembrowser öffnen?': 'Open this link in your system browser?', 'Adresse': 'Address', 'Host (ASCII/Punycode)': 'Host (ASCII/Punycode)' };
+  'Öffnen': 'Open', 'Diesen Link im Systembrowser öffnen?': 'Open this link in your system browser?', 'Adresse': 'Address', 'Host (ASCII/Punycode)': 'Host (ASCII/Punycode)',
+  'Link zu': 'Link to', 'E-Mail an': 'Email to', 'Achtung: Adresse im lokalen Netz oder auf diesem Rechner (Loopback)': 'Warning: address on the local network or on this computer (loopback)' };
 const installLang = () => { try { const v = fs.readFileSync(path.join(process.resourcesPath, 'install-language.txt'), 'utf8').replace(/\0/g, '').trim(); return v === '1031' ? 'de' : v === '1033' ? 'en' : null; } catch (e) { return null; } };
 let uiLang = null;
 const langFile = () => path.join(app.getPath('userData'), 'lang.txt');
@@ -272,7 +273,7 @@ handle('save', async (_e, name, data, saveAs) => {
 // ---------- Markdown tabs (3.11) ----------
 // The page only ever sees names and text, never paths. Open: a File from the page (path via webUtils in the preload) or the system dialog.
 // Text files only: .md/.markdown, regular file, <= 10 MB, strict UTF-8 without NUL. BOM and line ending style are remembered per tab and restored on save.
-const { mdWinNameBad, mdLinkOk } = require('./mdlink.js');
+const { mdWinNameBad, mdLinkOk, mdHostLocal } = require('./mdlink.js');
 const MD_MAX = 10 * 1024 * 1024, MD_SLACK = 1024 * 1024, MD_EXT = /\.(md|markdown)$/i;
 // test hook (unpackaged only): the "dialog" answer is the file name in <dir>/pick.txt (a name inside <dir>), no native dialog
 const MD_TEST_DIR = !app.isPackaged && path.isAbsolute(process.env.LAYR_MD_TEST_DIR || '') ? path.resolve(process.env.LAYR_MD_TEST_DIR) : null;
@@ -302,9 +303,12 @@ handle('md-open-link', async (_e, raw) => {
   mdLinkBusy = true;
   try {
     const u = new URL(url);
-    let detail = T('Adresse') + ': ' + url;
-    if (u.protocol !== 'mailto:' && /[^\x00-\x7f]/.test(raw)) detail += '\n' + T('Host (ASCII/Punycode)') + ': ' + u.hostname;
-    const r = await mdLinkAsk({ type: 'question', buttons: [T('Öffnen'), T('Abbrechen')], defaultId: 1, cancelId: 1, noLink: true, message: T('Diesen Link im Systembrowser öffnen?'), detail });
+    const mail = u.protocol === 'mailto:';
+    // the host always comes first (the long address below can hide it); a Punycode host and a local/loopback target get their own line
+    let detail = T('Diesen Link im Systembrowser öffnen?') + '\n\n' + T('Adresse') + ': ' + url;
+    if (!mail && /xn--/.test(u.hostname)) detail += '\n' + T('Host (ASCII/Punycode)') + ': ' + u.hostname;
+    if (!mail && mdHostLocal(u.hostname)) detail += '\n' + T('Achtung: Adresse im lokalen Netz oder auf diesem Rechner (Loopback)');
+    const r = await mdLinkAsk({ type: 'question', buttons: [T('Öffnen'), T('Abbrechen')], defaultId: 1, cancelId: 1, noLink: true, message: mail ? T('E-Mail an') + ' ' + decodeURIComponent(u.pathname) : T('Link zu') + ' ' + u.hostname, detail });
     if (r.response !== 0) return false;
     if (MD_LINK_TEST) { mdLinkRec.opened.push(url); return true; }
     await shell.openExternal(url);
