@@ -347,7 +347,7 @@ handle('md-save', async (_e, id, text, saveAs, eolMode) => {
   if (MDS.get(id) !== m) return { error: 'tab' };   // re-check right before writing: the overwrite dialog above was awaited (tab closed, or the path taken meanwhile)
   if (mdClash(target, id)) return { error: 'dup' };
   try { writeSafe(target, buf); } catch (e) { return { error: 'write' }; }
-  if (MDS.get(id) === m) MDS.set(id, { ...m, p: target });
+  if (MDS.get(id) === m) MDS.set(id, { ...m, p: target, mixed: false });
   return m.mixed ? { ok: true, name: path.basename(target), normalized: true } : { ok: true, name: path.basename(target) };
 });
 
