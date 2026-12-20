@@ -4441,6 +4441,14 @@ else {
             }finally{for(const k of Object.keys(KB_USER))delete KB_USER[k];Object.assign(KB_USER,JSON.parse(K0));kbSave();if(L0===null)localStorage.removeItem('pdfwerkbank:keys');else localStorage.setItem('pdfwerkbank:keys',L0);m.ta.value=v0}
             return r})()`, 30000);
           ok('Markdown-UI: eigene tabNext-/tabClose-Belegung auf Buchstabentasten (X/Y) loest beim Tippen im Textfeld keinen Tab-Wechsel und kein Schliessen aus', !!s2d && !!s2d.res && s2d.res.xPrev === false && s2d.res.yPrev === false && s2d.res.same === true && s2d.res.n === true && s2d.res.on === true, s2d);
+          // Tab object navigation must not run while S is parked (obNav set on a PDF page, then switch to the Markdown tab)
+          const s2e = await ev(`(async()=>{${KD}const t=TAB,r={};const tool0=S.tool;
+            try{await tabSwitch(window.__ms.p1);await w(200);S.tool='select';obNav=0;await tabSwitch(t);await w(200);
+              r.obNav=obNav;S.tool='select';if(document.activeElement&&document.activeElement!==document.body)document.activeElement.blur();
+              const e=kd(document.body,'Tab');r.res={prev:e.defaultPrevented,sel:S.sel===null,on:MDON()};
+            }finally{obNav=-1;if(!MDON())await tabSwitch(t);S.tool=tool0}
+            return r})()`, 30000);
+          ok('Markdown-UI: Tab-Objektnavigation laeuft bei geparktem S nicht (obNav wird beim Wechsel in den Markdown-Tab zurueckgesetzt, keine Auswahl, kein preventDefault)', !!s2e && !!s2e.res && s2e.obNav === -1 && s2e.res.prev === false && s2e.res.sel === true && s2e.res.on === true, s2e);
           // large text: the dirty comparison is debounced, but every authoritative read (tab state, save) is exact
           const s2c = await ev(`(async()=>{${KD}const t=TAB,m=t.md,r={},b0=m.base,v0=m.ta.value;
             try{document.getElementById('mdBtnEdit').click();const big='a'.repeat(30000);m.base=big;m.ta.value=big;mdDirtyCheck(t,true);r.clean=m.dirty;
