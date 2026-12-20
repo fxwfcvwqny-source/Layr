@@ -2285,10 +2285,10 @@ else {
     const pad = await ev("parseFloat(getComputedStyle(document.getElementById('viewer')).paddingBottom)");
     ok('Review 5: Seitenwahl-Pille bleibt in jedem Werkzeug (auch Stift) voll bedienbar; Seite scrollt über sie', sOn === true && pen[0] === true && +pen[1] === 1 && back === true && pad >= 52 && live[0] && live[1] && +live[2] === 1, { sOn, pen, back, pad, live });
     // Ctrl+Alt+G in presentation mode does not focus the hidden field
-    await ev("(()=>{let pv=document.getElementById('prsView');if(!pv){pv=document.createElement('div');pv.id='prsView';document.body.appendChild(pv)}pv.hidden=false;document.getElementById('pgNum').blur()})()");
+    const prsMade = await ev("(()=>{let pv=document.getElementById('prsView'),made=false;if(!pv){made=true;pv=document.createElement('div');pv.id='prsView';document.body.appendChild(pv)}pv.hidden=false;document.getElementById('pgNum').blur();return made})()");
     await ev("document.dispatchEvent(new KeyboardEvent('keydown',{key:'g',code:'KeyG',ctrlKey:true,altKey:true,bubbles:true,cancelable:true}))"); await sleep(150);
     const prs = await ev("document.activeElement!==document.getElementById('pgNum')");
-    await ev("document.getElementById('prsView').hidden=true");
+    await ev(`(()=>{const pv=document.getElementById('prsView');if(${prsMade})pv.remove();else pv.hidden=true})()`);
     ok('Review 12: Strg+Alt+G fokussiert das Seitenfeld nicht im Präsentationsmodus', prs === true, prs);
   }
   // Review fix 11: dragging pages in a document with bookmarks warns that bookmarks are lost; thumbnail observer is replaced on rebuild
@@ -4498,10 +4498,12 @@ else {
           ok('Markdown-UI: ausstehende Aufgaben-Aenderung wird vor dem Parken uebernommen (Beenden-Zustand bleibt dirty, keine Timer uebrig)', !!s5c && s5c.pend === true && s5c.on === true && s5c.state === true && s5c.snapDirty === true && s5c.state2 === true && s5c.timers === true && s5c.bytes === true && /smoke/.test(s5c.stored || ''), s5c);
           // presentation (not stopped by Ctrl+Tab) is closed when a Markdown tab takes over
           const s5d = await ev(`(async()=>{${KD}const r={},md1=TAB,p1=__ms.p1,d0=p1.snap.dirty;
-            await tabSwitch(p1);await w(300);const sh0=window.prsShow;window.prsShow=async()=>{};try{await prsStart(0)}finally{window.prsShow=sh0}r.on0=PRS.on;
-            await tabSwitch(md1);await w(400);r.on1=PRS.on;r.hid=document.getElementById('prsView').hidden;r.md=MDON();
+            await tabSwitch(p1);await w(300);await prsStart(0);r.on0=PRS.on;
+            const cmpMade=!document.getElementById('cmpView'),cv=cmpView();cv.hidden=false;document.documentElement.classList.add('cmp-on');r.cmp0=!cv.hidden;
+            await tabSwitch(md1);await w(400);r.on1=PRS.on;r.hid=document.getElementById('prsView').hidden;r.md=MDON();r.cmpHid=cv.hidden;r.cmpCls=document.documentElement.classList.contains('cmp-on');if(cmpMade)cv.remove();
             p1.snap.dirty=d0;return r})()`, 30000);
           ok('Markdown-UI: eine offene Praesentation wird beim Wechsel in einen Markdown-Tab beendet', !!s5d && s5d.on0 === true && s5d.on1 === false && s5d.hid === true && s5d.md === true, s5d);
+          ok('Markdown-UI: eine offene Vergleichsansicht wird beim Wechsel in einen Markdown-Tab geschlossen', !!s5d && s5d.cmp0 === true && s5d.cmpHid === true && s5d.cmpCls === false && s5d.md === true, s5d);
           const s6 = await ev(`(async()=>{const t=TAB,a=t.md.doc.querySelector('a[data-md-url]');let got=null;const orig=navigator.clipboard.writeText;
             try{navigator.clipboard.writeText=async v=>{got=v}}catch(e){}
             if(a)a.click();await w2();return{got,toast:${toastTx},href:a&&a.getAttribute('href')};function w2(){return new Promise(r=>setTimeout(r,300))}})()`, 20000);
