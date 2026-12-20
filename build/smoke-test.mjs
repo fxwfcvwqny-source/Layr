@@ -5,6 +5,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import zlib from 'node:zlib';
+import http from 'node:http';
 
 const exe = process.argv[2];
 if (!exe || !fs.existsSync(exe)) { console.error('Programmdatei fehlt: ' + exe); process.exit(2); }
@@ -21,6 +22,9 @@ if (importFile) { fs.writeFileSync(importFile, 'not a model package'); fs.symlin
 // Linux: fresh profile per run so objects stored by earlier runs (localStorage) cannot leak in; Windows keeps its profile (unverified, CI runs once)
 const profile = process.platform === 'linux' ? fs.mkdtempSync(os.tmpdir() + '/layr-smoke-') : null;
 if (profile) env.XDG_CONFIG_HOME = profile;
+// stalled-download test (Linux, unpackaged hooks only): a local server that sends a few bytes of a huge body and then hangs
+const stallSrv = process.platform === 'linux' ? http.createServer((q, res) => { res.writeHead(200, { 'content-length': String(q.url.startsWith('/asr') ? 488251891 : 4e6) }); res.write(Buffer.alloc(100)); }) : null;
+if (stallSrv) { await new Promise(res => stallSrv.listen(0, '127.0.0.1', res)); const sp = stallSrv.address().port; env.LAYR_ASR_URL = `http://127.0.0.1:${sp}/asr.bin`; env.LAYR_DICT_URL = `http://127.0.0.1:${sp}/dict.tgz`; env.LAYR_DL_IDLE_MS = '1500'; }
 if (await fetch(`http://127.0.0.1:${PORT}/json/version`, { signal: AbortSignal.timeout(1000) }).then(() => true, () => false)) { console.error(`port ${PORT} is already in use (stale Layr?)`); process.exit(1); }
 const proc = spawn(exe, args, { env, stdio: 'ignore' });
 let failed = 0;
@@ -35,7 +39,7 @@ const stopApp = async () => {
   for (let i = 0; i < 100 && await portUp(); i++) await sleep(100);
   try { proc.kill('SIGKILL'); } catch (e) {}
 };
-const done = async code => { setTimeout(() => process.exit(code), 20000).unref(); /* hard cap if cleanup hangs */ await stopApp(); if (importFile) { try { fs.rmSync(importFile, { force: true }); fs.rmSync(importLink, { force: true }); fs.rmSync(importFile + '.fifo', { force: true }); } catch (e) {} } if (profile) setTimeout(() => { try { fs.rmSync(profile, { recursive: true, force: true }); } catch (e) {} }, 300); setTimeout(() => process.exit(code), 500); };
+const done = async code => { setTimeout(() => process.exit(code), 20000).unref(); /* hard cap if cleanup hangs */ await stopApp(); if (stallSrv) { try { stallSrv.closeAllConnections(); stallSrv.close(); } catch (e) {} } if (importFile) { try { fs.rmSync(importFile, { force: true }); fs.rmSync(importLink, { force: true }); fs.rmSync(importFile + '.fifo', { force: true }); } catch (e) {} } if (profile) setTimeout(() => { try { fs.rmSync(profile, { recursive: true, force: true }); } catch (e) {} }, 300); setTimeout(() => process.exit(code), 500); };
 setTimeout(() => { console.error('Zeitüberschreitung (last finished check: ' + lastCheck + ')'); done(1); }, 900000);
 
 let target = null;
@@ -206,6 +210,17 @@ else {
         const fifo = importFile + '.fifo'; let made = false; try { spawnSync('mkfifo', [fifo]); made = fs.statSync(fifo).isFIFO(); } catch (e) {}
         if (made) { fs.rmSync(importLink); fs.symlinkSync(fifo, importLink); const t0 = Date.now(); const rf = await ev('werkbank.asrImport()', 20000); ok('Modell aus Datei laden: FIFO statt Datei gibt "import-read" und hängt nicht', rf && rf.error === 'import-read' && Date.now() - t0 < 10000, { rf, ms: Date.now() - t0 }); }
         fs.rmSync(importLink); fs.symlinkSync(importFile + '.missing', importLink); const rm = await ev('werkbank.asrImport()', 20000); ok('Modell aus Datei laden: fehlende Datei gibt "import-read"', rm && rm.error === 'import-read', { rm }); } } }
+  // download without data flow: aborted with 'timeout' after the idle time, job not busy any more, no partial file; a user cancel is still 'canceled'
+  if (stallSrv && (await ev('werkbank.asrState()') || {}).testImport) {
+    const left = []; const walk = d => { for (const f of fs.readdirSync(d, { withFileTypes: true })) { if (/^\.(parakeet\.download|unpack-)/.test(f.name)) left.push(f.name); if (f.isDirectory()) walk(d + '/' + f.name); } };
+    const t0 = Date.now(), ra = await ev('werkbank.asrInstall()', 30000), ta = Date.now() - t0; try { walk(profile); } catch (e) {}
+    const st = await ev('werkbank.asrState()'), rb = await ev('werkbank.asrInstall()', 30000);
+    ok('Modell-Download ohne Datenfluss: Abbruch mit "timeout" nach der Leerlaufzeit, Auftrag nicht mehr busy (zweiter Versuch ebenso "timeout"), keine Teildatei', ra && ra.error === 'timeout' && ta >= 1400 && ta < 15000 && st && st.busy === false && !st.installed && rb && rb.error === 'timeout' && left.length === 0, { ra, ta, st, rb, left });
+    const t1 = Date.now(), rc = ev('werkbank.asrInstall()', 30000); await sleep(500); await ev('werkbank.asrCancel()'); const rcv = await rc;
+    ok('Modell-Download: Abbrechen durch den Nutzer bleibt "canceled" (nicht "timeout") und kommt vor der Leerlaufzeit', rcv && rcv.error === 'canceled' && Date.now() - t1 < 1450, { rcv, ms: Date.now() - t1 });
+    const t2 = Date.now(), rd = await ev("werkbank.spellDownload('de')", 30000), td = Date.now() - t2;
+    ok('Wörterbuch-Download ohne Datenfluss: Abbruch mit "timeout" nach der Leerlaufzeit, danach wieder möglich', rd && rd.error === 'timeout' && td >= 1400 && td < 15000 && ((await ev("werkbank.spellDownload('de')", 30000)) || {}).error === 'timeout', { rd, td });
+  }
   ok('Nur eigene Programmfunktionen', await ev("typeof require==='undefined'&&typeof process==='undefined'") === true);
   ok('Linienbeschriftung zählt zu Rahmen und Treffer', await ev("(()=>{const o={type:'line',x1:0,y1:0,x2:100,y2:0,color:'#000000',lw:1,label:'«include»'};return bbox(o).h>5&&hit(o,50,-6,1)})()") === true);
   ok('Linie ohne Beschriftung hat keinen Beschriftungskasten', await ev("lineLblBox({type:'line',x1:0,y1:0,x2:1,y2:0})===null") === true);

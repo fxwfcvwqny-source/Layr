@@ -48,13 +48,18 @@ const safeBase = n => { let b = path.basename(String(n || '').replace(/\\/g, '/'
 const isPdfBytes = d => d instanceof Uint8Array && d.length >= 8 && d.length <= 2e9 && d[0] === 0x25 && d[1] === 0x50 && d[2] === 0x44 && d[3] === 0x46 && d[4] === 0x2d;
 const isPdfPath = p => { try { return typeof p === 'string' && path.isAbsolute(p) && /\.pdf$/i.test(p) && fs.statSync(p).isFile(); } catch (e) { return false; } };
 // Antworten aus dem Netz nur bis zu einer festen Größe lesen
-async function readCapped(r, max) {
+async function readCapped(r, max, onData) {
   const len = +r.headers.get('content-length'); if (len > max) throw new Error('size');
   if (!r.body) return Buffer.alloc(0);
   const rd = r.body.getReader(), parts = []; let n = 0;
-  for (;;) { const { done, value } = await rd.read(); if (done) break; n += value.length; if (n > max) { try { rd.cancel(); } catch (e) {} throw new Error('size'); } parts.push(Buffer.from(value)); }
+  for (;;) { const { done, value } = await rd.read(); if (done) break; n += value.length; if (onData) onData(); if (n > max) { try { rd.cancel(); } catch (e) {} throw new Error('size'); } parts.push(Buffer.from(value)); }
   return Buffer.concat(parts);
 }
+// Downloads without data flow for this long are aborted (error 'timeout'); the test hook shortens it (unpackaged runs only)
+const DL_IDLE_MS = !app.isPackaged && /^\d{3,6}$/.test(process.env.LAYR_DL_IDLE_MS || '') ? +process.env.LAYR_DL_IDLE_MS : 30000;
+function idleGuard(ac) { let t = null, hit = false;
+  const kick = () => { clearTimeout(t); t = setTimeout(() => { hit = true; ac.abort(); }, DL_IDLE_MS); };
+  return { kick, stop: () => clearTimeout(t), hit: () => hit }; }
 
 // Sprache der Programm-Dialoge (Deutsch/English). Kommt aus der Oberfläche; beim allerersten Start aus dem Windows-Installer.
 const DLG_EN = { 'Ohne Speichern schließen': 'Close without saving', 'Abbrechen': 'Cancel', 'Es gibt ungespeicherte Beschriftungen.': 'There are unsaved annotations.',
@@ -418,7 +423,7 @@ handle('rename-file', (_e, base) => {
 // ---------- Rechtschreibprüfung: Wörterbücher ----------
 // Deutsch: zuerst ein selbst geladenes, dann das des Systems (Linux) oder von LibreOffice (Windows). Es wird nichts mitgeliefert.
 const DICT_DIR = () => path.join(app.getPath('userData'), 'dictionaries');
-const DE_PKG = { url: 'https://registry.npmjs.org/dictionary-de/-/dictionary-de-3.0.0.tgz',
+const DE_PKG = { url: (!app.isPackaged && /^http:\/\/(127\.0\.0\.1|localhost):\d+\/[\w./-]+$/.test(process.env.LAYR_DICT_URL || '') && process.env.LAYR_DICT_URL) || 'https://registry.npmjs.org/dictionary-de/-/dictionary-de-3.0.0.tgz',
   sha512: '0Xbq+YpWTscAL1e18aPPaqfG4goC2o9T595L/54v2OvOPC0/TJFFlclYanxuUoK73wutM5f9EgSuWGkvQXlOXw==',
   aff: '8y+QWjEPnsmuegOacg5fi272rq+Fj9jy6JE2Db63JXYBJnquJwQf5jtKRNF/JmTz8LQegtB5BM2y2YJCxdVrJQ==',
   dic: 'UuHSlZeJkWngbVpXmwZiT0a8Ai1PyQkhL0sI2Cnsto9LYwQPb9xhQLbOVEb6CnOI7jXDugSYhRsVYJdLGZgfsA==' };
@@ -459,10 +464,12 @@ function untar(buf) { const out = {}; let o = 0;
   return out; }
 handle('spell-download', async (_e, lang) => {
   if (lang !== 'de') return { error: 'lang' };
+  const ac = new AbortController(), g = idleGuard(ac);
   try {
-    const r = await net.fetch(DE_PKG.url, { headers: { 'User-Agent': 'Layr' } });
+    g.kick();
+    const r = await net.fetch(DE_PKG.url, { headers: { 'User-Agent': 'Layr' }, signal: ac.signal });
     if (!r.ok) return { error: r.status };
-    const tgz = await readCapped(r, 5e6);
+    const tgz = await readCapped(r, 5e6, g.kick);
     if (tgz.length > 5e6 || sha512(tgz) !== DE_PKG.sha512) return { error: 'hash' };
     const files = untar(zlib.gunzipSync(tgz)), aff = files['package/index.aff'], dic = files['package/index.dic'], lic = files['package/license'];
     if (!aff || !dic || sha512(aff) !== DE_PKG.aff || sha512(dic) !== DE_PKG.dic) return { error: 'hash' };
@@ -470,7 +477,7 @@ handle('spell-download', async (_e, lang) => {
     fs.writeFileSync(path.join(DICT_DIR(), 'de_DE.aff'), aff); fs.writeFileSync(path.join(DICT_DIR(), 'de_DE.dic'), dic);
     if (lic) fs.writeFileSync(path.join(DICT_DIR(), 'de_DE-LICENSE.txt'), lic);
     return { ok: true };
-  } catch (e) { return { error: String(e && e.message || e) }; }
+  } catch (e) { return { error: g.hit() ? 'timeout' : String(e && e.message || e) }; } finally { g.stop(); }
 });
 
 // ---------- Updates selbst installieren ----------
@@ -776,16 +783,20 @@ async function asrVerifyInstall(job, tar, root, part, { got, hex }) {
   }
 }
 handle('asr-install', () => asrRunJob(async (job, part) => {
-  // 1) Laden und dabei die Prüfsumme bilden
-  const r = await net.fetch(ASR_PKG.url, { headers: { 'User-Agent': 'Layr' }, signal: job.ac.signal });
-  if (!r.ok || !r.body) throw new Error('http ' + r.status);
-  const h = crypto.createHash('sha256'), fd = fs.openSync(part, 'wx', 0o600); let got = 0, last = 0;
-  try { const rd = r.body.getReader();
-    for (;;) { const { done, value } = await rd.read(); if (done) break; got += value.length; if (got > ASR_PKG.size) throw new Error('size');
-      h.update(value); fs.writeSync(fd, value);
-      if (Date.now() - last > 200) { last = Date.now(); asrSend('dl', got, ASR_PKG.size); } }
-  } finally { fs.closeSync(fd); }
-  return { got, hex: h.digest('hex') };
+  // 1) Laden und dabei die Prüfsumme bilden (ohne Datenfluss für DL_IDLE_MS: Abbruch mit 'timeout')
+  const g = idleGuard(job.ac);
+  try {
+    g.kick();
+    const r = await net.fetch(ASR_PKG.url, { headers: { 'User-Agent': 'Layr' }, signal: job.ac.signal });
+    if (!r.ok || !r.body) throw new Error('http ' + r.status);
+    const h = crypto.createHash('sha256'), fd = fs.openSync(part, 'wx', 0o600); let got = 0, last = 0;
+    try { const rd = r.body.getReader();
+      for (;;) { const { done, value } = await rd.read(); if (done) break; got += value.length; if (got > ASR_PKG.size) throw new Error('size');
+        h.update(value); fs.writeSync(fd, value); g.kick();
+        if (Date.now() - last > 200) { last = Date.now(); asrSend('dl', got, ASR_PKG.size); } }
+    } finally { fs.closeSync(fd); }
+    return { got, hex: h.digest('hex') };
+  } catch (e) { if (g.hit() && !job.canceled) throw new Error('timeout'); throw e; } finally { g.stop(); }
 }));
 // Offline import: the user picks a local .tar.bz2; it is copied (and hashed while copying) into the private part file, so nothing can change between check and unpacking.
 handle('asr-import', () => asrRunJob(async (job, part) => {
