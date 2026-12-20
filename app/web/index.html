@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-sewaZFS/7/y1gVOFBW5UptSDpozzdNwccCvk/y59PnU=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Fc0uchMwbqNl1DWaJnNwc7ACffF270OMq5hR1wMsX7w=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -8149,7 +8149,7 @@ function mdBuild(t){const m=t.md,pane=document.createElement('div');pane.classNa
   const doc=document.createElement('div');doc.className='md-doc';rd.appendChild(doc);
   const ta=document.createElement('textarea');ta.className='md-ta';ta.hidden=true;ta.spellcheck=false;ta.setAttribute('autocomplete','off');ta.setAttribute('autocapitalize','off');ta.setAttribute('aria-label','Markdown-Text bearbeiten');ta.value=m.base;
   pane.append(rd,ta);$('#mdStack').appendChild(pane);Object.assign(m,{pane,rd,doc,ta});
-  ta.addEventListener('input',()=>mdDirtyCheck(t));doc.addEventListener('click',mdLinkClick);doc.addEventListener('keydown',mdLinkKey)}
+  ta.addEventListener('input',()=>mdDirtyCheck(t));doc.addEventListener('click',mdLinkClick);doc.addEventListener('auxclick',mdLinkAux);doc.addEventListener('keydown',mdLinkKey)}
 // Large text of the same length as the saved one is compared debounced (150 ms), not on every input; now=true forces the exact answer (save, tab state, quit)
 const MD_BIG=20000;
 function mdDirtyCheck(t,now){const m=t&&t.md;if(!m||!m.ta)return;clearTimeout(m.dT);m.dT=0;const v=m.ta.value;
@@ -8206,12 +8206,14 @@ function mdDropFiles(fs){const md=fs.filter(f=>isMdName(f.name));
   if(md.length){if(fs.length===1)loadFile(md[0]);else toast('Markdown-Dateien bitte einzeln öffnen, nicht zusammen mit anderen Dateien.');return true}
   if(MDON()&&fs.length){if(fs.length===1&&(/pdf$/i.test(fs[0].type)||/\.pdf$/i.test(fs[0].name)))return false;toast('Hier lassen sich nur eine PDF- oder eine Markdown-Datei öffnen.');return true}
   return false}
-// Reading view: links carry no href. A click copies the address (opening links comes with the confirmation dialog in a later step).
+// Reading view: links carry no href. A click asks the main process to open the address (it checks again and confirms in a native dialog); Shift+click / Shift+Enter copies the address.
 async function mdCopyUrl(url){let ok=false;try{await navigator.clipboard.writeText(url);ok=true}catch(e){}
   if(!ok){try{const x=document.createElement('textarea');x.value=url;x.style.cssText='position:fixed;opacity:0;left:-1000px';document.body.appendChild(x);x.select();ok=document.execCommand('copy');x.remove()}catch(e){}}
   if(ok)toast('Adresse kopiert: '+(url.length>80?url.slice(0,77)+'…':url));else toast('Die Adresse konnte nicht kopiert werden.',1)}
-function mdLinkClick(e){const a=e.target&&e.target.closest?e.target.closest('a[data-md-url]'):null;if(!a)return;e.preventDefault();mdCopyUrl(a.getAttribute('data-md-url'))}
-function mdLinkKey(e){const a=e.target;if((e.key==='Enter'||e.key===' ')&&a&&a.matches&&a.matches('a[data-md-url]')){e.preventDefault();mdCopyUrl(a.getAttribute('data-md-url'))}}
+function mdLinkGo(e,a){e.preventDefault();const u=a.getAttribute('data-md-url');if(e.shiftKey||!(window.werkbank&&werkbank.mdOpenLink)){mdCopyUrl(u);return}try{werkbank.mdOpenLink(u).catch(()=>{})}catch(x){}}
+function mdLinkClick(e){const a=e.target&&e.target.closest?e.target.closest('a[data-md-url]'):null;if(!a)return;mdLinkGo(e,a)}
+function mdLinkAux(e){const a=e.target&&e.target.closest?e.target.closest('a[data-md-url]'):null;if(a)e.preventDefault()}
+function mdLinkKey(e){const a=e.target;if((e.key==='Enter'||e.key===' ')&&a&&a.matches&&a.matches('a[data-md-url]'))mdLinkGo(e,a)}
 // Saving: a document that was not changed is never written back (Save as still allows a copy). Mixed line endings are announced once before the first save.
 // quiet = called while closing the app (no hints, no second click)
 async function mdSaveTab(t,saveAs,quiet){const m=t&&t.md,W=window.werkbank;if(!m||!m.ta||!W||!W.mdSave||m.busy)return false;

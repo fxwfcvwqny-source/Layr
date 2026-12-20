@@ -10,6 +10,8 @@ contextBridge.exposeInMainWorld('werkbank', {
   mdOpen: (id, f) => { try { return ipcRenderer.invoke('md-open', String(id || ''), f instanceof File ? webUtils.getPathForFile(f) : null); } catch (e) { return Promise.resolve(null); } },
   mdSave: (id, text, saveAs) => ipcRenderer.invoke('md-save', String(id || ''), typeof text === 'string' ? text : null, !!saveAs),
   mdState: () => ipcRenderer.invoke('md-state'),
+  mdOpenLink: u => ipcRenderer.invoke('md-open-link', u),
+  mdLinkTest: (c, v) => ipcRenderer.invoke('md-link-test', String(c), v),
   newDoc: () => ipcRenderer.send('new-doc'),
   log: t => ipcRenderer.send('log', String(t).slice(0, 60000)),
   initial: () => ipcRenderer.invoke('initial-file'),

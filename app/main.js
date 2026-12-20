@@ -67,7 +67,8 @@ const DLG_EN = { 'Ohne Speichern schließen': 'Close without saving', 'Abbrechen
   'Speichern unter': 'Save as', 'Speichern': 'Save', 'Nicht speichern': "Don't save", 'Änderungen speichern?': 'Save changes?',
   'Es gibt ungespeicherte Änderungen.': 'There are unsaved changes.',
   'Diese Datei ist in einem anderen Tab geöffnet. Bitte einen anderen Namen wählen.': 'This file is open in another tab. Please choose a different name.', 'Überschreiben': 'Overwrite', 'Die Datei existiert bereits. Überschreiben?': 'The file already exists. Overwrite it?',
-  'Exportieren': 'Export', 'Modell aus Datei laden': 'Load model from file', 'Parakeet-Modellpaket': 'Parakeet model package', 'PNG-Bild': 'PNG image', 'JPEG-Bild': 'JPEG image', 'ZIP-Archiv': 'ZIP archive', 'CSV-Tabelle': 'CSV table', 'Markdown-Text': 'Markdown text' };
+  'Exportieren': 'Export', 'Modell aus Datei laden': 'Load model from file', 'Parakeet-Modellpaket': 'Parakeet model package', 'PNG-Bild': 'PNG image', 'JPEG-Bild': 'JPEG image', 'ZIP-Archiv': 'ZIP archive', 'CSV-Tabelle': 'CSV table', 'Markdown-Text': 'Markdown text',
+  'Öffnen': 'Open', 'Diesen Link im Systembrowser öffnen?': 'Open this link in your system browser?', 'Adresse': 'Address', 'Host (ASCII/Punycode)': 'Host (ASCII/Punycode)' };
 const installLang = () => { try { const v = fs.readFileSync(path.join(process.resourcesPath, 'install-language.txt'), 'utf8').replace(/\0/g, '').trim(); return v === '1031' ? 'de' : v === '1033' ? 'en' : null; } catch (e) { return null; } };
 let uiLang = null;
 const langFile = () => path.join(app.getPath('userData'), 'lang.txt');
@@ -271,7 +272,7 @@ handle('save', async (_e, name, data, saveAs) => {
 // ---------- Markdown tabs (3.11) ----------
 // The page only ever sees names and text, never paths. Open: a File from the page (path via webUtils in the preload) or the system dialog.
 // Text files only: .md/.markdown, regular file, <= 10 MB, strict UTF-8 without NUL. BOM and line ending style are remembered per tab and restored on save.
-const { mdWinNameBad } = require('./mdlink.js');
+const { mdWinNameBad, mdLinkOk } = require('./mdlink.js');
 const MD_MAX = 10 * 1024 * 1024, MD_SLACK = 1024 * 1024, MD_EXT = /\.(md|markdown)$/i;
 // test hook (unpackaged only): the "dialog" answer is the file name in <dir>/pick.txt (a name inside <dir>), no native dialog
 const MD_TEST_DIR = !app.isPackaged && path.isAbsolute(process.env.LAYR_MD_TEST_DIR || '') ? path.resolve(process.env.LAYR_MD_TEST_DIR) : null;
@@ -284,6 +285,40 @@ function mdClash(p, id) {
   return null;
 }
 handle('md-state', () => ({ testHook: !!MD_TEST_DIR }));
+// Markdown links: the page only asks; the main process validates again, shows the full address in a native dialog and opens it only after "Open".
+// test hook (unpackaged only, LAYR_MD_TEST_LINKS=1): no native dialog and no real openExternal; answers/records go through 'md-link-test'
+const MD_LINK_TEST = !app.isPackaged && process.env.LAYR_MD_TEST_LINKS === '1';
+const mdLinkRec = { answer: 0, hold: false, release: null, dialogs: [], opened: [] };
+let mdLinkBusy = false;
+const mdLinkAsk = o => {
+  if (!MD_LINK_TEST) return dialog.showMessageBox(win, o);
+  mdLinkRec.dialogs.push({ message: o.message, detail: o.detail, buttons: o.buttons, defaultId: o.defaultId, cancelId: o.cancelId, modal: !!win });
+  if (!mdLinkRec.hold) return Promise.resolve({ response: mdLinkRec.answer });
+  return new Promise(res => { mdLinkRec.release = () => { mdLinkRec.release = null; res({ response: mdLinkRec.answer }); }; });
+};
+handle('md-open-link', async (_e, raw) => {
+  const url = mdLinkOk(raw);   // never trust the page: check again here
+  if (!url || mdLinkBusy || !win || win.isDestroyed()) return false;
+  mdLinkBusy = true;
+  try {
+    const u = new URL(url);
+    let detail = T('Adresse') + ': ' + url;
+    if (u.protocol !== 'mailto:' && /[^\x00-\x7f]/.test(raw)) detail += '\n' + T('Host (ASCII/Punycode)') + ': ' + u.hostname;
+    const r = await mdLinkAsk({ type: 'question', buttons: [T('Öffnen'), T('Abbrechen')], defaultId: 1, cancelId: 1, noLink: true, message: T('Diesen Link im Systembrowser öffnen?'), detail });
+    if (r.response !== 0) return false;
+    if (MD_LINK_TEST) { mdLinkRec.opened.push(url); return true; }
+    await shell.openExternal(url);
+    return true;
+  } catch (e) { return false; }
+  finally { mdLinkBusy = false; }
+});
+if (MD_LINK_TEST) handle('md-link-test', (_e, cmd, v) => {
+  if (cmd === 'set') { mdLinkRec.answer = v === 1 ? 1 : 0; mdLinkRec.hold = false; return true; }
+  if (cmd === 'hold') { mdLinkRec.hold = true; return true; }
+  if (cmd === 'release') { mdLinkRec.hold = false; if (mdLinkRec.release) mdLinkRec.release(); return true; }
+  if (cmd === 'reset') { mdLinkRec.dialogs = []; mdLinkRec.opened = []; return true; }
+  return { dialogs: mdLinkRec.dialogs, opened: mdLinkRec.opened, busy: mdLinkBusy };
+});
 let mdGen = 0;   // bumped by initial-file (page reload) and tab-close: an md-open that waited for its dialog across one of them must not register a tab
 handle('md-open', async (_e, id, p) => {
   const gen = mdGen;
