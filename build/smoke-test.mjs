@@ -2833,7 +2833,7 @@ else {
       r.fin=o.rh.every(Number.isFinite)&&Number.isFinite(o.h)&&o.rh.length===o.rows&&o.cells.length===o.rows;r.san=!!sanObj(JSON.parse(JSON.stringify(o)));
       const o2=newTable(60,400,4,3);o2.w=300;o2.h=160;P.objs.push(o2);setSel({p:0,o:o2});
       tblMark(o2,3,3);tblInsert(o2,'r',0);r.ins=S.trow===null;tblMark(o2,4,4);tblDelete(o2,'r',0);r.del=S.trow===null;tblMark(o2,3,3);tblResize(o2,-1,0);r.res=S.trow===null;tblMark(o2,0,0);tblResize(o2,0,1);r.colKeep=S.trow!==null;
-      S.trow={o:o2,a:9,b:9};r.guard=tblRowsDel()===false&&S.trow===null&&o2.rows===4&&o2.rh.every(Number.isFinite)}
+      const rw=o2.rows;S.trow={o:o2,a:9,b:9};r.guard=tblRowsDel()===false&&S.trow===null&&o2.rows===rw&&o2.rh.every(Number.isFinite)}
       finally{P.objs=[];setSel(null);S.trow=null;H.u=[];H.r=[];updUndo()}return r})()`);
     ok('Tabelle: veraltete Zeilenmarkierung (Zeile -, Einfuegen, Loeschen, Groesse) loescht keine nicht vorhandene Zeile (keine NaN-Hoehen, sanObj behaelt die Tabelle)', trs.marked && trs.rows === 4 && trs.cleared && trs.fin && trs.san && trs.ins && trs.del && trs.res && trs.colKeep && trs.guard, trs);
     // D1-02: Netzplan and Gantt tables are built by npBuild/ganttBuild and must not change (hash of the build output, ids normalised)
@@ -4121,7 +4121,7 @@ else {
     ok('Objekte zwischen Seiten: Gruppe bleibt zusammen, Linien ohne Waisen, pageKeep, Undo/Redo, Tastatur, gesperrt bleibt', mvp.n >= 40 && mvp.farOk && mvp.farModel && mvp.farIdle && mvp.ok1 && mvp.grp && mvp.sel && mvp.dirty && mvp.u1 && mvp.r1 && mvp.ok2 && mvp.lines && mvp.o2 === 0 && mvp.ok3 && mvp.o3 === 0 && mvp.root && mvp.kb && mvp.lock, mvp);
     // Objects between pages: a duplicated page shares oid/gid/gg with its source; the moved set gets fresh ids (no shared oid, groups and links inside the set intact)
     const mvd = await ev(`(async()=>{const w=n=>new Promise(r=>setTimeout(r,n));const r={};
-      try{S.pages.forEach(X=>X.objs=[]);const t=ORG_TPL.find(t=>t.k==='einlinie').b();S.pages[0].objs.push(...t);redraw(0);
+      try{S.pages.forEach(X=>X.objs=[]);const t=ORG_TPL.find(t=>t.k==='einlinie').b();S.pages[0].objs.push(...t,{type:'rect',x:300,y:600,w:30,h:30,color:'#000000',lw:1,fill:'none',gg:'dg',oid:'dgA'},{type:'rect',x:360,y:600,w:30,h:30,color:'#000000',lw:1,fill:'none',gg:'dg',oid:'dgB'});redraw(0);
       await rebuildPages([{i:0},{i:0}],'',0);await w(300);const P=S.pages[0],Q=S.pages[1];const nb=Q.objs.length,key=o=>o.gid||o.gg||'';r.share=P.objs.some(o=>o.oid&&Q.objs.some(q=>q.oid===o.oid));
       const g0=new Set(P.objs.map(key).filter(Boolean)).size;r.g0=g0;selectItems(0,P.objs.filter(o=>o.oid));r.ok=moveToPage(1);
       const oids=Q.objs.filter(o=>o.oid).map(o=>o.oid);r.uniq=new Set(oids).size===oids.length;r.cnt=Q.objs.length===nb*2;
