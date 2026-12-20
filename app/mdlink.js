@@ -9,7 +9,7 @@ function mdLinkOk(url) {
   let u; try { u = new URL(url); } catch (e) { return null; }
   if (u.protocol !== 'https:' && u.protocol !== 'http:' && u.protocol !== 'mailto:') return null;
   if (u.username !== '' || u.password !== '') return null;
-  if (u.protocol === 'mailto:') { if (u.pathname === '') return null; }
+  if (u.protocol === 'mailto:') { if (u.pathname === '' || u.search !== '' || u.hash !== '' || /[?#]/.test(url)) return null; }   // no query/fragment (?cc=, ?body=) in a mail link
   else if (u.hostname === '') return null;
   if (u.href.length > MD_LINK_MAX) return null;
   return u.href;
