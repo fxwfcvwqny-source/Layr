@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-6VtpW93A8L0SJeF1ycMQ72HN+cvSRN8P/zx/wzTFo4k=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-0c4SqdPVEA8tb/JFc9UeB8zAPP05TMRZpAljPMurxRg=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -7304,7 +7304,7 @@ function npLayout(res){const N=res.nodes,nc=Math.max(...N.map(v=>v.depth))+1,col
   for(let pass=0;pass<2;pass++){for(let c=1;c<nc;c++)sort(cols[c],i=>pr[i]);for(let c=nc-2;c>=0;c--)sort(cols[c],i=>su[i])}
   return{cols,nc,maxRows:Math.max(...cols.map(c=>c.length)),dep,chain}}
 /* Knotenbreite: mindestens NP_W, bei langen Einzelwörtern im Namen breiter (höchstens 2*NP_W), damit kein Wort mitten getrennt wird */
-function npWordW(N){let m=0;mctx.save();mctx.font='9px '+FONT;
+function npWordW(N){let m=0;mctx.save();mctx.font='9px '+famOf({font:S.font});
   for(const v of N)for(const w of String(v.name||'').split(/\s+/))m=Math.max(m,mctx.measureText(w).width);
   mctx.restore();return m}
 function npNodeW(N,m){if(m==null)m=npWordW(N);return Math.min(2*NP_W,Math.max(NP_W,Math.ceil((m+10)/NP_CW[1])))}
