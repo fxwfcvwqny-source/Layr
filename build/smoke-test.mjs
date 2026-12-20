@@ -4379,6 +4379,92 @@ else {
         try { fs.chmodSync(D + 'ro.md', 0o644); } catch (e) {}
         for (const f of fs.readdirSync(mdDir)) { try { fs.rmSync(D + f, { recursive: true, force: true }); } catch (e) {} }
       }
+      // Markdown tabs (part 2): UI wiring. Real tabs through the page functions (mdOpenFile answers from the test hook), PDF state must survive a round trip.
+      { const KD = "const kd=(el,key,o)=>{const e=new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true,...(o||{})});el.dispatchEvent(e);return e};const w=n=>new Promise(r=>setTimeout(r,n));";
+        const toastTx = "(document.querySelector('.toast')||{}).textContent||''";
+        let autoPrev = null;
+        try {
+          fs.writeFileSync(D + 'sm1.md', '# Titel\n\n[Link](https://example.org/x)\n'); fs.writeFileSync(D + 'sm2.md', 'zwei\n'); fs.writeFileSync(D + 'smmix.md', 'a\r\nb\r\nc\n'); fs.writeFileSync(D + 'sm.txt', 'text');
+          autoPrev = await ev("(()=>{const a=S.autoSave;S.autoSave=false;return a})()");
+          const s0 = await ev(`(async()=>{${KD}const mk=async()=>{const d=await PDFLib.PDFDocument.create();d.addPage([300,300]);return d.save()};
+            await tabOpenWith(async()=>tabLoad(await mk(),'mdsmoke.pdf'),true);await w(300);
+            pushHist();S.pages[0].objs.push({type:'rect',x:10,y:10,w:50,h:50,color:'#ff0000',lw:2,fill:'none'});redraw(0);markDirty();
+            window.__ms={p1:TAB,ref:S.bytes,len:S.bytes.length,cnt:S.pages.reduce((n,p)=>n+p.objs.length,0),u:H.u.length,r:H.r.length,tool:S.tool,n0:TABS.length};
+            armOn('net_home');LNPRE={label:'x'};return{n:TABS.length,cnt:__ms.cnt,dirty:S.dirty,tab:TAB===__ms.p1}})()`, 60000);
+          ok('Markdown-UI: Ausgangslage fuer den Rundlauf (PDF-Tab mit Objekt und Undo-Schritt)', s0 && s0.cnt === 1 && s0.dirty === true && s0.tab === true, s0);
+          pick('sm1.md');
+          const s1 = await ev(`(async()=>{const ok=await mdOpenFile(null);const m=TAB.md;return{ok,on:MDON(),kind:TAB.kind,bytes:S.bytes,dirty:S.dirty,sel:S.sel,arm:ARM,lnpre:LNPRE,crp:CRP,tools:getComputedStyle(document.querySelector('.tools')).display,thumbs:getComputedStyle(document.querySelector('.thumbs')).display,viewer:getComputedStyle(document.getElementById('viewer')).display,area:!document.getElementById('mdArea').hidden,h1:(m.doc.querySelector('h1')||{}).textContent,links:m.doc.querySelectorAll('a[data-md-url]').length,hrefs:m.doc.querySelectorAll('a[href]').length,kinds:TABS.map(t=>t.kind||'pdf').join(','),fname:document.getElementById('fname').textContent,tabIcon:!!document.querySelector('.tab.on .tmd'),name:m.name,view:m.view}})()`, 60000);
+          ok('Markdown-UI: PDF -> Markdown-Tab: S geparkt (kein S.bytes, nicht dirty, keine Auswahl), Armed-Zustaende geleert, PDF-Bereich ausgeblendet', s1 && s1.ok === true && s1.on === true && s1.kind === 'md' && s1.bytes === null && s1.dirty === false && s1.sel === null && s1.arm === null && s1.lnpre === null && s1.crp === null && s1.tools === 'none' && s1.thumbs === 'none' && s1.viewer === 'none' && s1.area === true, s1);
+          ok('Markdown-UI: Leseansicht rendert (Ueberschrift, Link ohne href), Tab mit Symbol und Name, Ansicht startet in Lesen', s1 && s1.h1 === 'Titel' && s1.links === 1 && s1.hrefs === 0 && s1.kinds.endsWith('md') && s1.fname === 'sm1.md' && s1.tabIcon === true && s1.name === 'sm1.md' && s1.view === 'read', s1);
+          const s2 = await ev(`(async()=>{${KD}const t=TAB,m=t.md,r={};const snapObjs=JSON.stringify(__ms.p1.snap.objs),pd0=__ms.p1.snap.dirty;__ms.p1.snap.dirty=false;r.clean0=window.__wbState().dirty;
+            for(const el of [m.rd,document.getElementById('fname'),document.body]){for(const k of ['Delete','Backspace','p','e','t','l','r','v','n','b','c','i','u','w','Escape'])kd(el,k);for(const k of ['z','y','f','a','g','d','n'])kd(el,k,{ctrlKey:true});kd(el,'F3');kd(el,'ArrowRight');kd(el,'+',{ctrlKey:true})}
+            r.iso={tool:S.tool===__ms.tool,bytes:S.bytes===null,dirty:S.dirty,sel:S.sel,u:H.u.length,find:FD.open,notes:notesIsOpen(),dlg:!!document.querySelector('.modal:not([hidden])'),snapSame:JSON.stringify(__ms.p1.snap.objs)===snapObjs,still:TAB===t,on:MDON()};
+            document.getElementById('mdBtnEdit').click();r.edit={view:m.view,ta:!m.ta.hidden,rd:m.rd.hidden,focus:document.activeElement===m.ta};
+            m.ta.value=m.ta.value+'Neue Zeile'+String.fromCharCode(10);m.ta.dispatchEvent(new Event('input'));
+            r.dirty={m:m.dirty,dot:!document.getElementById('mdDot').hidden,tab:!!document.querySelector('.tab.on .td'),wb:window.__wbState().dirty,tabDirty:tabDirty(t)};
+            document.getElementById('mdBtnRead').click();r.read={new:m.doc.textContent.includes('Neue Zeile'),view:m.view};
+            m.ta.value=m.base;m.ta.dispatchEvent(new Event('input'));r.reverted={dirty:m.dirty,wb:window.__wbState().dirty};__ms.p1.snap.dirty=pd0;
+            return r})()`, 60000);
+          ok('Markdown-UI: Tastatur-Isolation (Entf, Werkzeugbuchstaben, Strg+Z/F/A/G, Esc, F3) aendert S.tool, S, Objekte und Undo-Stand nicht', s2 && s2.iso && s2.iso.tool && s2.iso.bytes && s2.iso.dirty === false && s2.iso.sel === null && s2.iso.u === 1 && s2.iso.find === false && s2.iso.notes === false && s2.iso.dlg === false && s2.iso.snapSame && s2.iso.still && s2.iso.on, s2 && s2.iso);
+          ok('Markdown-UI: Bearbeiten zeigt das Textfeld, Aenderung setzt Dirty (Punkt, Tab, __wbState), Lesen zeigt die neue Fassung, Rueckaenderung ist wieder sauber', s2 && s2.edit && s2.edit.view === 'edit' && s2.edit.ta && s2.edit.rd && s2.edit.focus && s2.dirty && s2.dirty.m && s2.dirty.dot && s2.dirty.tab && s2.clean0 === false && s2.dirty.wb && s2.dirty.tabDirty && s2.read && s2.read.new && s2.read.view === 'read' && s2.reverted && s2.reverted.dirty === false && s2.reverted.wb === false, s2);
+          const mt0 = fs.statSync(D + 'sm1.md').mtimeMs, b0 = rd('sm1.md');
+          const s3 = await ev(`(async()=>{const r=await mdSaveCur(false);return{r,toast:${toastTx}}})()`);
+          await sleep0(150);
+          ok('Markdown-UI: ein unveraendertes Dokument wird nicht zurueckgeschrieben (Datei und Zeitstempel gleich, Hinweis)', s3 && s3.r === true && /Keine Änderungen|No changes/.test(s3.toast) && fs.statSync(D + 'sm1.md').mtimeMs === mt0 && rd('sm1.md').equals(b0), s3);
+          const s4 = await ev(`(async()=>{${KD}const t=TAB,m=t.md;document.getElementById('mdBtnEdit').click();m.ta.value='# Neu'+String.fromCharCode(10)+'zwei'+String.fromCharCode(10);m.ta.dispatchEvent(new Event('input'));
+            const e=kd(m.ta,'\u044b',{ctrlKey:true,code:'KeyS'});await w(700);return{prevented:e.defaultPrevented,dirty:m.dirty,toast:${toastTx},dot:!document.getElementById('mdDot').hidden}})()`, 30000);
+          ok('Markdown-UI: Strg+S mit kyrillischer Tastaturbelegung (Taste ы, Code KeyS) speichert im Markdown-Tab', s4 && s4.prevented === true && s4.dirty === false && s4.dot === false && rd('sm1.md').toString() === '# Neu\nzwei\n', s4);
+          const s5 = await ev(`(async()=>{${KD}const r={},md1=TAB;
+            const e1=kd(document.body,'Tab',{ctrlKey:true,shiftKey:true});await w(600);r.toPdf={prevented:e1.defaultPrevented,pdf:TAB===__ms.p1,on:MDON(),same:S.bytes===__ms.ref,lenOk:!!S.bytes&&S.bytes.length===__ms.len,cnt:S.pages.reduce((n,p)=>n+p.objs.length,0),u:H.u.length,rr:H.r.length,dirty:S.dirty,areaHidden:document.getElementById('mdArea').hidden,viewer:getComputedStyle(document.getElementById('viewer')).display};
+            const e2=kd(document.body,'Tab',{ctrlKey:true});await w(600);r.toMd={md:TAB===md1,on:MDON(),bytes:S.bytes};
+            kd(document.body,'PageUp',{ctrlKey:true});await w(500);r.pgUp={pdf:TAB===__ms.p1};kd(document.body,'PageDown',{ctrlKey:true});await w(500);r.pgDn={md:TAB===md1};
+            await tabSwitch(__ms.p1);await w(300);await tabSwitch(md1);await w(300);r.again={md:TAB===md1,on:MDON()};
+            return r})()`, 60000);
+          ok('Markdown-UI: Strg+Umschalt+Tab / Strg+Tab wechseln Markdown <-> PDF, Strg+Bild auf/ab ebenso', s5 && s5.toPdf && s5.toPdf.prevented && s5.toPdf.pdf && s5.toMd && s5.toMd.md && s5.toMd.on && s5.pgUp && s5.pgUp.pdf && s5.pgDn && s5.pgDn.md && s5.again && s5.again.md && s5.again.on, s5);
+          ok('Markdown-UI: Rueckweg zur PDF ohne Verlust (S.bytes identisch, Objektzahl, Undo-/Redo-Stand, Dirty wiederhergestellt, PDF-Bereich wieder sichtbar)', !!s5 && !!s5.toPdf && s5.toPdf.on === false && s5.toPdf.same === true && s5.toPdf.lenOk === true && s5.toPdf.cnt === 1 && s5.toPdf.u === 1 && s5.toPdf.rr === 0 && s5.toPdf.dirty === true && s5.toPdf.areaHidden === true && s5.toPdf.viewer !== 'none', s5 && s5.toPdf);
+          const s6 = await ev(`(async()=>{const t=TAB,a=t.md.doc.querySelector('a[data-md-url]');let got=null;const orig=navigator.clipboard.writeText;
+            try{navigator.clipboard.writeText=async v=>{got=v}}catch(e){}
+            if(a)a.click();await w2();return{got,toast:${toastTx},href:a&&a.getAttribute('href')};function w2(){return new Promise(r=>setTimeout(r,300))}})()`, 20000);
+          ok('Markdown-UI: Klick auf einen Link kopiert die Adresse in die Zwischenablage (Toast), nichts wird geoeffnet', !!s6 && s6.got === 'https://example.org/x' && /Adresse kopiert|Address copied/.test(s6.toast) && s6.href === null, s6);
+          // second Markdown tab, PDF opened while a Markdown tab is active, closing picks the right neighbour
+          pick('sm2.md');
+          const s7 = await ev(`(async()=>{${KD}const r={};const md1=TAB;__ms.p1.snap.dirty=false;await mdOpenFile(null);const md2=TAB;
+            const mk=async()=>{const d=await PDFLib.PDFDocument.create();d.addPage([300,300]);return d.save()};
+            const nBefore=TABS.length;await tabOpenWith(async()=>tabLoad(await mk(),'mdsmoke2.pdf'),true);await w(300);const p2=TAB;
+            r.pdfOpen={n:TABS.length===nBefore+1,md1:TABS.includes(md1)&&md1.kind==='md'&&md1.md.name==='sm1.md',md2:TABS.includes(md2)&&md2.kind==='md',kind:p2.kind||'pdf',on:MDON(),name:S.name,hasBytes:!!S.bytes,order:TABS.map(t=>t===__ms.p1?'p1':t===md1?'m1':t===md2?'m2':t===p2?'p2':'?').join(',')};
+            window.__ms.md1=md1;window.__ms.md2=md2;window.__ms.p2=p2;
+            await tabSwitch(md1);await tabClose(md1);r.closeMd1={isMd2:TAB===md2,on:MDON(),left:TABS.includes(md1),kinds:TABS.map(t=>t.kind||'pdf').join(','),name:md2.md.name};
+            await tabClose(md2);r.closeMd2={isP2:TAB===p2,on:MDON(),name:S.name,bytes:!!S.bytes};
+            return r})()`, 90000);
+          ok('Markdown-UI: PDF oeffnen bei aktivem Markdown-Tab ergibt einen neuen Tab, die Markdown-Tabs bleiben unveraendert', s7 && s7.pdfOpen && s7.pdfOpen.n && s7.pdfOpen.md1 && s7.pdfOpen.md2 && s7.pdfOpen.kind === 'pdf' && s7.pdfOpen.on === false && s7.pdfOpen.name === 'mdsmoke2.pdf' && s7.pdfOpen.hasBytes, s7 && s7.pdfOpen);
+          ok('Markdown-UI: Markdown-Tab schliessen aktiviert den Nachbarn (Markdown-Nachbar zeigt Markdown, PDF-Nachbar zeigt die PDF)', s7 && s7.closeMd1 && s7.closeMd1.isMd2 && s7.closeMd1.on && !s7.closeMd1.left && s7.closeMd2 && s7.closeMd2.isP2 && s7.closeMd2.on === false && s7.closeMd2.name === 'mdsmoke2.pdf' && s7.closeMd2.bytes, s7);
+          // mixed line endings: one notice before the first save, the second save writes
+          pick('smmix.md');
+          const s8 = await ev(`(async()=>{${KD}const r={};await mdOpenFile(null);const t=TAB,m=t.md;r.mixed=m.mixed;r.note=!document.getElementById('mdNote').hidden;
+            document.getElementById('mdBtnEdit').click();m.ta.value=m.ta.value+'d';m.ta.dispatchEvent(new Event('input'));
+            const r1=await mdSaveCur(false);r.first={r:r1,toast:${toastTx},dirty:m.dirty};r.firstDisk=window.__ms.mixPath||null;return r})()`, 60000);
+          const mixOnDisk1 = rd('smmix.md').toString('latin1');
+          ok('Markdown-UI: gemischte Zeilenenden zeigen einen Hinweis und vor dem ersten Speichern eine Meldung, es wird noch nichts geschrieben', s8 && s8.mixed === true && s8.note === true && s8.first && s8.first.r === false && /gemischte Zeilenenden|mixed line endings/.test(s8.first.toast) && s8.first.dirty === true && mixOnDisk1 === 'a\r\nb\r\nc\n', [s8, mixOnDisk1]);
+          const s9 = await ev(`(async()=>{const t=TAB,m=t.md;const r2=await mdSaveCur(false);return{r:r2,toast:${toastTx},dirty:m.dirty,note:!document.getElementById('mdNote').hidden}})()`, 30000);
+          ok('Markdown-UI: zweites Speichern schreibt im Mehrheitsstil, meldet die Vereinheitlichung, der Hinweis verschwindet', s9 && s9.r === true && /vereinheitlicht|uniform/.test(s9.toast) && s9.dirty === false && s9.note === false && rd('smmix.md').toString('latin1') === 'a\r\nb\r\nc\r\nd', [s9, rd('smmix.md').toString('latin1')]);
+          // error hints and English texts
+          pick('sm.txt');
+          const s11 = await ev(`(async()=>{${KD}const r={};r.ext=await mdOpenFile(null);r.extToast=${toastTx};
+            setLang('en');await w(400);
+            r.en={read:document.getElementById('mdBtnRead').textContent.trim(),edit:document.getElementById('mdBtnEdit').textContent.trim(),save:document.getElementById('mdSave').textContent.trim(),saveAs:document.getElementById('mdSaveAs').textContent.trim(),fname:document.getElementById('fname').textContent,tabName:document.querySelector('.tab.on .tn').textContent};
+            await mdOpenFile(null);await w(300);r.extEn=${toastTx};
+            await mdSaveCur(false);await w(300);r.noChange=${toastTx};
+            setLang('de');await w(300);r.de=document.getElementById('mdBtnRead').textContent.trim();return r})()`, 60000);
+          ok('Markdown-UI: Fehlercode ext liefert einen verstaendlichen Hinweis (de)', !!s11 && s11.ext === false && /keine Markdown-Datei/.test(s11.extToast), s11 && s11.extToast);
+          ok('Markdown-UI: EN-Texte (Leiste Read/Edit/Save/Save as, Fehlerhinweis, keine Aenderungen), Dateiname in Kopf und Tab bleiben unuebersetzt, danach wieder Deutsch', !!s11 && !!s11.en && s11.en.read === 'Read' && s11.en.edit === 'Edit' && s11.en.save === 'Save' && s11.en.saveAs === 'Save as' && s11.en.fname === 'smmix.md' && s11.en.tabName === 'smmix.md' && /not a Markdown file/.test(s11.extEn) && /No changes to save/.test(s11.noChange) && s11.de === 'Lesen', s11);
+        } finally {
+          await ev(`(async()=>{try{setLang('de')}catch(e){}for(let k=0;k<12;k++){const t=TABS.find(x=>x.kind==='md');if(!t)break;if(t.md)t.md.dirty=false;await tabClose(t)}
+            const ms=window.__ms;if(ms){for(let k=0;k<6;k++){const t=TABS.find(x=>x.id&&(x===ms.p1||x===ms.p2));if(!t||TABS.length<=ms.n0)break;if(t===TAB)S.dirty=false;if(t.snap)t.snap.dirty=false;await tabClose(t);if(TABS.includes(t)){if(t.snap)t.snap.dirty=false;S.dirty=false;await tabClose(t)}}delete window.__ms}
+            armOff();lnPreOff();document.querySelectorAll('.toast').forEach(x=>{x.textContent=''})})()`, 60000).catch(() => {});
+          if (autoPrev !== null && autoPrev !== undefined) await ev(`S.autoSave=${autoPrev ? 'true' : 'false'}`).catch(() => {});
+          for (const f of fs.readdirSync(mdDir)) { try { fs.rmSync(D + f, { recursive: true, force: true }); } catch (e) {} }
+        }
+      }
     } else console.log('SKIP Markdown: md-open/md-save-Gutfaelle uebersprungen (Test-Hook LAYR_MD_TEST_DIR nicht aktiv)');
   }
   await cdp('Emulation.clearDeviceMetricsOverride', {});
