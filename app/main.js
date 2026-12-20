@@ -295,9 +295,12 @@ handle('md-open', async (_e, id, p) => {
   p = path.resolve(p);
   if (!MD_EXT.test(p)) return { error: 'ext' };
   let buf;
-  try { const st = fs.statSync(p); if (!st.isFile()) return { error: 'read' }; if (st.size > MD_MAX) return { error: 'size' };
-    const dup = mdClash(p, id); if (dup) return { dup };
-    buf = fs.readFileSync(p); } catch (e) { return { error: 'read' }; }
+  const dup = mdClash(p, id); if (dup) return { dup };
+  let fd = -1;   // one descriptor for check and read (no gap between stat and read); O_NONBLOCK so a FIFO cannot hang the open
+  try { fd = fs.openSync(p, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
+    const st = fs.fstatSync(fd); if (!st.isFile()) return { error: 'read' }; if (st.size > MD_MAX) return { error: 'size' };
+    buf = fs.readFileSync(fd); } catch (e) { return { error: 'read' }; }
+  finally { if (fd >= 0) { try { fs.closeSync(fd); } catch (e) {} } }
   if (buf.length > MD_MAX) return { error: 'size' };
   if (buf.includes(0)) return { error: 'nul' };
   const bom = buf.length >= 3 && buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf;
