@@ -4478,6 +4478,12 @@ else {
             p1.snap.dirty=d0;p1.snap.tasks=[];try{localStorage.removeItem(key);localStorage.removeItem(key+':tasks')}catch(e){}
             return r})()`, 30000);
           ok('Markdown-UI: ausstehende Aufgaben-Aenderung wird vor dem Parken uebernommen (Beenden-Zustand bleibt dirty, keine Timer uebrig)', !!s5c && s5c.pend === true && s5c.on === true && s5c.state === true && s5c.snapDirty === true && s5c.state2 === true && s5c.timers === true && s5c.bytes === true && /smoke/.test(s5c.stored || ''), s5c);
+          // presentation (not stopped by Ctrl+Tab) is closed when a Markdown tab takes over
+          const s5d = await ev(`(async()=>{const r={},md1=TAB,p1=__ms.p1,d0=p1.snap.dirty;
+            await tabSwitch(p1);await w(300);await prsStart(0);r.on0=PRS.on;
+            await tabSwitch(md1);await w(400);r.on1=PRS.on;r.hid=document.getElementById('prsView').hidden;r.md=MDON();
+            p1.snap.dirty=d0;return r})()`, 30000);
+          ok('Markdown-UI: eine offene Praesentation wird beim Wechsel in einen Markdown-Tab beendet', !!s5d && s5d.on0 === true && s5d.on1 === false && s5d.hid === true && s5d.md === true, s5d);
           const s6 = await ev(`(async()=>{const t=TAB,a=t.md.doc.querySelector('a[data-md-url]');let got=null;const orig=navigator.clipboard.writeText;
             try{navigator.clipboard.writeText=async v=>{got=v}}catch(e){}
             if(a)a.click();await w2();return{got,toast:${toastTx},href:a&&a.getAttribute('href')};function w2(){return new Promise(r=>setTimeout(r,300))}})()`, 20000);
