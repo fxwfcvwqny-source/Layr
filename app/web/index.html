@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Mrg4lo+avD+OLGto19JZ27Thton7hDISUvpdQZ6ZoJg=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-AWnYfVlXus8RZKE+tZA7ZwzmgMl0U4q8odnRFn8Eyb4=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -634,7 +634,7 @@ select{height:30px;border:1px solid transparent;border-radius:6px;background:var
 @media (min-width:1360px){.app{grid-template-areas:"top top top" "tabs tabs tabs" "thumbs tools panel" "thumbs view panel"}}
 /* Gleitender Hintergrund für das aktive Werkzeug */
 .tools{position:relative}
-.tool-ind{position:absolute;left:0;top:50%;width:0;height:var(--tool,36px);margin-top:calc(var(--tool,36px) / -2);border-radius:var(--r);background:var(--accent-soft);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 35%,transparent);pointer-events:none;z-index:0;opacity:0;transition:left .18s cubic-bezier(.2,0,0,1),width .18s cubic-bezier(.2,0,0,1),opacity .15s}
+.tool-ind{position:absolute;left:0;top:50%;width:0;height:var(--tool,36px);margin-top:calc(var(--tool,36px) / -2);border-radius:var(--r);background:var(--accent-soft);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 35%,transparent);pointer-events:none;z-index:0;opacity:0;transform-origin:0 50%;transition:transform .18s cubic-bezier(.2,0,0,1),opacity .15s}
 .tools .tool{z-index:1}
 .tools.has-ind .tool[aria-pressed="true"]:not([data-t="ruler"]){background:transparent;box-shadow:none}
 /* Kleine Bewegungen an den Leisten */
@@ -3060,8 +3060,8 @@ for(const t of TOOLS){
   b.style.setProperty('--i',toolN++);b.onclick=()=>{if(t.action)return t.action();if(t.toggle)return toggleRuler();if(t.id==='symbol'){const open=symPop&&!symPop.hidden&&!symPop._ah;setTool('symbol');if(open)closeSymPop();else openSymPop(b)}else{closeSymPop();setTool(t.id)}};tb.appendChild(b);
 }
 const toolInd=document.createElement('span');toolInd.className='tool-ind';toolInd.setAttribute('aria-hidden','true');tb.prepend(toolInd);tb.classList.add('has-ind');
-function moveToolInd(){const b=tb.querySelector('.tool[aria-pressed="true"]:not([data-t="ruler"]):not(.tb-off)');if(!b||!b.offsetWidth){toolInd.style.opacity=0;return}
-  toolInd.style.left=b.offsetLeft+'px';toolInd.style.width=b.offsetWidth+'px';toolInd.style.opacity=1}
+function moveToolInd(){const b=tb.querySelector('.tool[aria-pressed="true"]:not([data-t="ruler"]):not(.tb-off)');if(!b||!b.offsetWidth){toolInd.style.opacity=0;toolInd.dataset.on='';return}
+  glideTo(toolInd,b.offsetLeft,b.offsetWidth,tb)}
 addEventListener('resize',()=>moveToolInd());
 /* ---------- 3.5: Werkzeugleiste anpassen ----------
    Jeder legt selbst fest, welche Werkzeuge und Knöpfe oben stehen. Was ausgeblendet ist, liegt im Dropdown „Mehr“
