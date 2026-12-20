@@ -3304,6 +3304,11 @@ else {
       mctx.font=t.fs+'px '+famOf(t);const L=wrapLines(mctx,nm,Math.max(10,t.w*t.cw[1]-8));out[k]={soft:L.soft.size,whole:L.every(l=>nm.split(' ').some(w=>w===l)||nm.includes(l)&&l.split(' ').every(w=>nm.split(' ').includes(w))),w:t.w/b.sc}}
       return JSON.stringify(out)})()`).then(JSON.parse);
     ok('NP-05: langer Vorgangsname bricht nur an Leerzeichen um (de, en), Knoten wird breiter statt Wort zu trennen', wrapChk.de.soft === 0 && wrapChk.de.whole === true && wrapChk.en.soft === 0 && wrapChk.en.whole === true && wrapChk.de.w > 110 && wrapChk.long.w <= 220.01, wrapChk);
+    // NP_EXAMPLE (8 nodes) on A4 portrait: the scale is small (~.58), 8 px cell padding must not make any word break mid-word
+    const exChk = await ev(`(()=>{const rows=NP_EXAMPLE.map(([n,name,d,p])=>({n,name:tr(name),d:String(d),p:npParseP(p)})),b=npBuild(npCalc(rows),{w:595,h:842,top:40}),T=b.objs.filter(o=>o.type==='table'),bad=[];
+      for(const t of T){mctx.font=t.fs+'px '+famOf(t);const L=wrapLines(mctx,t.cells[1][1],Math.max(10,t.w*t.cw[1]-8));if(L.soft.size)bad.push(t.cells[1][1])}
+      return JSON.stringify({n:T.length,sc:b.sc,bad})})()`).then(JSON.parse);
+    ok('NP-05: NP_EXAMPLE auf A4 hoch: kein Wort wird mitten getrennt', exChk.n === 8 && exChk.bad.length === 0, exChk);
     const pl = await ev(`(async()=>{const P=S.pages[0];P.objs=[];H.u=[];H.r=[];S.dirty=false;const r=npPlace(__npR);const n=P.objs.length,hist=H.u.length,sel=S.sel&&S.sel.o.type==='group'?S.sel.o.items.length:-1,dirty=S.dirty;
       undo();const afterUndo=P.objs.length;redo();const afterRedo=P.objs.length;
       const js=JSON.stringify(P.objs),re=sanPages([JSON.parse(js)],1)[0],keep=re.length===20&&re.filter(o=>o.link).length===11&&re.every(o=>o.gid===P.objs[0].gid)&&re.filter(o=>o.oid).length===9;
