@@ -16,6 +16,6 @@ function mdLinkOk(url) {
 }
 // Windows file names that are not plain files: ':' (alternate data stream "a.md:x"), reserved device names, trailing dot or space.
 function mdWinNameBad(name) {
-  return typeof name !== 'string' || name === '' || name.includes(':') || /[. ]$/.test(name) || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i.test(name);
+  return typeof name !== 'string' || name === '' || name.includes(':') || /[. ]$/.test(name) || /^(con|prn|aux|nul|conin\$|conout\$|(com|lpt)[1-9\u00b9\u00b2\u00b3])\s*(\..*)?$/i.test(name);
 }
 module.exports = { mdLinkOk, mdWinNameBad };

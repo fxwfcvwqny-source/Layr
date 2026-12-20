@@ -10,6 +10,6 @@ for (const v of [null, undefined, 5, {}, ['https://a.b']]) t('rejects non-string
 t('Punycode host', mdLinkOk('https://b\u00fccher.example/') === 'https://xn--bcher-kva.example/');
 t('limit 2048 accepted', mdLinkOk('https://x.y/' + 'a'.repeat(2048 - 12)) !== null);
 for (const n of ['a.md', 'notes.markdown', 'console.md', 'a b.md', 'nul2.md']) t('win name ok ' + n, mdWinNameBad(n) === false);
-for (const n of ['a.md:stream', 'a:b.md', 'NUL.md', 'con', 'Aux.markdown', 'com1.md', 'LPT9.md', 'a.md.', 'a.md ', '', null]) t('win name bad ' + n, mdWinNameBad(n) === true);
+for (const n of ['a.md:stream', 'a:b.md', 'NUL.md', 'con', 'Aux.markdown', 'com1.md', 'LPT9.md', 'CON .md', 'nul .md', 'CONIN$.md', 'conout$', 'COM\u00b9.md', 'lpt\u00b3.txt', 'a.md.', 'a.md ', '', null]) t('win name bad ' + n, mdWinNameBad(n) === true);
 console.log(bad ? bad + ' failed' : 'All fine');
 process.exit(bad ? 1 : 0);
