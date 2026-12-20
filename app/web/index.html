@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-CEaRGKDZumjU3iqcwgLDu77FxHFtCN2gpvCHn3yz4XM=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-thjTMdj1EJ4WHpxtUN1J8WWikGw6xJU5suZiloZSeXM=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -8152,7 +8152,7 @@ function mdBuild(t){const m=t.md,pane=document.createElement('div');pane.classNa
 // Large text of the same length as the saved one is compared debounced (150 ms), not on every input; now=true forces the exact answer (save, tab state, quit)
 const MD_BIG=20000;
 function mdDirtyCheck(t,now){const m=t&&t.md;if(!m||!m.ta)return;clearTimeout(m.dT);m.dT=0;const v=m.ta.value;
-  if(!now&&v.length>=MD_BIG&&v.length===m.base.length){m.dT=setTimeout(()=>mdDirtyCheck(t),150);return}
+  if(!now&&v.length>=MD_BIG&&v.length===m.base.length){m.dT=setTimeout(()=>mdDirtyCheck(t,true),150);return}
   const d=v.length!==m.base.length||v!==m.base;if(d!==m.dirty){m.dirty=d;tabRender();mdBar(t)}}
 // register a freshly opened file (answer of werkbank.mdOpen) as a new Markdown tab behind the current one; call inside tabGate
 function mdEnterNew(id,r){const from=TAB;mdLeavePdf();

@@ -4434,12 +4434,25 @@ else {
           // large text: the dirty comparison is debounced, but every authoritative read (tab state, save) is exact
           const s2c = await ev(`(async()=>{${KD}const t=TAB,m=t.md,r={},b0=m.base,v0=m.ta.value;
             try{document.getElementById('mdBtnEdit').click();const big='a'.repeat(30000);m.base=big;m.ta.value=big;mdDirtyCheck(t,true);r.clean=m.dirty;
-              m.ta.value=big.slice(0,-1)+'b';m.ta.dispatchEvent(new Event('input'));r.pendLate=m.dirty;r.state=window.__wbState().dirty;r.after=m.dirty;
+              m.ta.value=big.slice(0,-1)+'b';m.ta.dispatchEvent(new Event('input'));r.pendLate=m.dirty;r.state=tabDirty(t);r.after=m.dirty;
               m.ta.value=big;m.ta.dispatchEvent(new Event('input'));await w(300);r.back=m.dirty;
               m.ta.value=big+'c';m.ta.dispatchEvent(new Event('input'));r.longer=m.dirty;
             }finally{clearTimeout(m.dT);m.dT=0;m.base=b0;m.ta.value=v0;mdDirtyCheck(t,true);document.getElementById('mdBtnRead').click()}
             r.restored=m.dirty;return r})()`, 30000);
           ok('Markdown-UI: grosser Text (gleiche Laenge) wird entprellt verglichen, Tab-Zustand (Beenden/Schliessen) ist trotzdem sofort exakt, Laengenunterschied sofort dirty', !!s2c && s2c.clean === false && s2c.pendLate === false && s2c.state === true && s2c.after === true && s2c.back === false && s2c.longer === true && s2c.restored === false, s2c);
+          // focus must not stay in the hidden text field after a tab switch
+          const s5b = await ev(`(async()=>{${KD}const r={},md1=TAB,m=md1.md;
+            document.getElementById('mdBtnEdit').click();m.ta.focus();r.f0=document.activeElement===m.ta;
+            await tabSwitch(__ms.p1);await w(300);r.blur=!m.pane.contains(document.activeElement)&&document.activeElement!==m.ta;
+            await tabSwitch(md1);await w(300);document.getElementById('mdBtnRead').click();r.back=TAB===md1&&MDON();
+            m.doc.style.minHeight='4000px';m.rd.scrollTop=150;r.s0=m.rd.scrollTop;
+            await tabSwitch(__ms.p1);await w(300);await tabSwitch(md1);await w(300);r.s1=m.rd.scrollTop;
+            document.getElementById('mdBtnEdit').click();document.getElementById('mdBtnRead').click();r.s2=m.rd.scrollTop;m.doc.style.minHeight='';
+            document.getElementById('fname').dispatchEvent(new Event('mouseenter'));r.tip=document.getElementById('fname').title;r.nm=m.name;
+            return r})()`, 30000);
+          ok('Markdown-UI: Tab-Wechsel von einem Markdown-Textfeld laesst den Fokus nicht im versteckten Feld', !!s5b && s5b.f0 === true && s5b.blur === true && s5b.back === true, s5b);
+          ok('Markdown-UI: Lese-Scrollposition bleibt beim Tab-Wechsel hin und zurueck erhalten', !!s5b && s5b.s0 === 150 && s5b.s1 === 150 && s5b.s2 === 150, s5b);
+          ok('Markdown-UI: Dateiname im Kopf zeigt im Markdown-Tab keinen Umbenennen-Hinweis', !!s5b && s5b.tip === s5b.nm && !/Umbenennen|rename/i.test(s5b.tip), s5b);
           const mt0 = fs.statSync(D + 'sm1.md').mtimeMs, b0 = rd('sm1.md');
           const s3 = await ev(`(async()=>{const r=await mdSaveCur(false);return{r,toast:${toastTx}}})()`);
           await sleep0(150);
@@ -4455,19 +4468,6 @@ else {
             return r})()`, 60000);
           ok('Markdown-UI: Strg+Umschalt+Tab / Strg+Tab wechseln Markdown <-> PDF, Strg+Bild auf/ab ebenso', s5 && s5.toPdf && s5.toPdf.prevented && s5.toPdf.pdf && s5.toMd && s5.toMd.md && s5.toMd.on && s5.pgUp && s5.pgUp.pdf && s5.pgDn && s5.pgDn.md && s5.again && s5.again.md && s5.again.on, s5);
           ok('Markdown-UI: Rueckweg zur PDF ohne Verlust (S.bytes identisch, Objektzahl, Undo-/Redo-Stand, Dirty wiederhergestellt, PDF-Bereich wieder sichtbar)', !!s5 && !!s5.toPdf && s5.toPdf.on === false && s5.toPdf.same === true && s5.toPdf.lenOk === true && s5.toPdf.cnt === 1 && s5.toPdf.u === 1 && s5.toPdf.rr === 0 && s5.toPdf.dirty === true && s5.toPdf.areaHidden === true && s5.toPdf.viewer !== 'none', s5 && s5.toPdf);
-          // focus must not stay in the hidden text field after a tab switch
-          const s5b = await ev(`(async()=>{${KD}const r={},md1=TAB,m=md1.md;
-            document.getElementById('mdBtnEdit').click();m.ta.focus();r.f0=document.activeElement===m.ta;
-            await tabSwitch(__ms.p1);await w(300);r.blur=!m.pane.contains(document.activeElement)&&document.activeElement!==m.ta;
-            await tabSwitch(md1);await w(300);document.getElementById('mdBtnRead').click();r.back=TAB===md1&&MDON();
-            m.doc.style.minHeight='4000px';m.rd.scrollTop=150;r.s0=m.rd.scrollTop;
-            await tabSwitch(__ms.p1);await w(300);await tabSwitch(md1);await w(300);r.s1=m.rd.scrollTop;
-            document.getElementById('mdBtnEdit').click();document.getElementById('mdBtnRead').click();r.s2=m.rd.scrollTop;m.doc.style.minHeight='';
-            document.getElementById('fname').dispatchEvent(new Event('mouseenter'));r.tip=document.getElementById('fname').title;r.nm=m.name;
-            return r})()`, 30000);
-          ok('Markdown-UI: Tab-Wechsel von einem Markdown-Textfeld laesst den Fokus nicht im versteckten Feld', !!s5b && s5b.f0 === true && s5b.blur === true && s5b.back === true, s5b);
-          ok('Markdown-UI: Lese-Scrollposition bleibt beim Tab-Wechsel hin und zurueck erhalten', !!s5b && s5b.s0 === 150 && s5b.s1 === 150 && s5b.s2 === 150, s5b);
-          ok('Markdown-UI: Dateiname im Kopf zeigt im Markdown-Tab keinen Umbenennen-Hinweis', !!s5b && s5b.tip === s5b.nm && !/Umbenennen|rename/i.test(s5b.tip), s5b);
           // pending task change / recovery snapshot timers are run before the PDF state is parked
           const s5c = await ev(`(async()=>{${KD}const r={},md1=TAB,p1=__ms.p1,d0=p1.snap.dirty;
             await tabSwitch(p1);await w(300);const key=storeKey();
@@ -4479,8 +4479,8 @@ else {
             return r})()`, 30000);
           ok('Markdown-UI: ausstehende Aufgaben-Aenderung wird vor dem Parken uebernommen (Beenden-Zustand bleibt dirty, keine Timer uebrig)', !!s5c && s5c.pend === true && s5c.on === true && s5c.state === true && s5c.snapDirty === true && s5c.state2 === true && s5c.timers === true && s5c.bytes === true && /smoke/.test(s5c.stored || ''), s5c);
           // presentation (not stopped by Ctrl+Tab) is closed when a Markdown tab takes over
-          const s5d = await ev(`(async()=>{const r={},md1=TAB,p1=__ms.p1,d0=p1.snap.dirty;
-            await tabSwitch(p1);await w(300);await prsStart(0);r.on0=PRS.on;
+          const s5d = await ev(`(async()=>{${KD}const r={},md1=TAB,p1=__ms.p1,d0=p1.snap.dirty;
+            await tabSwitch(p1);await w(300);const sh0=window.prsShow;window.prsShow=async()=>{};try{await prsStart(0)}finally{window.prsShow=sh0}r.on0=PRS.on;
             await tabSwitch(md1);await w(400);r.on1=PRS.on;r.hid=document.getElementById('prsView').hidden;r.md=MDON();
             p1.snap.dirty=d0;return r})()`, 30000);
           ok('Markdown-UI: eine offene Praesentation wird beim Wechsel in einen Markdown-Tab beendet', !!s5d && s5d.on0 === true && s5d.on1 === false && s5d.hid === true && s5d.md === true, s5d);
