@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Fc0uchMwbqNl1DWaJnNwc7ACffF270OMq5hR1wMsX7w=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-v4VQjLV+qU8PyifTVXdza4Q9O2fDYGPXdGVl6RiYGQ0=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -2440,7 +2440,7 @@ pdfjsLib.GlobalWorkerOptions.workerSrc='pdfjs/pdf.worker.min.mjs';
 const $=s=>document.querySelector(s);
 /* Markdown (reader): mdRender(text) builds a DocumentFragment with createElement/textContent/setAttribute only (no innerHTML, no raw HTML, no img, no href).
    Links carry the target only as data-md-url and only for https/http/mailto; images are text placeholders. Limits: block nesting MD_MAXDEPTH, inline nesting MD_MAXFRAMES,
-   link destinations MD_MAXURL; every scan is a single pass (no regex over unbounded input that can backtrack). */
+   link destinations MD_MAXURL; no regex over unbounded input that can backtrack, and all destination scans of one mdInline call share a budget of 4 x its length (then no more links are recognised), so total work stays linear. */
 const MD_MAXDEPTH=12,MD_MAXFRAMES=32,MD_MAXURL=2048,MD_MAXINL=32,MD_MAXWRAP=3; // inline element depth per paragraph / emphasis wraps per delimiter frame
 const mdEl=(tag,cls)=>{const e=document.createElement(tag);if(cls)e.className=cls;return e};
 const mdIsPunct=c=>(c>=33&&c<=47)||(c>=58&&c<=64)||(c>=91&&c<=96)||(c>=123&&c<=126);
@@ -2465,7 +2465,7 @@ function mdInline(src,parent){
   const tgt=()=>frames.length?frames[frames.length-1].l:out;
   const flatten=f=>{const p=tgt();if(f.c==='!')mdPush(p,'![');else if(f.c==='[')mdPush(p,'[');else mdPush(p,f.c.repeat(f.len));mdCat(p,f.l)};
   const popTo=k=>{while(frames.length>k){const f=frames.pop();cnt[f.c]--;flatten(f)}}; // flatten unmatched frames above k
-  const cc={v:-1};let runs=null,rp={}; // backtick runs: positions grouped by length, each group read with an advancing pointer
+  const cc={v:-1,b:4*src.length};let runs=null,rp={}; // backtick runs: positions grouped by length, each group read with an advancing pointer
   const findTick=(from,len)=>{
     if(!runs){runs={};for(let i=0;i<src.length;i++)if(src.charCodeAt(i)===96){let j=i;while(j<src.length&&src.charCodeAt(j)===96)j++;(runs[j-i]||(runs[j-i]=[])).push(i);i=j-1}}
     const a=runs[len];if(!a)return -1;let p=rp[len]||0;while(p<a.length&&a[p]<from)p++;rp[len]=p;return p<a.length?a[p]:-1};
@@ -2538,20 +2538,22 @@ function mdInline(src,parent){
     i=last=j}
   popTo(0);mdToDom(out,parent)}
 /* ( url "title" ) starting after the opening paren; scans at most MD_MAXURL+100 characters */
-function mdDest(s,i,cc){ // cc: {v} caches the next ')' so a text full of unclosed "[a](" costs one indexOf, not one scan per bracket
-  const lim=Math.min(s.length,i+MD_MAXURL+100);let p=i;
+function mdDest(s,i,cc){ // cc: {v} caches the next ')' so a text full of unclosed "[a](" costs one indexOf, not one scan per bracket; cc.b is the remaining scan budget of the mdInline call
+  if(cc.b<=0)return null;
+  const lim=Math.min(s.length,i+MD_MAXURL+100);let p=i,hi=i;
+  const fin=r=>{cc.b-=Math.max(p,hi)-i;return r};
   if(cc.v<i){const q=s.indexOf(')',i);cc.v=q<0?Infinity:q}
-  if(cc.v>=lim)return null;
+  if(cc.v>=lim)return fin(null);
   while(p<lim&&(s.charCodeAt(p)===32||s.charCodeAt(p)===10))p++;
   let url='';
-  if(s.charCodeAt(p)===60){const q=s.indexOf('>',p+1);if(q<0||q>=lim)return null;url=s.slice(p+1,q);if(url.indexOf('\n')>=0||url.indexOf('<')>=0)return null;p=q+1}
+  if(s.charCodeAt(p)===60){const q=s.indexOf('>',p+1);hi=q<0?s.length:q;if(q<0||q>=lim)return fin(null);url=s.slice(p+1,q);if(url.indexOf('\n')>=0||url.indexOf('<')>=0)return fin(null);p=q+1}
   else{let d=0,st=p;for(;p<lim;p++){const c=s.charCodeAt(p);if(c===92&&p+1<lim){p++;continue}if(c===40)d++;else if(c===41){if(d===0)break;d--}else if(c<=32)break}
-    if(p>=lim)return null;url=s.slice(st,p).replace(/\\([!-\/:-@\[-`{-~])/g,'$1')}
+    if(p>=lim)return fin(null);url=s.slice(st,p).replace(/\\([!-\/:-@\[-`{-~])/g,'$1')}
   while(p<lim&&(s.charCodeAt(p)===32||s.charCodeAt(p)===10))p++;
   const q=s.charCodeAt(p);
-  if(q===34||q===39||q===40){const close=q===40?41:q;let r=p+1;for(;r<lim;r++){const c=s.charCodeAt(r);if(c===92){r++;continue}if(c===close)break}if(r>=lim)return null;p=r+1;while(p<lim&&(s.charCodeAt(p)===32||s.charCodeAt(p)===10))p++}
-  if(s.charCodeAt(p)!==41)return null;
-  return{url,end:p+1}}
+  if(q===34||q===39||q===40){const close=q===40?41:q;let r=p+1;for(;r<lim;r++){const c=s.charCodeAt(r);if(c===92){r++;continue}if(c===close)break}hi=r;if(r>=lim)return fin(null);p=r+1;while(p<lim&&(s.charCodeAt(p)===32||s.charCodeAt(p)===10))p++}
+  if(s.charCodeAt(p)!==41)return fin(null);
+  return fin({url,end:p+1})}
 /* ---- blocks ---- */
 function mdIndent(l){let k=0;while(k<l.length&&l.charCodeAt(k)===32)k++;return k}
 const mdBlank=l=>{for(let k=0;k<l.length;k++){const c=l.charCodeAt(k);if(c!==32&&c!==9)return false}return true};

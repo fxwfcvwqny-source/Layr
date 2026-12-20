@@ -4315,6 +4315,9 @@ else {
     const nest=box('[a [b](https://x.y) c](https://z.w)');r.noNestedA=nest.querySelectorAll('a a').length===0&&nest.querySelectorAll('a').length===1;
     // an open [ must not switch off later links; no link inside a link, label text kept
     r.brk=[['[[docs](https://x.y)]','docs','[docs]'],['x [ [docs](https://x.y) y','docs','x [ docs y'],['Array a[0 und [Doku](https://u.v)','Doku','Array a[0 und Doku'],['| h |\\n|---|\\n| [ [b](https://w.x) |','b',null],['[a [b](https://x.y) c](https://z.w)','b','[a b c](https://z.w)']].map(([t,lab,tx])=>{const d=box(t),as=d.querySelectorAll('a');return as.length===1&&as[0].textContent===lab&&d.querySelectorAll('a a').length===0&&(tx===null||d.textContent===tx)?true:[t,as.length,d.textContent]});
+    // many "[](" openings without a closing paren in reach: the destination scans share one budget per call (3 MB must not freeze the page)
+    {const u=('[]('.repeat(600)+')').repeat(Math.ceil(3*(1<<20)/1801)),t0=performance.now(),d=box(u+' [ok](https://x.y/z)'),dt=Math.round(performance.now()-t0);r.dest=[u.length,dt,d.querySelectorAll('a').length];r.destOk=dt<2000;
+     const g=box('[a](https://a.b) x [b](https://c.d "t") y [c](<https://e.f>)');r.destLinks=g.querySelectorAll('a').length}
   }finally{}return r})()`, 120000);
   ok('Markdown: Beispieltext ergibt die erwartete DOM-Struktur (Ueberschrift, Inline, Listen, Aufgaben, Zitate, Code, Trennlinie, Tabelle mit Ausrichtung)', JSON.stringify(mdr.struct) === JSON.stringify(['Title', 3, 'c', 1, '3', 2, true, 1, 'let a=1', 1, 'md-al-l,md-al-c,md-al-r,md-al-l,md-al-c,md-al-r']) && mdr.structClean === true, mdr);
   ok('Markdown: rohes HTML (script, img onerror, svg, a href) erscheint nur als Text', Array.isArray(mdr.rawHtml) && mdr.rawHtml.every(v => v === true), mdr.rawHtml);
@@ -4328,6 +4331,7 @@ else {
   ok('Markdown: tiefe Verschachtelung bleibt begrenzt (DOM-Tiefe unter 200)', mdr.deep < 200, mdr.deep);
   ok('Markdown: lange Sternfolgen/Klammern/Links (400000 Zeichen, 10 Muster) bleiben unter Tiefe 64 und 2 s, kein Link im Link', Array.isArray(mdr.patBad) && mdr.patBad.length === 0 && mdr.noNestedA === true, [mdr.patBad, mdr.noNestedA, mdr.pat]);
   ok('Markdown: ein offenes [ schaltet spaetere Links nicht ab, nie ein Link im Link (5 Faelle, je genau ein <a>)', Array.isArray(mdr.brk) && mdr.brk.every(v => v === true), mdr.brk);
+  ok('Markdown: 3 MB "[]("-Folgen ohne schliessende Klammer rendern unter 2 s (gemeinsames Budget der Linkziel-Scans), normale Links bleiben', mdr.destOk === true && mdr.destLinks === 3, [mdr.dest, mdr.destLinks]);
   // Markdown tabs (part 1): IPC md-open / md-save in the main process. Rejections always; the good case only when the unpackaged test hook is active.
   { const unk = await ev("werkbank.mdSave('mdunknown1','x',false)");
     ok('Markdown: md-save mit fremder Tab-ID wird abgelehnt', unk && unk.error === 'tab', unk);
