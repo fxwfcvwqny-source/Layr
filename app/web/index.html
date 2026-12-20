@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-YmUc9kF4ydPIGBSDUB4lXcm1/fQxHreRUbYH2bbT5j4=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-UequkJnAmLY2wsso4hpS8NO35mCQYJ4Yi8PAiB3MBdo=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -2647,7 +2647,7 @@ const I18N_EN={'12,5':'12.5','Passt nicht auf die Seite':'Does not fit on the pa
 'Auswählen':'Select','Klicken wählt aus, Ziehen verschiebt, Ecken ändern die Größe. Auf freier Fläche ein Rechteck aufziehen wählt alles aus, was es berührt (wie auf dem Desktop). In den Form-Werkzeugen genügt ein Klick auf eine Beschriftung, um sie zu verschieben. Über PDF-Text ziehen markiert ihn, Strg+C kopiert. Umschalt- oder Strg-Klick (Mac: Cmd) fügt ein Objekt zur Auswahl hinzu oder nimmt es heraus, auch in anderen Werkzeugen. Alt-Klick wählt nacheinander die übereinanderliegenden Objekte. Alt gedrückt: Lasso auch über Text. Zurück hierher: Esc, V oder Rechtsklick.':'Click selects, drag moves, corners resize. On an empty spot, drag a rectangle to select everything it touches (like on the desktop). In the shape tools, a click on an annotation is enough to move it. Drag over PDF text to select it, Ctrl+C copies. Shift or Ctrl click (Mac: Cmd) adds an object to the selection or removes it, in other tools too. Alt click steps through overlapping objects. Hold Alt: lasso over text too. Back here: Esc, V or right-click.',
 'Auswählen mit Rechteck. Noch einmal klicken: umkreisen.':'Select with a rectangle. Click again: circle to select.','Auswählen durch Umkreisen. Noch einmal klicken: Rechteck.':'Select by circling. Click again: rectangle.',
 'Zelle bearbeiten':'Edit cell','Zeile darüber einfügen':'Insert row above','Zeile darunter einfügen':'Insert row below','Spalte links einfügen':'Insert column left','Spalte rechts einfügen':'Insert column right',
-'Zeile löschen':'Delete row','Zeile markieren':'Mark row','Auf nächste Seite verschieben (Alt+Umschalt+Bild ab)':'Move to next page (Alt+Shift+Page Down)','Auf vorherige Seite verschieben (Alt+Umschalt+Bild auf)':'Move to previous page (Alt+Shift+Page Up)','Auf Seite verschieben …':'Move to page …','Schwärzung mitverschoben.':'Redaction moved along.','Alle Zeilen markiert – Tabelle mit Rechtsklick löschen.':'All rows are marked – delete the table with a right-click.','Keine weitere Seite in dieser Richtung.':'There is no further page in this direction.','Die Auswahl ist schon auf dieser Seite.':'The selection is already on this page.','Verbindungslinien lassen sich nur zusammen mit ihren Kästen verschieben.':'Connector lines can only be moved together with their boxes.','Zielseite':'Target page','Verschieben':'Move','Zeile markiert. Entf löscht sie, Pfeil hoch/runter wechselt, Umschalt erweitert.':'Row marked. Delete removes it, Up/Down switches, Shift extends.','Spalte löschen':'Delete column','Zelleninhalt leeren':'Clear cell',
+'Zeile löschen':'Delete row','Zeile markieren':'Mark row','Auf nächste Seite verschieben (Alt+Umschalt+Bild ab)':'Move to next page (Alt+Shift+Page Down)','Auf vorherige Seite verschieben (Alt+Umschalt+Bild auf)':'Move to previous page (Alt+Shift+Page Up)','Auf Seite verschieben …':'Move to page …','Schwärzung mitverschoben.':'Redaction moved along.','Gesperrte blieben.':'Locked ones stayed.','Alle Zeilen markiert – Tabelle mit Rechtsklick löschen.':'All rows are marked – delete the table with a right-click.','Keine weitere Seite in dieser Richtung.':'There is no further page in this direction.','Die Auswahl ist schon auf dieser Seite.':'The selection is already on this page.','Verbindungslinien lassen sich nur zusammen mit ihren Kästen verschieben.':'Connector lines can only be moved together with their boxes.','Zielseite':'Target page','Verschieben':'Move','Zeile markiert. Entf löscht sie, Pfeil hoch/runter wechselt, Umschalt erweitert.':'Row marked. Delete removes it, Up/Down switches, Shift extends.','Spalte löschen':'Delete column','Zelleninhalt leeren':'Clear cell',
 'Tabelle anklicken, dann in eine Zelle klicken zum Schreiben; Tab springt zur nächsten. Rechtsklick auf eine Zelle: Zeilen und Spalten an dieser Stelle einfügen oder löschen. Trennlinien ziehen ändert Breite und Höhe.':'Click the table, then click a cell to type; Tab jumps to the next one. Right-click a cell to insert or delete rows and columns there. Drag the dividers to change width and height.',
 // 3.2
 'Geöffnete Dateien':'Open files','Nicht gespeichert':'Not saved','Tab schließen (Strg+W)':'Close tab (Ctrl+W)','PDF in neuem Tab öffnen (Strg+O)':'Open PDF in a new tab (Ctrl+O)',
@@ -3415,7 +3415,7 @@ function orgRelink(P){if(!P||!P.objs.some(o=>o.link))return;const by=Object.crea
     if(n>1)g.sort((p,q)=>(hz?p.other[0]-q.other[0]:p.other[1]-q.other[1])||p.idx-q.idx);
     g.forEach((e,k)=>{const q=orgAnchor(e.box,e.side,n>1?(k+1)/(n+1):.5);if(e.end==='a'){e.o.x1=q[0];e.o.y1=q[1]}else{e.o.x2=q[0];e.o.y2=q[1]}})}
   if(gone.length){P.objs=P.objs.filter(o=>!gone.includes(o));if(S.sel&&S.pages[S.sel.p]===P){const keep=selItems().filter(o=>!gone.includes(o));
-    if(!keep.length)S.sel=null;else if(S.sel.o.type==='group'){S.sel.o.items=keep;if(keep.length===1)S.sel={p:S.sel.p,o:keep[0]}}}}}
+    if(!keep.length){S.sel=null;S.trow=null}else if(S.sel.o.type==='group'){S.sel.o.items=keep;if(keep.length===1)S.sel={p:S.sel.p,o:keep[0]}}}}}
 /* Beim Duplizieren bekommen die Kopien eigene Kennungen, damit ihre Linien an den Kopien hängen */
 function orgRemap(C){const m=Object.create(null),gm=Object.create(null),um=Object.create(null);for(const o of C)if(o.gid)o.gid=gm[o.gid]||(gm[o.gid]=newGid());for(const o of C)if(o.gg)o.gg=um[o.gg]||(um[o.gg]=newGid());for(const o of C)if(o.oid){const n=newOid();m[o.oid]=n;o.oid=n}
   for(const o of C)if(o.link){const a=o.link.a?m[o.link.a]||null:null,b=o.link.b?m[o.link.b]||null:null;if(!a&&!b)delete o.link;else o.link={...o.link,a,b}}}
@@ -4565,7 +4565,7 @@ function setSel(sel){const prev=S.sel;S.sel=sel;if(S.trow&&(!sel||sel.o!==S.trow
   if(sel){redraw(sel.p);syncControls(sel.o)}try{updTblUI()}catch(e){}try{ffBar()}catch(e){}try{alUI()}catch(e){}try{selSay(sel)}catch(e){}obSoon()}
 // announce a multi-selection (status text, also on the canvas label)
 function selSay(sel){const n=sel&&sel.o.type==='group'?sel.o.items.length:0;if(n>1)$('#selLive').textContent=n+tr(' Objekte gewählt')}
-function delSel(){if(!S.sel)return;const P=S.pages[S.sel.p],T=selItems().filter(o=>!o.locked);if(!T.length){toast(tr('Das Objekt ist gesperrt.'));return}pushHist();P.objs=P.objs.filter(o=>!T.includes(o));const p=S.sel.p;S.sel=null;redraw(p);markDirty()}
+function delSel(){if(!S.sel)return;const P=S.pages[S.sel.p],T=selItems().filter(o=>!o.locked);if(!T.length){toast(tr('Das Objekt ist gesperrt.'));return}pushHist();P.objs=P.objs.filter(o=>!T.includes(o));const p=S.sel.p;S.sel=null;S.trow=null;redraw(p);markDirty()}
 function dupSel(){if(!S.sel)return;pushHist();const p=S.sel.p,C=selItems().map(o=>{const c=JSON.parse(JSON.stringify(o,(k,v)=>k==='locked'?undefined:v));moveObj(c,12,12);if(c.sym==='num')c.label=String(S.num++);return c});orgRemap(C);S.pages[p].objs.push(...C);selectItems(p,C);markDirty()}
 /* internal clipboard for annotation objects; system clipboard only gets text + a stamp */
 let CLIP=null;
@@ -5095,7 +5095,7 @@ const NOLBL=['start','end','flowend','fork','activation','timer','check','cross'
 function angSnap(x0,y0,x,y){const a=Math.atan2(y-y0,x-x0),st=Math.PI/12,s=Math.round(a/st)*st,l=Math.hypot(x-x0,y-y0);return[x0+Math.cos(s)*l,y0+Math.sin(s)*l]}
 function eraseAt(P,i,x,y,st){
   const tol=8/S.zoom;const hits=P.objs.filter(o=>!o.locked&&hit(o,x,y,tol,true));if(!hits.length)return;
-  if(!st.hist){pushHist();st.hist=true}P.objs=P.objs.filter(o=>!hits.includes(o));if(S.sel&&selItems().some(o=>hits.includes(o)))S.sel=null;redraw(i);markDirty();
+  if(!st.hist){pushHist();st.hist=true}P.objs=P.objs.filter(o=>!hits.includes(o));if(S.sel&&selItems().some(o=>hits.includes(o))){S.sel=null;S.trow=null}redraw(i);markDirty();
 }
 
 /* ---------- Text-Editor ---------- */
@@ -5457,14 +5457,14 @@ function openTextEditor(i,o,isNew,at){
     if(!isNew&&o.locked&&!t){for(const k of Object.keys(o))delete o[k];Object.assign(o,JSON.parse(origJson))}
     else{o.text=t;normSpans(o);normSty(o)}
     if(isNew){if(t.trim()){pushHist();P.objs.push(o);markDirty();if(keepSelOn)setSel({p:i,o})}}
-    else if(!t&&!o.locked){H.u.push(before);H.r=[];updUndo();P.objs.splice(P.objs.indexOf(o),1);if(S.sel&&S.sel.o===o)S.sel=null;markDirty()}
+    else if(!t&&!o.locked){H.u.push(before);H.r=[];updUndo();P.objs.splice(P.objs.indexOf(o),1);if(S.sel&&S.sel.o===o){S.sel=null;S.trow=null}markDirty()}
     else if(JSON.stringify(o)!==origJson){H.u.push(before);H.r=[];updUndo();markDirty()}
     redraw(i)};
 }
 function newText(i,x,y){
   const fs=S.fs;openTextEditor(i,{type:'text',x,y:y-fs*.625,text:'',fs,color:S.color,orient:S.orient,bold:S.bold,underline:!!S.underline,lw:0,...(S.italic?{italic:true}:{}),...(S.hbg&&S.orient!=='stack'?{hbg:S.hbg}:{}),...(S.font?{font:S.font}:{})},true);
 }
-function editText(i,o,at){S.sel=null;openTextEditor(i,o,false,at)}
+function editText(i,o,at){S.sel=null;S.trow=null;openTextEditor(i,o,false,at)}
 function editRaidLtr(i,o){const L=RAID_LTR(o);if(!L)return;
   const sh=o.h*.22,top=o.sym==='st_raid10'?(o.h-sh)*.3:0,ef=o.h*.22,y=o.y+top+(o.h-sh-top)*.64-ef*.7;o._editing='ltr';redraw(i);
   const box=makeEditor(i,o.x,y,ef,o.color,L.join(','),{center:1,bold:1,w:o.w});box.title=tr('Buchstaben in den Zylindern, durch Komma getrennt (z. B. A,B,P)');box.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();e.stopPropagation();closeEditor()}},true);box.setAttribute('aria-label',box.title);
@@ -5577,7 +5577,7 @@ async function openPdf(bytes,name,opt={}){
       pdfClose(doc);doc=d2;bytes=ob;imgsLoad(data.imgs);opt={...opt,form:data.form&&typeof data.form==='object'?data.form:null,objs:sanPages(data.objs,d2.numPages),notes:typeof data.notes==='string'?data.notes.slice(0,5e6):'',tasks:tasksCap(data.tasks),cards:lkSan(data.cards)};fromLayr=true;dbg('Layr-Anhang geladen: '+opt.objs.reduce((n,p)=>n+p.length,0)+' Objekte')}}
   catch(e){dbg('Anhang nicht lesbar: '+e)}}
   const fp=await docFp(bytes),fpOld=await docFp(bytes,1);
-  if(S.doc)pdfClose(S.doc);renderGen++;S.doc=doc;S.bytes=bytes;S.fp=fp;S.fpOld=fpOld;S.crypt=crypt;crBadge();if(opt.isNew&&/^(Neues Blatt|New sheet)\.pdf$/.test(name))name=docBase()+'.pdf';S.name=name;S.sample=!!opt.sample;S.isNew=!!opt.isNew;S.bg=opt.bg||'blank';S.paper=opt.paper||'white';S.sel=null;S.draft=null;S.num=1;if(!opt.keepHist){H.u=[];H.r=[];S.savedName=null}S.roTold=0;updUndo();
+  if(S.doc)pdfClose(S.doc);renderGen++;S.doc=doc;S.bytes=bytes;S.fp=fp;S.fpOld=fpOld;S.crypt=crypt;crBadge();if(opt.isNew&&/^(Neues Blatt|New sheet)\.pdf$/.test(name))name=docBase()+'.pdf';S.name=name;S.sample=!!opt.sample;S.isNew=!!opt.isNew;S.bg=opt.bg||'blank';S.paper=opt.paper||'white';S.sel=null;S.trow=null;S.draft=null;S.num=1;if(!opt.keepHist){H.u=[];H.r=[];S.savedName=null}S.roTold=0;updUndo();
   S.cards=opt.cards!==undefined?(opt.cards?lkSan(opt.cards):null):(opt.keepHist?S.cards:null);
   S.drawErr=0;S.drawErrOut=false;S.drawErrToast=0;S.pages=[];for(let i=1;i<=doc.numPages;i++){const pg=await doc.getPage(i);const vp=pg.getViewport({scale:1});S.pages.push({w:vp.width,h:vp.height,objs:[]})}
   if(opt.keep)opt.keep.forEach((k,i)=>k&&S.pages[i]&&(S.pages[i].keep=k));
@@ -7667,7 +7667,7 @@ function tblRowKey(e){const o=S.sel.o,up=e.key==='ArrowUp',dn=e.key==='ArrowDown
   const t=S.trow&&S.trow.o===o?S.trow:null;if(!t){if(!e.altKey)return false;tblMark(o,dn?0:o.rows-1,dn?0:o.rows-1);return true}
   const d=dn?1:-1;if(e.shiftKey)tblMark(o,t.a,t.b+d);else{const n=clamp(t.b+d,0,o.rows-1);tblMark(o,n,n)}return true}
 function tblRowsDel(){const t=S.trow;if(!t||editorEl||!S.sel||S.sel.o!==t.o||!tblMarkOk(t.o))return false;const o=t.o,lo=Math.min(t.a,t.b),hi=Math.max(t.a,t.b);
-  if(hi>=o.rows){S.trow=null;return false}if(hi-lo+1>=o.rows){toast(tr('Alle Zeilen markiert – Tabelle mit Rechtsklick löschen.'));return true}pushHist();for(let k=hi;k>=lo;k--)tblDelete(o,'r',k);S.trow=null;tblFit(o);redraw(S.sel.p);markDirty();updTblUI();return true}
+  if(hi>=o.rows){S.trow=null;return true}if(hi-lo+1>=o.rows){toast(tr('Alle Zeilen markiert – Tabelle mit Rechtsklick löschen.'));return true}pushHist();for(let k=hi;k>=lo;k--)tblDelete(o,'r',k);S.trow=null;tblFit(o);redraw(S.sel.p);markDirty();updTblUI();return true}
 function tblMenu(i,o,r,c,x,y){ctx.innerHTML='';const add=(t,f,dis)=>{const b=document.createElement('button');b.setAttribute('role','menuitem');b.textContent=tr(t);b.disabled=!!dis;b.onclick=()=>{closeMenu();pushHist();f();redraw(i);markDirty();updTblUI()};ctx.appendChild(b)};
   const sep=()=>ctx.appendChild(document.createElement('hr'));
   {const b=document.createElement('button');b.setAttribute('role','menuitem');b.textContent=tr('Zelle bearbeiten');b.onclick=()=>{closeMenu();editCell(i,o,r,c)};ctx.appendChild(b)}
@@ -7680,19 +7680,19 @@ function tblMenu(i,o,r,c,x,y){ctx.innerHTML='';const add=(t,f,dis)=>{const b=doc
   ctxPlace(x,y)}
 // move the selection to another page (model only, far pages keep their canvases): a gid/gg group moves as a whole, lines linked only to moved boxes go along, links to boxes left behind are repaired by orgRelink in redraw
 function moveToPage(j){if(!S.sel)return false;const i=S.sel.p,P=S.pages[i],Q=S.pages[j];if(!P)return false;if(!Q){toast(tr('Keine weitere Seite in dieser Richtung.'));return false}if(i===j){toast(tr('Die Auswahl ist schon auf dieser Seite.'));return false}
-  const set=new Set();for(const o of selItems()){const g=grpOf(P,o);if(g.some(m=>m.locked))continue;for(const m of g)set.add(m)}const mv=[...set]; // a group with a locked member stays whole
+  const sel0=selItems(),skipLocked=sel0.some(o=>grpOf(P,o).some(m=>m.locked)),set=new Set();for(const o of sel0){const g=grpOf(P,o);if(g.some(m=>m.locked))continue;for(const m of g)set.add(m)}const mv=[...set]; // a group with a locked member stays whole
   if(!mv.length){toast(tr('Das Objekt ist gesperrt.'));return false}
   const ids=new Set(mv.filter(o=>o.oid).map(o=>o.oid));
   for(let k=mv.length-1;k>=0;k--){const L=mv[k].link;if(L&&((L.a&&!ids.has(L.a))||(L.b&&!ids.has(L.b))))mv.splice(k,1)} // a selected line with an end that stays behind does not move
   if(!mv.length){toast(tr('Verbindungslinien lassen sich nur zusammen mit ihren Kästen verschieben.'));return false}
-  for(const o of P.objs){const L=o.link;if(L&&!set.has(o)&&!o.locked&&(L.a||L.b)&&(!L.a||ids.has(L.a))&&(!L.b||ids.has(L.b)))mv.push(o)}
+  for(const o of P.objs){const L=o.link;if(L&&!set.has(o)&&!o.locked&&!grpOf(P,o).some(m=>m.locked)&&(L.a||L.b)&&(!L.a||ids.has(L.a))&&(!L.b||ids.has(L.b)))mv.push(o)}
   {const ix=new Map(P.objs.map((o,k)=>[o,k]));mv.sort((a,b)=>ix.get(a)-ix.get(b))} // keep the stacking order of the source page
   const go=new Set(mv);let lost=0;for(const o of P.objs){const L=o.link;if(L&&!go.has(o)&&!o.locked&&((L.a&&ids.has(L.a))||(L.b&&ids.has(L.b))))lost++} // orgRelink drops the lines left behind
   const cutMsg=lost?(lost===1?tr('1 Verbindungslinie entfernt.'):tr(lost+' Verbindungslinien entfernt.')):'';
   pushHist();const used=new Set();for(const q of Q.objs){if(q.oid)used.add(q.oid);if(q.gid)used.add(q.gid);if(q.gg)used.add(q.gg)}
   if(mv.some(o=>(o.oid&&used.has(o.oid))||(o.gid&&used.has(o.gid))||(o.gg&&used.has(o.gg))))orgRemap(mv); // duplicated pages share oid/gid/gg: fresh ids for the moved set (groups and links inside it stay together)
   P.objs=P.objs.filter(o=>!go.has(o));Q.objs.push(...mv);pageKeep(mv,Q);
-  setSel(null);redraw(i);selectItems(j,mv);redraw(j);markDirty();scrollToPage(j);toast(tr('Auf Seite '+(j+1)+' verschoben. Rückgängig mit Strg+Z.')+(cutMsg?' '+cutMsg:'')+(mv.some(o=>o.type==='redact')?' '+tr('Schwärzung mitverschoben.'):''));return true}
+  setSel(null);redraw(i);selectItems(j,mv);redraw(j);markDirty();scrollToPage(j);toast(tr('Auf Seite '+(j+1)+' verschoben. Rückgängig mit Strg+Z.')+(cutMsg?' '+cutMsg:'')+(mv.some(o=>o.type==='redact')?' '+tr('Schwärzung mitverschoben.'):'')+(skipLocked?' '+tr('Gesperrte blieben.'):''));return true}
 function pageMovePick(i,x,y){const n=S.pages.length;ctx.innerHTML='';
   const w=document.createElement('div');w.style.cssText='display:flex;gap:6px;padding:6px 8px;align-items:center';
   const inp=document.createElement('input');inp.type='number';inp.min=1;inp.max=n;inp.value=Math.min(n,i+2);inp.style.width='64px';inp.setAttribute('aria-label',tr('Zielseite'));
@@ -8342,7 +8342,7 @@ function pageMenu(i,x,y){
     ['Seite nach unten verschieben',()=>{TM.sel=i;thMove(1)},i===n-1],'-',
     ['Nach rechts drehen',()=>rotatePages([i],90)],['Nach links drehen',()=>rotatePages([i],-90)],['Alle Seiten drehen',()=>rotatePages(idx(n),90),n<2],'-',
     ['Seiten ordnen …',()=>openPgDlg(i)],['Seite herauslösen',()=>sxOpen([i])],'-',
-    ['Beschriftungen dieser Seite entfernen',()=>{const P=S.pages[i],k=P.objs.filter(o=>o.locked).length;pushHist();P.objs=P.objs.filter(o=>o.locked);S.sel=null;redraw(i);markDirty();toast(k?`Beschriftungen entfernt, ${k} gesperrte blieben. Rückgängig mit Strg+Z.`:'Beschriftungen entfernt. Rückgängig mit Strg+Z.')},!S.pages[i].objs.some(o=>!o.locked)],
+    ['Beschriftungen dieser Seite entfernen',()=>{const P=S.pages[i],k=P.objs.filter(o=>o.locked).length;pushHist();P.objs=P.objs.filter(o=>o.locked);S.sel=null;S.trow=null;redraw(i);markDirty();toast(k?`Beschriftungen entfernt, ${k} gesperrte blieben. Rückgängig mit Strg+Z.`:'Beschriftungen entfernt. Rückgängig mit Strg+Z.')},!S.pages[i].objs.some(o=>!o.locked)],
     ['Seite löschen',()=>rebuildPages(all.filter(e=>e.i!==i),`Seite ${i+1} gelöscht. Rückgängig mit Strg+Z.`,Math.max(0,i-1)),n===1,'danger'],
   ];
   ctxShow(items,x,y)}

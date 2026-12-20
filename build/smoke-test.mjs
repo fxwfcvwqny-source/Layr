@@ -2833,7 +2833,7 @@ else {
       r.fin=o.rh.every(Number.isFinite)&&Number.isFinite(o.h)&&o.rh.length===o.rows&&o.cells.length===o.rows;r.san=!!sanObj(JSON.parse(JSON.stringify(o)));
       const o2=newTable(60,400,4,3);o2.w=300;o2.h=160;P.objs.push(o2);setSel({p:0,o:o2});
       tblMark(o2,3,3);tblInsert(o2,'r',0);r.ins=S.trow===null;tblMark(o2,4,4);tblDelete(o2,'r',0);r.del=S.trow===null;tblMark(o2,3,3);tblResize(o2,-1,0);r.res=S.trow===null;tblMark(o2,0,0);tblResize(o2,0,1);r.colKeep=S.trow!==null;
-      const rw=o2.rows;S.trow={o:o2,a:9,b:9};r.guard=tblRowsDel()===false&&S.trow===null&&o2.rows===rw&&o2.rh.every(Number.isFinite)}
+      const rw=o2.rows;S.trow={o:o2,a:9,b:9};r.guard=tblRowsDel()===true&&S.trow===null&&o2.rows===rw&&o2.rh.every(Number.isFinite)}
       finally{P.objs=[];setSel(null);S.trow=null;H.u=[];H.r=[];updUndo()}return r})()`);
     ok('Tabelle: veraltete Zeilenmarkierung (Zeile -, Einfuegen, Loeschen, Groesse) loescht keine nicht vorhandene Zeile (keine NaN-Hoehen, sanObj behaelt die Tabelle)', trs.marked && trs.rows === 4 && trs.cleared && trs.fin && trs.san && trs.ins && trs.del && trs.res && trs.colKeep && trs.guard, trs);
     // D1-02: Netzplan and Gantt tables are built by npBuild/ganttBuild and must not change (hash of the build output, ids normalised)
@@ -4135,9 +4135,19 @@ else {
       r.link=ln.length>0&&ln.every(l=>(!l.link.a||by[l.link.a])&&(!l.link.b||by[l.link.b]));
       r.grp=g0>0&&new Set(Q.objs.map(key).filter(Boolean)).size===2*g0;
       redraw(1);r.link2=Q.objs.filter(o=>o.link).every(l=>(!l.link.a||by[l.link.a])&&(!l.link.b||by[l.link.b]));
-      undo();r.undo=S.pages[0].objs.length===nb&&S.pages[1].objs.length===nb}
+      undo();r.undo=S.pages[0].objs.length===nb&&S.pages[1].objs.length===nb;
+      // partial id collision: the target page has only ONE box with a moved oid plus a foreign box pair with its own line
+      {const base={color:'#000000',lw:1,fill:'none'},bx=(id,x)=>({type:'rect',x,y:50,w:40,h:40,...base,oid:id}),ln=(id,a,b)=>({type:'line',x1:90,y1:70,x2:200,y2:70,...base,link:{a,b},oid:id});
+      const P=S.pages[0],Q=S.pages[1];P.objs=[bx('pcA',50),bx('pcB',200),ln('pcL','pcA','pcB')];const dupA=bx('pcA',50),F=bx('pcF',50),G=bx('pcG',200),LF=ln('pcLF','pcF','pcG');Q.objs=[dupA,F,G,LF];setSel(null);H.u=[];H.r=[];
+      selectItems(0,[...P.objs]);r.pOk=moveToPage(1);redraw(1);
+      const by2={};Q.objs.forEach(o=>{if(o.oid&&!by2[o.oid])by2[o.oid]=o});const mvLn=Q.objs.find(o=>o.link&&o!==LF),res=l=>by2[l.link.a]&&by2[l.link.b];
+      r.pSrc=P.objs.length===0;r.pCnt=Q.objs.length===7;r.pLF=LF.link.a==='pcF'&&LF.link.b==='pcG'&&Q.objs.includes(LF);r.pDup=Q.objs.includes(dupA)&&dupA.oid==='pcA';
+      r.pMoved=!!mvLn&&!!res(mvLn)&&by2[mvLn.link.a]!==dupA&&by2[mvLn.link.a]!==by2[mvLn.link.b]&&Q.objs.includes(by2[mvLn.link.a])&&Q.objs.includes(by2[mvLn.link.b]);
+      r.pAll=Q.objs.filter(o=>o.link).every(res);
+      undo();const P1=S.pages[0],Q1=S.pages[1],l1=P1.objs.find(o=>o.type==='line'),lf=Q1.objs.find(o=>o.oid==='pcLF');r.pUndo=P1.objs.length===3&&Q1.objs.length===4&&!!l1&&l1.link.a==='pcA'&&l1.link.b==='pcB'&&!!lf&&lf.link.a==='pcF'&&lf.link.b==='pcG'}}
       finally{S.pages.forEach(X=>X.objs=[]);setSel(null);H.u=[];H.r=[];updUndo()}return r})()`);
     ok('Objekte zwischen Seiten: Duplikat-Seite teilt oid/gid/gg, verschobene Menge bekommt neue IDs (keine doppelten oid, Gruppen/Links intakt)', mvd.share && mvd.ok && mvd.uniq && mvd.cnt && mvd.link && mvd.link2 && mvd.grp && mvd.undo, mvd);
+    ok('Objekte zwischen Seiten: teilweise ID-Kollision (Zielseite hat nur einen Kasten mit gleicher oid plus fremdes Paar mit Linie): Links beider Seiten bleiben gueltig, Undo stellt beide her', mvd.pOk && mvd.pSrc && mvd.pCnt && mvd.pLF && mvd.pDup && mvd.pMoved && mvd.pAll && mvd.pUndo, mvd);
     // Objects between pages: a selected line whose other end stays behind does not move (it would hang on the target page, even attach to a same-id box there); the toast says how many lines are removed
     const mvl = await ev(`(()=>{const r={},base={color:'#000000',lw:1,fill:'none'},tt=()=>document.querySelector('.toast').textContent;
       try{const P=S.pages[0],Q=S.pages[1];P.objs=[];Q.objs=[];setSel(null);H.u=[];H.r=[];
@@ -4155,9 +4165,10 @@ else {
       const a={type:'rect',x:10,y:10,w:20,h:20,...base,gg:'lg',oid:'k1'},b={type:'rect',x:60,y:10,w:20,h:20,...base,gg:'lg',oid:'k2',locked:true},c={type:'rect',x:110,y:10,w:20,h:20,...base,gid:'lgi',oid:'k3'},d={type:'rect',x:160,y:10,w:20,h:20,...base,gid:'lgi',oid:'k4',locked:true};P.objs.push(a,b,c,d);
       selectItems(0,[a]);r.gg=moveToPage(1)===false&&P.objs.length===4&&Q.objs.length===0;r.t=tt();
       selectItems(0,[c]);r.gid=moveToPage(1)===false&&P.objs.length===4&&Q.objs.length===0;
-      delete b.locked;selectItems(0,[a]);r.free=moveToPage(1)===true&&Q.objs.length===2&&P.objs.length===2}
-      finally{S.pages[0].objs=[];S.pages[1].objs=[];setSel(null);H.u=[];H.r=[];updUndo()}return r})()`);
-    ok('Objekte zwischen Seiten: Gruppe (gg/gid) mit gesperrtem Mitglied wird nicht verschoben (Toast gesperrt), ohne Sperre geht sie ganz mit', mvk.gg && mvk.gid && mvk.free && mvk.t.includes('gesperrt'), mvk);
+      delete b.locked;selectItems(0,[a]);r.free=moveToPage(1)===true&&Q.objs.length===2&&P.objs.length===2;
+      const e={type:'rect',x:10,y:60,w:20,h:20,...base,oid:'k5'},f={type:'rect',x:60,y:60,w:20,h:20,...base,oid:'k6',locked:true};P.objs.push(e,f);selectItems(0,[e,f]);r.mix=moveToPage(1)===true&&Q.objs.includes(e)&&P.objs.includes(f)&&tt().includes('Gesperrte blieben.');LANG='en';r.mixEn=tr('Gesperrte blieben.');LANG='de'}
+      finally{LANG='de';S.pages[0].objs=[];S.pages[1].objs=[];setSel(null);H.u=[];H.r=[];updUndo()}return r})()`);
+    ok('Objekte zwischen Seiten: Gruppe (gg/gid) mit gesperrtem Mitglied wird nicht verschoben (Toast gesperrt), ohne Sperre geht sie ganz mit', mvk.gg && mvk.gid && mvk.free && mvk.t.includes('gesperrt') && mvk.mix === true && mvk.mixEn === 'Locked ones stayed.', mvk);
     // Objects between pages: the stacking order of the source page is kept (a line below its boxes stays below)
     const mvz = await ev(`(()=>{const r={},base={color:'#000000',lw:1,fill:'none'};
       try{const P=S.pages[0],Q=S.pages[1];P.objs=[];Q.objs=[];setSel(null);H.u=[];H.r=[];
