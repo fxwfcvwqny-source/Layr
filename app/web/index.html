@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-3ZfHVckUm24FA5DkmLPYIV5iEqd1oWALqvblhj0fogg=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-eX3xVft254Fm52dJgcD6ixvcQh+alkuRxIjzrQG1uY4=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -1759,7 +1759,7 @@ body.md-on :is(#bUndo,#bRedo,#bZoomOut,#bFit,#bZoomIn,#bFind,#bSplit,#bNew,#bMer
       <button class="ib hmb" id="bSetMenu" aria-haspopup="menu" aria-expanded="false" title="Einstellungen"><svg class="ph" aria-hidden="true"><use href="#ph-gear"/></svg><span class="upd-dot" aria-hidden="true"></span></button>
       <button class="ib mobile-only" id="bPanel" title="Optionen"><svg class="ph" aria-hidden="true"><use href="#ph-sliders-horizontal"/></svg></button>
     </div>
-    <input type="file" id="fileIn" accept="application/pdf,.pdf" hidden>
+    <input type="file" id="fileIn" accept="application/pdf,.pdf,.md,.markdown,text/markdown" hidden>
     <input type="file" id="imgIn" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,image/bmp" multiple hidden>
   </header>
   <div class="tabbar" id="tabBar" role="tablist" aria-label="Geöffnete Dateien" hidden></div>
@@ -5843,13 +5843,13 @@ function fitZoom(apply=true){S.autoFit=true;const mw=Math.max(...S.pages.map(p=>
 const fileIn=$('#fileIn');
 $('#bOpen').onclick=()=>fileIn.click();
 fileIn.onchange=async()=>{const f=fileIn.files[0];if(f)await loadFile(f);fileIn.value=''};
-async function loadFile(f){if(!/pdf$/i.test(f.type)&&!/\.pdf$/i.test(f.name)){toast('Bitte eine PDF-Datei wählen.');return}
+async function loadFile(f){if(isMdName(f.name))return mdOpenFile(f);if(!/pdf$/i.test(f.type)&&!/\.pdf$/i.test(f.name)){toast('Bitte eine PDF-Datei wählen.');return}
   return tabGate(()=>tabOpenWith(async()=>{if(window.werkbank){const r=await werkbank.setFile(f);if(r&&r.dup)return r}return tabLoad(new Uint8Array(await f.arrayBuffer()),f.name)}))}
 let dragN=0;
 addEventListener('dragenter',e=>{if([...e.dataTransfer.types].includes('Files')){dragN++;$('#drop').hidden=false}});
 addEventListener('dragleave',()=>{if(--dragN<=0){dragN=0;$('#drop').hidden=true}});
 addEventListener('dragover',e=>e.preventDefault());
-addEventListener('drop',e=>{e.preventDefault();dragN=0;$('#drop').hidden=true;if(!$('#mergeDlg').hidden){addMergeFiles([...e.dataTransfer.files]);return}const fs=[...e.dataTransfer.files];if(!$('#imDlg').hidden){imAdd(fs);return}if(!S.pages.length&&fs.length&&fs.every(f=>/^image\//.test(f.type))){imOpen('files',fs);return}{const ims=fs.filter(f=>/^image\//.test(f.type));if(ims.length&&S.pages.length&&!fs.some(f=>/\.pdf$/i.test(f.name)||/pdf$/i.test(f.type))){const tg=pageAt(e.clientX,e.clientY);insertImages(ims,tg?tg.p:null,tg?tg.pt:null);return}}if(fs.length>1){openMerge();addMergeFiles(fs);return}if(fs[0])loadFile(fs[0])});
+addEventListener('drop',e=>{e.preventDefault();dragN=0;$('#drop').hidden=true;if(!$('#mergeDlg').hidden){addMergeFiles([...e.dataTransfer.files]);return}const fs=[...e.dataTransfer.files];if(!$('#imDlg').hidden){imAdd(fs);return}if(mdDropFiles(fs))return;if(!S.pages.length&&fs.length&&fs.every(f=>/^image\//.test(f.type))){imOpen('files',fs);return}{const ims=fs.filter(f=>/^image\//.test(f.type));if(ims.length&&S.pages.length&&!fs.some(f=>/\.pdf$/i.test(f.name)||/pdf$/i.test(f.type))){const tg=pageAt(e.clientX,e.clientY);insertImages(ims,tg?tg.p:null,tg?tg.pt:null);return}}if(fs.length>1){openMerge();addMergeFiles(fs);return}if(fs[0])loadFile(fs[0])});
 
 /* ---------- Speichern (unter demselben Namen) ----------
    Die gespeicherte PDF zeigt die Beschriftungen für jedes Programm. Zusätzlich stecken die unbeschriftete Fassung
@@ -8103,6 +8103,62 @@ async function mdClose(t,k){
   if(n.kind==='md'){mdShow(n);return}
   const sn=n.snap;mdShow(null);LASTPDF=null;await tabMain(n.id);await tabRestore(sn);n.snap=null}
 
+/* Opening: a File (file input, drop) or null (system dialog of the main process). Only names and text cross the bridge, never paths. */
+const MD_NAME=/\.(md|markdown)$/i;
+function isMdName(n){return MD_NAME.test(String(n||''))}
+function mdErrText(code,saving){
+  switch(code){
+    case 'path':return 'Der Speicherort dieser Datei ist nicht bekannt (z. B. aus einem Archiv oder einer Vorschau). Bitte über „Datei › Markdown öffnen“ auswählen.';
+    case 'ext':return saving?'Markdown lässt sich nicht als PDF-Datei speichern. Bitte einen Namen mit .md wählen.':'Das ist keine Markdown-Datei (.md oder .markdown).';
+    case 'size':return saving?'Der Text ist zu groß zum Speichern (höchstens 10 MB).':'Die Datei ist größer als 10 MB und wird nicht geöffnet.';
+    case 'utf8':return saving?'Der Text enthält ungültige Zeichen und wurde nicht gespeichert.':'Die Datei ist kein gültiger UTF-8-Text und wird nicht geöffnet.';
+    case 'nul':return saving?'Der Text enthält ein Nullzeichen und wurde nicht gespeichert.':'Die Datei enthält Binärdaten (Nullbytes) und wird nicht geöffnet.';
+    case 'read':return 'Die Datei lässt sich nicht lesen.';
+    case 'tabs':return 'Zu viele Markdown-Tabs geöffnet (höchstens 200).';
+    case 'tab':return saving?'Dieser Tab ist nicht mehr bekannt. Bitte die Datei neu öffnen.':'Das Öffnen hat nicht geklappt, weil sich währenddessen etwas geändert hat. Bitte noch einmal versuchen.';
+    case 'dup':return 'Diese Datei ist in einem anderen Tab geöffnet. Bitte einen anderen Namen wählen.';
+    case 'name':return 'Dieser Dateiname ist unter Windows nicht erlaubt.';
+    case 'write':return 'Speichern hat nicht geklappt. Bitte Ordner und Rechte prüfen.';
+    default:return saving?'Speichern hat nicht geklappt.':'Die Datei konnte nicht geöffnet werden.'}}
+async function mdOpenFile(f){
+  const W=window.werkbank;if(!W||!W.mdOpen){toast('Markdown-Dateien lassen sich nur in der Desktop-App öffnen.');return false}
+  return tabGate(async()=>{
+    if(!TAB||(TAB.kind!=='md'&&!S.bytes)){toast('Bitte kurz warten.');return false}
+    const id=tabNewId();let r=null;
+    try{r=await W.mdOpen(id,f||null)}catch(e){r=null}
+    if(!r){if(f)toast(mdErrText('path'),1);return false}   // null without a file = dialog cancelled
+    if(r.dup){const d=TABS.find(x=>x.id===r.dup);if(d&&d!==TAB)await tabSwitch_(d);toast('Diese Datei ist schon geöffnet.');return false}
+    if(r.error){toast(mdErrText(r.error),1);return false}
+    if(!r.ok||typeof r.text!=='string'){toast(mdErrText('read'),1);return false}
+    const t=mdEnterNew(id,r);try{t.md.rd.focus({preventScroll:true})}catch(e){}return true})}
+// drop: one Markdown file opens it; Markdown together with other files gets a hint (no merge dialog); while a Markdown tab is shown only one PDF is accepted
+function mdDropFiles(fs){const md=fs.filter(f=>isMdName(f.name));
+  if(md.length){if(fs.length===1)loadFile(md[0]);else toast('Markdown-Dateien bitte einzeln öffnen, nicht zusammen mit anderen Dateien.');return true}
+  if(MDON()&&fs.length){if(fs.length===1&&(/pdf$/i.test(fs[0].type)||/\.pdf$/i.test(fs[0].name)))return false;toast('Hier lassen sich nur eine PDF- oder eine Markdown-Datei öffnen.');return true}
+  return false}
+Object.assign(I18N_EN,{
+  'Markdown öffnen':'Open Markdown','Textdatei (.md) lesen und bearbeiten':'Read and edit a text file (.md)','Bitte kurz warten.':'Please wait a moment.',
+  'Markdown-Dateien lassen sich nur in der Desktop-App öffnen.':'Markdown files can only be opened in the desktop app.',
+  'Markdown-Dateien bitte einzeln öffnen, nicht zusammen mit anderen Dateien.':'Please open Markdown files one at a time, not together with other files.',
+  'Hier lassen sich nur eine PDF- oder eine Markdown-Datei öffnen.':'Only a single PDF or Markdown file can be opened here.',
+  'Der Speicherort dieser Datei ist nicht bekannt (z. B. aus einem Archiv oder einer Vorschau). Bitte über „Datei › Markdown öffnen“ auswählen.':'The location of this file is unknown (for example from an archive or a preview). Please choose it via “File › Open Markdown”.',
+  'Das ist keine Markdown-Datei (.md oder .markdown).':'This is not a Markdown file (.md or .markdown).',
+  'Markdown lässt sich nicht als PDF-Datei speichern. Bitte einen Namen mit .md wählen.':'Markdown cannot be saved as a PDF file. Please choose a name ending in .md.',
+  'Die Datei ist größer als 10 MB und wird nicht geöffnet.':'The file is larger than 10 MB and was not opened.',
+  'Der Text ist zu groß zum Speichern (höchstens 10 MB).':'The text is too large to save (10 MB at most).',
+  'Die Datei ist kein gültiger UTF-8-Text und wird nicht geöffnet.':'The file is not valid UTF-8 text and was not opened.',
+  'Der Text enthält ungültige Zeichen und wurde nicht gespeichert.':'The text contains invalid characters and was not saved.',
+  'Die Datei enthält Binärdaten (Nullbytes) und wird nicht geöffnet.':'The file contains binary data (null bytes) and was not opened.',
+  'Der Text enthält ein Nullzeichen und wurde nicht gespeichert.':'The text contains a null character and was not saved.',
+  'Die Datei lässt sich nicht lesen.':'The file cannot be read.',
+  'Zu viele Markdown-Tabs geöffnet (höchstens 200).':'Too many Markdown tabs are open (200 at most).',
+  'Dieser Tab ist nicht mehr bekannt. Bitte die Datei neu öffnen.':'This tab is no longer known. Please open the file again.',
+  'Das Öffnen hat nicht geklappt, weil sich währenddessen etwas geändert hat. Bitte noch einmal versuchen.':'Opening did not work because something changed in the meantime. Please try again.',
+  'Diese Datei ist in einem anderen Tab geöffnet. Bitte einen anderen Namen wählen.':'This file is open in another tab. Please choose a different name.',
+  'Dieser Dateiname ist unter Windows nicht erlaubt.':'This file name is not allowed on Windows.',
+  'Speichern hat nicht geklappt. Bitte Ordner und Rechte prüfen.':'Saving did not work. Please check the folder and permissions.',
+  'Speichern hat nicht geklappt.':'Saving did not work.','Die Datei konnte nicht geöffnet werden.':'The file could not be opened.'});
+
 /* Satzanfänge automatisch groß (Textfelder, Zellen, Beschriftungen, Notizen). Strg+Z direkt danach macht es wieder klein. */
 S.autoCap=true;try{S.autoCap=localStorage.getItem('pdfwerkbank:autocap')!=='0'}catch(e){}
 const CAP_ABBR=/(?:^|[\s(])(?:z\.\s?B|z\.\s?T|bzw|ca|Nr|usw|u\.\s?ä|d\.\s?h|u\.\s?a|o\.\s?ä|etc|vgl|evtl|ggf|inkl|exkl|bspw|sog|Dr|Prof|Hr|Fr|Std|Min|max|min|Mio|Mrd|e\.\s?g|i\.\s?e|vs|Mr|Mrs|Ms|No|approx|ff|Abs|Art|Tel|Fa|Str|Kap|Abb|Tab|Anm)\.\s+$/;
@@ -8958,6 +9014,7 @@ const hmPressed=id=>{const b=document.getElementById(id);return!!b&&b.getAttribu
 $('#bFileMenu').onclick=()=>hmOpen($('#bFileMenu'),[
   {h:'Öffnen & Neu'},
   {ic:'open',t:'PDF öffnen',k:kbOf('open'),run:()=>fileIn.click()},
+  {svg:PH('markdown-logo'),t:'Markdown öffnen',d:'Textdatei (.md) lesen und bearbeiten',run:()=>mdOpenFile(null)},
   {ic:'recent',t:'Zuletzt geöffnet',d:'Deine letzten Dateien',k:kbOf('recent'),hidden:$('#bRecent').hidden,run:()=>openRecent()},
   {ic:'newdoc',t:'Neues Blatt',d:'Oder leere Seiten einfügen',k:kbOf('newDoc'),run:()=>$('#bNew').click()},
   {ic:'img2pdf',t:'Bilder zu PDF',d:'Fotos von Blättern als PDF, gerade und klar',run:()=>imOpen('files')},
