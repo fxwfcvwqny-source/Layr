@@ -4257,6 +4257,10 @@ else {
       const j0 = await pt(0, 225, (await ev('S.pages[0].h')) - 95), j1 = await pt(1, 300, 150);
       const J = await drag(j0, j1, () => st()), J2 = await st();
       ok('Seitengrenze: einzelne Verbindungslinie mit zurueckbleibenden Kaesten: Zielseite wird nicht markiert, nichts wird abgelegt', J.hl.every(h => !h) && J2.hl.every(h => !h) && J2.p === 3 && J2.q === 0, [J, J2]);
+      // K: the window loses focus during the drag: the target page highlight is gone
+      await setup("P.objs.push({type:'rect',x:200,y:P.h-120,w:60,h:60,...base,oid:'dgx1'})"); await view();
+      const K = await drag(a0, a1, async () => { const h = await st(); await ev("window.dispatchEvent(new Event('blur'))"); return [h, await st()] });
+      ok('Seitengrenze: Fokusverlust waehrend des Ziehens loescht die Zielmarkierung', K[0].hl[1] === true && K[1].hl.every(h => !h), K);
       // G: released over the header bar (page 1 is scrolled under it, its rect is still there): no drop, no highlight, the object stays on its page
       await setup("Q.objs.push({type:'rect',x:200,y:40,w:60,h:60,...base,oid:'dgx1'})"); await ev("viewer.scrollTop+=S.pages[1].el.getBoundingClientRect().top-viewer.getBoundingClientRect().top-120"); await sleep(900);
       const g0 = await pt(1, 230, 70), vt = await ev('viewer.getBoundingClientRect().top'), g1 = [g0[0], vt - 20];
