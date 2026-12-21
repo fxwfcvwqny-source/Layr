@@ -4386,6 +4386,9 @@ else {
       const gc = await ev(`(()=>{const t=tblColT();return {mark:!!t&&t.a===1&&t.b===1,u:H.u.length}})()`);
       const ob1 = await ev('JSON.stringify(window.__ct)');
       ok('Tabelle: Spaltengriff mindestens 12 px hoch, Trefferflaeche reicht 9 px ueber den Griff, oberer Groessen-Griff entfaellt, Klick mittig auf den Griff markiert die Spalte ohne Groessenaenderung', gb.hpx >= 12 && gb.mt === false && gb.mb === true && gb.at === 1 && gb.hi === 1 && gb.far === -1 && gc.mark && ob0 === ob1 && gc.u === 0, [gb, gc]);
+      // column grips are drawn in the select tool only (the other tools do not react to them)
+      const gdr = await ev(`(()=>{const o=window.__ct,f=window.tblGripBox,r={};let n=0;window.tblGripBox=(...a)=>{n++;return f(...a)};try{for(const t of['select','rect','table','select']){setTool(t);setSel({p:0,o});n=0;redraw(0);r[t+(r[t]===undefined?'':'2')]=n}}finally{window.tblGripBox=f;setTool('select')}return r})()`);
+      ok('Tabelle: Spaltengriffe werden nur im Auswaehlen-Werkzeug gezeichnet (nicht bei Rechteck-/Tabellen-Werkzeug mit gewaehlter Tabelle)', gdr.select > 0 && gdr.rect === 0 && gdr.table === 0 && gdr.select2 > 0, gdr);
       await ev(`(()=>{const P=S.pages[0];P.objs=[];setSel(null);S.tcol=null;const o=newTable(60,0,3,3);o.w=300;o.h=60;o.cw=[1/3,1/3,1/3];const b={type:'rect',x:150,y:62,w:120,h:60,color:'#000000',lw:1,fill:'solid',oid:'gbR'};P.objs.push(o,b);redraw(0);window.__ct=o;window.__gr=b;return 1})()`); await sleep(300);
       const gu = await ev(`(()=>{const o=window.__ct,g=tblGripBox(o,1,S.zoom),r=S.pages[0].el.getBoundingClientRect();return {below:g.y>o.y+o.h,p:[r.left+(g.x+g.w/2)*S.zoom,r.top+(g.y+g.h/2)*S.zoom]}})()`);
       await click(gu.p); const gs = await ev(`({sel:S.sel&&S.sel.o===window.__gr,tcol:S.tcol===null})`);

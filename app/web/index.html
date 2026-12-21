@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-5r9qZWefx3nhv2jPlaSAx2jB3mBuzuSQ05C0DZI8rZc=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-/rrcUnkO4a9XgL34nzAk/lZRXKUWHtOcIF5+sa0JGHY=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -8364,7 +8364,7 @@ function tblBarUpd(){const o=S.sel&&S.sel.o&&S.sel.o.type==='table'?S.sel.o:null
 // Trennlinien der ausgewählten Tabelle sichtbar machen, beim Ziehen die Maße anzeigen
 function drawTblGrips(c,o){const X=tblCols(o),Y=tblRows(o),z=S.zoom,r=3.4/z;c.save();c.setLineDash([]);
   c.strokeStyle=accentCol();c.lineWidth=1/z;c.globalAlpha=.35;c.beginPath();for(let k=1;k<o.cols;k++){c.moveTo(X[k],o.y);c.lineTo(X[k],o.y+o.h)}for(let k=1;k<o.rows;k++){c.moveTo(o.x,Y[k]);c.lineTo(o.x+o.w,Y[k])}c.stroke();c.globalAlpha=1;
-  if(tblMarkOk(o)&&o.cols>1){const t=tblColT(),lo=t?Math.min(t.a,t.b):1,hi=t?Math.max(t.a,t.b):0;c.save();c.lineWidth=1/z;for(let k=0;k<o.cols;k++){const g=tblGripBox(o,k,z),on=k>=lo&&k<=hi;c.fillStyle=on?accentCol():'#fff';c.globalAlpha=on?.9:.8;rr(c,g.x,g.y,g.w,g.h,2/z);c.fill();c.globalAlpha=1;c.strokeStyle=accentCol();c.stroke()}c.restore()}
+  if(tblMarkOk(o)&&o.cols>1&&S.tool==='select'){const t=tblColT(),lo=t?Math.min(t.a,t.b):1,hi=t?Math.max(t.a,t.b):0;c.save();c.lineWidth=1/z;for(let k=0;k<o.cols;k++){const g=tblGripBox(o,k,z),on=k>=lo&&k<=hi;c.fillStyle=on?accentCol():'#fff';c.globalAlpha=on?.9:.8;rr(c,g.x,g.y,g.w,g.h,2/z);c.fill();c.globalAlpha=1;c.strokeStyle=accentCol();c.stroke()}c.restore()}
   c.fillStyle='#fff';c.lineWidth=1.5/z;const dot=(x,y)=>{c.beginPath();c.arc(x,y,r,0,7);c.fill();c.stroke()};
   for(let k=1;k<o.cols;k++){dot(X[k],o.y);dot(X[k],o.y+o.h)}for(let k=1;k<o.rows;k++){dot(o.x,Y[k]);dot(o.x+o.w,Y[k])}
   const T=S.tblHint;if(T&&T.o===o){c.font=`600 ${11/z}px ${FONT}`;const tw=c.measureText(T.t).width,px=7/z,hh=22/z;let x=T.x+10/z,y=T.y-hh-8/z;if(y<0)y=T.y+12/z;
