@@ -4366,10 +4366,10 @@ else {
         r.fin=o.cw.every(Number.isFinite)&&Number.isFinite(o.w)&&o.cw.length===o.cols&&o.cells.every(c=>c.length===o.cols);r.san=!!sanObj(JSON.parse(JSON.stringify(o)));
         const o2=newTable(60,300,3,4);o2.w=300;o2.h=60;P.objs.push(o2);setSel({p:0,o:o2});
         tblMarkCol(o2,3,3);tblInsert(o2,'c',0);r.ins=S.tcol===null;tblMarkCol(o2,4,4);tblDelete(o2,'c',0);r.del=S.tcol===null;tblMarkCol(o2,3,3);tblResize(o2,0,-1);r.res=S.tcol===null;tblMarkCol(o2,0,0);tblResize(o2,1,0);r.rowKeep=S.tcol!==null;
-        const cw=o2.cols;S.tcol={o:o2,a:9,b:9,n:o2.cols};r.guard=tblColsDel()===true&&S.tcol===null&&o2.cols===cw&&o2.cw.every(Number.isFinite);
-        tblMarkCol(o2,1,1);S.tcol.n=cw+1;r.cnt=tblColsDel()===true&&S.tcol===null&&o2.cols===cw;
-        tblMarkCol(o2,1,1);setSel({p:0,o});r.sel=S.tcol===null;return r})()`);
-      ok('Tabelle: veraltete Spaltenmarkierung (Spalte -, Einfuegen, Loeschen, Groesse, falsche Anzahl, andere Auswahl) loescht keine nicht vorhandene Spalte (keine NaN-Breiten, sanObj behaelt die Tabelle)', cs.marked && cs.cols === 4 && cs.cleared && cs.fin && cs.san && cs.ins && cs.del && cs.res && cs.rowKeep && cs.guard && cs.cnt && cs.sel, cs);
+        const cw=o2.cols;S.tcol={o:o2,a:9,b:9,n:o2.cols};r.guard=tblColsDel()===false&&S.tcol===null&&o2.cols===cw&&o2.cw.every(Number.isFinite);
+        tblMarkCol(o2,1,1);S.tcol.n=cw+1;r.cnt=tblColsDel()===false&&S.tcol===null&&o2.cols===cw;
+        tblMarkCol(o2,1,1);setSel({p:0,o});r.sel=S.tcol===null;setSel({p:0,o:o2});S.tcol={o:o2,a:9,b:9,n:o2.cols};key('Delete');r.stDel=!P.objs.includes(o2)&&S.tcol===null;return r})()`);
+      ok('Tabelle: veraltete Spaltenmarkierung (Spalte -, Einfuegen, Loeschen, Groesse, falsche Anzahl, andere Auswahl) loescht keine nicht vorhandene Spalte (keine NaN-Breiten, sanObj behaelt die Tabelle)', cs.marked && cs.cols === 4 && cs.cleared && cs.fin && cs.san && cs.ins && cs.del && cs.res && cs.rowKeep && cs.guard && cs.cnt && cs.sel && cs.stDel, cs);
       // round trip: table with deleted columns saved like the user does, reopened: objects JSON identical, table intact
       const rt = await ev(`(async()=>{const w=n=>new Promise(r=>setTimeout(r,n)),r={},key=(k,m={})=>document.body.dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true,cancelable:true,...m}));
         const snap=nz=>JSON.stringify(S.pages.map(X=>X.objs.map(o=>nz?sanObj(JSON.parse(JSON.stringify(o))):o)),(k,v)=>(k==='_editing'||k.startsWith('__'))?undefined:v);
