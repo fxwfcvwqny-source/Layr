@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-rYalM2Ueerfdpd/vWsAPA8Ze/0oR7jkjsd2rv/yxH0o=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Q4eYavZSQrh8M5Cao1RJvaryLHv6Aq8QadMBbj7r36o=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -5299,7 +5299,7 @@ function attachInk(P,i){
     const d=S.draft&&S.draft.o;
     switch(st.selDrag?'select':S.tool){
       case'select':case'text':{
-        if(!st.mode||!st.moved||(st.o&&st.o.locked)||(st.o&&st.o.type==='group'&&st.o.items.every(t=>t.locked)))return;if(!st.hist){const cr=CRP&&CRP.o===st.o&&st.mode!=='move';if(!(cr&&CRP.hist)){st.hr=H.r;pushHist()}if(cr){CRP.hist=true;CRP.hu=H.u.length}st.hist=true;st.hn=H.n;if(st.mode==='move'){try{st.gb=bbox(st.o)}catch(x){}}dragBegin(i,st.o);obBusy=true;obHide()}const o=st.o;
+        if(!st.mode||!st.moved||(st.o&&st.o.locked)||(st.o&&st.o.type==='group'&&st.o.items.every(t=>t.locked)))return;if(!st.hist){const cr=CRP&&CRP.o===st.o&&st.mode!=='move';if(!(cr&&CRP.hist)){st.hr=H.r;pushHist()}if(cr){CRP.hist=true;CRP.hu=H.u.length}st.hist=true;st.hn=H.n;if(st.mode==='move'){try{st.gb=S.sel&&S.sel.o===st.o?moveBox(moveSet(S.pages[S.sel.p])):bbox(st.o)}catch(x){}}dragBegin(i,st.o);obBusy=true;obHide()}const o=st.o;
         if(st.mode==='move'){const g=guideSnap(i,o,x,y,st,e);moveObj(o,g[0]-st.lx,g[1]-st.ly);pageKeep([o],P);st.lx=g[0];st.ly=g[1];dropMark(dropPageAt(e.clientX,e.clientY,i,o))}
         else if(st.mode==='p1'||st.mode==='p2'){const one=st.mode==='p1';if(o.type==='line')tmpProp(o,'__drag',one?'a':'b');
           const oid2=o.link?(one?o.link.b:o.link.a):null,other=oid2?P.objs.find(q=>q.oid===oid2):null;
@@ -8008,19 +8008,25 @@ function tblMenu(i,o,r,c,x,y){ctx.innerHTML='';const add=(t,f,dis)=>{const b=doc
 let DROPEL=null;const dropMark=j=>{const el=j>=0&&S.pages[j]?S.pages[j].el:null;if(el===DROPEL)return;if(DROPEL)DROPEL.classList.remove('drop-to');DROPEL=el;if(el)el.classList.add('drop-to')};
 // page under the pointer while a selection is dragged on page i (-1: none, or the selection cannot move: not the selected object, locked, pointer outside the visible viewer area)
 function dropPageAt(cx,cy,i,o){if(!S.sel||S.sel.p!==i||S.sel.o!==o||selItems().every(m=>m.locked))return -1;const vr=viewer.getBoundingClientRect();if(cx<vr.left||cx>vr.right||cy<vr.top||cy>vr.bottom)return -1;for(let k=0;k<S.pages.length;k++){const el=k!==i&&S.pages[k].el;if(!el)continue;const r=el.getBoundingClientRect();if(cx>=r.left&&cx<=r.right&&cy>=r.top&&cy<=r.bottom)return k}return -1}
-function moveToPage(j,opt){if(!S.sel)return false;const i=S.sel.p,P=S.pages[i],Q=S.pages[j];if(!P)return false;if(!Q){toast(tr('Keine weitere Seite in dieser Richtung.'));return false}if(i===j){toast(tr('Die Auswahl ist schon auf dieser Seite.'));return false}
+// what a move of the current selection off page P takes along: err 'locked' (everything locked) or 'lines' (only lines with an end that stays behind), else mv/go (moved objects), lost (lines orgRelink drops)
+function moveSet(P){
   const sel0=selItems(),skipLocked=sel0.some(o=>grpOf(P,o).some(m=>m.locked)),set=new Set();for(const o of sel0){const g=grpOf(P,o);if(g.some(m=>m.locked))continue;for(const m of g)set.add(m)}const mv=[...set]; // a group with a locked member stays whole
-  if(!mv.length){toast(tr('Das Objekt ist gesperrt.'));return false}
+  if(!mv.length)return{err:'locked'};
   const ids=new Set(mv.filter(o=>o.oid).map(o=>o.oid));
   for(let k=mv.length-1;k>=0;k--){const L=mv[k].link;if(L&&((L.a&&!ids.has(L.a))||(L.b&&!ids.has(L.b))))mv.splice(k,1)} // a selected line with an end that stays behind does not move
-  if(!mv.length){toast(tr('Verbindungslinien lassen sich nur zusammen mit ihren Kästen verschieben.'));return false}
+  if(!mv.length)return{err:'lines'};
   for(const o of P.objs){const L=o.link;if(L&&!set.has(o)&&!o.locked&&!grpOf(P,o).some(m=>m.locked)&&(L.a||L.b)&&(!L.a||ids.has(L.a))&&(!L.b||ids.has(L.b)))mv.push(o)}
   {const ix=new Map(P.objs.map((o,k)=>[o,k]));mv.sort((a,b)=>ix.get(a)-ix.get(b))} // keep the stacking order of the source page
   const go=new Set(mv);let lost=0;for(const o of P.objs){const L=o.link;if(L&&!go.has(o)&&!o.locked&&((L.a&&ids.has(L.a))||(L.b&&ids.has(L.b))))lost++} // orgRelink drops the lines left behind
+  return{sel0,skipLocked,mv,go,lost}}
+function moveBox(ms){const own=ms.sel0.filter(o=>ms.go.has(o));return bbox({type:'group',items:own.length?own:ms.mv})} // drag drop: the box the grab point is measured in (only what really moves)
+function moveToPage(j,opt){if(!S.sel)return false;const i=S.sel.p,P=S.pages[i],Q=S.pages[j];if(!P)return false;if(!Q){toast(tr('Keine weitere Seite in dieser Richtung.'));return false}if(i===j){toast(tr('Die Auswahl ist schon auf dieser Seite.'));return false}
+  const ms=moveSet(P);if(ms.err){toast(ms.err==='locked'?tr('Das Objekt ist gesperrt.'):tr('Verbindungslinien lassen sich nur zusammen mit ihren Kästen verschieben.'));return false}
+  const{skipLocked,mv,go,lost}=ms;
   const cutMsg=lost?(lost===1?tr('1 Verbindungslinie entfernt.'):tr(lost+' Verbindungslinien entfernt.')):'';
   if(!(opt&&opt.keepHist))pushHist();const used=new Set();for(const q of Q.objs){if(q.oid)used.add(q.oid);if(q.gid)used.add(q.gid);if(q.gg)used.add(q.gg)}
   if(mv.some(o=>(o.oid&&used.has(o.oid))||(o.gid&&used.has(o.gid))||(o.gg&&used.has(o.gg))))orgRemap(mv); // duplicated pages share oid/gid/gg: fresh ids for the moved set (groups and links inside it stay together)
-  if(opt&&opt.at){const own=sel0.filter(o=>go.has(o)),bb=bbox({type:'group',items:own.length?own:mv}),dx=opt.at[0]-bb.x,dy=opt.at[1]-bb.y;if(isFinite(dx+dy))for(const o of mv)moveObj(o,dx,dy)} // drag drop: keep the grab point under the pointer (pageKeep below pulls it back onto the page)
+  if(opt&&opt.at){const bb=moveBox(ms),dx=opt.at[0]-bb.x,dy=opt.at[1]-bb.y;if(isFinite(dx+dy))for(const o of mv)moveObj(o,dx,dy)} // drag drop: keep the grab point under the pointer (pageKeep below pulls it back onto the page)
   P.objs=P.objs.filter(o=>!go.has(o));Q.objs.push(...mv);pageKeep(mv,Q);
   setSel(null);redraw(i);selectItems(j,mv);redraw(j);markDirty();if(!(opt&&opt.at))scrollToPage(j);toast(tr('Auf Seite '+(j+1)+' verschoben. Rückgängig mit Strg+Z.')+(cutMsg?' '+cutMsg:'')+(mv.some(o=>o.type==='redact')?' '+tr('Schwärzung mitverschoben.'):'')+(skipLocked?' '+tr('Gesperrte blieben.'):''));return true}
 function pageMovePick(i,x,y){const n=S.pages.length;ctx.innerHTML='';
