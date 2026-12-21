@@ -4307,6 +4307,57 @@ else {
       r.same=before===after;r.rows=S.pages[0].objs.filter(x=>x.type==='table').map(x=>x.rows).join();r.n2=[S.pages[0].objs.length,S.pages[1].objs.length];if(!r.same){let k=0;while(k<before.length&&before[k]===after[k])k++;r.diff=[before.slice(Math.max(0,k-60),k+80),after.slice(Math.max(0,k-60),k+80)]}}
       finally{S.pages.forEach(X=>X.objs=[]);setSel(null);S.trow=null;H.u=[];H.r=[];updUndo()}return r})()`, 60000);
     ok('Round trip: Tabelle mit geloeschten Zeilen und verschobenes Objekt speichern, neu laden, Objekte-JSON identisch', rtp.del && rtp.mv && rtp.same && rtp.rows === '4' && rtp.n.join() === rtp.n2.join(), rtp);
+    // Tables: columns are marked (header grip, Alt+Arrow) and deleted with Entf, stale marks, round trip
+    {
+    const click = async (p, shift = false) => { for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) { await cdp('Input.dispatchMouseEvent', { type, x: p[0], y: p[1], button: type === 'mouseMoved' ? 'none' : 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: type === 'mouseMoved' ? 0 : 1, modifiers: shift ? 8 : 0 }); await sleep(120) } };
+    const grip = k => ev(`(()=>{const o=window.__ct,g=tblGripBox(o,${k},S.zoom),r=S.pages[0].el.getBoundingClientRect();return [r.left+(g.x+g.w/2)*S.zoom,r.top+(g.y+g.h/2)*S.zoom]})()`);
+    try {
+      // Tabelle: columns are marked at the header grip and deleted with Entf
+      const c0 = await ev(`(async()=>{const w=n=>new Promise(r=>setTimeout(r,n)),r={};const d=await PDFLib.PDFDocument.create();d.addPage([595,842]);d.addPage([595,842]);await openPdf(await d.save(),'rtc.pdf');await w(500);
+        viewer.scrollTop=0;await w(300);const P=S.pages[0];P.objs=[];S.pages[1].objs=[];setSel(null);setTool('select');H.u=[];H.r=[];S.dirty=false;
+        const o=newTable(60,100,4,5);o.w=400;o.h=160;o.cw=[.1,.2,.3,.25,.15];for(let i=0;i<4;i++)for(let j=0;j<5;j++)o.cells[i][j]='r'+i+'c'+j;P.objs.push(o);redraw(0);setSel({p:0,o});window.__ct=o;window.__w0=tblCols(o).map((x,k,a)=>k?x-a[k-1]:0).slice(1);return window.__w0})()`);
+      const g2 = await grip(2); await click(g2);
+      const m1 = await ev(`(()=>{const t=tblColT();return {mark:!!t&&t.a===2&&t.b===2,row:S.trow}})()`);
+      const gk = await grip(3); await click(gk, true);
+      const m2 = await ev(`(()=>{const t=tblColT();return !!t&&t.a===2&&t.b===3})()`);
+      await click(g2); // single again
+      const cd = await ev(`(()=>{const o=window.__ct,key=(k,m={})=>document.body.dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true,cancelable:true,...m})),r={};
+        const X0=tblCols(o),u0=H.u.length,x0=o.x,y0=o.y,h0=o.h;key('Delete');const w1=tblCols(o).map((x,k,a)=>k?x-a[k-1]:0).slice(1);
+        r.cols=o.cols;r.cells=o.cells.map(c=>c.join()).join('|');r.w=w1.map(v=>Math.round(v*100)/100).join();r.tw=Math.round(o.w*100)/100;r.pos=o.x===x0&&o.y===y0;r.sum=Math.abs(o.cw.reduce((a,b)=>a+b,0)-1)<1e-9&&o.cw.length===4&&o.cw.every(Number.isFinite);
+        r.hist=H.u.length===u0+1;r.dirty=S.dirty===true;r.mark=S.tcol===null;r.hOk=Number.isFinite(o.h)&&o.h===h0&&o.rh.every(Number.isFinite);const san=sanObj(JSON.parse(JSON.stringify(o)));r.san=!!san&&san.cols===4&&san.cw.length===4&&san.cells[0].length===4;
+        undo();const o2=S.pages[0].objs[0];r.undo=o2.cols===5&&o2.cw.map(v=>Math.round(v*1e6)/1e6).join()==='0.1,0.2,0.3,0.25,0.15'&&H.u.length===u0;redo();const o3=S.pages[0].objs[0];r.redo=o3.cols===4;window.__ct=o3;setSel({p:0,o:o3});return r})()`);
+      ok('Tabelle: Spalte per Kopfgriff markieren (Umschalt erweitert) und mit Entf loeschen: Breiten der uebrigen bleiben, Gesamtbreite/Texte stimmig, Undo/Redo ein Schritt, Dirty, sanObj behaelt die Tabelle', JSON.stringify(c0) === '[40,80,120,100,60]' && m1.mark && m1.row == null && m2 && cd.cols === 4 && cd.cells === 'r0c0,r0c1,r0c3,r0c4|r1c0,r1c1,r1c3,r1c4|r2c0,r2c1,r2c3,r2c4|r3c0,r3c1,r3c3,r3c4' && cd.w === '40,80,100,60' && cd.tw === 280 && cd.pos && cd.sum && cd.hist && cd.dirty && cd.mark && cd.hOk && cd.san && cd.undo && cd.redo, [c0, m1, m2, cd]);
+      const ck = await ev(`(()=>{const o=window.__ct,key=(k,m={})=>document.body.dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true,cancelable:true,...m})),r={};setSel({p:0,o});S.tcol=null;
+        key('ArrowRight',{altKey:true});r.start=!!tblColT()&&S.tcol.a===0&&S.tcol.b===0;key('ArrowRight');key('ArrowRight',{shiftKey:true});r.range=S.tcol.a===1&&S.tcol.b===2;
+        tblMark(o,1,1);r.excl=S.tcol===null&&!!S.trow;tblMarkCol(o,1,1);r.excl2=S.trow===null&&!!S.tcol;
+        const r0=o.cols;tblMarkCol(o,0,o.cols-1);document.querySelector('.toast').textContent='';key('Delete');r.all=o.cols===r0&&S.pages[0].objs.includes(o)&&document.querySelector('.toast').textContent==='Alle Spalten markiert – Tabelle mit Rechtsklick löschen.';
+        LANG='en';r.en=tr('Alle Spalten markiert – Tabelle mit Rechtsklick löschen.');r.en2=tr('Spalte markiert. Entf löscht sie, Pfeil links/rechts wechselt, Umschalt erweitert.');r.en3=tr('Spalte markieren');LANG='de';
+        const g=newTable(60,300,4,3);g.gid='g1';S.pages[0].objs.push(g);setSel({p:0,o:g});r.gen=tblMarkCol(g,1,1)===false&&S.tcol===null;const l=newTable(60,400,4,3);l.locked=true;S.pages[0].objs.push(l);setSel({p:0,o:l});r.lock=tblMarkCol(l,1,1)===false;
+        const one=newTable(60,500,3,1);S.pages[0].objs.push(one);setSel({p:0,o:one});S.tcol=null;key('ArrowRight',{altKey:true});document.querySelector('.toast').textContent='';key('Delete');r.min=one.cols===1&&S.pages[0].objs.includes(one)&&document.querySelector('.toast').textContent.startsWith('Alle Spalten');
+        S.tcol=null;key('Delete');r.minPlain=!S.pages[0].objs.includes(one);return r})()`);
+      ok('Tabelle: Spaltenmarkierung per Alt+Pfeil, schliesst Zeilenmarkierung aus, alle Spalten markiert = Hinweis (de+en) statt Loeschen (1 Spalte bleibt), nicht bei gid/gesperrt', ck.start && ck.range && ck.excl && ck.excl2 && ck.all && ck.en === 'All columns are marked – delete the table with a right-click.' && ck.en2.startsWith('Column marked') && ck.en3 === 'Mark column' && ck.gen && ck.lock && ck.min && ck.minPlain, ck);
+      // a stale column mark (column count changed by the menu/buttons/count mismatch) must not delete a column that no longer exists (NaN widths, table dropped by sanObj on load)
+      const cs = await ev(`(()=>{const P=S.pages[0],key=(k,m={})=>document.body.dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true,cancelable:true,...m})),r={};
+        P.objs=[];setSel(null);const o=newTable(60,100,3,5);o.w=300;o.h=60;P.objs.push(o);redraw(0);setSel({p:0,o});
+        key('ArrowLeft',{altKey:true});r.marked=!!tblColT()&&S.tcol.a===4;document.querySelector('#tCm').click();r.cols=o.cols;r.cleared=S.tcol===null;key('Delete');
+        r.fin=o.cw.every(Number.isFinite)&&Number.isFinite(o.w)&&o.cw.length===o.cols&&o.cells.every(c=>c.length===o.cols);r.san=!!sanObj(JSON.parse(JSON.stringify(o)));
+        const o2=newTable(60,300,3,4);o2.w=300;o2.h=60;P.objs.push(o2);setSel({p:0,o:o2});
+        tblMarkCol(o2,3,3);tblInsert(o2,'c',0);r.ins=S.tcol===null;tblMarkCol(o2,4,4);tblDelete(o2,'c',0);r.del=S.tcol===null;tblMarkCol(o2,3,3);tblResize(o2,0,-1);r.res=S.tcol===null;tblMarkCol(o2,0,0);tblResize(o2,1,0);r.rowKeep=S.tcol!==null;
+        const cw=o2.cols;S.tcol={o:o2,a:9,b:9,n:o2.cols};r.guard=tblColsDel()===true&&S.tcol===null&&o2.cols===cw&&o2.cw.every(Number.isFinite);
+        tblMarkCol(o2,1,1);S.tcol.n=cw+1;r.cnt=tblColsDel()===true&&S.tcol===null&&o2.cols===cw;
+        tblMarkCol(o2,1,1);setSel({p:0,o});r.sel=S.tcol===null;return r})()`);
+      ok('Tabelle: veraltete Spaltenmarkierung (Spalte -, Einfuegen, Loeschen, Groesse, falsche Anzahl, andere Auswahl) loescht keine nicht vorhandene Spalte (keine NaN-Breiten, sanObj behaelt die Tabelle)', cs.marked && cs.cols === 4 && cs.cleared && cs.fin && cs.san && cs.ins && cs.del && cs.res && cs.rowKeep && cs.guard && cs.cnt && cs.sel, cs);
+      // round trip: table with deleted columns saved like the user does, reopened: objects JSON identical, table intact
+      const rt = await ev(`(async()=>{const w=n=>new Promise(r=>setTimeout(r,n)),r={},key=(k,m={})=>document.body.dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true,cancelable:true,...m}));
+        const snap=nz=>JSON.stringify(S.pages.map(X=>X.objs.map(o=>nz?sanObj(JSON.parse(JSON.stringify(o))):o)),(k,v)=>(k==='_editing'||k.startsWith('__'))?undefined:v);
+        S.pages.forEach(X=>X.objs=[]);setSel(null);H.u=[];H.r=[];const o=newTable(60,100,4,6);o.w=420;o.h=120;o.cw=[.1,.1,.2,.2,.2,.2];for(let i=0;i<4;i++)for(let j=0;j<6;j++)o.cells[i][j]='r'+i+'c'+j;S.pages[0].objs.push(o);redraw(0);setSel({p:0,o});
+        tblMarkCol(o,1,2);key('Delete');r.del=o.cols===4&&o.cells[0].join()==='r0c0,r0c3,r0c4,r0c5';tblMarkCol(o,0,0);S.tcol.n=99; // a stale mark still set while saving
+        const before=snap(1);await openPdf(await buildOutput(),'rtc2.pdf');await w(500);const after=snap(1),t=S.pages[0].objs.find(x=>x.type==='table');
+        r.same=before===after;r.t=!!t&&t.cols===4&&t.rows===4&&t.cw.length===4&&t.cells.every(c=>c.length===4)&&t.cw.every(Number.isFinite)&&Number.isFinite(t.w)&&Math.abs(t.w-(420-.3*420))<.01&&t.cells[1].join()==='r1c0,r1c3,r1c4,r1c5';r.mark=S.tcol===null;
+        if(!r.same){let k=0;while(k<before.length&&before[k]===after[k])k++;r.diff=[before.slice(Math.max(0,k-60),k+80),after.slice(Math.max(0,k-60),k+80)]}return r})()`, 60000);
+      ok('Round trip: Tabelle mit geloeschten Spalten speichern, neu laden, Objekte-JSON identisch und Tabelle heil', rt.del && rt.same && rt.t && rt.mark, rt);
+    } finally { await ev("(()=>{S.pages.forEach(X=>X.objs=[]);setSel(null);S.trow=S.tcol=null;H.u=[];H.r=[];updUndo();redrawAll();return true})()"); }
+    }
     const cp = await ev(`(async()=>{
       const{PDFDocument}=PDFLib,d=await PDFDocument.create();d.addPage([2384,3370]);
       await openPdf(await d.save(),'A0.pdf');const w=async f=>{for(let k=0;k<200;k++){if(f())return true;await new Promise(r=>setTimeout(r,100))}return false};
