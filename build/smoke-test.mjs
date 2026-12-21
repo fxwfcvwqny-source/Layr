@@ -4243,6 +4243,11 @@ else {
       await setup("P.objs.push({type:'rect',x:200,y:P.h-120,w:60,h:60,...base,oid:'lk1',locked:true})"); await view();
       await drag(a0, a1); const F = await st();
       ok('Seitengrenze: gesperrtes Objekt bleibt auf Seite 1 an seiner Stelle', F.p === 1 && F.q === 0 && F.u === 0 && near(F.pc[0], [230, (await ev('S.pages[0].h')) - 90], 0.6), F);
+      // G: released over the header bar (page 1 is scrolled under it, its rect is still there): no drop, no highlight, the object stays on its page
+      await setup("Q.objs.push({type:'rect',x:200,y:40,w:60,h:60,...base,oid:'dgx1'})"); await ev("viewer.scrollTop+=S.pages[1].el.getBoundingClientRect().top-viewer.getBoundingClientRect().top-120"); await sleep(900);
+      const g0 = await pt(1, 230, 70), vt = await ev('viewer.getBoundingClientRect().top'), g1 = [g0[0], vt - 20];
+      const G = await drag(g0, g1, () => st()), G2 = await st();
+      ok('Seitengrenze: Loslassen ueber der Kopfleiste (Seite 1 liegt darunter) legt nichts ab und markiert keine Seite', G.hl.every(h => !h) && G2.p === 0 && G2.q === 1 && G2.u === 1 && G2.hl.every(h => !h), [G, G2]);
     } finally { await ev("(()=>{S.pages.forEach(X=>X.objs=[]);setSel(null);H.u=[];H.r=[];updUndo();redrawAll();viewer.scrollTop=0;return true})()"); }
     }
     // Objects between pages: a selected line whose other end stays behind does not move (it would hang on the target page, even attach to a same-id box there); the toast says how many lines are removed
