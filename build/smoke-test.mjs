@@ -4194,6 +4194,57 @@ else {
       finally{S.pages.forEach(X=>X.objs=[]);setSel(null);H.u=[];H.r=[];updUndo()}return r})()`);
     ok('Objekte zwischen Seiten: Duplikat-Seite teilt oid/gid/gg, verschobene Menge bekommt neue IDs (keine doppelten oid, Gruppen/Links intakt)', mvd.share && mvd.ok && mvd.uniq && mvd.cnt && mvd.link && mvd.link2 && mvd.grp && mvd.undo, mvd);
     ok('Objekte zwischen Seiten: teilweise ID-Kollision (Zielseite hat nur einen Kasten mit gleicher oid plus fremdes Paar mit Linie): Links beider Seiten bleiben gueltig, Undo stellt beide her', mvd.pOk && mvd.pSrc && mvd.pCnt && mvd.pLF && mvd.pDup && mvd.pMoved && mvd.pAll && mvd.pUndo, mvd);
+    // Objects between pages by dragging across the page border (real pointer events): drop position, highlight, Esc, undo, groups/lines, duplicated target page, locked
+    {
+    const mouse = (type, x, y, b = 0) => cdp('Input.dispatchMouseEvent', { type, x, y, button: b || type !== 'mouseMoved' ? 'left' : 'none', buttons: b, clickCount: type === 'mouseMoved' ? 0 : 1 });
+    const pt = (p, x, y) => ev(`(()=>{const r=S.pages[${p}].el.getBoundingClientRect();return [r.left+${x}*S.zoom,r.top+${y}*S.zoom]})()`);
+    const drag = async (a, b, mid) => { await mouse('mouseMoved', a[0], a[1]); await sleep(150); await mouse('mousePressed', a[0], a[1], 1); const n = 12;
+      for (let k = 1; k <= n; k++) { await mouse('mouseMoved', a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n, 1); await sleep(20) }
+      await sleep(100); const m = mid ? await mid() : null; await mouse('mouseReleased', b[0], b[1], 0); await sleep(250); return m };
+    const setup = (js) => ev(`(()=>{const base={color:'#000000',lw:1,fill:'#cccccc'};S.pages.forEach(X=>X.objs=[]);setSel(null);setTool('select');H.u=[];H.r=[];S.dirty=false;S.pages.forEach((X,k)=>{if(k>1)X.objs=[]});const P=S.pages[0],Q=S.pages[1];${js};redrawAll();return true})()`);
+    const view = async () => { await ev("viewer.scrollTop+=S.pages[1].el.getBoundingClientRect().top-450"); await sleep(900) };
+    const st = () => ev(`(()=>{const P=S.pages[0],Q=S.pages[1],c=o=>{const b=bbox(o);return [Math.round((b.x+b.w/2)*10)/10,Math.round((b.y+b.h/2)*10)/10]};return {p:P.objs.length,q:Q.objs.length,pc:P.objs.map(c),qc:Q.objs.map(c),u:H.u.length,hl:S.pages.map(X=>X.el.classList.contains('drop-to'))}})()`);
+    const orph = `const orph=X=>{const ids=new Set(X.objs.filter(o=>o.oid).map(o=>o.oid));return X.objs.filter(o=>o.link&&((o.link.a&&!ids.has(o.link.a))||(o.link.b&&!ids.has(o.link.b)))).length};`;
+    const near = (a, b, t = 2) => Array.isArray(a) && Math.abs(a[0] - b[0]) <= t && Math.abs(a[1] - b[1]) <= t;
+    await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+    try {
+      // A: drop on page 2 (grab point stays under the pointer), highlight while dragging, one undo step
+      await setup("P.objs.push({type:'rect',x:200,y:P.h-120,w:60,h:60,...base,oid:'dgx1'})"); await view();
+      const a0 = await pt(0, 230, (await ev('S.pages[0].h')) - 90), a1 = await pt(1, 300, 150);
+      const A = await drag(a0, a1, () => st()), A2 = await st();
+      ok('Seitengrenze: Drag auf Seite 2 hebt die Zielseite hervor und legt das Objekt dort unter dem Zeiger ab (ein Undo-Schritt)', A.hl[1] === true && A.hl[0] === false && A2.p === 0 && A2.q === 1 && near(A2.qc[0], [300, 150]) && A2.u === 1 && A2.hl.every(h => !h), [A.hl, A2]);
+      await ev('undo()'); const A3 = await st();
+      ok('Seitengrenze: Undo bringt das Objekt mit einem Schritt zurueck', A3.p === 1 && A3.q === 0 && A3.u === 0 && near(A3.pc[0], [230, (await ev('S.pages[0].h')) - 90], 0.6), A3);
+      // B: Esc cancels and restores the position
+      await setup("P.objs.push({type:'rect',x:200,y:P.h-120,w:60,h:60,...base,oid:'dgx1'})"); await view();
+      const B = await drag(a0, a1, async () => { const h = await st(); await cdp('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }); await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }); await sleep(100); return [h, await st()] });
+      const B2 = await st();
+      ok('Seitengrenze: Esc waehrend des Ziehens bricht ab (Objekt bleibt auf Seite 1 an alter Stelle, keine Hervorhebung, kein Verlauf)', B[0].hl[1] === true && B[1].hl.every(h => !h) && B2.p === 1 && B2.q === 0 && B2.u === 0 && near(B2.pc[0], [230, (await ev('S.pages[0].h')) - 90], 0.6), [B, B2]);
+      // C: drag inside the page behaves as before (moves, one history step, stays on the page, no highlight)
+      await setup("P.objs.push({type:'rect',x:200,y:P.h-200,w:60,h:60,...base,oid:'dgx1'})"); await view();
+      const c0 = await pt(0, 230, (await ev('S.pages[0].h')) - 170), c1 = [c0[0] + 60, c0[1] - 40];
+      const C = await drag(c0, c1, () => st()), C2 = await st(), zm = await ev('S.zoom');
+      ok('Seitengrenze: Drag innerhalb der Seite verhaelt sich wie vorher', C.hl.every(h => !h) && C2.p === 1 && C2.q === 0 && C2.u === 1 && near(C2.pc[0], [230 + 60 / zm, (await ev('S.pages[0].h')) - 170 - 40 / zm], 12), [C2, zm]);
+      // D: group and linked line travel together, unrelated objects and their line stay (no mixing)
+      await setup(`const ln=(id,a,b,x1,x2,y)=>({type:'line',x1,y1:y,x2,y2:y,...base,fill:'none',link:{a,b},oid:id}),bx=(id,x,y,e={})=>({type:'rect',x,y,w:50,h:50,...base,oid:id,...e}),Y=P.h-120;
+        P.objs.push(bx('dA',200,Y,{gg:'dg'}),bx('dB',270,Y,{gg:'dg'}),bx('dC',340,Y),bx('dD',410,Y),ln('dL','dC','dD',390,410,Y+25),bx('dO',40,40),bx('dE',40,120),bx('dF',140,120),ln('dL2','dE','dF',90,140,145));
+        window.__dsel=P.objs.slice(0,5);selectItems(0,window.__dsel)`); await view();
+      const d0 = await pt(0, 225, (await ev('S.pages[0].h')) - 95), d1 = await pt(1, 300, 200);
+      await drag(d0, d1); const D = await ev(`(()=>{${orph}const P=S.pages[0],Q=S.pages[1],ids=o=>o.map(x=>x.oid).sort().join();return {p:ids(P.objs),q:ids(Q.objs),o:orph(P)+orph(Q),g:Q.objs.filter(o=>o.gg).map(o=>o.gg).join(),u:H.u.length,sel:S.sel&&S.sel.p}})()`);
+      ok('Seitengrenze: Gruppe und verbundene Linie wandern zusammen, fremde Objekte und Linie bleiben (keine Waisen)', D.p === 'dE,dF,dL2,dO' && D.q === 'dA,dB,dC,dD,dL' && D.o === 0 && D.g === 'dg,dg' && D.u === 1 && D.sel === 1, D);
+      await ev('undo()'); const D2 = await ev(`(()=>{const P=S.pages[0],Q=S.pages[1];return [P.objs.length,Q.objs.length,H.u.length]})()`);
+      ok('Seitengrenze: Undo der Gruppen-/Linien-Verschiebung ist ein Schritt', D2.join() === '9,0,0', D2);
+      // E: target page is a duplicate (shares oid/gg): the moved set gets fresh ids, no mixing
+      await setup(`const bx=(id,x,y,e={})=>({type:'rect',x,y,w:50,h:50,...base,oid:id,...e}),Y=P.h-120;P.objs.push(bx('eA',200,Y,{gg:'eg'}),bx('eB',270,Y,{gg:'eg'}),bx('eC',40,40));Q.objs=JSON.parse(JSON.stringify(P.objs));window.__dsel=P.objs.slice(0,2);selectItems(0,window.__dsel)`); await view();
+      const e0 = await pt(0, 225, (await ev('S.pages[0].h')) - 95), e1 = await pt(1, 300, 200);
+      await drag(e0, e1); const E = await ev(`(()=>{const P=S.pages[0],Q=S.pages[1],oids=Q.objs.map(o=>o.oid),gg={};Q.objs.forEach(o=>{if(o.gg)gg[o.gg]=(gg[o.gg]||0)+1});return {p:P.objs.length,q:Q.objs.length,uniq:new Set(oids).size===oids.length,gg:Object.values(gg).sort().join(),srcKept:P.objs.every(o=>['eC'].includes(o.oid)),u:H.u.length}})()`);
+      ok('Seitengrenze: auf eine duplizierte Seite verschoben ohne oid/gg-Vermischung (neue IDs, zwei getrennte Gruppen)', E.p === 1 && E.q === 5 && E.uniq && E.gg === '2,2' && E.srcKept && E.u === 1, E);
+      // F: a locked object does not move at all, not even across pages
+      await setup("P.objs.push({type:'rect',x:200,y:P.h-120,w:60,h:60,...base,oid:'lk1',locked:true})"); await view();
+      await drag(a0, a1); const F = await st();
+      ok('Seitengrenze: gesperrtes Objekt bleibt auf Seite 1 an seiner Stelle', F.p === 1 && F.q === 0 && F.u === 0 && near(F.pc[0], [230, (await ev('S.pages[0].h')) - 90], 0.6), F);
+    } finally { await ev("(()=>{S.pages.forEach(X=>X.objs=[]);setSel(null);H.u=[];H.r=[];updUndo();redrawAll();viewer.scrollTop=0;return true})()"); }
+    }
     // Objects between pages: a selected line whose other end stays behind does not move (it would hang on the target page, even attach to a same-id box there); the toast says how many lines are removed
     const mvl = await ev(`(()=>{const r={},base={color:'#000000',lw:1,fill:'none'},tt=()=>document.querySelector('.toast').textContent;
       try{const P=S.pages[0],Q=S.pages[1];P.objs=[];Q.objs=[];setSel(null);H.u=[];H.r=[];

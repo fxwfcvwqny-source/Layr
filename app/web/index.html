@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-m0z9VIAPOwPihq0JmaLFLj31+cJP0ZS3cfOiLqAaoo8=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-7/XgsGIT35U4za12Zw+HbW45WB+Cy62xxGzUnXULtMw=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -131,6 +131,8 @@ header{grid-area:top;display:flex;align-items:center;gap:10px;padding-block:8px;
 .page{position:relative;background:#fff;box-shadow:var(--shadow);flex:none;outline:1px solid color-mix(in srgb,var(--ink) 8%,transparent)}
 .page canvas{position:absolute;inset:0;width:100%;height:100%}
 .page .ink{touch-action:none}
+.page.drop-to{outline:3px solid var(--accent);outline-offset:-3px}
+@media (forced-colors:active){.page.drop-to{outline-color:Highlight}}
 .page .pno{position:absolute;left:-2px;top:-18px;font:500 11px var(--f-ui);font-variant-numeric:tabular-nums;color:var(--muted)}
 .mode-hand .page .ink{pointer-events:none}
 .mode-select .ink{cursor:default}.mode-lasso .ink{cursor:crosshair}.mode-table .ink{cursor:crosshair}.mode-pen .ink,.mode-marker .ink,.mode-line .ink,.mode-arrow .ink,.mode-rect .ink,.mode-ellipse .ink,.mode-symbol .ink,.mode-redact .ink,.mode-field .ink{cursor:crosshair}
@@ -5294,8 +5296,8 @@ function attachInk(P,i){
     const d=S.draft&&S.draft.o;
     switch(st.selDrag?'select':S.tool){
       case'select':case'text':{
-        if(!st.mode||!st.moved||(st.o&&st.o.locked)||(st.o&&st.o.type==='group'&&st.o.items.every(t=>t.locked)))return;if(!st.hist){const cr=CRP&&CRP.o===st.o&&st.mode!=='move';if(!(cr&&CRP.hist)){st.hr=H.r;pushHist()}if(cr){CRP.hist=true;CRP.hu=H.u.length}st.hist=true;st.hn=H.n;dragBegin(i,st.o);obBusy=true;obHide()}const o=st.o;
-        if(st.mode==='move'){const g=guideSnap(i,o,x,y,st,e);moveObj(o,g[0]-st.lx,g[1]-st.ly);pageKeep([o],P);st.lx=g[0];st.ly=g[1]}
+        if(!st.mode||!st.moved||(st.o&&st.o.locked)||(st.o&&st.o.type==='group'&&st.o.items.every(t=>t.locked)))return;if(!st.hist){const cr=CRP&&CRP.o===st.o&&st.mode!=='move';if(!(cr&&CRP.hist)){st.hr=H.r;pushHist()}if(cr){CRP.hist=true;CRP.hu=H.u.length}st.hist=true;st.hn=H.n;if(st.mode==='move'){try{st.gb=bbox(st.o)}catch(x){}}dragBegin(i,st.o);obBusy=true;obHide()}const o=st.o;
+        if(st.mode==='move'){const g=guideSnap(i,o,x,y,st,e);moveObj(o,g[0]-st.lx,g[1]-st.ly);pageKeep([o],P);st.lx=g[0];st.ly=g[1];dropMark(dropPageAt(e.clientX,e.clientY,i,o))}
         else if(st.mode==='p1'||st.mode==='p2'){const one=st.mode==='p1';if(o.type==='line')tmpProp(o,'__drag',one?'a':'b');
           const oid2=o.link?(one?o.link.b:o.link.a):null,other=oid2?P.objs.find(q=>q.oid===oid2):null;
           [x,y]=e.shiftKey?angSnap(one?o.x2:o.x1,one?o.y2:o.y1,x,y):[x,y];
@@ -5325,6 +5327,7 @@ function attachInk(P,i){
   });
   const end=e=>{
     if(obBusy){obBusy=false;obSoon()}
+    dropMark(-1);
     if(S.tblHint){S.tblHint=null;redraw(i)}
     if(S.imgHint){S.imgHint=null;redraw(i)}
     if(S.rotHint){S.rotHint=null;redraw(i)}
@@ -5349,6 +5352,7 @@ function attachInk(P,i){
         if(st.o&&st.o.type==='line'&&(st.mode==='p1'||st.mode==='p2')){const o=st.o,one=st.mode==='p1';delete o.__drag;
           if(st.moved){const L=o.link||{a:null,b:null,ta:'auto',tb:'auto'},dk=st.dockT;if(one){L.a=dk?ensureOid(dk):null;L.ta=dk?st.dockPick:'auto'}else{L.b=dk?ensureOid(dk):null;L.tb=dk?st.dockPick:'auto'}if(L.a&&L.a===L.b)L[one?'a':'b']=null;if(L.a||L.b)o.link=L;else delete o.link}S.dock=null;redraw(i);lnSync(o)}
         if(!st.hist&&!st.moved&&st.wasSel&&st.mode==='move'&&st.o&&st.o.type==='table'){const o=st.o,rc=tblCell(o,st.x,st.y);st=null;if(rc)editCell(i,o,rc[0],rc[1]);return}
+        if(st.hist&&st.mode==='move'&&st.gb&&e.type==='pointerup'){const j=dropPageAt(e.clientX,e.clientY,i,st.o);if(j>=0){const r=S.pages[j].el.getBoundingClientRect(),at=[(e.clientX-r.left)/S.zoom-(st.x-st.gb.x),(e.clientY-r.top)/S.zoom-(st.y-st.gb.y)];dragEnd();if(moveToPage(j,{keepHist:true,at})){st=null;return}}} // dropped on another page: same move as the menu, the drag's history step is the one undo step
         if(st.hist&&st.o&&st.o.type==='table'&&st.mode!=='move'&&tblFit(st.o))redraw(i);
         if(st.hist)markDirty();else if(S.tool==='select'&&!st.selDrag&&st.wasSel&&st.mode==='move'&&st.o&&st.o.type==='text'&&!st.moved){const o=st.o;st=null;editText(i,o,[e.clientX,e.clientY]);return}break;
     }
@@ -5358,7 +5362,7 @@ function attachInk(P,i){
   const abortDrag=()=>{const s=st;if(!s)return false;st=null;clearTimeout(s.qsT);if(s.qs)qsTagHide();
     if(s.o&&s.o.__drag)delete s.o.__drag;
     if(s.hist){if(H.n===s.hn&&H.u.length&&!(CRP&&CRP.o===s.o)){const was=S.dirty;restoreSnap(H.u.pop());if(s.hr)H.r=s.hr;S.dirty=was;setSaveState();updUndo()}else markDirty()}
-    S.draft=null;S.dock=null;S.lasso=null;S.tblHint=S.imgHint=S.rotHint=null;if(obBusy){obBusy=false;obSoon()}dragEnd();redraw(i);return true};
+    dropMark(-1);S.draft=null;S.dock=null;S.lasso=null;S.tblHint=S.imgHint=S.rotHint=null;if(obBusy){obBusy=false;obSoon()}dragEnd();redraw(i);return true};
   ink.addEventListener('contextmenu',e=>{e.preventDefault();abortDrag();
     {const[x,y]=toPt(e.clientX,e.clientY),o=!st&&!S.draft&&[...P.objs].reverse().find(o=>o.type==='table'&&hit(o,x,y,6/S.zoom)),rc=o&&tblCell(o,x,y);
       if(rc){closeEditor();if(S.tool!=='select')setTool('select');setSel({p:i,o});redraw(i);tblMenu(i,o,rc[0],rc[1],e.clientX,e.clientY);return}}
@@ -7986,7 +7990,10 @@ function tblMenu(i,o,r,c,x,y){ctx.innerHTML='';const add=(t,f,dis)=>{const b=doc
   add(o.locked?'Entsperren':'Position sperren',()=>{if(o.locked)delete o.locked;else o.locked=true});
   ctxPlace(x,y)}
 // move the selection to another page (model only, far pages keep their canvases): a gid/gg group moves as a whole, lines linked only to moved boxes go along, links to boxes left behind are repaired by orgRelink in redraw
-function moveToPage(j){if(!S.sel)return false;const i=S.sel.p,P=S.pages[i],Q=S.pages[j];if(!P)return false;if(!Q){toast(tr('Keine weitere Seite in dieser Richtung.'));return false}if(i===j){toast(tr('Die Auswahl ist schon auf dieser Seite.'));return false}
+let DROPEL=null;const dropMark=j=>{const el=j>=0&&S.pages[j]?S.pages[j].el:null;if(el===DROPEL)return;if(DROPEL)DROPEL.classList.remove('drop-to');DROPEL=el;if(el)el.classList.add('drop-to')};
+// page under the pointer while a selection is dragged on page i (-1: none, or the selection cannot move: not the selected object, locked)
+function dropPageAt(cx,cy,i,o){if(!S.sel||S.sel.p!==i||S.sel.o!==o||selItems().every(m=>m.locked))return -1;for(let k=0;k<S.pages.length;k++){const el=k!==i&&S.pages[k].el;if(!el)continue;const r=el.getBoundingClientRect();if(cx>=r.left&&cx<=r.right&&cy>=r.top&&cy<=r.bottom)return k}return -1}
+function moveToPage(j,opt){if(!S.sel)return false;const i=S.sel.p,P=S.pages[i],Q=S.pages[j];if(!P)return false;if(!Q){toast(tr('Keine weitere Seite in dieser Richtung.'));return false}if(i===j){toast(tr('Die Auswahl ist schon auf dieser Seite.'));return false}
   const sel0=selItems(),skipLocked=sel0.some(o=>grpOf(P,o).some(m=>m.locked)),set=new Set();for(const o of sel0){const g=grpOf(P,o);if(g.some(m=>m.locked))continue;for(const m of g)set.add(m)}const mv=[...set]; // a group with a locked member stays whole
   if(!mv.length){toast(tr('Das Objekt ist gesperrt.'));return false}
   const ids=new Set(mv.filter(o=>o.oid).map(o=>o.oid));
@@ -7996,8 +8003,9 @@ function moveToPage(j){if(!S.sel)return false;const i=S.sel.p,P=S.pages[i],Q=S.p
   {const ix=new Map(P.objs.map((o,k)=>[o,k]));mv.sort((a,b)=>ix.get(a)-ix.get(b))} // keep the stacking order of the source page
   const go=new Set(mv);let lost=0;for(const o of P.objs){const L=o.link;if(L&&!go.has(o)&&!o.locked&&((L.a&&ids.has(L.a))||(L.b&&ids.has(L.b))))lost++} // orgRelink drops the lines left behind
   const cutMsg=lost?(lost===1?tr('1 Verbindungslinie entfernt.'):tr(lost+' Verbindungslinien entfernt.')):'';
-  pushHist();const used=new Set();for(const q of Q.objs){if(q.oid)used.add(q.oid);if(q.gid)used.add(q.gid);if(q.gg)used.add(q.gg)}
+  if(!(opt&&opt.keepHist))pushHist();const used=new Set();for(const q of Q.objs){if(q.oid)used.add(q.oid);if(q.gid)used.add(q.gid);if(q.gg)used.add(q.gg)}
   if(mv.some(o=>(o.oid&&used.has(o.oid))||(o.gid&&used.has(o.gid))||(o.gg&&used.has(o.gg))))orgRemap(mv); // duplicated pages share oid/gid/gg: fresh ids for the moved set (groups and links inside it stay together)
+  if(opt&&opt.at){const own=sel0.filter(o=>go.has(o)),bb=bbox({type:'group',items:own.length?own:mv}),dx=opt.at[0]-bb.x,dy=opt.at[1]-bb.y;if(isFinite(dx+dy))for(const o of mv)moveObj(o,dx,dy)} // drag drop: keep the grab point under the pointer (pageKeep below pulls it back onto the page)
   P.objs=P.objs.filter(o=>!go.has(o));Q.objs.push(...mv);pageKeep(mv,Q);
   setSel(null);redraw(i);selectItems(j,mv);redraw(j);markDirty();scrollToPage(j);toast(tr('Auf Seite '+(j+1)+' verschoben. Rückgängig mit Strg+Z.')+(cutMsg?' '+cutMsg:'')+(mv.some(o=>o.type==='redact')?' '+tr('Schwärzung mitverschoben.'):'')+(skipLocked?' '+tr('Gesperrte blieben.'):''));return true}
 function pageMovePick(i,x,y){const n=S.pages.length;ctx.innerHTML='';
