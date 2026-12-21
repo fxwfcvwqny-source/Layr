@@ -4266,6 +4266,24 @@ else {
       const g0 = await pt(1, 230, 70), vt = await ev('viewer.getBoundingClientRect().top'), g1 = [g0[0], vt - 20];
       const G = await drag(g0, g1, () => st()), G2 = await st();
       ok('Seitengrenze: Loslassen ueber der Kopfleiste (Seite 1 liegt darunter) legt nichts ab und markiert keine Seite', G.hl.every(h => !h) && G2.p === 0 && G2.q === 1 && G2.u === 1 && G2.hl.every(h => !h), [G, G2]);
+      // M: pointercancel during the drag does not drop and clears the highlight
+      await setup("P.objs.push({type:'rect',x:200,y:P.h-120,w:60,h:60,...base,oid:'dgx1'})"); await view();
+      const M = await drag(a0, a1, async () => { const h = await st(); await ev("S.pages[0].ink.dispatchEvent(new PointerEvent('pointercancel',{bubbles:true,pointerId:1,isPrimary:true}))"); await sleep(100); return [h, await st()] }), M2 = await st();
+      ok('Seitengrenze: pointercancel waehrend des Ziehens legt nicht ab und raeumt die Markierung auf', M[0].hl[1] === true && M[1].hl.every(h => !h) && M2.p === 1 && M2.q === 0 && M2.hl.every(h => !h), [M, M2]);
+      // N: zoom other than the default (100 %): the grab point still lands under the pointer
+      const zm0 = await ev('S.zoom'); await ev('zoomTo(1)'); await sleep(1200);
+      await setup("P.objs.push({type:'rect',x:200,y:P.h-120,w:60,h:60,...base,oid:'dgx1'})"); await view();
+      const n0 = await pt(0, 230, (await ev('S.pages[0].h')) - 90), n1 = await pt(1, 300, 150);
+      await drag(n0, n1); const N = await st(), zm1 = await ev('S.zoom');
+      ok('Seitengrenze: Ablegen bei Zoom 100 % (nicht Standard) landet unter dem Zeiger', zm1 === 1 && zm0 !== 1 && N.p === 0 && N.q === 1 && near(N.qc[0], [300, 150]), [zm0, zm1, N]);
+      await ev(`zoomTo(${zm0})`); await sleep(1200);
+      // O: target page of a different size (300 x 400 pt): the drop is measured in that page
+      await ev("(async()=>{const d=await PDFLib.PDFDocument.create();d.addPage([595,842]);d.addPage([595,842]);d.addPage([300,400]);await openPdf(await d.save(),'mixed.pdf');return 1})()"); await sleep(1500);
+      await setup("Q.objs.push({type:'rect',x:200,y:Q.h-120,w:60,h:60,...base,oid:'dgx1'})");
+      await ev("viewer.scrollTop+=S.pages[1].el.getBoundingClientRect().bottom-viewer.getBoundingClientRect().top-420"); await sleep(900);
+      const o0 = await pt(1, 230, (await ev('S.pages[1].h')) - 90), o1 = await pt(2, 150, 100);
+      await drag(o0, o1); const O = await ev(`(()=>{const R=S.pages[2],b=R.objs[0]&&bbox(R.objs[0]);return {q:S.pages[1].objs.length,r:R.objs.length,c:b?[b.x+b.w/2,b.y+b.h/2]:null,w:R.w,h:R.h}})()`);
+      ok('Seitengrenze: Ziel ist eine Seite anderer Groesse (300 x 400): Objekt landet dort unter dem Zeiger', O.q === 0 && O.r === 1 && O.w === 300 && O.h === 400 && near(O.c, [150, 100]), O);
     } finally { await ev("(()=>{S.pages.forEach(X=>X.objs=[]);setSel(null);H.u=[];H.r=[];updUndo();redrawAll();viewer.scrollTop=0;return true})()"); }
     }
     // Objects between pages: a selected line whose other end stays behind does not move (it would hang on the target page, even attach to a same-id box there); the toast says how many lines are removed
@@ -4370,15 +4388,22 @@ else {
         tblMarkCol(o2,1,1);S.tcol.n=cw+1;r.cnt=tblColsDel()===false&&S.tcol===null&&o2.cols===cw;
         tblMarkCol(o2,1,1);setSel({p:0,o});r.sel=S.tcol===null;setSel({p:0,o:o2});S.tcol={o:o2,a:9,b:9,n:o2.cols};key('Delete');r.stDel=!P.objs.includes(o2)&&S.tcol===null;return r})()`);
       ok('Tabelle: veraltete Spaltenmarkierung (Spalte -, Einfuegen, Loeschen, Groesse, falsche Anzahl, andere Auswahl) loescht keine nicht vorhandene Spalte (keine NaN-Breiten, sanObj behaelt die Tabelle)', cs.marked && cs.cols === 4 && cs.cleared && cs.fin && cs.san && cs.ins && cs.del && cs.res && cs.rowKeep && cs.guard && cs.cnt && cs.sel && cs.stDel, cs);
+      // the column mark never outlives its object: undo and moving the table to another page discard it
+      const um = await ev(`(()=>{const P=S.pages[0],r={};P.objs=[];S.pages[1].objs=[];setSel(null);H.u=[];H.r=[];const o=newTable(60,100,3,4);o.w=300;o.h=60;P.objs.push(o);redraw(0);setSel({p:0,o});
+        pushHist();o.cells[0][0]='x';tblMarkCol(o,1,1);r.set=!!tblColT();undo();r.und=S.tcol===null||P.objs.includes(S.tcol.o);
+        const o2=P.objs[0];setSel({p:0,o:o2});tblMarkCol(o2,2,2);r.set2=!!tblColT();r.mv=moveToPage(1);r.pg=S.tcol===null&&!tblColT();
+        undo();r.und2=S.tcol===null||S.pages.some(X=>X.objs.includes(S.tcol.o));return r})()`);
+      ok('Tabelle: Spaltenmarkierung ueberlebt weder Undo noch das Verschieben auf eine andere Seite (zeigt nie auf ein Objekt ausserhalb des Modells)', um.set && um.und && um.set2 && um.mv && um.pg && um.und2, um);
       // round trip: table with deleted columns saved like the user does, reopened: objects JSON identical, table intact
       const rt = await ev(`(async()=>{const w=n=>new Promise(r=>setTimeout(r,n)),r={},key=(k,m={})=>document.body.dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true,cancelable:true,...m}));
         const snap=nz=>JSON.stringify(S.pages.map(X=>X.objs.map(o=>nz?sanObj(JSON.parse(JSON.stringify(o))):o)),(k,v)=>(k==='_editing'||k.startsWith('__'))?undefined:v);
         S.pages.forEach(X=>X.objs=[]);setSel(null);H.u=[];H.r=[];const o=newTable(60,100,4,6);o.w=420;o.h=120;o.cw=[.1,.1,.2,.2,.2,.2];for(let i=0;i<4;i++)for(let j=0;j<6;j++)o.cells[i][j]='r'+i+'c'+j;S.pages[0].objs.push(o);redraw(0);setSel({p:0,o});
         tblMarkCol(o,1,2);key('Delete');r.del=o.cols===4&&o.cells[0].join()==='r0c0,r0c3,r0c4,r0c5';tblMarkCol(o,0,0);S.tcol.n=99; // a stale mark still set while saving
         const before=snap(1);await openPdf(await buildOutput(),'rtc2.pdf');await w(500);const after=snap(1),t=S.pages[0].objs.find(x=>x.type==='table');
-        r.same=before===after;r.t=!!t&&t.cols===4&&t.rows===4&&t.cw.length===4&&t.cells.every(c=>c.length===4)&&t.cw.every(Number.isFinite)&&Number.isFinite(t.w)&&Math.abs(t.w-(420-.3*420))<.01&&t.cells[1].join()==='r1c0,r1c3,r1c4,r1c5';r.mark=S.tcol===null;
+        r.same=before===after;r.t=!!t&&t.cols===4&&t.rows===4&&t.cw.length===4&&t.cells.every(c=>c.length===4)&&t.cw.every(Number.isFinite)&&Number.isFinite(t.w)&&Math.abs(t.w-(420-.3*420))<.01&&t.cells[1].join()==='r1c0,r1c3,r1c4,r1c5'; // (no check that the mark is gone after openPdf: openPdf resets S.tcol itself, that was a tautology; undo and page moves are checked in their own test)
+        
         if(!r.same){let k=0;while(k<before.length&&before[k]===after[k])k++;r.diff=[before.slice(Math.max(0,k-60),k+80),after.slice(Math.max(0,k-60),k+80)]}return r})()`, 60000);
-      ok('Round trip: Tabelle mit geloeschten Spalten speichern, neu laden, Objekte-JSON identisch und Tabelle heil', rt.del && rt.same && rt.t && rt.mark, rt);
+      ok('Round trip: Tabelle mit geloeschten Spalten speichern, neu laden, Objekte-JSON identisch und Tabelle heil', rt.del && rt.same && rt.t, rt);
       // marking columns is announced in the live region (de+en)
       const sl = await ev(`(()=>{const o=window.__ct,t=()=>document.getElementById('selLive').textContent,r={};setTool('select');setSel({p:0,o});tblMarkCol(o,1,1);r.de1=t();tblMarkCol(o,2,0);r.de2=t();LANG='en';tblMarkCol(o,0,0);r.en1=t();tblMarkCol(o,0,2);r.en2=t();LANG='de';return r})()`);
       ok('Tabelle: Spaltenmarkierung wird in der Live-Region angesagt (de+en, Einzelspalte und Bereich)', sl.de1 === 'Spalte 2 markiert' && sl.de2 === 'Spalten 1 bis 3 markiert' && sl.en1 === 'Column 1 marked' && sl.en2 === 'Columns 1 to 3 marked', sl);
