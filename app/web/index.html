@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-/rrcUnkO4a9XgL34nzAk/lZRXKUWHtOcIF5+sa0JGHY=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-tL9pl8BBLtILSODcIAKOMWCW3FlwMxZXWJ78QfuG9Es=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -7985,7 +7985,7 @@ function tblRowsDel(){const t=S.trow;if(!t||editorEl||!S.sel||S.sel.o!==t.o||!tb
   if(hi>=o.rows){S.trow=null;return true}if(hi-lo+1>=o.rows){toast(tr('Alle Zeilen markiert – Tabelle mit Rechtsklick löschen.'));return true}pushHist();for(let k=hi;k>=lo;k--)tblDelete(o,'r',k);S.trow=null;tblFit(o);redraw(S.sel.p);markDirty();updTblUI();return true}
 // marked table columns (S.tcol): the same for columns; the mark remembers the column count it was set for, so a count changed by any path makes it stale
 function tblColT(){const t=S.tcol;if(!t)return null;const o=t.o;if(!S.sel||S.sel.o!==o||!tblMarkOk(o)||o.cols!==t.n||Math.max(t.a,t.b)>=o.cols||Math.min(t.a,t.b)<0){S.tcol=null;return null}return t}
-function tblMarkCol(o,a,b){if(!tblMarkOk(o)||!S.sel||S.sel.o!==o)return false;a=clamp(a,0,o.cols-1);b=clamp(b,0,o.cols-1);S.trow=null;S.tcol={o,a,b,n:o.cols};redraw(S.sel.p);return true}
+function tblMarkCol(o,a,b){if(!tblMarkOk(o)||!S.sel||S.sel.o!==o)return false;a=clamp(a,0,o.cols-1);b=clamp(b,0,o.cols-1);S.trow=null;S.tcol={o,a,b,n:o.cols};redraw(S.sel.p);const lo=Math.min(a,b)+1,hi=Math.max(a,b)+1,en=LANG==='en';$('#selLive').textContent=lo===hi?(en?`Column ${lo} marked`:`Spalte ${lo} markiert`):(en?`Columns ${lo} to ${hi} marked`:`Spalten ${lo} bis ${hi} markiert`);return true}
 function tblColKey(e){const o=S.sel.o,lf=e.key==='ArrowLeft',rt=e.key==='ArrowRight';if(!(lf||rt)||!tblMarkOk(o)||editorEl)return false;
   const t=tblColT();if(!t||t.o!==o){if(!e.altKey)return false;const n=rt?0:o.cols-1;tblMarkCol(o,n,n);return true}
   const d=rt?1:-1;if(e.shiftKey)tblMarkCol(o,t.a,t.b+d);else{const n=clamp(t.b+d,0,o.cols-1);tblMarkCol(o,n,n)}return true}
