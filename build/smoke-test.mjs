@@ -4379,6 +4379,17 @@ else {
         r.same=before===after;r.t=!!t&&t.cols===4&&t.rows===4&&t.cw.length===4&&t.cells.every(c=>c.length===4)&&t.cw.every(Number.isFinite)&&Number.isFinite(t.w)&&Math.abs(t.w-(420-.3*420))<.01&&t.cells[1].join()==='r1c0,r1c3,r1c4,r1c5';r.mark=S.tcol===null;
         if(!r.same){let k=0;while(k<before.length&&before[k]===after[k])k++;r.diff=[before.slice(Math.max(0,k-60),k+80),after.slice(Math.max(0,k-60),k+80)]}return r})()`, 60000);
       ok('Round trip: Tabelle mit geloeschten Spalten speichern, neu laden, Objekte-JSON identisch und Tabelle heil', rt.del && rt.same && rt.t && rt.mark, rt);
+      // column grips: tall enough to hit, the size handle on the grip edge is gone (a click in the middle of a grip marks the column), a grip below a table does not catch clicks while the table is not selected
+      await ev(`(()=>{const P=S.pages[0];P.objs=[];S.pages[1].objs=[];setSel(null);setTool('select');S.tcol=S.trow=null;H.u=[];H.r=[];viewer.scrollTop=0;const o=newTable(60,100,3,3);o.w=300;o.h=90;o.cw=[1/3,1/3,1/3];P.objs.push(o);redraw(0);setSel({p:0,o});window.__ct=o;return 1})()`); await sleep(300);
+      const gb = await ev(`(()=>{const o=window.__ct,g=tblGripBox(o,1,S.zoom),mt=handles(o).map(h=>h.k);return {hpx:g.h*S.zoom,mt:mt.includes('mt'),mb:mt.includes('mb'),at:tblGripAt(o,g.x+g.w/2,g.y+g.h/2),hi:tblGripAt(o,g.x+g.w/2,g.y-7/S.zoom),far:tblGripAt(o,g.x+g.w/2,g.y-12/S.zoom)}})()`);
+      const gm = await grip(1); const ob0 = await ev('JSON.stringify(window.__ct)'); await click(gm);
+      const gc = await ev(`(()=>{const t=tblColT();return {mark:!!t&&t.a===1&&t.b===1,u:H.u.length}})()`);
+      const ob1 = await ev('JSON.stringify(window.__ct)');
+      ok('Tabelle: Spaltengriff mindestens 12 px hoch, Trefferflaeche reicht 9 px ueber den Griff, oberer Groessen-Griff entfaellt, Klick mittig auf den Griff markiert die Spalte ohne Groessenaenderung', gb.hpx >= 12 && gb.mt === false && gb.mb === true && gb.at === 1 && gb.hi === 1 && gb.far === -1 && gc.mark && ob0 === ob1 && gc.u === 0, [gb, gc]);
+      await ev(`(()=>{const P=S.pages[0];P.objs=[];setSel(null);S.tcol=null;const o=newTable(60,0,3,3);o.w=300;o.h=60;o.cw=[1/3,1/3,1/3];const b={type:'rect',x:150,y:62,w:120,h:60,color:'#000000',lw:1,fill:'solid',oid:'gbR'};P.objs.push(o,b);redraw(0);window.__ct=o;window.__gr=b;return 1})()`); await sleep(300);
+      const gu = await ev(`(()=>{const o=window.__ct,g=tblGripBox(o,1,S.zoom),r=S.pages[0].el.getBoundingClientRect();return {below:g.y>o.y+o.h,p:[r.left+(g.x+g.w/2)*S.zoom,r.top+(g.y+g.h/2)*S.zoom]}})()`);
+      await click(gu.p); const gs = await ev(`({sel:S.sel&&S.sel.o===window.__gr,tcol:S.tcol===null})`);
+      ok('Tabelle: Griff unter der Tabelle (Seitenrand) faengt bei nicht gewaehlter Tabelle keine Klicks auf das Objekt darunter ab', gu.below && gs.sel && gs.tcol, [gu, gs]);
     } finally { await ev("(()=>{S.pages.forEach(X=>X.objs=[]);setSel(null);S.trow=S.tcol=null;H.u=[];H.r=[];updUndo();redrawAll();return true})()"); }
     }
     const cp = await ev(`(async()=>{

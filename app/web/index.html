@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-kQXbhkIg8xAKP7HG5vxFoKVhfto1aLXWwLhMsniuCwM=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-5r9qZWefx3nhv2jPlaSAx2jB3mBuzuSQ05C0DZI8rZc=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -4603,6 +4603,7 @@ function handles(o){
     const freeMid=E=>{let s=E[0],e=E[1];for(let i=1;i<E.length-1;i++)if(E[i+1]-E[i]>e-s){s=E[i];e=E[i+1]}return e-s<24/S.zoom?null:(s+e)/2};
     for(const m of[{k:'ml',x:b.x,y:b.y+b.h/2},{k:'mr',x:b.x+b.w,y:b.y+b.h/2},{k:'mt',x:b.x+b.w/2,y:b.y},{k:'mb',x:b.x+b.w/2,y:b.y+b.h}]){
       if(o.type==='table'){const hz=m.k==='mt'||m.k==='mb';if(near(hz?m.x:m.y,hz?tblCols(o):tblRows(o))){const f=freeMid(hz?tblCols(o):tblRows(o));if(f==null)continue;if(hz)m.x=f;else m.y=f}}
+      if(o.type==='table'&&o.cols>1&&tblMarkOk(o)&&m.k===(tblGripUp(o,S.zoom)?'mt':'mb'))continue; // the column grips sit on this edge (no overlapping resize handle)
       hs.push(m)}}
   // shortcut: resize cursors stay axis-aligned on rotated boxes, upgrade if users complain
   if(o.type==='text'&&o.orient==='h'){const cx=b.x+b.w/2,cy=b.y+b.h/2,d=22/S.zoom;hs.push({k:'rot',x:cx,y:b.y-d});if(o.rot)for(const h of hs)[h.x,h.y]=rotP(h.x,h.y,cx,cy,o.rot)}
@@ -5196,7 +5197,7 @@ function attachInk(P,i){
   // Auswählen-Werkzeug: was liegt unter dem Zeiger (Griff, Tabellenrand, Objekt, Gruppe)? Für Cursor und Textfreigabe gemeinsam
   const selCur=(cx,cy)=>{const[x,y]=toPt(cx,cy),tol=6/S.zoom,mine=S.sel&&S.sel.p===i;
     const k=mine?handleAt(S.sel.o,x,y,tol):null;if(k)return CURS[k];
-    if(mine&&S.sel.o.type==='table'&&S.sel.o.cols>1&&tblGripAt(S.sel.o,x,y,tol)>=0)return'pointer';
+    if(mine&&S.sel.o.type==='table'&&S.sel.o.cols>1&&tblGripAt(S.sel.o,x,y)>=0)return'pointer';
     if(mine&&S.sel.o.type==='table'){const tb=tblBorderAt(S.sel.o,x,y,tol);if(tb)return tb[0]==='c'?'col-resize':'row-resize'}
     if(P.objs.some(o=>hit(o,x,y,tol)))return'move';
     if(mine&&S.sel.o.type==='group'&&inBox(S.sel.o,x,y,tol))return'move';
@@ -5246,7 +5247,7 @@ function attachInk(P,i){
     switch(S.tool){
       case'select':{
         if(S.sel&&S.sel.p===i){const k=handleAt(S.sel.o,x,y,tol);if(k){st.mode=k;st.o=S.sel.o;st.orig=JSON.parse(JSON.stringify(S.sel.o));st.ob=boxOf(st.orig);return}}
-        if(S.sel&&S.sel.p===i&&S.sel.o.type==='table'&&S.sel.o.cols>1){const gk=tblGripAt(S.sel.o,x,y,tol);if(gk>=0&&!handleAt(S.sel.o,x,y,tol)){const to=S.sel.o,cur=tblColT();if(e.shiftKey&&cur&&cur.o===to)tblMarkCol(to,cur.a,gk);else tblMarkCol(to,gk,gk);st=null;return}}
+        if(S.sel&&S.sel.p===i&&S.sel.o.type==='table'&&S.sel.o.cols>1){const gk=tblGripAt(S.sel.o,x,y);if(gk>=0&&!handleAt(S.sel.o,x,y,tol)){const to=S.sel.o,cur=tblColT();if(e.shiftKey&&cur&&cur.o===to)tblMarkCol(to,cur.a,gk);else tblMarkCol(to,gk,gk);st=null;return}}
         if(S.sel&&S.sel.p===i&&S.sel.o.type==='table'){const tb=tblBorderAt(S.sel.o,x,y,tol);if(tb&&!handleAt(S.sel.o,x,y,tol)){st.mode=tb[0]==='c'?'tcol':'trow';st.idx=tb[1];st.o=S.sel.o;st.selDrag=1;break}}
         if(S.sel&&S.sel.p===i&&S.sel.o.type==='group'&&!tg&&!(e.altKey&&P.objs.some(q=>(q.gid||q.gg)&&hit(q,x,y,tol)))&&hit(S.sel.o,x,y,tol)){st.wasSel=true;st.mode='move';st.o=S.sel.o;st.lx=x;st.ly=y;break}
         const L=hitsAt(P,x,y,tol);let o=L[0];
@@ -7991,8 +7992,10 @@ function tblColKey(e){const o=S.sel.o,lf=e.key==='ArrowLeft',rt=e.key==='ArrowRi
 function tblColsDel(){const t=S.tcol;if(!t||editorEl||!S.sel||S.sel.o!==t.o||!tblMarkOk(t.o))return false;const o=t.o;if(!tblColT())return true;
   const lo=Math.min(t.a,t.b),hi=Math.max(t.a,t.b);if(hi-lo+1>=o.cols){toast(tr('Alle Spalten markiert – Tabelle mit Rechtsklick löschen.'));return true}pushHist();for(let k=hi;k>=lo;k--)tblDelete(o,'c',k);S.tcol=null;tblFit(o);redraw(S.sel.p);markDirty();updTblUI();return true}
 // column header grips above the table (below it when the table touches the page top): a click marks the column, Shift extends
-function tblGripBox(o,k,z){const X=tblCols(o),h=8/z,up=o.y>=h+4/z;return{x:X[k]+1/z,y:up?o.y-h-3/z:o.y+o.h+3/z,w:Math.max(2/z,X[k+1]-X[k]-2/z),h}}
-function tblGripAt(o,x,y,tol){if(!tblMarkOk(o))return -1;const z=S.zoom;for(let k=0;k<o.cols;k++){const g=tblGripBox(o,k,z);if(x>=g.x&&x<=g.x+g.w&&y>=g.y-tol/2&&y<=g.y+g.h+tol/2)return k}return -1}
+function tblGripUp(o,z){return o.y>=16/z}
+function tblGripBox(o,k,z){const X=tblCols(o),h=12/z;return{x:X[k]+1/z,y:tblGripUp(o,z)?o.y-h-3/z:o.y+o.h+3/z,w:Math.max(2/z,X[k+1]-X[k]-2/z),h}}
+// hit zone: at least 24 px high (9 px beyond the grip away from the table, up to the table edge on the other side) and wide where the column allows; the nearest centre wins when narrow zones overlap
+function tblGripAt(o,x,y){if(!tblMarkOk(o))return -1;const z=S.zoom,up=tblGripUp(o,z);let best=-1,bd=Infinity;for(let k=0;k<o.cols;k++){const g=tblGripBox(o,k,z),cx=g.x+g.w/2,hw=Math.max(g.w,24/z)/2,y0=up?g.y-9/z:g.y-3/z,y1=up?g.y+g.h+3/z:g.y+g.h+9/z;if(Math.abs(x-cx)<=hw&&y>=y0&&y<=y1&&Math.abs(x-cx)<bd){best=k;bd=Math.abs(x-cx)}}return best}
 function tblMenu(i,o,r,c,x,y){ctx.innerHTML='';const add=(t,f,dis)=>{const b=document.createElement('button');b.setAttribute('role','menuitem');b.textContent=tr(t);b.disabled=!!dis;b.onclick=()=>{closeMenu();pushHist();f();redraw(i);markDirty();updTblUI()};ctx.appendChild(b)};
   const sep=()=>ctx.appendChild(document.createElement('hr'));
   {const b=document.createElement('button');b.setAttribute('role','menuitem');b.textContent=tr('Zelle bearbeiten');b.onclick=()=>{closeMenu();editCell(i,o,r,c)};ctx.appendChild(b)}
