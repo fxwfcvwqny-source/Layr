@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Ys7/kL0gPo+3jHA3vwSgjsoXtHYdjCmY7tdaAEqMKwk=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-rYalM2Ueerfdpd/vWsAPA8Ze/0oR7jkjsd2rv/yxH0o=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -8022,7 +8022,7 @@ function moveToPage(j,opt){if(!S.sel)return false;const i=S.sel.p,P=S.pages[i],Q
   if(mv.some(o=>(o.oid&&used.has(o.oid))||(o.gid&&used.has(o.gid))||(o.gg&&used.has(o.gg))))orgRemap(mv); // duplicated pages share oid/gid/gg: fresh ids for the moved set (groups and links inside it stay together)
   if(opt&&opt.at){const own=sel0.filter(o=>go.has(o)),bb=bbox({type:'group',items:own.length?own:mv}),dx=opt.at[0]-bb.x,dy=opt.at[1]-bb.y;if(isFinite(dx+dy))for(const o of mv)moveObj(o,dx,dy)} // drag drop: keep the grab point under the pointer (pageKeep below pulls it back onto the page)
   P.objs=P.objs.filter(o=>!go.has(o));Q.objs.push(...mv);pageKeep(mv,Q);
-  setSel(null);redraw(i);selectItems(j,mv);redraw(j);markDirty();scrollToPage(j);toast(tr('Auf Seite '+(j+1)+' verschoben. Rückgängig mit Strg+Z.')+(cutMsg?' '+cutMsg:'')+(mv.some(o=>o.type==='redact')?' '+tr('Schwärzung mitverschoben.'):'')+(skipLocked?' '+tr('Gesperrte blieben.'):''));return true}
+  setSel(null);redraw(i);selectItems(j,mv);redraw(j);markDirty();if(!(opt&&opt.at))scrollToPage(j);toast(tr('Auf Seite '+(j+1)+' verschoben. Rückgängig mit Strg+Z.')+(cutMsg?' '+cutMsg:'')+(mv.some(o=>o.type==='redact')?' '+tr('Schwärzung mitverschoben.'):'')+(skipLocked?' '+tr('Gesperrte blieben.'):''));return true}
 function pageMovePick(i,x,y){const n=S.pages.length;ctx.innerHTML='';
   const w=document.createElement('div');w.style.cssText='display:flex;gap:6px;padding:6px 8px;align-items:center';
   const inp=document.createElement('input');inp.type='number';inp.min=1;inp.max=n;inp.value=Math.min(n,i+2);inp.style.width='64px';inp.setAttribute('aria-label',tr('Zielseite'));
