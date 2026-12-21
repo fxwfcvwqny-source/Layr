@@ -4252,6 +4252,11 @@ else {
       const i0 = await pt(0, 330, (await ev('S.pages[0].h')) - 90), i1 = await pt(1, 300, 150);
       await drag(i0, i1); const I2 = await ev(`(()=>{const P=S.pages[0],Q=S.pages[1],c=o=>{const b=bbox(o);return [b.x+b.w/2,b.y+b.h/2]};return {p:P.objs.map(o=>o.oid).join(),q:Q.objs.map(o=>o.oid).join(),qc:Q.objs.map(c)[0]}})()`);
       ok('Seitengrenze: Auswahl aus gesperrtem und freiem Kasten: der freie Kasten landet unter dem Zeiger', I2.p === 'lkA' && I2.q === 'frB' && near(I2.qc, [300, 150]), I2);
+      // J: a single line whose boxes stay behind cannot move to another page: its drag does not mark the target page
+      await setup("const bx=(id,x,y)=>({type:'rect',x,y,w:50,h:50,...base,oid:id}),Y=P.h-120;P.objs.push(bx('jA',100,Y),bx('jB',300,Y),{type:'line',x1:150,y1:Y+25,x2:300,y2:Y+25,...base,fill:'none',link:{a:'jA',b:'jB'},oid:'jL'});selectItems(0,[P.objs[2]])"); await view();
+      const j0 = await pt(0, 225, (await ev('S.pages[0].h')) - 95), j1 = await pt(1, 300, 150);
+      const J = await drag(j0, j1, () => st()), J2 = await st();
+      ok('Seitengrenze: einzelne Verbindungslinie mit zurueckbleibenden Kaesten: Zielseite wird nicht markiert, nichts wird abgelegt', J.hl.every(h => !h) && J2.hl.every(h => !h) && J2.p === 3 && J2.q === 0, [J, J2]);
       // G: released over the header bar (page 1 is scrolled under it, its rect is still there): no drop, no highlight, the object stays on its page
       await setup("Q.objs.push({type:'rect',x:200,y:40,w:60,h:60,...base,oid:'dgx1'})"); await ev("viewer.scrollTop+=S.pages[1].el.getBoundingClientRect().top-viewer.getBoundingClientRect().top-120"); await sleep(900);
       const g0 = await pt(1, 230, 70), vt = await ev('viewer.getBoundingClientRect().top'), g1 = [g0[0], vt - 20];
