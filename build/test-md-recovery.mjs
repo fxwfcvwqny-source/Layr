@@ -117,7 +117,7 @@ try {
   await kill();
   await start(); await kill();   // second failed try for link.md
   await start();
-  ok('Recovery: a restore that failed twice is not tried again; the draft stays', draftOf('link.md')?.tries === 2, draftOf('link.md')?.tries);
+  ok('Recovery: a restore that failed twice is not tried again; the draft stays', draftOf('link.md')?.tries === 3, draftOf('link.md')?.tries);
   await kill();
 
   // nothing may decide for the user while a confirmation is open
@@ -182,6 +182,13 @@ try {
     ok('PDF: autosave goes on after another tab was closed inside the "click again" window', !unchanged('z.pdf'), unchanged('z.pdf'));
   }, D('z.pdf'));
 
+  await part('Draft that failed twice', async () => {
+    fs.writeFileSync(D('k.md'), 'k\n'); craft(D('k.md'), { tries: 2 }); await run('await mdRestoreDrafts()'); await sleep(300);
+    const kept = draftOf('k.md')?.tries;
+    craft(D('k.md'), { tries: 2 }); fs.writeFileSync(D('ask.txt'), '1'); await kill(); await start(); await sleep(500);
+    ok('Draft that failed twice: asked once, kept or deleted as chosen', kept === 3 && !draftOf('k.md'), [kept, !!draftOf('k.md')]);
+    fs.rmSync(D('ask.txt'));
+  });
   await part('Draft paths', async () => {
     fs.writeFileSync(D('n.md'), 'n\n');
     const bad = [craft(dir + '/./n.md'), craft(D('evil.txt'))];
