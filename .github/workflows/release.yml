@@ -28,6 +28,12 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 22
+      - name: Abbrechen, wenn diese Version schon veröffentlicht ist
+        run: |
+          tag="v$(node -p "require('./package.json').version")"
+          if [ "$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null)" = "false" ]; then echo "::error::$tag ist schon veröffentlicht"; exit 1; fi
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Modell-Pin gegen Upstream prüfen (Größe und sha256)
         run: node build/check-pins.mjs --full
 
@@ -66,7 +72,7 @@ jobs:
             dist/Layr-Setup-*.exe.blockmap
             dist/latest.yml
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 5
           overwrite: true
 
   linux:
@@ -104,7 +110,7 @@ jobs:
             dist/Layr-*.deb
             dist/latest-linux.yml
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 5
           overwrite: true
 
   sign:
