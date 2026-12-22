@@ -68,7 +68,7 @@ const DLG_EN = { 'Ohne Speichern schließen': 'Close without saving', 'Abbrechen
   'Es gibt ungespeicherte Änderungen.': 'There are unsaved changes.',
   'Diese Datei ist in einem anderen Tab geöffnet. Bitte einen anderen Namen wählen.': 'This file is open in another tab. Please choose a different name.', 'Überschreiben': 'Overwrite', 'Die Datei existiert bereits. Überschreiben?': 'The file already exists. Overwrite it?',
   'Exportieren': 'Export', 'Modell aus Datei laden': 'Load model from file', 'Parakeet-Modellpaket': 'Parakeet model package', 'PNG-Bild': 'PNG image', 'JPEG-Bild': 'JPEG image', 'ZIP-Archiv': 'ZIP archive', 'CSV-Tabelle': 'CSV table', 'Markdown-Text': 'Markdown text',
-  'Öffnen': 'Open', 'Diesen Link im Systembrowser öffnen?': 'Open this link in your system browser?', 'Adresse': 'Address', 'Host (ASCII/Punycode)': 'Host (ASCII/Punycode)',
+  'Öffnen': 'Open', 'Diesen Link im Systembrowser öffnen?': 'Open this link in your system browser?', 'Im E-Mail-Programm öffnen?': 'Open in your email program?', 'Adresse': 'Address', 'Host (ASCII/Punycode)': 'Host (ASCII/Punycode)',
   'Datei wurde extern geändert – überschreiben?': 'The file was changed externally – overwrite?', 'Link zu': 'Link to', 'E-Mail an': 'Email to', 'Achtung: Adresse im lokalen Netz oder auf diesem Rechner (Loopback)': 'Warning: address on the local network or on this computer (loopback)' };
 const installLang = () => { try { const v = fs.readFileSync(path.join(process.resourcesPath, 'install-language.txt'), 'utf8').replace(/\0/g, '').trim(); return v === '1031' ? 'de' : v === '1033' ? 'en' : null; } catch (e) { return null; } };
 let uiLang = null;
@@ -309,7 +309,7 @@ handle('md-open-link', async (_e, raw) => {
     const u = new URL(url);
     const mail = u.protocol === 'mailto:';
     // the host always comes first (the long address below can hide it); a Punycode host and a local/loopback target get their own line
-    let detail = T('Diesen Link im Systembrowser öffnen?') + '\n\n' + T('Adresse') + ': ' + url;
+    let detail = T(mail ? 'Im E-Mail-Programm öffnen?' : 'Diesen Link im Systembrowser öffnen?') + '\n\n' + T('Adresse') + ': ' + url;
     if (!mail && /xn--/.test(u.hostname)) detail += '\n' + T('Host (ASCII/Punycode)') + ': ' + u.hostname;
     if (!mail && mdHostLocal(u.hostname)) detail += '\n' + T('Achtung: Adresse im lokalen Netz oder auf diesem Rechner (Loopback)');
     const r = await mdLinkAsk({ type: 'question', buttons: [T('Öffnen'), T('Abbrechen')], defaultId: 1, cancelId: 1, noLink: true, message: mail ? T('E-Mail an') + ' ' + decodeURIComponent(u.pathname) : T('Link zu') + ' ' + u.hostname, detail });

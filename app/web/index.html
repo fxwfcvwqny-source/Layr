@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-XhGwcKXdjcwsEcYg2hrk2yvenbKvgWn7mc5uTUy+A6A=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-E650KAfvssKgjNUhzkUXlef/G6+Oh585EJw+NGSNQB4=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -2009,10 +2009,10 @@ body.md-on :is(#bUndo,#bRedo,#bZoomOut,#bFit,#bZoomIn,#bFind,#bSplit,#bNew,#bMer
     <div class="ip-h"><h2 id="npT">Netzplan</h2><button class="ib" id="npX" title="Schließen (Esc)"><svg class="ph" aria-hidden="true"><use href="#ph-x"/></svg></button></div>
     <p class="hint" id="npNote">Vorgänge mit Dauer und Vorgängern eintragen. Der Plan wird nach IHK-Schreibweise berechnet und als Knoten mit Pfeilen aufs Blatt gesetzt.</p>
     <div class="np-bar">
-      <button class="btn" id="npAdd" type="button">Zeile +</button><button class="btn" id="npDel" type="button">Zeile −</button><button class="btn" id="npEx" type="button">Beispiel laden</button><button class="btn" id="npPaste" type="button" title="Tabelle aus der Zwischenablage einfügen (Strg+V in der Tabelle geht auch)">Einfügen</button><button class="btn" id="npCsv" type="button">Als CSV kopieren</button>
+      <button class="btn" id="npAdd" type="button">Zeile +</button><button class="btn" id="npDel" type="button">Zeile −</button><button class="btn" id="npEx" type="button">Beispiel laden</button><button class="btn" id="npPaste" type="button" data-en="Paste" title="Tabelle aus der Zwischenablage einfügen (Strg+V in der Tabelle geht auch)">Einfügen</button><button class="btn" id="npCsv" type="button">Als CSV kopieren</button>
       <span></span><label class="np-u">Zeiteinheit<input id="npUnit" type="text" maxlength="20" spellcheck="false" autocomplete="off"></label>
     </div>
-    <div class="np-tw"><table class="np-t"><thead><tr><th>Nr.</th><th>Bezeichnung</th><th>Dauer</th><th>Vorgänger</th></tr></thead><tbody id="npBody"></tbody></table></div>
+    <div class="np-tw"><table class="np-t"><thead><tr><th>Nr.</th><th data-en="Name">Bezeichnung</th><th>Dauer</th><th>Vorgänger</th></tr></thead><tbody id="npBody"></tbody></table></div>
     <div class="np-res" id="npRes" role="status" aria-live="polite"></div>
     <p class="hint" id="npHint" hidden></p>
     <div class="ip-btns"><span></span><button class="btn" id="npNo" type="button">Abbrechen</button><button class="btn primary" id="npOk" type="button">Aufs Blatt</button></div>
@@ -2034,7 +2034,7 @@ body.md-on :is(#bUndo,#bRedo,#bZoomOut,#bFit,#bZoomIn,#bFind,#bSplit,#bNew,#bMer
     <div class="np-bar">
       <button class="btn" id="gtAdd" type="button">Zeile +</button><button class="btn" id="gtDel" type="button">Zeile −</button><button class="btn" id="gtEx" type="button">Beispiel laden</button><button class="btn" id="gtNp" type="button" title="Vorgänge, Dauern und Vorgänger eines Netzplans auf dieser Seite übernehmen">Aus Netzplan laden</button><span></span>
     </div>
-    <div class="np-tw"><table class="np-t gt-t"><thead><tr><th>Nr.</th><th>Vorgang</th><th title="nicht früher als">Start</th><th>Dauer</th><th>Vorgänger</th><th title="Wartezeit (negativ: Überlappung) nach dem Vorgänger">Versatz</th><th>Meilenstein</th><th>%</th><th>Verantwortlich</th></tr></thead><tbody id="gtBody"></tbody></table></div>
+    <div class="np-tw"><table class="np-t gt-t"><thead><tr><th>Nr.</th><th>Vorgang</th><th title="nicht früher als">Start</th><th>Dauer</th><th>Vorgänger</th><th title="Wartezeit (negativ: Überlappung) nach dem Vorgänger">Versatz</th><th>Meilenstein</th><th title="Fortschritt (%)" aria-label="Fortschritt (%)">%</th><th>Verantwortlich</th></tr></thead><tbody id="gtBody"></tbody></table></div>
     <div class="np-res" id="gtRes" role="status" aria-live="polite"></div>
     <p class="hint" id="gtHint" hidden></p>
     <div class="ip-btns"><span></span><button class="btn" id="gtNo" type="button">Abbrechen</button><button class="btn primary" id="gtOk" type="button">Aufs Blatt</button></div>
@@ -3112,7 +3112,7 @@ const I18N_EN={'12,5':'12.5','Passt nicht auf die Seite':'Does not fit on the pa
 'Aus dieser Datei entfernen':'Remove from this file','In neuem Tab öffnen':'Open in new tab','Als ZIP speichern':'Save as ZIP','Herauslösen':'Extract','Auswahl als neue PDF':'Selection as a new PDF',
 'Bereiche mit Semikolon trennen, z. B. 1-3; 4-10; 11-':'Separate ranges with semicolons, e.g. 1-3; 4-10; 11-','Bitte Seiten angeben, z. B. 1-3, 5':'Please enter pages, e.g. 1-3, 5',
 ' Seite wird zu einer neuen PDF.':' page becomes a new PDF.',' Seiten werden zu einer neuen PDF.':' pages become a new PDF.','Eine Datei.':'One file.',' Dateien, zusammen in einer ZIP-Datei.':' files, together in one ZIP file.',
-'Mindestens eine Seite muss in der Datei bleiben.':'At least one page must stay in the file.','Es wird noch gespeichert. Bitte gleich noch einmal versuchen.':'Still saving. Please try again in a moment.','Format der Seitenzahl':'Page number format','Erste Seitenzahl':'First page number','Text des Wasserzeichens':'Watermark text','Deckkraft des Wasserzeichens':'Watermark opacity','Seiten je Datei':'Pages per file','Name des Feldes':'Field name','Diagramm als Text':'Diagram as text','Die Spracherkennung wurde unerwartet beendet. Bitte das Diktat neu starten.':'Speech recognition stopped unexpectedly. Please start dictation again.','Teile':'Parts','Achtung: „Öffnen, Beschriftungen entfernen“ entfernt die Beschriftungen dieser Seiten aus dieser Datei; in der neuen PDF fehlen sie ebenfalls. „Speichern“ lässt diese Datei unverändert.':'Warning: “Open, remove annotations” removes the annotations of these pages from this file; they are missing in the new PDF as well. “Save” leaves this file unchanged.','Öffnen, Beschriftungen entfernen':'Open, remove annotations','“ ist herausgelöst und in einem neuen Tab offen. Die Beschriftungen dieser Seiten wurden aus der Datei entfernt. In der Datei rückgängig mit Strg+Z.':'” was split out and opened in a new tab. The annotations of these pages were removed from the file. Undo in the file with Ctrl+Z.','Erst Seiten auswählen.':'Select pages first.','Die Seiten werden noch umgebaut. Bitte noch einmal versuchen.':'The pages are still being rebuilt. Please try again.','Das Dokument wurde währenddessen geändert. Die Änderung wurde nicht angewendet.':'The document changed in the meantime. The change was not applied.','Die Seiten konnten nicht neu aufgebaut werden.':'The pages could not be rebuilt.','Bitte kurz warten, es läuft noch eine Seitenänderung.':'Please wait a moment, a page change is still running.',
+'Mindestens eine Seite muss in der Datei bleiben.':'At least one page must stay in the file.','Es wird noch gespeichert. Bitte gleich noch einmal versuchen.':'Still saving. Please try again in a moment.','Format der Seitenzahl':'Page number format','Fortschritt (%)':'Progress (%)','1 Zeile eingefügt.':'1 row inserted.','Erste Seitenzahl':'First page number','Text des Wasserzeichens':'Watermark text','Deckkraft des Wasserzeichens':'Watermark opacity','Seiten je Datei':'Pages per file','Name des Feldes':'Field name','Diagramm als Text':'Diagram as text','Die Spracherkennung wurde unerwartet beendet. Bitte das Diktat neu starten.':'Speech recognition stopped unexpectedly. Please start dictation again.','Teile':'Parts','Achtung: „Öffnen, Beschriftungen entfernen“ entfernt die Beschriftungen dieser Seiten aus dieser Datei; in der neuen PDF fehlen sie ebenfalls. „Speichern“ lässt diese Datei unverändert.':'Warning: “Open, remove annotations” removes the annotations of these pages from this file; they are missing in the new PDF as well. “Save” leaves this file unchanged.','Öffnen, Beschriftungen entfernen':'Open, remove annotations','“ ist herausgelöst und in einem neuen Tab offen. Die Beschriftungen dieser Seiten wurden aus der Datei entfernt. In der Datei rückgängig mit Strg+Z.':'” was split out and opened in a new tab. The annotations of these pages were removed from the file. Undo in the file with Ctrl+Z.','Erst Seiten auswählen.':'Select pages first.','Die Seiten werden noch umgebaut. Bitte noch einmal versuchen.':'The pages are still being rebuilt. Please try again.','Das Dokument wurde währenddessen geändert. Die Änderung wurde nicht angewendet.':'The document changed in the meantime. The change was not applied.','Die Seiten konnten nicht neu aufgebaut werden.':'The pages could not be rebuilt.','Bitte kurz warten, es läuft noch eine Seitenänderung.':'Please wait a moment, a page change is still running.',
 '“ ist herausgelöst und in einem neuen Tab offen. In der Datei rückgängig mit Strg+Z.':'” is extracted and open in a new tab. Undo in the file with Ctrl+Z.','“ ist in einem neuen Tab offen.':'” is open in a new tab.','“ ist in einem neuen Tab offen. Aus der Originaldatei wurde nichts entfernt.':'” is open in a new tab. Nothing was removed from the original file.',
 'Herauslösen hat nicht geklappt: ':'Extracting failed: ',
 'Bilder zu PDF':'Images to PDF','Fotos von Blättern als PDF, gerade und klar':'Photos of sheets as a PDF, straight and clear','Scan verbessern':'Improve scan',
@@ -7720,7 +7720,7 @@ function npdRun(){const out=$('#npRes'),ok=$('#npOk'),hint=$('#npHint'),res=npCa
 function npdRender(){const B=$('#npBody');B.textContent='';
   NPD.rows.forEach((r,i)=>{const row=document.createElement('tr');
     for(const[k,l,max]of[['n','Nr.',12],['name','Bezeichnung',NP_NAME],['d','Dauer',20],['p','Vorgänger',120]]){const td=document.createElement('td'),inp=document.createElement('input');
-      inp.type='text';inp.value=r[k];inp.maxLength=max;inp.dataset.k=k;inp.dataset.r=i;inp.spellcheck=false;inp.autocomplete='off';inp.setAttribute('aria-label',tr(l)+' '+(i+1));
+      inp.type='text';inp.value=r[k];inp.maxLength=max;inp.dataset.k=k;inp.dataset.r=i;inp.spellcheck=false;inp.autocomplete='off';inp.setAttribute('aria-label',(k==='name'&&LANG==='en'?'Name':tr(l))+' '+(i+1));
       if(k==='d')inp.inputMode='decimal';if(k==='p')inp.placeholder='-';
       inp.addEventListener('input',()=>{r[k]=inp.value;npdRun();npSave()});td.appendChild(inp);row.appendChild(td)}
     B.appendChild(row)});npdRun()}
@@ -7769,7 +7769,7 @@ function npParseTable(text){const lines=String(text==null?'':text).replace(/^﻿
 const npQuote=v=>/[;"\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;
 function npFormatCsv(rows){return['Nr;Bezeichnung;Dauer;Vorgänger',...rows.map(r=>[r.n,r.name,r.d,r.p].map(x=>npQuote(String(x==null?'':x))).join(';'))].join('\n')}
 function npdTake(text){const r=npParseTable(text);if(r.err){toast(npErrTr(r.err),true);return false}
-  NPD.rows=r.rows;npdRender();npSave();npdFocus(0,'name');toast(r.rows.length+' '+tr('Zeilen eingefügt.'));return true}
+  NPD.rows=r.rows;npdRender();npSave();npdFocus(0,'name');toast(r.rows.length===1?tr('1 Zeile eingefügt.'):r.rows.length+' '+tr('Zeilen eingefügt.'));return true}
 {const d=$('#npDlg'),add=()=>{if(NPD.rows.length>NP_MAX)return false;NPD.rows.push({n:npNext(),name:'',d:'',p:''});npdRender();npSave();return true};
   $('#npX').onclick=$('#npNo').onclick=npdClose;$('#npOk').onclick=npdPlace;
   $('#npAdd').onclick=()=>{if(add())npdFocus(NPD.rows.length-1,'name')};
@@ -7927,7 +7927,7 @@ function gtdRun(){const out=$('#gtRes'),ok=$('#gtOk'),hint=$('#gtHint'),res=gtCh
 const GT_COLS=[['n','Nr.',12],['name','Vorgang',NP_NAME],['s','Start',20],['d','Dauer',20],['p','Vorgänger',120],['lag','Versatz',20],['ms','Meilenstein'],['pr','%',6],['who','Verantwortlich',20]];
 function gtdRender(){const B=$('#gtBody');B.textContent='';
   GTD.rows.forEach((r,i)=>{const row=document.createElement('tr');
-    for(const[k,l,max]of GT_COLS){const td=document.createElement('td'),inp=document.createElement('input');inp.dataset.k=k;inp.dataset.r=i;inp.setAttribute('aria-label',tr(l)+' '+(i+1));
+    for(const[k,l,max]of GT_COLS){const td=document.createElement('td'),inp=document.createElement('input');inp.dataset.k=k;inp.dataset.r=i;inp.setAttribute('aria-label',tr(k==='pr'?'Fortschritt (%)':l)+' '+(i+1));
       if(k==='ms'){inp.type='checkbox';inp.checked=r.ms;inp.addEventListener('change',()=>{r.ms=inp.checked;gtdRun();gtSave()})}
       else{inp.type='text';inp.value=r[k];inp.maxLength=max;inp.spellcheck=false;inp.autocomplete='off';if(['s','d','lag','pr'].includes(k))inp.inputMode='decimal';if(k==='p')inp.placeholder='-';
         inp.addEventListener('input',()=>{r[k]=inp.value;gtdRun();gtSave()})}
@@ -8280,7 +8280,7 @@ async function mdOpenFile(f){
 // drop: one Markdown file opens it; Markdown together with other files gets a hint (no merge dialog); while a Markdown tab is shown only one PDF is accepted
 function mdDropFiles(fs){const md=fs.filter(f=>isMdName(f.name));
   if(md.length){if(fs.length===1)loadFile(md[0]);else toast('Markdown-Dateien bitte einzeln öffnen, nicht zusammen mit anderen Dateien.');return true}
-  if(MDON()&&fs.length){if(fs.length===1&&(/pdf$/i.test(fs[0].type)||/\.pdf$/i.test(fs[0].name)))return false;toast('Hier lassen sich nur eine PDF- oder eine Markdown-Datei öffnen.');return true}
+  if(MDON()&&fs.length){if(fs.length===1&&(/pdf$/i.test(fs[0].type)||/\.pdf$/i.test(fs[0].name)))return false;toast('Hier lässt sich nur eine PDF- oder Markdown-Datei öffnen.');return true}
   return false}
 // Reading view: links carry no href. A click asks the main process to open the address (it checks again and confirms in a native dialog); Shift+click / Shift+Enter copies the address.
 async function mdCopyUrl(url){let ok=false;try{await navigator.clipboard.writeText(url);ok=true}catch(e){}
@@ -8323,7 +8323,7 @@ Object.assign(I18N_EN,{
   'Markdown öffnen':'Open Markdown','Textdatei (.md) lesen und bearbeiten':'Read and edit a text file (.md)','Bitte kurz warten.':'Please wait a moment.',
   'Markdown-Dateien lassen sich nur in der Desktop-App öffnen.':'Markdown files can only be opened in the desktop app.',
   'Markdown-Dateien bitte einzeln öffnen, nicht zusammen mit anderen Dateien.':'Please open Markdown files one at a time, not together with other files.',
-  'Hier lassen sich nur eine PDF- oder eine Markdown-Datei öffnen.':'Only a single PDF or Markdown file can be opened here.',
+  'Hier lässt sich nur eine PDF- oder Markdown-Datei öffnen.':'Only a single PDF or Markdown file can be opened here.',
   'Der Speicherort dieser Datei ist nicht bekannt (z. B. aus einem Archiv oder einer Vorschau). Bitte über „Datei › Markdown öffnen“ auswählen.':'The location of this file is unknown (for example from an archive or a preview). Please choose it via “File › Open Markdown”.',
   'Das ist keine Markdown-Datei (.md oder .markdown).':'This is not a Markdown file (.md or .markdown).',
   'Markdown lässt sich nicht als PDF-Datei speichern. Bitte einen Namen mit .md wählen.':'Markdown cannot be saved as a PDF file. Please choose a name ending in .md.',
