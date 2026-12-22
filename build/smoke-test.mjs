@@ -5005,6 +5005,10 @@ else {
       S.pages[0].objs.push({type:'rect',x:20,y:20,w:60,h:60,color:'#ff0000',lw:2,fill:'none',oid:'fxcb'});const out=await buildOutput(),doc=await pdfOpen(out.slice()),p=await doc.getPage(1),vp=p.getViewport({scale:1}),c=document.createElement('canvas');
       c.width=vp.width;c.height=vp.height;const x=c.getContext('2d',{willReadFrequently:true});await p.render({canvasContext:x,viewport:vp}).promise;const r={size:[c.width,c.height],px:[...x.getImageData(20,50,1,1).data].slice(0,3)};pdfClose(doc);S.pages[0].objs=[];S.dirty=false;return r})()`);
     ok('Annotations are placed by the box the screen shows (CropBox larger than MediaBox)', !!p2 && String(p2.size) === '300,300' && p2.px[0] > 200 && p2.px[1] < 80, p2);
+    // "blank page like this one" takes the displayed size
+    const p3 = await ev(`(async()=>{await __fx.reset();const D=PDFLib.PDFDocument,d=await D.create();d.addPage([300,300]).setCropBox(0,0,100,200);await __fx.open(await d.save(),'fx-like.pdf');
+      await rebuildPages([{i:0},{blank:1,like:0}]);const r=[S.pages[1].w,S.pages[1].h];S.dirty=false;return r})()`);
+    ok('A blank page "like page x" has the displayed size', String(p3) === '100,200', p3);
     // end of review-fix checks
     await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
   }
