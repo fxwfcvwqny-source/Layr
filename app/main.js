@@ -13,7 +13,6 @@ const { moveNoReplace, replaceFile, openQueue } = require('./mainutil.js');
 // Linux: Einstellungen und Zwischenspeicher immer im selben Ordner wie bisher (.deb und AppImage teilen sie sich)
 if (process.platform === 'linux') { try { app.setPath('userData', path.join(app.getPath('appData'), 'PDF-Werkbank')); } catch (e) {} }
 
-let lastDir = app.getPath('documents');
 // Everything that belongs to one window, keyed by its webContents (created in createWindow)
 const CTX = new Map();
 let frontCtx = null;                // the window that had the focus last: files of a second start go there
@@ -29,6 +28,9 @@ function newContext(win, file) {
     mdGen: 0,                       // bumped by initial-file (page reload) and tab-close: an md-open that waited for its dialog across one of them must not register a tab
     draftsSeen: new Set(),          // drafts this page has already asked for
     draftsClosed: false,            // "Don't save" at close: a late write must not bring a draft back
+    lastDir: frontCtx ? frontCtx.lastDir : app.getPath('documents'),   // start folder of the dialogs; a new window takes over the one of the front window
+    micArmed: false,                // the page of this window is dictating
+    docxBusy: false, mdLinkBusy: false,   // one Word document / one link question at a time per window
     allowClose: false, closing: false,
     closeAsk: false,                // the "save changes?" question is open: autosave must not decide for the user
     lastCrash: 0 };
@@ -42,7 +44,8 @@ function newContext(win, file) {
 }
 // for work that is global (updater, dictation) and reports to the page
 const sendAll = (ch, ...a) => { for (const { win } of CTX.values()) if (!win.isDestroyed()) win.webContents.send(ch, ...a); };
-const closeAll = () => { for (const { win } of [...CTX.values()]) { try { win.close(); } catch (e) {} } };
+const disarmMic = () => { for (const x of CTX.values()) x.micArmed = false; };
+const focusWin = ctx => { const { win } = ctx; frontCtx = ctx; if (win.isMinimized()) win.restore(); win.focus(); };
 
 // ---------- Sicherheit ----------
 // Alle Renderer laufen in der Sandbox (außer jemand startet Layr ausdrücklich mit --no-sandbox, z. B. als root in Tests).
@@ -109,6 +112,10 @@ const TAB_RX = /^[a-z0-9]{1,24}$/;
 const realOf = p => { try { return fs.realpathSync(p); } catch (e) { try { return path.join(fs.realpathSync(path.dirname(p)), path.basename(p)); } catch (e2) { return null; } } };
 const samePath = (a, b) => { if (!a || !b) return false; const win32 = process.platform === 'win32', eq = (x, y) => win32 ? x.toLowerCase() === y.toLowerCase() : x === y;
   const x = path.resolve(a), y = path.resolve(b); if (eq(x, y)) return true; const rx = realOf(x), ry = realOf(y); return !!rx && !!ry && eq(rx, ry); };
+// the window (other than ctx) that has this file open; asking for a file that is open elsewhere brings that window to the front
+const holderOf = (ctx, p) => [...CTX.values()].find(x => x !== ctx && ([...x.MDS.values()].some(m => samePath(m.p, p)) ||
+  [...x.DOCS.values(), { c: x.currentFile, s: x.savedPath }].some(d => samePath(d.s, p) || (!d.s && samePath(d.c, p))))) || null;
+const showHolder = (ctx, p) => { const x = holderOf(ctx, p); if (x) focusWin(x); };
 // every window counts; the active tab of another window too (the caller's own active tab does not)
 function dupOf(ctx, p) {
   const holds = (s, c) => samePath(s, p) || (!s && samePath(c, p));
@@ -119,7 +126,7 @@ function dupOf(ctx, p) {
   }
   return null;
 }
-const readPdf = (ctx, f) => { if (fs.statSync(f).size > 2e9) throw new Error('size'); ctx.savedPath = null; ctx.currentFile = path.resolve(f); lastDir = path.dirname(ctx.currentFile); const data = fs.readFileSync(f); addRecent(ctx.currentFile); return { name: path.basename(f), data }; };
+const readPdf = (ctx, f) => { if (fs.statSync(f).size > 2e9) throw new Error('size'); ctx.savedPath = null; ctx.currentFile = path.resolve(f); ctx.lastDir = path.dirname(ctx.currentFile); const data = fs.readFileSync(f); addRecent(ctx.currentFile); return { name: path.basename(f), data }; };
 
 // Zuletzt geöffnet: nur Dateipfade, nur auf diesem Rechner (recent.json im privaten Programmordner).
 // Abschaltbar unter Personalisieren; dann wird die Liste geleert und nichts mehr gemerkt.
@@ -210,11 +217,11 @@ else {
       if (perm === 'clipboard-sanitized-write') return cb(true);
       const d = details || {};
       const ctx = CTX.get(wc);
-      cb(perm === 'media' && micArmed && !!ctx && !ctx.win.isDestroyed() && samePage(d.requestingUrl) &&
+      cb(perm === 'media' && !!ctx && ctx.micArmed && !ctx.win.isDestroyed() && samePage(d.requestingUrl) &&
         Array.isArray(d.mediaTypes) && d.mediaTypes.length > 0 && d.mediaTypes.every(t => t === 'audio'));
     });
     session.defaultSession.setPermissionCheckHandler((wc, perm, _origin, details) => perm === 'clipboard-sanitized-write' ||
-      (perm === 'media' && micArmed && CTX.has(wc) && !CTX.get(wc).win.isDestroyed() && !!details && samePage(details.requestingUrl) && details.mediaType === 'audio'));
+      (perm === 'media' && CTX.has(wc) && CTX.get(wc).micArmed && !CTX.get(wc).win.isDestroyed() && !!details && samePage(details.requestingUrl) && details.mediaType === 'audio'));
     session.defaultSession.on('will-download', e => e.preventDefault());
     // Die Rechtschreibprüfung macht Layr selbst (Hunspell, lokal). Chromiums eigene Prüfung bleibt aus und lädt nichts von Google.
     try { session.defaultSession.setSpellCheckerEnabled(false); session.defaultSession.setSpellCheckerLanguages([]); session.defaultSession.setSpellCheckerDictionaryDownloadURL('https://127.0.0.1:9/'); } catch (e) {}
@@ -236,7 +243,7 @@ function createWindow(file) {
   const wc = win.webContents;
   CTX.set(wc, ctx); frontCtx = ctx;
   // a closed window holds no file any more
-  win.on('closed', () => { CTX.delete(wc); if (frontCtx === ctx) frontCtx = [...CTX.values()].pop() || null; });
+  win.on('closed', () => { CTX.delete(wc); if (frontCtx === ctx) frontCtx = [...CTX.values()].pop() || null; if (asrJob && asrJob.owner === ctx) asrCancel(); });   // a model import ends with its window
   for (const x of earlyOpens.splice(0)) ctx.opens.push(x);
   win.on('focus', () => { frontCtx = ctx; });
   win.loadFile(path.join(__dirname, 'web', 'index.html'));
@@ -251,7 +258,7 @@ function createWindow(file) {
   // Seite abgestürzt (weißes Fenster): Grund festhalten und dieselbe Datei neu laden.
   // Die Beschriftungen kommen aus dem Zwischenspeicher zurück.
   win.webContents.on('render-process-gone', (_e, d) => {
-    crashLog(`Seite abgestürzt: ${d.reason} (Code ${d.exitCode})`); ctx.opens.setReady(false);
+    crashLog(`Seite abgestürzt: ${d.reason} (Code ${d.exitCode})`); ctx.opens.setReady(false); ctx.micArmed = false;
     setTimeout(copyLatestDump, 2500);
     if (Date.now() - ctx.lastCrash < 15000) { ctx.opens.close(); crashLog('zweiter Absturz kurz hintereinander, kein automatisches Neuladen'); return; }
     ctx.lastCrash = Date.now(); ctx.initialFile = ctx.savedPath || ctx.currentFile || null; ctx.initialSaved = !!ctx.savedPath;   // after "save as" the copy is the document, not the original
@@ -277,19 +284,21 @@ const WIN_TEST = !app.isPackaged && process.env.LAYR_TEST_WINDOWS === '1';
 if (WIN_TEST) handle('win-test', (ctx, cmd, file) => {
   if (cmd === 'open') { createWindow(isPdfPath(file) ? path.resolve(file) : null); return true; }
   if (cmd === 'close') { setImmediate(() => ctx.win.close()); return true; }
+  if (cmd === 'closeAll') { setImmediate(closeAll); return true; }
+  if (cmd === 'front') return ctx === frontCtx;
   return CTX.size;
 });
 
 handle('initial-file', ctx => {
   const { opens } = ctx;
-  ctx.mdGen++; ctx.draftsSeen.clear(); ctx.DOCS.clear(); ctx.MDS.clear(); ctx.activeTab = null; ctx.TICKETS.clear();   // Seite neu geladen (Start oder nach Absturz): Tabs beginnen von vorn
+  ctx.mdGen++; ctx.micArmed = false; ctx.draftsSeen.clear(); ctx.DOCS.clear(); ctx.MDS.clear(); ctx.activeTab = null; ctx.TICKETS.clear();   // Seite neu geladen (Start oder nach Absturz): Tabs beginnen von vorn
   opens.setReady(false); setImmediate(() => opens.setReady(true));   // the page listens before it asks; deliver waiting files after this answer
   if (!ctx.initialFile) return null;
   if (dupOf(ctx, ctx.initialFile)) { ctx.initialFile = null; ctx.initialSaved = false; return null; }   // already open in another window
   const r = readPdf(ctx, ctx.initialFile); if (ctx.initialSaved) ctx.savedPath = ctx.currentFile; ctx.initialFile = null; ctx.initialSaved = false; return r;
 });
-handle('set-file', (ctx, p) => { if (!isPdfPath(p)) return null; const dup = dupOf(ctx, p); if (dup) { addRecent(path.resolve(p)); return { dup }; }
-  ctx.savedPath = null; ctx.currentFile = path.resolve(p); lastDir = path.dirname(ctx.currentFile); addRecent(ctx.currentFile); return { ok: true }; });
+handle('set-file', (ctx, p) => { if (!isPdfPath(p)) return null; const dup = dupOf(ctx, p); if (dup) { showHolder(ctx, p); addRecent(path.resolve(p)); return { dup }; }
+  ctx.savedPath = null; ctx.currentFile = path.resolve(p); ctx.lastDir = path.dirname(ctx.currentFile); addRecent(ctx.currentFile); return { ok: true }; });
 handle('tab-activate', (ctx, id) => {
   const { DOCS, MDS } = ctx;
   if (typeof id !== 'string' || !TAB_RX.test(id) || MDS.has(id)) return false;   // Markdown tabs never become the PDF tab of the main process
@@ -304,8 +313,8 @@ handle('tab-activate', (ctx, id) => {
 listen('tab-close', (ctx, id) => { if (typeof id === 'string' && id !== ctx.activeTab) { if (ctx.MDS.has(id)) ctx.mdGen++; ctx.DOCS.delete(id); ctx.MDS.delete(id); } });
 handle('tab-claim', (ctx, t) => {
   const p = typeof t === 'string' ? ctx.TICKETS.get(t) : null; if (!p) return null; ctx.TICKETS.delete(t);
-  const dup = dupOf(ctx, p); if (dup) { addRecent(p); return { dup }; }
-  ctx.savedPath = null; ctx.currentFile = p; lastDir = path.dirname(p); addRecent(p); return { ok: true };
+  const dup = dupOf(ctx, p); if (dup) { showHolder(ctx, p); addRecent(p); return { dup }; }
+  ctx.savedPath = null; ctx.currentFile = p; ctx.lastDir = path.dirname(p); addRecent(p); return { ok: true };
 });
 // the page says which tab the bytes belong to; a write for any other tab than the active one is refused
 const otherTab = (ctx, tab) => typeof tab === 'string' && tab !== '' && ctx.activeTab !== null && tab !== ctx.activeTab;
@@ -317,7 +326,7 @@ handle('save', async (ctx, name, data, saveAs, tab) => {
     writeSafe(known, data); ctx.savedPath = known; addRecent(known); return path.basename(known);
   }
   // neues Dokument oder „Speichern unter“: der Ort kommt immer aus dem Dialog des Systems
-  const r = await dialog.showSaveDialog(win, { title: T('Speichern unter'), defaultPath: path.join(known ? path.dirname(known) : lastDir, base), filters: [{ name: 'PDF', extensions: ['pdf'] }], properties: ['showOverwriteConfirmation', 'createDirectory'] });
+  const r = await dialog.showSaveDialog(win, { title: T('Speichern unter'), defaultPath: path.join(known ? path.dirname(known) : ctx.lastDir, base), filters: [{ name: 'PDF', extensions: ['pdf'] }], properties: ['showOverwriteConfirmation', 'createDirectory'] });
   if (r.canceled || !r.filePath) return null;
   let target = path.resolve(r.filePath);
   const appended = !/\.pdf$/i.test(target); if (appended) target += '.pdf';
@@ -328,7 +337,7 @@ handle('save', async (ctx, name, data, saveAs, tab) => {
     if (fs.existsSync(target) && (await dialog.showMessageBox(win, { type: 'warning', buttons: [T('Überschreiben'), T('Abbrechen')], defaultId: 1, cancelId: 1, message: T('Die Datei existiert bereits. Überschreiben?') })).response !== 0) return null;
   }
   if (otherTab(ctx, tab) || dupOf(ctx, target)) return null;   // the tab changed, or another window opened the target, while a dialog was open
-  writeSafe(target, data); lastDir = path.dirname(target); ctx.savedPath = target; addRecent(target);
+  writeSafe(target, data); ctx.lastDir = path.dirname(target); ctx.savedPath = target; addRecent(target);
   return path.basename(target);
 });
 
@@ -356,7 +365,6 @@ handle('md-state', () => ({ testHook: !!MD_TEST_DIR }));
 // test hook (unpackaged only, LAYR_MD_TEST_LINKS=1): no native dialog and no real openExternal; answers/records go through 'md-link-test'
 const MD_LINK_TEST = !app.isPackaged && process.env.LAYR_MD_TEST_LINKS === '1';
 const mdLinkRec = { answer: 0, hold: false, release: null, dialogs: [], opened: [] };
-let mdLinkBusy = false;
 const mdLinkAsk = (win, o) => {
   if (!MD_LINK_TEST) return dialog.showMessageBox(win, o);
   mdLinkRec.dialogs.push({ message: o.message, detail: o.detail, buttons: o.buttons, defaultId: o.defaultId, cancelId: o.cancelId, modal: !!win });
@@ -366,8 +374,8 @@ const mdLinkAsk = (win, o) => {
 handle('md-open-link', async (ctx, raw) => {
   const { win } = ctx;
   const url = mdLinkOk(raw);   // never trust the page: check again here
-  if (!url || mdLinkBusy || win.isDestroyed()) return false;
-  mdLinkBusy = true;
+  if (!url || ctx.mdLinkBusy || win.isDestroyed()) return false;
+  ctx.mdLinkBusy = true;
   try {
     const u = new URL(url);
     const mail = u.protocol === 'mailto:';
@@ -381,14 +389,14 @@ handle('md-open-link', async (ctx, raw) => {
     await shell.openExternal(url);
     return true;
   } catch (e) { return false; }
-  finally { mdLinkBusy = false; }
+  finally { ctx.mdLinkBusy = false; }
 });
-if (MD_LINK_TEST) handle('md-link-test', (_e, cmd, v) => {
+if (MD_LINK_TEST) handle('md-link-test', (ctx, cmd, v) => {
   if (cmd === 'set') { mdLinkRec.answer = v === 1 ? 1 : 0; mdLinkRec.hold = false; return true; }
   if (cmd === 'hold') { mdLinkRec.hold = true; return true; }
   if (cmd === 'release') { mdLinkRec.hold = false; if (mdLinkRec.release) mdLinkRec.release(); return true; }
   if (cmd === 'reset') { mdLinkRec.dialogs = []; mdLinkRec.opened = []; return true; }
-  return { dialogs: mdLinkRec.dialogs, opened: mdLinkRec.opened, busy: mdLinkBusy };
+  return { dialogs: mdLinkRec.dialogs, opened: mdLinkRec.opened, busy: ctx.mdLinkBusy };
 });
 // Drafts: text of a Markdown tab that autosave could not (or may not) write, kept in userData/md-drafts/<sha256 of the path>.json.
 // Folder 0700, files 0600, written atomically. The page only names a tab, never a path.
@@ -456,12 +464,11 @@ const mdSig = st => ({ mt: st.mtimeMs, sz: st.size, ino: st.ino });
 const mdSigSame = (a, b) => !!a && !!b && a.mt === b.mt && a.sz === b.sz && a.ino === b.ino;
 const mdStatSig = f => { try { return mdSig(fs.statSync(f)); } catch (e) { return null; } };
 // Word documents (.docx) open as read-only tabs: same path checks, the parts come from docx.js. A .docx is accepted only with kind 'docx', and that kind only takes .docx.
-let docxBusy = false;   // readDocx blocks the main process: one Word document at a time
 handle('md-open', async (ctx, id, p, kind) => {
   if (kind !== 'docx') return mdOpen(ctx, id, p, kind);
-  if (docxBusy) return { error: 'busy' };
-  docxBusy = true;
-  try { return await mdOpen(ctx, id, p, kind); } finally { docxBusy = false; }
+  if (ctx.docxBusy) return { error: 'busy' };   // per window: an open dialog of one window does not block another
+  ctx.docxBusy = true;
+  try { return await mdOpen(ctx, id, p, kind); } finally { ctx.docxBusy = false; }
 });
 async function mdOpen(ctx, id, p, kind) {
   const { win, DOCS, MDS } = ctx, gen = ctx.mdGen;
@@ -471,7 +478,7 @@ async function mdOpen(ctx, id, p, kind) {
   if (!MDS.has(id) && MDS.size >= 200) return { error: 'tabs' };
   if (p === null || p === undefined) {
     if (MD_TEST_DIR) { while (fs.existsSync(path.join(MD_TEST_DIR, 'hold'))) await new Promise(r => setTimeout(r, 50)); p = mdTestPick(); }
-    else { const r = await dialog.showOpenDialog(win, { defaultPath: lastDir, filters: [kind === 'docx' ? { name: T('Word-Dokument'), extensions: ['docx'] } : { name: T('Markdown-Text'), extensions: ['md', 'markdown'] }], properties: ['openFile'] }); p = r.canceled || !r.filePaths[0] ? null : r.filePaths[0]; }
+    else { const r = await dialog.showOpenDialog(win, { defaultPath: ctx.lastDir, filters: [kind === 'docx' ? { name: T('Word-Dokument'), extensions: ['docx'] } : { name: T('Markdown-Text'), extensions: ['md', 'markdown'] }], properties: ['openFile'] }); p = r.canceled || !r.filePaths[0] ? null : r.filePaths[0]; }
     if (!p) return null;
   }
   if (process.platform === 'win32' && mdWinPathBad(p)) return { error: 'name' };   // UNC, \\?\ and alternate data streams: only plain local paths
@@ -481,7 +488,7 @@ async function mdOpen(ctx, id, p, kind) {
   if (process.platform === 'win32' && (mdWinPathBad(p) || mdWinNameBad(path.basename(p)))) return { error: 'name' };
   try { if (fs.lstatSync(p).isSymbolicLink() && !ext.test(fs.realpathSync(p))) return { error: 'ext' }; } catch (e) { return { error: 'read' }; }   // a link must not lead to some other kind of file
   let buf;
-  const dup = mdClash(ctx, p, id); if (dup) return { dup };
+  const dup = mdClash(ctx, p, id); if (dup) { showHolder(ctx, p); return { dup }; }
   if (docx && !MDS.get(id)?.ro && [...MDS.values()].filter(m => m.ro).length >= DOCX_MAX_TABS) return { error: 'docx-tabs' };
   let fd = -1, sig = null;   // one descriptor for check and read (no gap between stat and read); O_NONBLOCK so a FIFO cannot hang the open
   try { fd = fs.openSync(p, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
@@ -586,13 +593,13 @@ handle('export', async (ctx, name, data) => {
   const [label, ext] = EXPORT_KINDS[kind];
   let b = path.basename(String(name || '').replace(/\\/g, '/')).replace(/[\\/:*?"<>|\x00-\x1f]/g, '-').replace(/^[.\s]+/, '').trim().slice(0, 200);
   b = b.replace(/\.(pdf|png|jpe?g|zip|csv|md)$/i, ''); if (!b) b = 'Export';
-  const r = WIN_TEST && MD_TEST_DIR ? { filePath: mdTestPick() } : await dialog.showSaveDialog(win, { title: T('Exportieren'), defaultPath: path.join(lastDir, b + '.' + ext), filters: [{ name: T(label), extensions: [ext] }], properties: ['showOverwriteConfirmation', 'createDirectory'] });
+  const r = WIN_TEST && MD_TEST_DIR ? { filePath: mdTestPick() } : await dialog.showSaveDialog(win, { title: T('Exportieren'), defaultPath: path.join(ctx.lastDir, b + '.' + ext), filters: [{ name: T(label), extensions: [ext] }], properties: ['showOverwriteConfirmation', 'createDirectory'] });
   if (r.canceled || !r.filePath) return null;
   let target = path.resolve(r.filePath); if (path.extname(target).toLowerCase() !== '.' + ext && !(ext === 'jpg' && /\.jpe?g$/i.test(target))) target += '.' + ext;
   // nie eine geöffnete Datei überschreiben (auch nicht die eines anderen Tabs)
   const open = [...CTX.values()].flatMap(x => [x.savedPath, x.currentFile, ...[...x.DOCS.values()].flatMap(d => [d.c, d.s]), ...[...x.MDS.values()].map(m => m.p)]).filter(Boolean);
   if (open.some(p => samePath(p, target))) return null;
-  writeSafe(target, data); lastDir = path.dirname(target);
+  writeSafe(target, data); ctx.lastDir = path.dirname(target);
   return path.basename(target);
 });
 // Speichern aktualisiert die geöffnete Datei selbst (wie bei Word). Die unbeschriftete Fassung steckt als
@@ -631,11 +638,11 @@ handle('autosave', (ctx, name, data, fresh, tab) => {
   if (!isPdfBytes(data) || otherTab(ctx, tab)) return null;
   if (ctx.closeAsk) return { later: true };
   const known = ctx.savedPath || (fresh ? null : ctx.currentFile);   // a new document never takes over the file that was last opened
-  if (known) { if (isReadOnly(known)) return { ro: path.basename(known) }; writeSafe(known, data); ctx.savedPath = known; addRecent(known); return path.basename(known); }
+  if (known) { if (dupOf(ctx, known)) return null; if (isReadOnly(known)) return { ro: path.basename(known) }; writeSafe(known, data); ctx.savedPath = known; addRecent(known); return path.basename(known); }
   // neues Blatt: im zuletzt benutzten Ordner unter einem freien Namen anlegen, nie eine vorhandene Datei ersetzen
-  const dir = path.resolve(lastDir), b = safeBase(name).replace(/\.pdf$/i, '');
+  const dir = path.resolve(ctx.lastDir), b = safeBase(name).replace(/\.pdf$/i, '');
   for (let n = 1; n < 1000; n++) {
-    const t = path.join(dir, n === 1 ? b + '.pdf' : `${b} (${n}).pdf`); if (path.dirname(t) !== dir || fs.existsSync(t)) continue;
+    const t = path.join(dir, n === 1 ? b + '.pdf' : `${b} (${n}).pdf`); if (path.dirname(t) !== dir || fs.existsSync(t) || dupOf(ctx, t)) continue;
     try { writeSafe(t, data, true); } catch (e) { if (e.code === 'EEXIST') continue; throw e; }
     ctx.savedPath = t; addRecent(t); return path.basename(t);
   }
@@ -648,7 +655,7 @@ handle('recent-list', () => {
 // Öffnet nur Dateien, die wirklich in der Liste stehen
 handle('recent-open', (ctx, p) => {
   const r = recentLoad(); if (typeof p !== 'string' || !r.items.some(x => x.p === p)) return null;
-  try { if (!fs.statSync(p).isFile()) return null; const dup = dupOf(ctx, p); if (dup) { addRecent(path.resolve(p)); return { dup }; } return readPdf(ctx, p); } catch (e) { return null; }
+  try { if (!fs.statSync(p).isFile()) return null; const dup = dupOf(ctx, p); if (dup) { showHolder(ctx, p); addRecent(path.resolve(p)); return { dup }; } return readPdf(ctx, p); } catch (e) { return null; }
 });
 listen('recent-remove', (_e, p) => { const r = recentLoad(); r.items = r.items.filter(x => x.p !== p); recentSave(); });
 listen('recent-clear', () => { const r = recentLoad(); r.items = []; recentSave(); try { app.clearRecentDocuments(); } catch (e) {} });
@@ -658,27 +665,46 @@ function askRenderer({ win }, code, ms) {
   return Promise.race([win.webContents.executeJavaScript(code).catch(() => null), new Promise(r => setTimeout(() => r(null), ms))]);
 }
 const CLOSE_HANG_TEST = !app.isPackaged && process.env.LAYR_CLOSE_HANG_TEST === '1';
+// asks the user if needed; null = keep the window open. Nothing is thrown away here, that happens in finishClose.
+async function confirmClose(ctx) {
+  const { win } = ctx;
+  // No answer (timeout/failure) must never count as "clean": ask the user instead of closing silently (S2-06).
+  // CLOSE_HANG_TEST (unpackaged only) simulates a renderer that does not answer.
+  const st = await askRenderer(ctx, CLOSE_HANG_TEST ? 'new Promise(() => {})' : '(window.__wbState ? window.__wbState() : { dirty: false })', CLOSE_HANG_TEST ? 300 : 1500);
+  if (!st || st.dirty) {
+    {
+      ctx.closeAsk = true;
+      // test hook (unpackaged only): <LAYR_MD_TEST_DIR>/close.txt holds the answer of this dialog, optionally followed by a delay in ms
+      let c = null; if (MD_TEST_DIR) { try { const [r, ms] = fs.readFileSync(path.join(MD_TEST_DIR, 'close.txt'), 'utf8').trim().split(' '); await new Promise(res => setTimeout(res, +ms || 0)); c = { response: +r }; } catch (e) {} }
+      if (!c) c = await dialog.showMessageBox(win, { type: 'question', buttons: [T('Speichern'), T('Nicht speichern'), T('Abbrechen')], defaultId: 0, cancelId: 2,
+        message: T('Änderungen speichern?'), detail: T('Es gibt ungespeicherte Änderungen.') });
+      if (c.response === 2) return null;
+      if (c.response === 1) return { discard: true };
+      if (c.response === 0) { ctx.closeAsk = false; if (!(await askRenderer(ctx, 'window.__wbSaveForClose()', 120000))) return null; }
+    }
+  }
+  return { discard: false };
+}
+function finishClose(ctx, answer) {
+  if (answer.discard) { ctx.draftsClosed = true; for (const m of ctx.MDS.values()) if (!m.ro) draftDrop(m.p); }
+  ctx.allowClose = true; ctx.win.close();
+}
 async function handleClose(ctx) {
   if (ctx.closing) return; ctx.closing = true;
-  const { win, MDS } = ctx;
+  try { const a = await confirmClose(ctx); if (a) finishClose(ctx, a); }
+  finally { ctx.closing = false; if (!ctx.allowClose) ctx.closeAsk = false; }
+}
+// after an update install: ask every window first and close only if none of them cancels
+async function closeAll() {
+  const all = [...CTX.values()];
+  if (all.length < 2) { try { all[0].win.close(); } catch (e) {} return; }
+  if (all.some(x => x.closing)) return;
+  for (const x of all) x.closing = true;
   try {
-    // No answer (timeout/failure) must never count as "clean": ask the user instead of closing silently (S2-06).
-    // CLOSE_HANG_TEST (unpackaged only) simulates a renderer that does not answer.
-    const st = await askRenderer(ctx, CLOSE_HANG_TEST ? 'new Promise(() => {})' : '(window.__wbState ? window.__wbState() : { dirty: false })', CLOSE_HANG_TEST ? 300 : 1500);
-    if (!st || st.dirty) {
-      {
-        ctx.closeAsk = true;
-        // test hook (unpackaged only): <LAYR_MD_TEST_DIR>/close.txt holds the answer of this dialog, optionally followed by a delay in ms
-        let c = null; if (MD_TEST_DIR) { try { const [r, ms] = fs.readFileSync(path.join(MD_TEST_DIR, 'close.txt'), 'utf8').trim().split(' '); await new Promise(res => setTimeout(res, +ms || 0)); c = { response: +r }; } catch (e) {} }
-        if (!c) c = await dialog.showMessageBox(win, { type: 'question', buttons: [T('Speichern'), T('Nicht speichern'), T('Abbrechen')], defaultId: 0, cancelId: 2,
-          message: T('Änderungen speichern?'), detail: T('Es gibt ungespeicherte Änderungen.') });
-        if (c.response === 2) return;
-        if (c.response === 1) { ctx.draftsClosed = true; for (const m of MDS.values()) if (!m.ro) draftDrop(m.p); }
-        if (c.response === 0) { ctx.closeAsk = false; if (!(await askRenderer(ctx, 'window.__wbSaveForClose()', 120000))) return; }
-      }
-    }
-    ctx.allowClose = true; win.close();
-  } finally { ctx.closing = false; if (!ctx.allowClose) ctx.closeAsk = false; }
+    const answers = [];
+    for (const x of all) { focusWin(x); const a = await confirmClose(x); if (!a) return; answers.push(a); }
+    all.forEach((x, i) => finishClose(x, answers[i]));
+  } finally { for (const x of all) { x.closing = false; if (!x.allowClose) x.closeAsk = false; } }
 }
 
 // Updates: fragt nur die öffentliche Release-Seite auf GitHub nach der neuesten Version. Es werden keine Daten gesendet.
@@ -716,7 +742,7 @@ handle('rename-file', (ctx, base) => {
   let ss; try { ss = fs.statSync(src, { bigint: true }); } catch (e) { return { ok: true, disk: false, name: base + '.pdf' }; }
   let ts = null; try { ts = fs.statSync(target, { bigint: true }); } catch (e) {}
   const same = !!ts && ts.ino === ss.ino && ts.dev === ss.dev;   // dieselbe Datei, nur andere Schreibweise (Windows)
-  if (ts && !same) return { error: 'exists' };
+  if (!same && (ts || dupOf(ctx, target))) return { error: 'exists' };   // also a file another tab or window holds but that is gone from the disk
   try {
     if (same) fs.renameSync(src, target);
     else { const m = moveNoReplace(src, target); if (m.error) return m; }   // legt nur an, wenn das Ziel nicht existiert
@@ -1011,7 +1037,7 @@ const ASR_PKG = {
 const ASR_ROOT = () => path.join(app.getPath('userData'), 'models');
 const ASR_DIR = () => path.join(ASR_ROOT(), 'parakeet-tdt-0.6b-v3');
 const ASR_UNPACKED = Object.values(ASR_PKG.files).reduce((a, f) => a + f[0], 0);
-let micArmed = false, asrJob = null, asrW = null, asrReady = null, asrIdle = 0, asrSeq = 0;
+let asrJob = null, asrW = null, asrReady = null, asrIdle = 0, asrSeq = 0;
 const asrPend = new Map();
 const asrSend = (...a) => { try { sendAll('asr-progress', ...a); } catch (e) {} };
 function asrInstalled() {
@@ -1031,10 +1057,10 @@ function freeBytes(dir) { try { const s = fs.statfsSync(dir); return s.bavail * 
 const ASR_IMPORT_TEST = !app.isPackaged && process.env.LAYR_ASR_IMPORT_FILE ? process.env.LAYR_ASR_IMPORT_FILE : null; // test hook (unpackaged only): skips the native dialog
 handle('asr-state', () => ({ installed: asrInstalled(), busy: !!asrJob, download: ASR_PKG.size, unpacked: ASR_UNPACKED, loaded: !!(asrW && asrReady), testImport: !!ASR_IMPORT_TEST }));
 // Common frame of "download" and "import from file": checks, job bookkeeping, error mapping and cleanup. `fill(job, part)` puts the package at `part` and returns { got, hex }.
-async function asrRunJob(fill, imp) {
+async function asrRunJob(fill, imp, owner) {
   if (asrJob) return { error: 'busy' };
   if (asrInstalled()) return { ok: true };
-  const job = asrJob = { ac: new AbortController(), child: null, canceled: false };
+  const job = asrJob = { ac: new AbortController(), child: null, canceled: false, owner };
   const root = ASR_ROOT(), part = path.join(root, '.parakeet.download');
   try {
     fs.mkdirSync(root, { recursive: true, mode: 0o700 }); try { fs.chmodSync(root, 0o700); } catch (e) {}
@@ -1109,7 +1135,8 @@ handle('asr-install', () => asrRunJob(async (job, part) => {
   } catch (e) { if (g.hit() && !job.canceled) throw new Error('timeout'); throw e; } finally { g.stop(); }
 }));
 // Offline import: the user picks a local .tar.bz2; it is copied (and hashed while copying) into the private part file, so nothing can change between check and unpacking.
-handle('asr-import', ({ win }) => asrRunJob(async (job, part) => {
+handle('asr-import', ctx => asrRunJob(async (job, part) => {
+  const { win } = ctx;
   const bad = code => Object.assign(new Error(code), { importRead: code === 'read' });
   let src = ASR_IMPORT_TEST;
   if (!src) {
@@ -1134,34 +1161,35 @@ handle('asr-import', ({ win }) => asrRunJob(async (job, part) => {
     } finally { await dfh.close(); }
     return { got, hex: h.digest('hex') };
   } finally { await sfh.close(); }
-}, true));
-listen('asr-cancel', () => { const j = asrJob; if (!j) return; j.canceled = true; try { j.ac.abort(); } catch (e) {} try { if (j.child) j.child.kill(); } catch (e) {} });
-handle('asr-remove', () => { asrKill(); if (asrJob) return { error: 'busy' }; try { fs.rmSync(ASR_DIR(), { recursive: true, force: true }); return { ok: true }; } catch (e) { return { error: 'rm' }; } });
+}, true, ctx));
+const asrCancel = () => { const j = asrJob; if (!j) return; j.canceled = true; try { j.ac.abort(); } catch (e) {} try { if (j.child) j.child.kill(); } catch (e) {} };
+listen('asr-cancel', asrCancel);
+handle('asr-remove', ctx => { if ([...CTX.values()].some(x => x !== ctx && x.micArmed)) return { error: 'busy' }; asrKill(); if (asrJob) return { error: 'busy' }; try { fs.rmSync(ASR_DIR(), { recursive: true, force: true }); return { ok: true }; } catch (e) { return { error: 'rm' }; } });
 // Hilfsprozess: wird erst beim Diktieren gestartet und nach 5 Minuten ohne Diktat wieder beendet (gibt ca. 1 GB Speicher frei)
-function asrKill() { micArmed = false; const w = asrW; asrW = null; asrReady = null; clearTimeout(asrIdle);
+function asrKill() { disarmMic(); const w = asrW; asrW = null; asrReady = null; clearTimeout(asrIdle);
   for (const [, p] of asrPend) p.rej(new Error('stopped')); asrPend.clear(); if (w) { try { w.kill(); } catch (e) {} } }
-function asrTouch() { clearTimeout(asrIdle); asrIdle = setTimeout(() => { if (!micArmed) asrKill(); }, 5 * 60e3); }
+function asrTouch() { clearTimeout(asrIdle); asrIdle = setTimeout(() => { if (![...CTX.values()].some(x => x.micArmed)) asrKill(); }, 5 * 60e3); }
 function asrWorker() {
   if (asrW) return asrW;
   const w = asrW = utilityProcess.fork(path.join(__dirname, 'asr-worker.js'), [], { serviceName: 'Layr Diktat', stdio: 'ignore' });
   w.on('message', m => { if (!m || typeof m !== 'object' || typeof m.key !== 'string') return;
     const p = asrPend.get(m.key); if (!p) return; asrPend.delete(m.key); m.t === 'err' ? p.rej(new Error(m.msg || 'asr')) : p.res(m); });
-  w.on('exit', () => { if (asrW === w) { asrW = null; asrReady = null; micArmed = false; for (const [, p] of asrPend) p.rej(new Error('exit')); asrPend.clear(); } });
+  w.on('exit', () => { if (asrW === w) { asrW = null; asrReady = null; disarmMic(); for (const [, p] of asrPend) p.rej(new Error('exit')); asrPend.clear(); } });
   return w;
 }
 function asrCall(key, msg, ms) { const w = asrWorker(); return new Promise((res, rej) => {
   const t = setTimeout(() => { if (asrPend.get(key)) { asrPend.delete(key); rej(new Error('timeout')); } }, ms);
   asrPend.set(key, { res: v => { clearTimeout(t); res(v); }, rej: e => { clearTimeout(t); rej(e); } }); w.postMessage({ ...msg, key }); }); }
 handle('asr-probe', async () => { try { const r = await asrCall('_probe', { t: 'probe' }, 30000); asrTouch(); return { ok: true, version: r.version, ort: r.ort }; } catch (e) { return { error: String(e.message || e) }; } });
-handle('asr-start', async () => {
+handle('asr-start', async ctx => {
   if (!asrInstalled()) return { error: 'missing' };
   try {
     if (!asrReady) { const threads = Math.max(1, Math.min(8, (require('os').availableParallelism ? require('os').availableParallelism() : require('os').cpus().length) - 1));
       asrReady = asrCall('_load', { t: 'load', dir: ASR_DIR(), threads }, 120000); }
-    await asrReady; micArmed = true; asrTouch(); return { ok: true };
+    await asrReady; ctx.micArmed = true; asrTouch(); return { ok: true };
   } catch (e) { asrKill(); return { error: String(e.message || e) }; }
 });
-listen('asr-stop', () => { micArmed = false; asrTouch(); });
+listen('asr-stop', ctx => { ctx.micArmed = false; asrTouch(); });
 handle('asr-decode', async (_e, samples) => {
   if (!(samples instanceof Float32Array) || samples.length < 1600 || samples.length > 16000 * 40) return { error: 'samples' };
   if (!asrW || !asrReady) return { error: 'notready' };

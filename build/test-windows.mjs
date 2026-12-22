@@ -107,6 +107,32 @@ try {
   const n = await count(2);
   const freeMd = await w1.open('other.md'), free = await w1.ev(`werkbank.recentOpen(${J(D('b.pdf'))}).then(r=>r&&{dup:r.dup,name:r.name})`);
   ok('Windows: closing a window releases its files', !!held?.dup && !!heldMd?.dup && n === 2 && freeMd === true && free?.name === 'b.pdf' && !free.dup, [held?.dup, heldMd, n, freeMd, free]);
+
+  // w1 holds a.pdf again; it is gone from the disk but still belongs to that window
+  await w1.ev(`werkbank.recentOpen(${J(D('a.pdf'))})`);
+  fs.rmSync(D('a.pdf'));
+  fs.writeFileSync(D('c.pdf'), orig);
+  await w2.ev(`werkbank.winTest('open',${J(D('c.pdf'))})`);
+  const w6 = await attach();
+  const ren = await w6.ev(`werkbank.renameFile('a')`);
+  ok('Windows: rename never takes the name of a file another window holds (gone from the disk)', ren?.error === 'exists' && fs.existsSync(D('c.pdf')), ren);
+  await w6.ev(`werkbank.newDoc()`);
+  const auto = await w6.ev(`werkbank.autoSave('a',new Uint8Array(${J(bytes)}),true,TAB.id)`);
+  ok('Windows: autosave of a new sheet skips that name too', auto === 'a (2).pdf' && !fs.existsSync(D('a.pdf')), auto);
+  await w6.ev(`werkbank.winTest('close')`);
+  await count(2);
+  fs.writeFileSync(D('a.pdf'), orig);
+
+  await w2.ev(`werkbank.recentOpen(${J(D('a.pdf'))})`);
+  ok('Windows: asking for a file of another window brings that window to the front', (await w1.ev(`werkbank.winTest('front')`)) === true && (await w2.ev(`werkbank.winTest('front')`)) === false);
+  await w1.run(`flip(false)`);
+  await w1.run(`type(md('draft.md'),'unsaved two\\n');await w(3300)`);
+  fs.writeFileSync(D('close.txt'), '2');
+  await w2.ev(`werkbank.winTest('closeAll')`); await sleep(2000);
+  ok('Windows: closing all asks first; "Cancel" keeps every window and draft', (await count(2)) === 2 && drafts().some(d => d.p === D('draft.md')));
+  fs.writeFileSync(D('close.txt'), '1');
+  await w2.ev(`werkbank.winTest('closeAll')`);
+  ok('Windows: closing all with "Don\'t save" closes every window and drops the draft', (await count(0)) === 0 && !drafts().some(d => d.p === D('draft.md')));
 } catch (e) { ok('test run', false, String(e && e.stack || e)); }
 finally {
   await kill();
