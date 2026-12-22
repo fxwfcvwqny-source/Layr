@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-9OKZTr/cCJ3tYmTcf/N/6WcJF/zZoI1n5YVY4+RrkN0=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-DCUIZw4IfwyN63y2k/8xI90vvrNPFoyUmxpOE5MERBk=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -7007,8 +7007,11 @@ function pdfPrune(doc){const{PDFName,PDFDict,PDFArray,PDFRef,PDFNull,PDFStream}=
   const stray=v=>{if(!(v instanceof PDFRef)||pages.has(v.toString()))return false;const t=cx.lookup(v);return t instanceof PDFDict&&t.get(T)===PG};
   const badDest=a=>a instanceof PDFArray&&a.size()>0&&stray(a.get(0));
   // annotations that no output page shows: a link to one (/IRT, /Popup, /Parent, /Kids …), e.g. to a redacted page, would keep its content in the file
-  const shown=new Set(),ANNOT=new Set('Text Link FreeText Line Square Circle Polygon PolyLine Highlight Underline Squiggly StrikeOut Stamp Caret Ink Popup FileAttachment Sound Movie Screen Widget PrinterMark TrapNet Watermark 3D Redact Projection RichMedia'.split(' ').map(s=>'/'+s));
-  for(const pg of doc.getPages()){const an=pg.node.lookup(N('Annots'));if(an instanceof PDFArray)for(let k=0;k<an.size();k++)shown.add(String(an.get(k)))}
+  // any dictionary with /Rect and a subtype (known or not) or /Type /Annot counts; a popup reached through a shown annotation is shown too
+  const shown=new Set();
+  for(const pg of doc.getPages()){const an=pg.node.lookup(N('Annots'));if(an instanceof PDFArray)for(let k=0;k<an.size();k++){shown.add(String(an.get(k)));const d=cx.lookup(an.get(k)),pop=d instanceof PDFDict&&d.get(N('Popup')),q=pop&&cx.lookup(pop);
+    // only a real popup of this very annotation: any other object named there, or one of another page, stays subject to the check
+    if(q instanceof PDFDict&&q.get(N('Subtype'))===N('Popup')){const up=q.get(N('Parent')),on=q.get(N('P'));if((!up||String(up)===String(an.get(k)))&&(!on||pages.has(String(on))))shown.add(String(pop))}}}
   // form fields: one whose widgets are all on pages that are gone goes with them, value included; a field without any widget stays
   const up=new Map(),wid=[],link=(kid,par)=>{const k=String(kid);if(!up.has(k))up.set(k,[]);up.get(k).push(String(par))};
   for(const[r,o]of cx.enumerateIndirectObjects()){if(!(o instanceof PDFDict)||o.get(T)===PG||o.get(T)===N('Pages'))continue;
@@ -7016,7 +7019,7 @@ function pdfPrune(doc){const{PDFName,PDFDict,PDFArray,PDFRef,PDFNull,PDFStream}=
     if(o.get(N('Subtype'))===N('Widget'))wid.push(String(r))}
   const above=list=>{const set=new Set(),q=[...list];while(q.length)for(const p of up.get(q.pop())||[])if(!set.has(p)){set.add(p);q.push(p)}return set};
   const live=above(wid.filter(k=>shown.has(k))),gone=above(wid.filter(k=>!shown.has(k)));
-  const hidden=v=>{if(!(v instanceof PDFRef))return false;const k=v.toString();if(shown.has(k))return false;if(gone.has(k)&&!live.has(k))return true;const t=cx.lookup(v);return t instanceof PDFDict&&t.has(N('Rect'))&&ANNOT.has(String(t.get(N('Subtype'))))};
+  const hidden=v=>{if(!(v instanceof PDFRef))return false;const k=v.toString();if(shown.has(k))return false;if(gone.has(k)&&!live.has(k))return true;const t=cx.lookup(v);return t instanceof PDFDict&&t.has(N('Rect'))&&(t.get(N('Subtype')) instanceof PDFName||t.get(T)===N('Annot'))};
   for(const pg of doc.getPages()){const an=pg.node.lookup(N('Annots'));if(!(an instanceof PDFArray))continue;
     for(let k=0;k<an.size();k++){let d=cx.lookup(an.get(k));
       for(let n=0;n<16&&d instanceof PDFDict;n++){if(badDest(d.lookup(N('Dest'))))d.delete(N('Dest'));
