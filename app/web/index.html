@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-1ZaGaCkR0FJrvZfJRoJpZ6PzadJ4jtR1E2KC12nb2Gs=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-RPZL05Z1ApcaPN2L6oWIJWdIYqY6/SS9K3G1XKgYgGY=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -7745,7 +7745,7 @@ function npParseTable(text){const lines=String(text==null?'':text).replace(/^﻿
   if(!rows.length)return{err:'Keine Vorgänge.'};
   if(rows.length>NP_MAX)return{err:'Höchstens '+NP_MAX+' Vorgänge.'};
   if(rows.some(r=>r.length<3))return{err:'Jede Zeile braucht mindestens Nr, Bezeichnung und Dauer.'};
-  return{rows:rows.map(r=>({n:npS(r[0],12),name:npS(r[1],NP_NAME),d:npS(r[2],20),p:npS((r[3]||'').replace(/\s*;\s*/g,', '),120)}))}}
+  return{rows:rows.map(r=>({n:npS(r[0],12),name:npS(r[1],NP_NAME),d:npS(r[2],20),p:npS((d===','?r.slice(3).filter(Boolean).join(', '):r[3]||'').replace(/\s*;\s*/g,', '),120)}))}} // with a comma delimiter a predecessor list "1,2" spills into further columns
 const npQuote=v=>/[;"\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;
 function npFormatCsv(rows){return['Nr;Bezeichnung;Dauer;Vorgänger',...rows.map(r=>[r.n,r.name,r.d,r.p].map(x=>npQuote(String(x==null?'':x))).join(';'))].join('\n')}
 function npdTake(text){const r=npParseTable(text);if(r.err){toast(npErrTr(r.err),true);return false}

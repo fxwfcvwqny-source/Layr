@@ -4918,6 +4918,9 @@ else {
       const px=x.getImageData(25,75,190,20).data;let dark=0;for(let i=0;i<px.length;i+=4)if(px[i]<100&&px[i+1]<100&&px[i+2]<100)dark++;
       const o=await D.load(S.bytes.slice());return{dark,two:o.getForm().getTextField('two').getText()}})()`);
     ok('Redaction burns typed form values into the redacted page and keeps them in the other fields', fm && fm.dark > 30 && fm.two === 'typed two', fm);
+    // comma CSV keeps every predecessor
+    const csv = await ev(`(()=>{const p=t=>{const r=npParseTable(t);return r.err?r.err:r.rows[2].p};return[p('1,A,2\\n2,B,1\\n3,C,1,1,2'),p('1,A,2\\n2,B,1\\n3,C,1,1,'),p('1;A;2\\n2;B;1\\n3;C;1;1;Meier')]})()`);
+    ok('CSV with comma delimiter keeps all predecessors', JSON.stringify(csv) === '["1, 2","1","1"]', csv);
     // end of review-fix checks
     await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
   }
