@@ -4903,6 +4903,38 @@ else {
           await cdp('DOM.disable', {}).catch(() => {});
           ok('Word-UI: Oeffnen ueber das Dateifeld (Strg+O, "+", Ablegen: loadFile)', viaInput === true, viaInput);
           await closeDx();
+          // rendering: headings, emphasis, lists, tables
+          const H = (n, t) => P(t, `<w:pStyle w:val="H${n}"/>`);
+          const styles = `<w:styles xmlns:w="${DW}">` + [1, 2, 6].map(n => `<w:style w:type="paragraph" w:styleId="H${n}"><w:name w:val="heading ${n}"/></w:style>`).join('') + '<w:style w:type="character" w:styleId="Strong"><w:name w:val="Strong"/><w:rPr><w:b/></w:rPr></w:style></w:styles>';
+          const lvl = (i, f) => `<w:lvl w:ilvl="${i}"><w:start w:val="1"/><w:numFmt w:val="${f}"/></w:lvl>`;
+          const numbering = `<w:numbering xmlns:w="${DW}"><w:abstractNum w:abstractNumId="0">${lvl(0, 'decimal')}${lvl(1, 'lowerLetter')}</w:abstractNum><w:abstractNum w:abstractNumId="1">${lvl(0, 'bullet')}</w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num></w:numbering>`;
+          const LI = (t, id, l = 0) => P(t, `<w:numPr><w:ilvl w:val="${l}"/><w:numId w:val="${id}"/></w:numPr>`);
+          const TC = (t, pr = '') => `<w:tc><w:tcPr>${pr}</w:tcPr>${P(t)}</w:tc>`;
+          const table = `<w:tbl><w:tr><w:trPr><w:tblHeader/></w:trPr>${TC('K1', '<w:gridSpan w:val="2"/>')}${TC('K3')}</w:tr><w:tr>${TC('A', '<w:vMerge w:val="restart"/>')}${TC('B')}${TC('C')}</w:tr><w:tr>${TC('', '<w:vMerge/>')}${TC('D')}${TC('E')}</w:tr></w:tbl>`;
+          const body = H(1, 'Eins') + H(2, 'Zwei') + H(6, 'Sechs') + P('fett', '', '<w:b/>') + P('kursiv', '', '<w:i/>') + P('unter', '', '<w:u w:val="single"/>') + P('durch', '', '<w:strike/>') + P('stil', '', '<w:rStyle w:val="Strong"/>') + P('aus', '', '<w:b w:val="0"/>') + P('versteckt', '', '<w:vanish/>')
+            + '<w:p><w:r><w:t>Zeile</w:t><w:br/><w:t>zwei</w:t><w:tab/><w:t>tab</w:t></w:r></w:p><w:p><w:r><w:br w:type="page"/></w:r></w:p><w:p/>'
+            + LI('n1', 1) + LI('n1a', 1, 1) + LI('n2', 1) + LI('b1', 2) + P('dazwischen') + LI('n3', 1) + table
+            + `<w:sdt><w:sdtContent>${P('im Steuerelement')}</w:sdtContent></w:sdt><w:p><w:r><w:t>&lt;img src=x onerror="window.__dx=1"&gt;</w:t></w:r></w:p>`;
+          fs.writeFileSync(D + 'r.docx', mkDocx(body, [{ name: 'word/styles.xml', data: styles }, { name: 'word/numbering.xml', data: numbering }]));
+          const r0 = await openDx('r.docx');
+          const r1 = await ev(`(()=>{const d=TAB.md.doc,q=s=>[...d.querySelectorAll(s)].map(e=>e.textContent);return{h:[q('h1'),q('h2'),q('h6')],fmt:[q('strong'),q('em'),q('u'),q('del')],br:d.querySelectorAll('br').length,hr:d.querySelectorAll('hr').length,ps:q('p'),
+            list:[...d.children].filter(e=>/^(OL|UL)$/.test(e.tagName)).map(e=>e.tagName+':'+(e.getAttribute('start')||1)+':'+[...e.children].map(l=>l.firstChild.textContent).join('|')),sub:q('ol>li>ol[type=a]>li'),
+            cells:[...d.querySelectorAll('tr')].map(tr=>[...tr.children].map(c=>c.tagName+':'+c.textContent+':'+c.colSpan+':'+c.rowSpan+':'+(c.getAttribute('scope')||''))),head:d.querySelectorAll('thead tr').length,img:d.querySelectorAll('img').length,style:d.querySelectorAll('[style]').length,inj:window.__dx===undefined}})()`);
+          ok('Word-UI: Ueberschriften h1/h2/h6, fett/kursiv/unterstrichen/durchgestrichen (auch ueber Zeichenformat, val=0 hebt auf), versteckter Text fehlt, Umbrueche und Seitenumbruch', r0 && r0.ok === true && r1 && r1.h.join() === 'Eins,Zwei,Sechs' && r1.fmt.join(';') === 'fett,stil;kursiv;unter;durch' && r1.br === 1 && r1.hr === 1 && r1.ps.includes('aus') && !r1.ps.includes('versteckt') && r1.ps.includes('Zeilezwei\ttab') && r1.ps.includes('im Steuerelement'), [r0, r1]);
+          ok('Word-UI: Listen verschachtelt, Nummerierung laeuft nach Unterbrechung weiter, Aufzaehlung getrennt', r1 && r1.list.join(' ') === 'OL:1:n1|n2 UL:1:b1 OL:3:n3' && r1.sub.join() === 'n1a', r1 && [r1.list, r1.sub]);
+          ok('Word-UI: Tabelle mit gridSpan, vMerge (rowspan), Kopfzeile als th mit scope', r1 && r1.head === 1 && JSON.stringify(r1.cells) === JSON.stringify([['TH:K1:2:1:colgroup', 'TH:K3:1:1:col'], ['TD:A:1:2:', 'TD:B:1:1:', 'TD:C:1:1:'], ['TD:D:1:1:', 'TD:E:1:1:']]), r1 && r1.cells);
+          ok('Word-UI: Markup im Text bleibt Text (kein Element, keine Ausfuehrung), keine Stile aus dem Dokument', r1 && r1.img === 0 && r1.style === 0 && r1.inj === true && r1.ps.some(t => t.startsWith('<img ')), r1);
+          await closeDx();
+          // limits: nesting 12, at most 200 000 created nodes; both announced
+          let deep = P('tief');
+          for (let i = 20; i > 0; i--) deep = `<w:tbl><w:tr><w:tc>${P('E' + i)}${deep}</w:tc></w:tr></w:tbl>`;
+          fs.writeFileSync(D + 'deep.docx', mkDocx(deep));
+          fs.writeFileSync(D + 'many.docx', zip([{ name: 'word/document.xml', method: 0, data: `<w:document xmlns:w="${DW}"><w:body>${'<w:p><w:r><w:t>x</w:t></w:r></w:p>'.repeat(150000)}</w:body></w:document>` }]));
+          const lim = [];
+          for (const n of ['deep.docx', 'many.docx']) { const r = await openDx(n); lim.push(await ev(`(()=>{const d=TAB.md.doc;return{ok:${r && r.ok},tables:d.querySelectorAll('table').length,p:d.querySelectorAll('p').length,nodes:d.querySelectorAll('*').length,note:document.getElementById('dxNote').textContent,shown:!document.getElementById('dxNote').hidden}})()`)); await closeDx(); }
+          ok('Word-UI: Verschachtelung endet bei 12, sichtbarer Kuerzungs-Hinweis', lim[0] && lim[0].ok === true && lim[0].tables === 12 && lim[0].shown === true && /gekürzt/.test(lim[0].note), lim[0]);
+          ok('Word-UI: hoechstens 200000 erzeugte Knoten (oder Zeitbudget), sichtbarer Kuerzungs-Hinweis', lim[1] && lim[1].ok === true && lim[1].p > 1000 && lim[1].p <= 100001 && lim[1].shown === true && /gekürzt/.test(lim[1].note), lim[1]);
+          await closeDx();
         } finally {
           await closeDx().catch(() => {});
           for (const f of fs.readdirSync(mdDir)) { try { fs.rmSync(D + f, { recursive: true, force: true }); } catch (e) {} }
