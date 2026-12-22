@@ -5051,7 +5051,7 @@ else {
     ok('Nested form fields: no value of a removed page stays, kept and widget-less fields do', !!s1 && String(s1.red) === 'KEPT_NAME,CALC_VALUE' && String(s1.del) === 'KEPT_NAME,CALC_VALUE' && String(s1.rot) === 'SECRET_SSN,KEPT_NAME,CALC_VALUE', s1);
     // annotations of unknown kinds do not survive a redaction through links; a popup only its shown annotation knows stays
     const s2 = await ev(`(async()=>{const{PDFDocument:D,PDFName,PDFString}=PDFLib,N=n=>PDFName.of(n),d=await D.create(),p0=d.addPage([300,300]),p1=d.addPage([300,300]),cx=d.context,reg=o=>cx.register(cx.obj(o));
-      const a=reg({Type:'Annot',Subtype:'Foo',Rect:[0,0,9,9],Contents:PDFString.of('SECRET_FOO')}),b=reg({Type:'Annot',Rect:[0,0,9,9],Contents:PDFString.of('SECRET_BARE')}),c=reg({Subtype:'Bar',Rect:[0,0,9,9],Contents:PDFString.of('SECRET_BAR')});
+      const a=reg({Type:'Annot',Subtype:'Foo',Rect:[0,0,9,9],T:PDFString.of('Max'),Contents:PDFString.of('SECRET_FOO')}),b=reg({Type:'Annot',Rect:[0,0,9,9],T:PDFString.of('Max'),Contents:PDFString.of('SECRET_BARE')}),c=reg({Subtype:'Bar',Rect:[0,0,9,9],T:PDFString.of('Max'),Contents:PDFString.of('SECRET_BAR')});
       const pop=reg({Type:'Annot',Subtype:'Popup',Rect:[0,0,9,9],Contents:PDFString.of('KEPT_POPUP')}),note=reg({Type:'Annot',Subtype:'Text',Rect:[0,0,9,9],Popup:pop,X1:a,X2:b,X3:c});
       p0.node.set(N('Annots'),cx.obj([a,b,c]));p1.node.set(N('Annots'),cx.obj([note]));
       await __fx.reset();await __fx.open(await d.save(),'fx-kind.pdf');S.pages[0].objs.push({type:'redact',x:250,y:250,w:20,h:20,oid:'fxk'});await rdApply();

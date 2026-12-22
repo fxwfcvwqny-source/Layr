@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-1G4Mvw424x1nv8DsmZAHlgvqOPyrrJMy3Vnx02EyXfA=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-6EOGfXWuSh539dD187tWodjEAJJ+HuGchyQ80BF/S88=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -7049,7 +7049,8 @@ function pdfPrune(doc,fields){const{PDFName,PDFDict,PDFArray,PDFRef,PDFNull,PDFS
   const{drop,strip,hit,full}=fields,nameOf=t=>t instanceof PDFDict&&t.get(T)!==PG&&t.get(T)!==N('Pages')?full(t):null;
   for(const[,o]of cx.enumerateIndirectObjects())if(o instanceof PDFDict&&strip.has(nameOf(o)))for(const k of['V','DV','RV'])o.delete(N(k));
   const hidden=v=>{if(!(v instanceof PDFRef))return false;const k=v.toString();if(shown.has(k))return false;const t=cx.lookup(v),f=nameOf(t);if(f!=null&&drop.has(f))return true;
-    if(f!=null&&!hit.has(f)&&(t.has(N('FT'))||t.has(N('T'))||t.has(N('V'))))return false;
+    const sub=t instanceof PDFDict&&t.get(N('Subtype')); // /T of a comment is its author, not a field name: only field nodes and widgets can stay
+    if(f!=null&&(sub===N('Widget')||(!sub&&t.get(T)!==N('Annot')))&&!hit.has(f)&&(t.has(N('FT'))||t.has(N('T'))||t.has(N('V'))))return false;
     return t instanceof PDFDict&&t.has(N('Rect'))&&(t.get(N('Subtype')) instanceof PDFName||t.get(T)===N('Annot'))};
   for(const pg of doc.getPages()){const an=pg.node.lookup(N('Annots'));if(!(an instanceof PDFArray))continue;
     for(let k=0;k<an.size();k++){let d=cx.lookup(an.get(k));
