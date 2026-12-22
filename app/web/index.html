@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-IomUgSkZgn9XJ4VLHFtan6LtIcxTNLD1wUJEYoxebjU=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-1ZaGaCkR0FJrvZfJRoJpZ6PzadJ4jtR1E2KC12nb2Gs=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -4346,14 +4346,16 @@ function rdAsk(){const n=rdCount();if(!n)return;const pages=S.pages.filter(P=>P.
   showEl($('#rdDlg'));setTimeout(()=>$('#rdNo').focus(),0)}
 async function rdApply(){const rd=S.pages.map(P=>P.objs.filter(o=>o.type==='redact'));if(!rd.some(a=>a.length))return;closeEditor();setSel(null);
   const go=$('#rdOk');go.disabled=true;go.textContent=tr('Schwärzt');
+  let filled=null; // pdf.js document with the typed form values written in
   try{const src=await PDFLib.PDFDocument.load(S.bytes.slice(),{ignoreEncryption:true}),out=await PDFLib.PDFDocument.create(),objs=[];let removed=0;
+    if(await formFill(src))filled=await pdfOpen((await pdfSave(src,true)).slice()); // typed form values live in S.form, not in the bytes: burn them into the images too
     for(let i=0;i<S.pages.length;i++){const P=S.pages[i],R=rd[i].map(o=>({x:Math.min(o.x,o.x+o.w),y:Math.min(o.y,o.y+o.h),w:Math.abs(o.w),h:Math.abs(o.h)}));
       const keep=P.objs.filter(o=>{if(o.type==='redact')return false;if(!R.length||o.type==='deco')return true;let b;try{b=bbox(o)}catch(e){return true}
         const inside=R.some(r=>b.x<r.x+r.w+1&&b.y<r.y+r.h+1&&b.x+b.w>r.x-1&&b.y+b.h>r.y-1);if(inside)removed++;return!inside}); // S5-02: touching a box is enough, a partly covered annotation would draw over the black area again
       objs.push(JSON.parse(JSON.stringify(keep,(k,v)=>k==='_editing'?undefined:v)));
       if(!R.length){const[cp]=await out.copyPages(src,[i]);out.addPage(cp);continue}
       go.textContent=tr('Seite ')+(i+1);await ovYield();
-      const pg=await S.doc.getPage(i+1),v1=pg.getViewport({scale:1}),sc=Math.min(200/72,7000/Math.max(v1.width,v1.height)),vp=pg.getViewport({scale:sc});
+      const pg=await(filled||S.doc).getPage(i+1),v1=pg.getViewport({scale:1}),sc=Math.min(200/72,7000/Math.max(v1.width,v1.height)),vp=pg.getViewport({scale:sc});
       const cv=document.createElement('canvas');cv.width=Math.ceil(vp.width);cv.height=Math.ceil(vp.height);const c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,cv.width,cv.height);
       await pg.render({canvasContext:c,viewport:vp,intent:'print',annotationMode:pdfjsLib.AnnotationMode.ENABLE}).promise;
       const kx=cv.width/P.w,ky=cv.height/P.h;c.fillStyle='#000';for(const r of R)c.fillRect(Math.floor(r.x*kx)-1,Math.floor(r.y*ky)-1,Math.ceil(r.w*kx)+2,Math.ceil(r.h*ky)+2);
@@ -4367,7 +4369,7 @@ async function rdApply(){const rd=S.pages.map(P=>P.objs.filter(o=>o.type==='reda
     updUndo();markDirty();rdBar();imgLsSweep();
     toast(tr('Geschwärzt. Beim nächsten Speichern ist der Inhalt dauerhaft entfernt.')+(removed?' '+(removed===1?tr('1 Beschriftung, die den Bereich berührte, wurde mit entfernt.'):removed+tr(' Beschriftungen, die den Bereich berührten, wurden mit entfernt.')):''))}
   catch(e){console.error(e);toast(tr('Schwärzen hat nicht geklappt: ')+(e&&e.message||e))}
-  finally{go.disabled=false;go.textContent=tr('Endgültig schwärzen')}}
+  finally{pdfClose(filled);go.disabled=false;go.textContent=tr('Endgültig schwärzen')}}
 {const d=$('#rdDlg');const cl=()=>animHide(d);$('#rdX').onclick=cl;$('#rdNo').onclick=cl;$('#rdOk').onclick=()=>rdApply();
   d.addEventListener('pointerdown',e=>{if(e.target===d)cl()});d.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();cl()}})}
 function rdPurge(){if(!S.rdPurge)return;S.rdPurge=false;H.u=[];H.r=[];updUndo()}

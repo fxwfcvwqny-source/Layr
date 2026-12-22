@@ -4909,6 +4909,15 @@ else {
       const form=o.getForm(),w=form.getTextField('shared').acroField.getWidgets().length;
       return{secret:dump.includes('ANNOTSECRET'),keep:['IRT','Popup','Parent'].filter(k=>dump.includes('keep-'+k)).length,widgets:w,value:form.getTextField('shared').getText()}})()`);
     ok('Redaction drops annotations of the redacted page that other pages still linked to; shared form field survives', an && an.secret === false && an.keep === 3 && an.widgets === 1 && an.value === 'SHAREDVAL', an);
+    // typed form values are burned into a redacted page
+    const fm = await ev(`(async()=>{const F=__fx,{PDFDocument:D}=PDFLib;const d=await D.create(),a=d.addPage([300,300]),b=d.addPage([300,300]);
+      d.getForm().createTextField('one').addToPage(a,{x:20,y:200,width:200,height:30});d.getForm().createTextField('two').addToPage(b,{x:20,y:200,width:200,height:30});
+      await F.open(await d.save(),'fx-form.pdf');for(let i=0;i<60&&!('one'in S.form&&'two'in S.form);i++)await F.wait(50);S.form.one='WWWWWWWWWW';S.form.two='typed two';
+      S.pages[0].objs.push({type:'redact',x:250,y:250,w:20,h:20,oid:'fxx'});await rdApply();
+      const pg=await S.doc.getPage(1),vp=pg.getViewport({scale:1}),c=document.createElement('canvas');c.width=300;c.height=300;const x=c.getContext('2d',{willReadFrequently:true});await pg.render({canvasContext:x,viewport:vp}).promise;
+      const px=x.getImageData(25,75,190,20).data;let dark=0;for(let i=0;i<px.length;i+=4)if(px[i]<100&&px[i+1]<100&&px[i+2]<100)dark++;
+      const o=await D.load(S.bytes.slice());return{dark,two:o.getForm().getTextField('two').getText()}})()`);
+    ok('Redaction burns typed form values into the redacted page and keeps them in the other fields', fm && fm.dark > 30 && fm.two === 'typed two', fm);
     // end of review-fix checks
     await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
   }
