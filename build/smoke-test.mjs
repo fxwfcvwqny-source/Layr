@@ -5116,14 +5116,14 @@ else {
       k=await two();recSaved(S.rev);const saved=localStorage.getItem(k)!=null;localStorage.removeItem(k);await __fx.reset();return{closed,disc,saved}})()`, 90000);
     ok('Recovery snapshot shared with another tab survives saving and discarding', !!s9 && s9.closed === 1 && s9.disc && s9.saved, s9);
     const race2 = (field, setup, start) => ev(`(async()=>{const F=__fx;await F.reset();const mk=async(t,f)=>{const d=await PDFLib.PDFDocument.create(),h=await d.embedFont(PDFLib.StandardFonts.Helvetica);for(let i=0;i<2;i++)d.addPage([300,300]).drawText(t+i,{x:20,y:260,size:12,font:h});if(f)d.getForm().createTextField('nm').addToPage(d.getPage(0),{x:20,y:20,width:80,height:20});return d.save()};
-      await F.open(await mk('aaa',${field}),'fx-a.pdf');const b=await mk('bbb',false);let q;${setup}
-      const p=${start};q=q||openSecond('fx-b.pdf',b);await p;await q;await F.wait(1500);const out=[];
+      await F.open(await mk('aaa',${field}),'fx-a.pdf');const b=await mk('bbb',false);let q,own=false;${setup}
+      const p=${start};if(!own)q=openSecond('fx-b.pdf',b);await p;await q;await F.wait(1500);const out=[];
       for(const t of TABS.slice()){if(t!==TAB)await tabSwitch(t);const tx=[];for(let i=1;i<=S.doc.numPages;i++)tx.push((await(await S.doc.getPage(i)).getTextContent()).items.map(x=>x.str).join(''));out.push(S.name+'='+tx.join('|')+' f='+(await S.doc.getFieldObjects()?1:0))}
       S.dirty=false;await F.reset();return out})()`, 90000);
     const h5 = await race2(false, `const fb=ffBuild;ffBuild=async(...a)=>{ffBuild=fb;await F.wait(1500);return fb(...a)};S.pages[0].objs.push({type:'field',kind:'text',name:'own',x:20,y:100,w:100,h:20,color:'#3068d6',lw:0,v:'',opts:[],oid:'fxff'});`, 'ffFinalize()');
     ok('A second start while own form fields are built in waits', String(h5) === 'fx-a.pdf=aaa0|aaa1 f=1,fx-b.pdf=bbb0|bbb1 f=0', h5);
     const ocrStub = ms => `const ow=ocrWorker;ocrWorker=async()=>{ocrWorker=ow;return{recognize:async()=>{await F.wait(${ms});return{data:{}}}}};OCR.which='cur';`;
-    const h6 = await race2(false, `${ocrStub(10)}const op=openPdf;openPdf=async(...a)=>{openPdf=op;q=openSecond('fx-b.pdf',b);await F.wait(1500);return op(...a)};`, 'ocrRun()');
+    const h6 = await race2(false, `${ocrStub(10)}const op=openPdf;own=true;openPdf=async(...a)=>{openPdf=op;q=openSecond('fx-b.pdf',b);await F.wait(1500);return op(...a)};`, 'ocrRun()');
     ok('A second start while recognised text is written back waits', String(h6) === 'fx-a.pdf=aaa0|aaa1 f=0,fx-b.pdf=bbb0|bbb1 f=0', h6);
     const h7 = await race2(false, ocrStub(1500), 'ocrRun()');
     ok('A second start during text recognition switches at once and the recognition gives up', String(h7) === 'fx-a.pdf=aaa0|aaa1 f=0,fx-b.pdf=bbb0|bbb1 f=0', h7);
