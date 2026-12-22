@@ -5166,6 +5166,15 @@ else {
     const k3 = await ev(`(async()=>{await werkbank.setFile($('#fxIn').files[0]);S.isNew=false;S.sample=false;const a=TAB,b=TABS.find(t=>t!==a);b.snap.dirty=true;markDirty();await tabClose(a);const armedA=tabArm===a;
       S.autoSave=true;markDirty();await tabClose(b);const armedB=tabArm===b;await __fx.wait(8000);S.autoSave=false;const r={tabs:TABS.length,armedA,armedB,dirty:S.dirty};b.snap.dirty=false;await __fx.reset();return r})()`);
     ok('"Click again" on one tab and then on another leaves autosave running', !!k3 && k3.tabs === 2 && k3.armedA && k3.armedB && k3.dirty === false && !same('fx-two.pdf', o3), k3);
+    // a redaction saved later still drops the undo history of its own tab, also when another tab was saved in between
+    await ev('__fx.reset()'); for (const n of ['fx-rdA.pdf', 'fx-rdB.pdf']) fs.writeFileSync(D + n, Buffer.from(await ev(`(async()=>{const b=await __fx.pdf('${n}');return btoa(String.fromCharCode(...b))})()`), 'base64'));
+    for (const n of ['fx-rdB.pdf', 'fx-rdA.pdf']) { await setInput('#fxIn', D + n);
+      await ev(`(async()=>{S.autoSave=false;const f=$('#fxIn').files[0];await __fx.open(new Uint8Array(await f.arrayBuffer()),'${n}');await werkbank.setFile(f);S.isNew=false;S.sample=false})()`); }
+    const u1 = await ev(`(async()=>{const a=TAB,b=TABS.find(t=>t!==a),save=async()=>{S.autoSave=true;const r=await autoSaveNow();S.autoSave=false;return r};
+      S.pages[0].objs.push({type:'redact',x:10,y:10,w:100,h:60,oid:'fxrdt'});await rdApply();const before=H.u.length;
+      await tabSwitch(b);pushHist();S.pages[0].objs.push(__fx.txt('B','fxb'));markDirty();const sb=await save(),bUndo=H.u.length;
+      await tabSwitch(a);const sa=await save(),r={tabs:TABS.length,before,sb,bUndo,sa,aUndo:H.u.length,aRedo:H.r.length};await __fx.reset();return r})()`, 90000);
+    ok('Redaction, another tab saved, then saved: no undo back to the unredacted page', !!u1 && u1.tabs === 2 && u1.before > 0 && u1.sb === true && u1.bUndo > 0 && u1.sa === true && u1.aUndo === 0 && u1.aRedo === 0, u1);
     // end of review-fix checks
     await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
   }
