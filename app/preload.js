@@ -11,6 +11,8 @@ contextBridge.exposeInMainWorld('werkbank', {
   mdSave: (id, text, saveAs, auto) => ipcRenderer.invoke('md-save', String(id || ''), typeof text === 'string' ? text : null, !!saveAs, !!auto),
   mdDraft: (id, text) => ipcRenderer.invoke('md-draft', String(id || ''), typeof text === 'string' ? text : null),
   mdDraftDrop: id => ipcRenderer.send('md-draft-drop', String(id || '')),
+  mdRestore: id => ipcRenderer.invoke('md-restore', String(id || '')),
+  mdDraftShown: id => ipcRenderer.send('md-draft-shown', String(id || '')),
   mdState: () => ipcRenderer.invoke('md-state'),
   mdOpenLink: u => ipcRenderer.invoke('md-open-link', u),
   ...(process.argv.includes('--layr-md-link-test') ? { mdLinkTest: (c, v) => ipcRenderer.invoke('md-link-test', String(c), v) } : {}),   // test runs only (main passes the argument when LAYR_MD_TEST_LINKS=1, unpackaged)

@@ -235,7 +235,7 @@ else {
 }
 
 handle('initial-file', () => {
-  mdGen++; DOCS.clear(); MDS.clear(); activeTab = null; TICKETS.clear();   // Seite neu geladen (Start oder nach Absturz): Tabs beginnen von vorn
+  mdGen++; draftsSeen.clear(); DOCS.clear(); MDS.clear(); activeTab = null; TICKETS.clear();   // Seite neu geladen (Start oder nach Absturz): Tabs beginnen von vorn
   opens.setReady(false); setImmediate(() => opens.setReady(true));   // the page listens before it asks; deliver waiting files after this answer
   if (!initialFile) return null;
   const r = readPdf(initialFile); if (initialSaved) savedPath = currentFile; initialFile = null; initialSaved = false; return r;
@@ -350,6 +350,34 @@ function draftWrite(d) {
   catch (e) { try { fs.unlinkSync(tmp); } catch (x) {} throw e; }
 }
 const draftDrop = p => { try { fs.unlinkSync(draftFile(p)); } catch (e) {} };
+// a draft file, only if it is one of ours: the name must match the path inside
+function draftLoad(f) {
+  try {
+    if (fs.statSync(f).size > 6 * (MD_MAX + MD_SLACK) + 65536) return null;
+    const d = JSON.parse(fs.readFileSync(f, 'utf8'));
+    return d && typeof d.p === 'string' && path.isAbsolute(d.p) && draftFile(d.p) === f && !mdTextError(d.text) ? d : null;
+  } catch (e) { return null; }
+}
+// Recovery: after a start or reload the page asks for one draft after the other. A draft whose restore failed twice
+// (tries is counted up before and reset once the page shows the tab) is left alone; opening the file still restores it.
+const DRAFT_TRIES = 2, draftsSeen = new Set();
+handle('md-restore', async (_e, id) => {
+  let names = []; try { names = fs.readdirSync(DRAFT_DIR()).filter(n => n.endsWith('.json')).sort(); } catch (e) {}
+  for (const n of names) {
+    if (draftsSeen.has(n)) continue; draftsSeen.add(n);
+    const d = draftLoad(path.join(DRAFT_DIR(), n)); if (!d || d.tries >= DRAFT_TRIES) continue;
+    try { draftWrite({ ...d, tries: (d.tries | 0) + 1 }); } catch (e) { continue; }
+    let gone = false; try { fs.statSync(d.p); } catch (e) { gone = e.code === 'ENOENT'; }
+    if (!gone) { const r = await mdOpen(id, d.p); return r && r.ok ? r : { skip: true }; }
+    // the original is gone: show the draft anyway
+    if (typeof id !== 'string' || !TAB_RX.test(id) || id === activeTab || DOCS.has(id) || MDS.has(id) || mdClash(d.p, id) || !MD_EXT.test(d.p)) return { skip: true };
+    const bom = d.bom === true, eol = d.eol === 'crlf' ? 'crlf' : 'lf', mixed = d.mixed === true;
+    MDS.set(id, { p: d.p, bom, eol, mixed, sig: d.sig });
+    return { ok: true, name: path.basename(d.p), text: '', bom, eol, mixed, readOnly: false, draft: d.text, missing: true };
+  }
+  return null;
+});
+listen('md-draft-shown', (_e, id) => { const m = MDS.get(id); const d = m && !m.ro && draftLoad(draftFile(m.p)); if (d) try { draftWrite({ ...d, tries: 0 }); } catch (e) {} });
 // the same limits as md-save
 const mdTextError = text => typeof text !== 'string' ? 'arg' : text.length > MD_MAX + MD_SLACK || Buffer.byteLength(text) > MD_MAX + MD_SLACK ? 'size'
   : text.includes('\0') ? 'nul' : typeof text.isWellFormed === 'function' && !text.isWellFormed() ? 'utf8' : null;
@@ -422,8 +450,11 @@ async function mdOpen(id, p, kind) {
   const eol = crlf > lf + cr ? 'crlf' : 'lf';
   const mixed = (crlf > 0) + (lf > 0) + (cr > 0) > 1;
   if (stale()) return { error: 'tab' };
+  // unsaved text from an earlier run: it comes with the signature it was based on, so a later save notices a changed file
+  let draft; const d = draftLoad(draftFile(p));
+  if (d) { if (d.text === text) draftDrop(p); else { draft = d.text; sig = d.sig; } }
   MDS.set(id, { p, bom, eol, mixed, sig });
-  return { ok: true, name: path.basename(p), text, bom, eol, mixed, readOnly: isReadOnly(p) };
+  return { ok: true, name: path.basename(p), text, bom, eol, mixed, readOnly: isReadOnly(p), ...(draft === undefined ? {} : { draft }) };
 }
 // Line endings on save: the page only gets LF text, the per-line original endings of a file with mixed endings cannot be rebuilt.
 // So the whole file is written in the majority style recorded at open (eol) and the answer carries normalized:true when the file was mixed
