@@ -881,6 +881,7 @@ async function asrRunJob(fill, imp) {
   } catch (e) {
     if (job.canceled || (e && e.canceled)) return { error: 'canceled' };
     const m = String((e && e.message) || e);
+    if (m === 'space' || (e && e.code === 'ENOSPC')) return { error: 'space', need: ASR_PKG.size + ASR_UNPACKED };   // the disk filled up while working
     if (imp) { // import: map by error code/name, never by matching text (messages can contain file paths)
       if (e && e.name === 'AbortError') return { error: 'canceled' };
       if (e && e.importRead || (e && typeof e.code === 'string' && /^(ENOENT|EACCES|EPERM|EISDIR|ENOTDIR|ELOOP|EIO|ENXIO|EMFILE|ENFILE|ENAMETOOLONG)$/.test(e.code))) return { error: 'import-read' };
@@ -909,13 +910,15 @@ async function asrVerifyInstall(job, tar, root, part, { got, hex }) {
       c.stderr.on('data', d => { if (errText.length < 2000) errText += d; }); c.on('exit', x => res(x)); c.on('error', () => res(-1)); } catch (e) { res(-1); } });
     clearInterval(tick); job.child = null;
     if (job.canceled) throw new Error('canceled');
-    if (code !== 0) throw new Error(/bzip2/i.test(errText) ? 'bzip2' : 'unpack');
+    if (code !== 0) throw new Error(/no space left|not enough space/i.test(errText) ? 'space' : /bzip2/i.test(errText) ? 'bzip2' : 'unpack');
     // 3) Jede Datei prüfen, dann an ihren Platz
     asrSend('check', 0, 1);
     for (const [f, [size, sum]] of Object.entries(ASR_PKG.files)) {
       const p = path.join(tmp, ASR_PKG.dir, f), st = fs.lstatSync(p);
       if (!st.isFile() || st.size !== size || (await sha256File(p)) !== sum) throw new Error('hash');
+      if (job.canceled) throw new Error('canceled');   // hashing takes a while: a cancel during it must still stop the installation
     }
+    if (job.canceled) throw new Error('canceled');
     try { fs.rmSync(ASR_DIR(), { recursive: true, force: true }); } catch (e) {}
     fs.renameSync(path.join(tmp, ASR_PKG.dir), ASR_DIR());
     asrSend('done', 1, 1);
