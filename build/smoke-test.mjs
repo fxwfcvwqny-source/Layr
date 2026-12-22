@@ -5523,6 +5523,11 @@ else {
       return{drop:await run([1]),sort:await run([1,0])}})()`);
     ok('Form fields: a value two levels above the widget of a removed page goes, sorting keeps it', !!r && r.drop === 'KEPT_V' && r.sort === 'SECRET_V,KEPT_V', r);
   }
+  {
+    const r = await ev(`(()=>{kbOpen(true);const t=id=>{const b=document.querySelector('#kbList .kb-k[data-id='+id+']');return b?b.textContent+(b.disabled?'!':''):null};
+      const out=['pageNext','pagePrev','tblRows','tblCols','del'].map(t);kbOpen(false);return out})()`);
+    ok('Shortcut list: page move, table marks and Del are listed', !!r && String(r) === 'Alt+Umschalt+Bild↓,Alt+Umschalt+Bild↑,Alt+↑ / Alt+↓!,Alt+← / Alt+→!,Entf!', r);
+  }
   // small312 end
   // last check: crashes the page on purpose (fresh debugger connection afterwards). The saved copy, not the original, must come back.
   if (process.platform === 'linux') {

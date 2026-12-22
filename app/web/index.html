@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-/Vji+I45Mf+zrXZApVEXGb/wCKXOO4E7qFLyxbIy8Ug=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-X4XqSyaqtDFuyDU4vPd+3qsSip1YI/WAVMg/WQow3OI=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -8682,6 +8682,7 @@ $('#mdBtnEdit').onclick=()=>{if(TAB&&TAB.kind==='md')mdView(TAB,'edit',true)};
 $('#mdSave').onclick=()=>mdSaveCur(false);$('#mdSaveAs').onclick=()=>mdSaveCur(true);
 {const sl=setLang;setLang=function(l){sl(l);for(const t of TABS)if(t.md&&t.md.ro&&t.md.doc){dxRelabel(t.md.doc);dxRegion(t.md.rd,t.md)}}}
 Object.assign(I18N_EN,{
+  'Auf nächste Seite verschieben':'Move to next page','Auf vorherige Seite verschieben':'Move to previous page','Tabellenzeile markieren':'Mark table row','Tabellenspalte markieren':'Mark table column','Auswahl löschen':'Delete selection','Diese Taste ist fest vergeben.':'This key is fixed.',
   'Word öffnen':'Open Word','Word-Dokument (.docx), nur lesen':'Word document (.docx), read only','Word-Dokument':'Word document','Nur lesen':'Read only','Word-Dokument, nur lesen':'Word document, read only',
   'Word-Dateien werden nur gelesen.':'Word files are read only.',
   'Nicht gespeicherte Änderungen wurden wiederhergestellt. Automatisches Speichern pausiert, bis du einmal selbst speicherst.':'Unsaved changes have been restored. Autosave is paused until you save once yourself.',
@@ -9412,7 +9413,7 @@ function sampleObjs(){
 
 /* ---------- Start ---------- */
 /* ---------- 3.3.1: aufgeräumte Kopfleiste (Menüs), eigener Bereich „Schreiben & Rechtschreibung“, eigene Tastenkürzel ---------- */
-const KB_NAMES_DE={Ctrl:'Strg',Shift:'Umschalt',Space:'Leertaste',ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→',PageUp:'Bild↑',PageDown:'Bild↓',Insert:'Einfg',Home:'Pos1',End:'Ende'};
+const KB_NAMES_DE={Ctrl:'Strg',Shift:'Umschalt',Space:'Leertaste',ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→',PageUp:'Bild↑',PageDown:'Bild↓',Insert:'Einfg',Home:'Pos1',End:'Ende',Delete:'Entf'};
 const KB_NAMES_EN={Space:'Space',ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→'};
 // Tastendruck → feste Schreibweise, z. B. „Ctrl+Shift+D“, „F9“, „N“
 // Letter/digit of the key for shortcuts: on a non-Latin layout (Cyrillic, Greek, Arabic, Hebrew ...) e.key is a non-Latin character, so use the physical key (e.code). Latin keys (also Dvorak, AZERTY, accented letters) stay e.key.
@@ -9460,6 +9461,12 @@ const KB_DEF=[
   {id:'ordBack2',list:true,g:'Objekte',n:'Eine Ebene nach hinten (zweite Taste)',def:'Ctrl+Shift+ArrowDown',run:()=>orderStep(-1),when:()=>!!S.sel&&(S.tool==='select'||S.tool==='lasso')},
   {id:'ordFront2',list:true,g:'Objekte',n:'Ganz nach vorne (zweite Taste)',def:'Ctrl+Alt+Shift+ArrowUp',run:()=>orderSel(true),when:()=>!!S.sel&&(S.tool==='select'||S.tool==='lasso')},
   {id:'ordEnd2',list:true,g:'Objekte',n:'Ganz nach hinten (zweite Taste)',def:'Ctrl+Alt+Shift+ArrowDown',run:()=>orderSel(false),when:()=>!!S.sel&&(S.tool==='select'||S.tool==='lasso')},
+  {id:'pageNext',list:true,g:'Objekte',n:'Auf nächste Seite verschieben',def:'Alt+Shift+PageDown',run:()=>moveToPage(S.sel.p+1),native:true,when:()=>!!S.sel},
+  {id:'pagePrev',list:true,g:'Objekte',n:'Auf vorherige Seite verschieben',def:'Alt+Shift+PageUp',run:()=>moveToPage(S.sel.p-1),native:true,when:()=>!!S.sel},
+  // fix: listed only; these keys depend on what is selected and cannot be changed
+  {id:'tblRows',list:true,fix:['Alt+ArrowUp','Alt+ArrowDown'],g:'Objekte',n:'Tabellenzeile markieren',def:''},
+  {id:'tblCols',list:true,fix:['Alt+ArrowLeft','Alt+ArrowRight'],g:'Objekte',n:'Tabellenspalte markieren',def:''},
+  {id:'del',list:true,fix:['Delete'],g:'Objekte',n:'Auswahl löschen',def:''},
   {id:'bars',g:'Ansicht',n:'Leisten ein/aus',def:'Ctrl+.',run:()=>{const hide=!(bars.tools||bars.side)?false:true;setBars(!hide,!hide)}},
   ...TOOLS.filter(t=>t&&t!=='-'&&t.k).map(t=>({id:'tool:'+t.id,g:'Werkzeuge',n:t.n,def:t.k,run:()=>kbRunTool(t.id),native:t.bar!==false}))];
 let KB_USER={};try{const j=JSON.parse(localStorage.getItem('pdfwerkbank:keys')||'{}');for(const[a,c]of Object.entries(j))if(KB_DEF.some(x=>x.id===a)&&typeof c==='string'&&c.length<40)KB_USER[a]=c}catch(e){}
@@ -9507,11 +9514,11 @@ function kbRecKey(e){const R=kbRec;const k=e.key;
   KB_USER[R.id]=c;kbRec=null;kbSave();kbRender();kbFocus(R.id)}
 function kbFocus(id){const b=document.querySelector(`#kbList .kb-k[data-id="${CSS.escape(id)}"]`);if(b)b.focus()}
 function kbRender(){const L=document.getElementById('kbList');if(!L)return;const q=($('#kbQ').value||'').trim().toLowerCase();L.textContent='';let grp='';
-  for(const a of KB_DEF){if(a.when&&!a.list&&!a.when())continue;const name=tr(a.n);if(q&&!name.toLowerCase().includes(q)&&!kbShow(kbGet(a)).toLowerCase().includes(q))continue;
+  for(const a of KB_DEF){if(a.when&&!a.list&&!a.when())continue;const name=tr(a.n),keys=a.fix?a.fix.map(kbShow).join(' / '):kbShow(kbGet(a));if(q&&!name.toLowerCase().includes(q)&&!keys.toLowerCase().includes(q))continue;
     if(a.g!==grp){grp=a.g;const h=document.createElement('h3');h.textContent=tr(grp);L.appendChild(h)}
     const row=document.createElement('div');row.className='kb-r';const n=document.createElement('span');n.className='kb-n';n.textContent=name;row.appendChild(n);
     const b=document.createElement('button');b.type='button';b.className='kb-k'+(kbRec&&kbRec.id===a.id?' rec':'');b.dataset.id=a.id;
-    b.textContent=kbRec&&kbRec.id===a.id?tr('Taste drücken …'):kbShow(kbGet(a));b.title=tr('Klicken und neue Taste drücken');
+    b.textContent=kbRec&&kbRec.id===a.id?tr('Taste drücken …'):keys;b.disabled=!!a.fix;b.title=tr(a.fix?'Diese Taste ist fest vergeben.':'Klicken und neue Taste drücken');
     b.onclick=()=>{kbRec={id:a.id};kbRender();const nb=L.querySelector(`.kb-k[data-id="${CSS.escape(a.id)}"]`);nb&&nb.focus()};row.appendChild(b);
     const r=document.createElement('button');r.type='button';r.className='ib kb-x';r.title=tr('Standard')+(a.def?': '+kbShow(a.def):': –');r.setAttribute('aria-label',r.title);r.hidden=kbGet(a)===a.def;
     r.innerHTML='<svg class="ph" aria-hidden="true"><use href="#ph-arrow-counter-clockwise"/></svg>';
@@ -11602,7 +11609,7 @@ function fnCollect(){const out=[],seen=new Set(),add=it=>{const key=fnNorm(it.t)
       if(got)for(const it of got.items)if(it&&!it.sep&&!it.hidden&&it.t)add({t:it.t,d:it.d||'',g:got.title||'',ic:it.ic,svg:it.svg,k:it.k,get:it.get,run:it.run})}}
   finally{hmOpen=real}
   for(const t of TOOLS)if(t&&t.id&&t.n)add({t:t.n,d:(typeof TB_DESC!=='undefined'&&TB_DESC[t.id])||t.h||'',g:'Werkzeuge',svg:t.i,k:typeof kbOf==='function'?kbOf('tool:'+t.id):t.k,run:()=>tbRunTool(t)});
-  for(const a of KB_DEF)if(a&&a.n&&!a.id.startsWith('tool:')&&(!a.when||a.when()))add({t:a.n,d:'',g:a.g||'',k:typeof kbOf==='function'?kbOf(a.id):'',run:a.run});
+  for(const a of KB_DEF)if(a&&a.n&&!a.fix&&!a.id.startsWith('tool:')&&(!a.when||a.when()))add({t:a.n,d:'',g:a.g||'',k:typeof kbOf==='function'?kbOf(a.id):'',run:a.run});
   return out}
 function fnFind(q){q=fnNorm(q).trim();if(!q)return[];const words=q.split(/\s+/);const L=FN.list||(FN.list=fnCollect()),res=[];
   for(const it of L){const T=fnNorm(it.t+' '+tr(it.t)),D=fnNorm(it.d+' '+tr(it.d||'')+' '+(FN_SYN[it.t]||'')),hay=T+' '+D;
