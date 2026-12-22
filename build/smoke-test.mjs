@@ -4978,6 +4978,24 @@ else {
           const vm = await ev("[...TAB.md.doc.querySelectorAll('tr')].map(tr=>[...tr.children].map(c=>c.textContent+':'+c.rowSpan).join(' '))");
           ok('Word-UI: vMerge endet in einer Zeile, die die Spalte nicht belegt (kurze Zeile, gridBefore)', JSON.stringify(vm) === JSON.stringify(['A:1 B:1', 'C:1', 'D:1 E:1', 'F:1 G:1', ':1 H:1', 'I:1 J:1']), vm);
           await closeDx();
+          // robustness: DOCTYPE/ENTITY refused in the page too, odd numFmt names, unfinished fields, a failing tab build
+          const dt = await ev(`[['<!DOCTYPE a>',''],['','<!ENTITY x "y">']].map(([a,b])=>docxRender({'word/document.xml':a+'<w:document xmlns:w="${DW}"><w:body>'+(b?'<!--'+b+'-->':'')+'</w:body></w:document>'}))`);
+          ok('Word-UI: DOCTYPE/ENTITY wird auch im Renderer abgelehnt', Array.isArray(dt) && dt.length === 2 && dt.every(x => x === null), dt);
+          const fc2 = k => `<w:r><w:fldChar w:fldCharType="${k}"/></w:r>`;
+          fs.writeFileSync(D + 'o.docx', mkDocx(LI('eins', 1) + `<w:p>${fc2('begin')}<w:r><w:instrText> IF </w:instrText></w:r>${fc2('begin')}${fc2('separate')}</w:p>` + P('danach'),
+            [{ name: 'word/numbering.xml', data: `<w:numbering xmlns:w="${DW}"><w:abstractNum w:abstractNumId="0">${lvl(0, 'toString')}</w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>` }]));
+          await openDx('o.docx');
+          const od = await ev("(()=>{const d=TAB.md.doc;return{type:d.querySelector('ol').getAttribute('type'),text:d.textContent}})()");
+          ok('Word-UI: unbekanntes numFmt ("toString") setzt keinen Listentyp', od?.type === null, od);
+          ok('Word-UI: ein nicht beendetes Feld verbirgt die folgenden Absaetze nicht', od?.text === 'einsdanach', od);
+          await closeDx();
+          fs.writeFileSync(D + 'f.docx', mkDocx(P('Fehlerfall'))); pick('f.docx');
+          const boom = await ev(`(async()=>{document.querySelectorAll('.toast').forEach(x=>{x.textContent=''});const real=mdBuild,n=TABS.length,tab=TAB,pages=S.pages.length;let r=null,threw=false;
+            mdBuild=()=>{throw new Error('boom')};try{r=await mdOpenFile(null,'docx')}catch(e){threw=true}finally{mdBuild=real}
+            return{r,threw,tabs:TABS.length-n,same:TAB===tab,pdf:!MDON()&&!!S.bytes&&S.pages.length===pages,toast:${toastTx}}})()`, 60000);
+          const again = await openDx('f.docx');
+          ok('Word-UI: scheitert der Tab-Aufbau, bleibt der vorige Tab, es entsteht kein Tab und die Datei laesst sich erneut oeffnen', boom?.r === false && boom?.threw === false && boom?.tabs === 0 && boom?.same === true && boom?.pdf === true && /konnte nicht geöffnet/.test(boom?.toast) && again?.ok === true && !/schon geöffnet/.test(again?.toast), [boom, again]);
+          await closeDx();
           // limits: nesting 12, at most 50 000 created nodes; both announced
           let deep = P('tief');
           for (let i = 20; i > 0; i--) deep = `<w:tbl><w:tr><w:tc>${P('E' + i)}${deep}</w:tc></w:tr></w:tbl>`;

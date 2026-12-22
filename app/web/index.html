@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-nEKgsvuu2e4oPenwmkn26vBAtSNvP/B22GHfD3tdpnc=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-/YXhHkdodLUQejyjQlehuhVeAyW55qmMWczFaEkvuqQ=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -2683,11 +2683,11 @@ const DX_MATH=new Set(['http://schemas.openxmlformats.org/officeDocument/2006/ma
 const DX_REL=['http://schemas.openxmlformats.org/officeDocument/2006/relationships','http://purl.oclc.org/ooxml/officeDocument/relationships'];
 const DX_TRACKED=new Set(['ins','del','moveFrom','moveTo','rPrChange','pPrChange','tblPrChange','trPrChange','tcPrChange','sectPrChange','cellIns','cellDel']);
 const DX_WRAP=new Set(['sdt','smartTag','customXml','ins','moveTo','dir','bdo','fldSimple']); // only their content is shown; del and moveFrom are never entered
-const DX_MAXDEPTH=12,DX_MAXEL=50000,DX_MAXMS=1500,DX_OLTYPE={lowerLetter:'a',upperLetter:'A',lowerRoman:'i',upperRoman:'I'};
+const DX_MAXDEPTH=12,DX_MAXEL=50000,DX_MAXMS=1500,DX_OLTYPE=Object.assign(Object.create(null),{lowerLetter:'a',upperLetter:'A',lowerRoman:'i',upperRoman:'I'});
 /* texts of ours inside the document (it is data-noi18n, so they are translated here, again on a language switch) */
 function dxRelabel(root){for(const e of root.querySelectorAll('[data-dx]'))e.textContent=tr(e.dataset.dx);
   for(const e of root.querySelectorAll('[data-dx-label]'))e.setAttribute('aria-label',tr(e.dataset.dxLabel)+' '+e.textContent)}
-function dxXml(text,root){if(typeof text!=='string')return null;let d;try{d=new DOMParser().parseFromString(text,'application/xml')}catch(e){return null}
+function dxXml(text,root){if(typeof text!=='string'||/<!DOCTYPE|<!ENTITY/i.test(text))return null;let d;try{d=new DOMParser().parseFromString(text,'application/xml')}catch(e){return null}
   if(d.getElementsByTagNameNS('http://www.w3.org/1999/xhtml','parsererror').length)return null;const e=d.documentElement;return e&&e.localName===root?e:null}
 function dxKid(e,name){if(e)for(let c=e.firstElementChild;c;c=c.nextElementSibling)if(c.localName===name&&DX_W.has(c.namespaceURI))return c;return null}
 const dxAttr=(e,name)=>e?e.getAttributeNS(e.namespaceURI,name):null;
@@ -2787,7 +2787,7 @@ function docxRender(parts){
     const num=h?undefined:numbering.nums.get(numId);lvl=dxInt(lvl,0,8,0);
     const box=el(h?'h'+h:num?'li':'p');
     inline(p,box,depth,h?[]:chain);   // a heading element is bold already
-    while(fields.length&&fields[fields.length-1])fields.pop();   // a field instruction does not reach beyond its paragraph: a damaged field must not hide the rest
+    fields.length=0;   // no field state reaches beyond its paragraph: a damaged field must not hide the rest
     if(dxFlag([ppr,...chain.map(x=>x.ppr)],'pageBreakBefore')){lists.length=0;parent.appendChild(el('hr'))}
     if(!box.firstChild)return;   // empty paragraphs only make space in Word
     if([...box.childNodes].every(x=>x.nodeName==='HR')){lists.length=0;parent.append(...box.childNodes);return}
@@ -8430,7 +8430,11 @@ async function mdOpenFile(f,kind){
       try{dx=docxRender(r.parts)}catch(e){console.error(e)}r.parts=null;   // the raw XML is not kept
       if(!dx){tabMainClose(id);toast(mdErrText('docx-bad'),1);return false}}
     else if(!r.ok||typeof r.text!=='string'){tabMainClose(id);toast(mdErrText('read'),1);return false}   // not taken over: the main process must forget the tab
-    const t=mdEnterNew(id,r,dx);try{t.md.rd.focus({preventScroll:true})}catch(e){}return true})}
+    const from=TAB;let t;
+    try{t=mdEnterNew(id,r,dx)}catch(e){console.error(e);tabMainClose(id);
+      const k=TABS.findIndex(x=>x.id===id);if(k>=0){mdDrop(TABS.splice(k,1)[0]);await tabSwitch_(from)}   // take the half-built tab out again
+      toast(mdErrText(),1);return false}
+    try{t.md.rd.focus({preventScroll:true})}catch(e){}return true})}
 // drop: one Markdown file opens it; Markdown together with other files gets a hint (no merge dialog); while a Markdown tab is shown only one PDF is accepted
 function mdDropFiles(fs){const md=fs.filter(f=>isMdName(f.name)||isWordName(f.name));
   if(md.length){if(fs.length===1)loadFile(md[0]);else toast(md.some(f=>isWordName(f.name))?'Word-Dateien bitte einzeln öffnen, nicht zusammen mit anderen Dateien.':'Markdown-Dateien bitte einzeln öffnen, nicht zusammen mit anderen Dateien.');return true}
