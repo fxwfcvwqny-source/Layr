@@ -4898,6 +4898,17 @@ else {
       await rebuildPages([{i:0},{i:1},{i:1}]);saveFlush();const had=F.ls('PWSECRET').length;pwsOpen();$('#pwsA').value=$('#pwsB').value='secretpass1';pwsApply();await F.wait(600);
       return{had,leak:F.ls('PWSECRET'),img:localStorage.getItem('pdfwerkbank:img:'+id)!=null}})()`);
     ok('Setting a password removes every recovery snapshot and cached image of this document', pw && pw.had > 0 && pw.leak && pw.leak.length === 0 && pw.img === false, pw);
+    // annotations of a redacted page do not survive through links from other pages
+    const an = await ev(`(async()=>{const F=__fx,{PDFName:N,PDFString:P,PDFDocument:D}=PDFLib;const d=await D.create(),a=d.addPage([300,300]),b=d.addPage([300,300]),cx=d.context;
+      const tf=d.getForm().createTextField('shared');tf.addToPage(a,{x:20,y:20,width:80,height:20});tf.addToPage(b,{x:20,y:20,width:80,height:20});tf.setText('SHAREDVAL');
+      const note=(extra)=>cx.register(cx.obj({Type:'Annot',Subtype:'Text',Rect:[100,100,120,120],...extra}));
+      const sec=note({Contents:P.of('ANNOTSECRET')});a.node.addAnnot(sec);
+      for(const k of['IRT','Popup','Parent'])b.node.addAnnot(note({[k]:sec,Contents:P.of('keep-'+k)}));
+      await F.open(await d.save(),'fx-annot.pdf');S.pages[0].objs.push({type:'redact',x:0,y:0,w:300,h:300,oid:'fxx'});await rdApply();
+      const o=await D.load(await buildOutput());let dump='';for(const[,obj]of o.context.enumerateIndirectObjects()){dump+=String(obj);if(obj instanceof PDFLib.PDFRawStream){try{dump+=new TextDecoder('latin1').decode(PDFLib.decodePDFRawStream(obj).decode())}catch(e){}}}
+      const form=o.getForm(),w=form.getTextField('shared').acroField.getWidgets().length;
+      return{secret:dump.includes('ANNOTSECRET'),keep:['IRT','Popup','Parent'].filter(k=>dump.includes('keep-'+k)).length,widgets:w,value:form.getTextField('shared').getText()}})()`);
+    ok('Redaction drops annotations of the redacted page that other pages still linked to; shared form field survives', an && an.secret === false && an.keep === 3 && an.widgets === 1 && an.value === 'SHAREDVAL', an);
     // end of review-fix checks
     await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
   }

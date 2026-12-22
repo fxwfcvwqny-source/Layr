@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-upjF4uLudsRF1NZKGDPLsmIxzSDzJgB8Umq5+yk8JUQ=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-IomUgSkZgn9XJ4VLHFtan6LtIcxTNLD1wUJEYoxebjU=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -6986,6 +6986,10 @@ function fixAcroForm(src,out){try{const{PDFName,PDFDict,PDFRef}=PDFLib;const N=n
 function pdfPrune(doc){const{PDFName,PDFDict,PDFArray,PDFRef,PDFNull,PDFStream}=PDFLib,N=n=>PDFName.of(n),cx=doc.context,T=N('Type'),PG=N('Page'),pages=new Set(doc.getPages().map(p=>p.ref.toString()));
   const stray=v=>{if(!(v instanceof PDFRef)||pages.has(v.toString()))return false;const t=cx.lookup(v);return t instanceof PDFDict&&t.get(T)===PG};
   const badDest=a=>a instanceof PDFArray&&a.size()>0&&stray(a.get(0));
+  // annotations that no output page shows: a link to one (/IRT, /Popup, /Parent, /Kids …), e.g. to a redacted page, would keep its content in the file
+  const shown=new Set(),ANNOT=new Set('Text Link FreeText Line Square Circle Polygon PolyLine Highlight Underline Squiggly StrikeOut Stamp Caret Ink Popup FileAttachment Sound Movie Screen Widget PrinterMark TrapNet Watermark 3D Redact Projection RichMedia'.split(' ').map(s=>'/'+s));
+  for(const pg of doc.getPages()){const an=pg.node.lookup(N('Annots'));if(an instanceof PDFArray)for(let k=0;k<an.size();k++)shown.add(String(an.get(k)))}
+  const hidden=v=>{if(!(v instanceof PDFRef)||shown.has(v.toString()))return false;const t=cx.lookup(v);return t instanceof PDFDict&&t.has(N('Rect'))&&ANNOT.has(String(t.get(N('Subtype'))))};
   for(const pg of doc.getPages()){const an=pg.node.lookup(N('Annots'));if(!(an instanceof PDFArray))continue;
     for(let k=0;k<an.size();k++){let d=cx.lookup(an.get(k));
       for(let n=0;n<16&&d instanceof PDFDict;n++){if(badDest(d.lookup(N('Dest'))))d.delete(N('Dest'));
@@ -6993,11 +6997,11 @@ function pdfPrune(doc){const{PDFName,PDFDict,PDFArray,PDFRef,PDFNull,PDFStream}=
           if((s===N('GoTo')||s===N('GoToR'))&&badDest(a.lookup(N('D')))){h.delete(key);break}h=a;key=N('Next')}
         d=cx.lookup(d.get(N('Parent')))}}}
   const seen=new Set(),st=[];
-  const add=(c,v,set)=>{if(v instanceof PDFRef){if(stray(v)){set(PDFNull);return}const k=v.toString();if(!seen.has(k)){seen.add(k);const o=cx.lookup(v);if(o)st.push(o)}}else if(v instanceof PDFDict||v instanceof PDFArray||v instanceof PDFStream)st.push(v)};
+  const add=(c,v,set,drop)=>{if(hidden(v)){drop();return}if(v instanceof PDFRef){if(stray(v)){set(PDFNull);return}const k=v.toString();if(!seen.has(k)){seen.add(k);const o=cx.lookup(v);if(o)st.push(o)}}else if(v instanceof PDFDict||v instanceof PDFArray||v instanceof PDFStream)st.push(v)};
   for(const r of[cx.trailerInfo.Root,cx.trailerInfo.Info,cx.trailerInfo.Encrypt])if(r instanceof PDFRef){seen.add(r.toString());const o=cx.lookup(r);if(o)st.push(o)}
   while(st.length){const c=st.pop();
-    if(c instanceof PDFArray){for(let i=0;i<c.size();i++)add(c,c.get(i),x=>c.set(i,x))}
-    else{const d=c instanceof PDFStream?c.dict:c;if(d instanceof PDFDict)for(const[k,v]of d.entries())add(d,v,x=>d.set(k,x))}}
+    if(c instanceof PDFArray){for(let i=c.size()-1;i>=0;i--)add(c,c.get(i),x=>c.set(i,x),()=>c.remove(i))}
+    else{const d=c instanceof PDFStream?c.dict:c;if(d instanceof PDFDict)for(const[k,v]of[...d.entries()])add(d,v,x=>d.set(k,x),()=>d.delete(k))}}
   const dead=[];for(const[r]of cx.enumerateIndirectObjects())if(!seen.has(r.toString()))dead.push(r);
   for(const r of dead)cx.delete(r);return dead.length}
 /* Esc schließt das offene Fenster auch dann, wenn der Fokus gerade nicht darin liegt */
