@@ -369,12 +369,13 @@ handle('md-restore', async (_e, id) => {
     const d = draftLoad(path.join(DRAFT_DIR(), n)); if (!d || d.tries >= DRAFT_TRIES) continue;
     try { draftWrite({ ...d, tries: (d.tries | 0) + 1 }); } catch (e) { continue; }
     let gone = false; try { fs.statSync(d.p); } catch (e) { gone = e.code === 'ENOENT'; }
-    if (!gone) { const r = await mdOpen(id, d.p); return r && r.ok ? r : { skip: true }; }
-    // the original is gone: show the draft anyway
+    let unreadable = false;
+    if (!gone) { const r = await mdOpen(id, d.p); if (r && r.ok) return r; if (!r || !['nul', 'utf8', 'size', 'read'].includes(r.error)) return { skip: true }; unreadable = true; }
+    // the original is gone or cannot be read: show the draft anyway (unreadable: no signature, so a manual save always asks)
     if (typeof id !== 'string' || !TAB_RX.test(id) || id === activeTab || DOCS.has(id) || MDS.has(id) || mdClash(d.p, id) || !MD_EXT.test(d.p)) return { skip: true };
     const bom = d.bom === true, eol = d.eol === 'crlf' ? 'crlf' : 'lf', mixed = d.mixed === true;
-    MDS.set(id, { p: d.p, bom, eol, mixed, sig: d.sig });
-    return { ok: true, name: path.basename(d.p), text: '', bom, eol, mixed, readOnly: false, draft: d.text, missing: true };
+    MDS.set(id, { p: d.p, bom, eol, mixed, sig: unreadable ? null : d.sig });
+    return { ok: true, name: path.basename(d.p), text: '', bom, eol, mixed, readOnly: false, draft: d.text, ...(unreadable ? { unreadable: true } : { missing: true }) };
   }
   return null;
 });

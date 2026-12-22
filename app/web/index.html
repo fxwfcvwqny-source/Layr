@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-ocOtF37GOx09p6Kz+rJtFjY4a0ulUWpChoZNlFQAaDA=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Ki1uNQvnd0TKPjsGDnVt9UInwAzMRFnycQI9+Q08G/I=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -1833,6 +1833,7 @@ body.md-on :is(#bUndo,#bRedo,#bZoomOut,#bFit,#bZoomIn,#bFind,#bSplit,#bNew,#bMer
       <div class="md-note" id="mdNote" role="note" hidden>Diese Datei hat gemischte Zeilenenden (Windows und Linux). Beim Speichern werden sie vereinheitlicht.</div>
       <div class="md-note" id="mdRestored" role="note" hidden>Nicht gespeicherte Änderungen wurden wiederhergestellt. Automatisches Speichern pausiert, bis du einmal selbst speicherst.</div>
       <div class="md-note" id="mdGone" role="note" hidden>Die Originaldatei gibt es nicht mehr. Beim Speichern wird sie neu angelegt.</div>
+      <div class="md-note" id="mdUnread" role="note" hidden>Die Originaldatei lässt sich nicht lesen. Beim Speichern fragt Layr, ob sie überschrieben werden soll.</div>
       <div class="md-note" id="dxNote" role="note" hidden></div>
       <div class="md-stack" id="mdStack"></div>
     </div>
@@ -8471,7 +8472,7 @@ function mdLeavePdf(){const from=TAB;if(from&&from.kind==='md'){mdLeave(from);re
 function mdLeave(t){const m=t&&t.md;if(!m||!m.rd)return;if(!m.rd.hidden)m.sRead=m.rd.scrollTop;if(m.ta&&!m.ta.hidden)m.sEdit=m.ta.scrollTop}
 function mdBar(t){t=t||TAB;if(!t||t!==TAB||t.kind!=='md'||!t.md||!t.md.rd)return;const m=t.md;
   $('#mdBtnRead').setAttribute('aria-pressed',m.view==='read'?'true':'false');$('#mdBtnEdit').setAttribute('aria-pressed',m.view==='edit'?'true':'false');
-  $('#mdName').textContent=m.name;$('#mdName').title=m.name;$('#mdDot').hidden=!m.dirty;$('#mdNote').hidden=!m.mixed;$('#mdRestored').hidden=!m.paused;$('#mdGone').hidden=!m.force;
+  $('#mdName').textContent=m.name;$('#mdName').title=m.name;$('#mdDot').hidden=!m.dirty;$('#mdNote').hidden=!m.mixed;$('#mdRestored').hidden=!m.paused;$('#mdGone').hidden=m.force!=='gone';$('#mdUnread').hidden=m.force!=='unreadable';
   for(const id of ['mdBtnRead','mdBtnEdit','mdSave','mdSaveAs'])$('#'+id).hidden=!!m.ro;   // Word documents are read only
   $('#dxRo').hidden=!m.ro;$('#mdBar').setAttribute('aria-label',m.ro?'Word-Dokument':'Markdown');
   const notes=$('#dxNote');notes.replaceChildren(...(m.ro?m.notes:[]).map(s=>{const d=mdEl('div');d.textContent=s;return d}));notes.hidden=!notes.firstChild;
@@ -8516,7 +8517,7 @@ function mdDirtyCheck(t,now){const m=t&&t.md;if(!m||!m.ta)return;clearTimeout(m.
 // dx = the result of docxRender: a read-only Word tab (ro) without a text field
 function mdEnterNew(id,r,dx){const from=TAB;mdLeavePdf();
   const t={id,kind:'md',snap:null,md:{name:String(r.name||'').slice(0,255),base:String(r.text),bom:!!r.bom,eol:r.eol==='crlf'?'crlf':'lf',mixed:!!r.mixed,locked:!!r.readOnly,view:'read',dirty:false,rtext:null,sRead:0,sEdit:0,warned:false,busy:false}};
-  if(typeof r.draft==='string')Object.assign(t.md,{draft:r.draft,paused:true,hasDraft:true,force:!!r.missing});   // recovered text: unsaved, no autosave before a manual save
+  if(typeof r.draft==='string')Object.assign(t.md,{draft:r.draft,paused:true,hasDraft:true,force:r.missing?'gone':r.unreadable?'unreadable':false});   // recovered text: unsaved, no autosave before a manual save
   if(dx)Object.assign(t.md,{ro:true,fmt:'docx',base:'',frag:dx.frag,notes:dx.notes,images:dx.images});
   TABS.splice(from?TABS.indexOf(from)+1:TABS.length,0,t);TAB=t;mdBuild(t);mdShow(t);
   if(t.md.paused){mdDirtyCheck(t,true);mdBar(t);werkbank.mdDraftShown(id)}return t}
@@ -8677,6 +8678,7 @@ Object.assign(I18N_EN,{
   'Word öffnen':'Open Word','Word-Dokument (.docx), nur lesen':'Word document (.docx), read only','Word-Dokument':'Word document','Nur lesen':'Read only','Word-Dokument, nur lesen':'Word document, read only',
   'Word-Dateien werden nur gelesen.':'Word files are read only.',
   'Nicht gespeicherte Änderungen wurden wiederhergestellt. Automatisches Speichern pausiert, bis du einmal selbst speicherst.':'Unsaved changes have been restored. Autosave is paused until you save once yourself.',
+  'Die Originaldatei lässt sich nicht lesen. Beim Speichern fragt Layr, ob sie überschrieben werden soll.':'The original file cannot be read. When saving, Layr asks whether to overwrite it.',
   'Die Originaldatei gibt es nicht mehr. Beim Speichern wird sie neu angelegt.':'The original file no longer exists. Saving creates it again.',
   'Word-Datei wird gelesen…':'Reading Word file…',
   'Word-Dateien lassen sich nur in der Desktop-App öffnen.':'Word files can only be opened in the desktop app.',

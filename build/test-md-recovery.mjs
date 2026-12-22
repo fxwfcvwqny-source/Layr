@@ -83,22 +83,25 @@ try {
   await kill();
 
   // SIGKILL with unsaved text, then a new start of the same profile
-  for (const n of ['r.md', 'gone.md', 'open.md', 'bad.md']) fs.writeFileSync(D(n), n + ' original\n');
+  for (const n of ['r.md', 'gone.md', 'open.md', 'bad.md', 'link.md']) fs.writeFileSync(D(n), n + ' original\n');
   await start();
   await run('flip(false)');
-  for (const n of ['r.md', 'gone.md', 'open.md', 'bad.md']) await open(n);
-  await run(`for(const n of ['r.md','gone.md','open.md','bad.md'])type(md(n),n+' draft\\n');await w(3300)`);
-  ok('Recovery: four drafts before the kill', drafts().length === 4, drafts().length);
+  for (const n of ['r.md', 'gone.md', 'open.md', 'bad.md', 'link.md']) await open(n);
+  await run(`for(const n of ['r.md','gone.md','open.md','bad.md','link.md'])type(md(n),n+' draft\\n');await w(3300)`);
+  ok('Recovery: five drafts before the kill', drafts().length === 5, drafts().length);
   await kill();
   fs.rmSync(D('gone.md'));
   fs.writeFileSync(D('bad.md'), 'a\u0000b');   // cannot be opened any more
+  fs.writeFileSync(D('other.txt'), 'x'); fs.rmSync(D('link.md')); fs.symlinkSync(D('other.txt'), D('link.md'));   // refused: this restore fails
   const skip = draftOf('open.md'); fs.writeFileSync(skip.f, JSON.stringify({ ...skip, f: undefined, n: undefined, tries: 2 }));
   await start();
   const s = await run(`await w(1500);return TABS.filter(t=>t.md).map(t=>({n:t.md.name,v:t.md.ta.value,dirty:t.md.dirty,paused:t.md.paused,gone:!!t.md.force}))`);
   const of = n => s.find(x => x.n === n);
-  ok('Recovery: tabs come back with the draft text, unsaved, autosave paused; the file is untouched', s.length === 2 && of('r.md')?.v === 'r.md draft\n' && of('r.md').dirty && of('r.md').paused && rd('r.md') === 'r.md original\n', s);
+  ok('Recovery: tabs come back with the draft text, unsaved, autosave paused; the file is untouched', s.length === 3 && of('r.md')?.v === 'r.md draft\n' && of('r.md').dirty && of('r.md').paused && rd('r.md') === 'r.md original\n', s);
   ok('Recovery: a draft whose original is gone opens anyway', of('gone.md')?.v === 'gone.md draft\n' && of('gone.md').dirty && of('gone.md').gone && !fs.existsSync(D('gone.md')), s);
-  ok('Recovery: after two failed tries a draft is left alone; a shown draft counts from zero again', !of('open.md') && draftOf('bad.md').tries === 1 && draftOf('r.md').tries === 0, [draftOf('bad.md')?.tries, draftOf('r.md')?.tries]);
+  const bad = await run(`const t=md('bad.md');if(!t)return null;await tabSwitch(t);return{v:t.md.ta.value,dirty:t.md.dirty,paused:t.md.paused,note:!!document.getElementById('mdUnread')&&!document.getElementById('mdUnread').hidden}`);
+  ok('Recovery: an unreadable original still shows the draft, with a note', bad?.v === 'bad.md draft\n' && bad.dirty && bad.paused && bad.note && rd('bad.md') === 'a\u0000b', bad);
+  ok('Recovery: after two failed tries a draft is left alone; a shown draft counts from zero again', !of('open.md') && draftOf('link.md').tries === 1 && draftOf('r.md').tries === 0, [draftOf('link.md')?.tries, draftOf('r.md')?.tries]);
   const h = await run(`await tabSwitch(md('r.md'));const a={note:!document.getElementById('mdRestored').hidden,dot:!document.getElementById('mdDot').hidden};flip(true);type(md('r.md'),'r.md more\\n');await w(3500);return a`);
   ok('Recovery: note shown; no autosave before a manual save, the draft follows the text', h.note && h.dot && rd('r.md') === 'r.md original\n' && draftOf('r.md').text === 'r.md more\n', [h, rd('r.md')]);
   const m = await run(`await mdSaveTab(md('r.md'),false,true);const note=!document.getElementById('mdRestored').hidden;type(md('r.md'),'r.md after\\n');await w(3500);return{note,dirty:md('r.md').md.dirty}`);
@@ -112,10 +115,11 @@ try {
   const o = await run(`const t=md('open.md');return t&&{v:t.md.ta.value,paused:t.md.paused,dirty:t.md.dirty}`);
   ok('Recovery: opening a file with a draft restores it', o?.v === 'open.md draft\n' && o.paused && o.dirty, o);
   await kill();
-  await start(); await kill();   // second failed try for bad.md
+  await start(); await kill();   // second failed try for link.md
   await start();
-  ok('Recovery: a restore that failed twice is not tried again; the draft stays', draftOf('bad.md')?.tries === 2, draftOf('bad.md')?.tries);
+  ok('Recovery: a restore that failed twice is not tried again; the draft stays', draftOf('link.md')?.tries === 2, draftOf('link.md')?.tries);
   await kill();
+
   // nothing may decide for the user while a confirmation is open
   const closeWin = async () => { const b = new WebSocket((await (await fetch(`http://127.0.0.1:${PORT}/json/version`)).json()).webSocketDebuggerUrl);
     await new Promise((res, rej) => { b.onopen = res; b.onerror = rej; }); b.send(JSON.stringify({ id: 1, method: 'Browser.close' })); await sleep(300); try { b.close(); } catch (e) {} };
