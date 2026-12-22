@@ -4970,6 +4970,14 @@ else {
           ok('Word-UI: Tabelle mit gridSpan, vMerge (rowspan), Kopfzeile als th mit scope', r1 && r1?.head === 1 && JSON.stringify(r1?.cells) === JSON.stringify([['TH:K1:2:1:colgroup', 'TH:K3:1:1:col'], ['TD:A:1:2:', 'TD:B:1:1:', 'TD:C:1:1:'], ['TD:D:1:1:', 'TD:E:1:1:']]), r1 && r1?.cells);
           ok('Word-UI: Markup im Text bleibt Text (kein Element, keine Ausfuehrung), keine Stile aus dem Dokument', r1 && r1?.img === 0 && r1?.style === 0 && r1?.inj === true && r1?.ps?.some(t => t.startsWith('<img ')), r1);
           await closeDx();
+          // a vertical merge ends in a row that does not occupy its column (short row or gridBefore)
+          const VM = '<w:vMerge w:val="restart"/>', TR = (cells, pr = '') => `<w:tr><w:trPr>${pr}</w:trPr>${cells}</w:tr>`;
+          fs.writeFileSync(D + 'vm.docx', mkDocx(`<w:tbl>${TR(TC('A', VM) + TC('B', VM))}${TR(TC('C'))}${TR(TC('D') + TC('E', '<w:vMerge/>'))}</w:tbl>`
+            + `<w:tbl>${TR(TC('F', VM) + TC('G'))}${TR(TC('H'), '<w:gridBefore w:val="1"/>')}${TR(TC('I', '<w:vMerge/>') + TC('J'))}</w:tbl>`));
+          await openDx('vm.docx');
+          const vm = await ev("[...TAB.md.doc.querySelectorAll('tr')].map(tr=>[...tr.children].map(c=>c.textContent+':'+c.rowSpan).join(' '))");
+          ok('Word-UI: vMerge endet in einer Zeile, die die Spalte nicht belegt (kurze Zeile, gridBefore)', JSON.stringify(vm) === JSON.stringify(['A:1 B:1', 'C:1', 'D:1 E:1', 'F:1 G:1', ':1 H:1', 'I:1 J:1']), vm);
+          await closeDx();
           // limits: nesting 12, at most 50 000 created nodes; both announced
           let deep = P('tief');
           for (let i = 20; i > 0; i--) deep = `<w:tbl><w:tr><w:tc>${P('E' + i)}${deep}</w:tc></w:tr></w:tbl>`;

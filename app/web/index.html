@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-a/tOlA06kxIh8nRxP/EaXEPWtfRQvOdezF0Yf7w2bEE=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-nEKgsvuu2e4oPenwmkn26vBAtSNvP/B22GHfD3tdpnc=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -2807,13 +2807,14 @@ function docxRender(parts){
       const trPr=dxKid(tr,'trPr'),isHead=dxOn(trPr,'tblHeader')===true&&!body.firstChild,group=isHead?head:body,row=el('tr');
       if(dxKid(trPr,'del'))continue;   // a deleted row (tracked change)
       let col=dxInt(dxVal(trPr,'gridBefore'),0,63,0);
-      if(col){const e=el('td');e.colSpan=col;row.appendChild(e)}
+      if(col){const e=el('td');e.colSpan=col;row.appendChild(e);open.fill(null,0,col)}   // a merge does not survive a row that skips its column
       for(const tc of each(tr,depth)){if(tc.localName!=='tc'||!DX_W.has(tc.namespaceURI))continue;
         const pr=dxKid(tc,'tcPr'),span=dxInt(dxVal(pr,'gridSpan'),1,63,1),vm=dxKid(pr,'vMerge'),above=open[col];
         if(vm&&dxAttr(vm,'val')!=='restart'&&above&&above.group===group)above.cell.rowSpan++;
         else{const cell=el(isHead?'th':'td');if(isHead)cell.scope=span>1?'colgroup':'col';if(span>1)cell.colSpan=span;
           blocks(tc,cell,depth,[]);row.appendChild(cell);open[col]=vm?{cell,group}:null}
         col+=span}
+      if(open.length>col)open.length=col;
       group.appendChild(row)}
     if(head.firstChild)t.appendChild(head);if(body.firstChild)t.appendChild(body);
     if(t.firstChild){const wrap=el('div','md-tablewrap');wrap.appendChild(t);parent.appendChild(wrap)}}
