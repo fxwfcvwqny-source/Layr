@@ -5460,8 +5460,9 @@ else {
     const ocrStub = ms => `const ow=ocrWorker;ocrWorker=async()=>{ocrWorker=ow;return{recognize:async()=>{await F.wait(${ms});return{data:{}}}}};OCR.which='cur';`;
     const h6 = await race2(false, `${ocrStub(10)}const op=openPdf;own=true;openPdf=async(...a)=>{openPdf=op;q=openSecond('fx-b.pdf',b);await F.wait(1500);return op(...a)};`, 'ocrRun()');
     ok('A second start while recognised text is written back waits', String(h6) === 'fx-a.pdf=aaa0|aaa1 f=0,fx-b.pdf=bbb0|bbb1 f=0', h6);
-    const h7 = await race2(false, ocrStub(1500), 'ocrRun()');
-    ok('A second start during text recognition switches at once and the recognition gives up', String(h7) === 'fx-a.pdf=aaa0|aaa1 f=0,fx-b.pdf=bbb0|bbb1 f=0', h7);
+    const h7 = await race2(false, ocrStub(1500), `(async()=>{own=true;const p=ocrRun();q=openSecond('fx-b.pdf',b);await F.wait(800);window.__h7=[S.name,OCR.busy];await p;window.__h7.push(H.u.length)})()`);
+    const h7b = await ev('window.__h7');
+    ok('A second start during text recognition waits until it is done', String(h7) === 'fx-a.pdf=aaa0|aaa1 f=0,fx-b.pdf=bbb0|bbb1 f=0' && String(h7b) === 'fx-a.pdf,true,1', [h7, h7b]);
     const h8 = await race2(true, `const ld=PDFLib.PDFDocument.load;PDFLib.PDFDocument.load=async function(...a){PDFLib.PDFDocument.load=ld;await F.wait(1500);return ld.apply(this,a)};await F.wait(500);`, 'ffUnbake()');
     ok('A second start while file fields are turned into own fields waits', String(h8) === 'fx-a.pdf=aaa0|aaa1 f=0,fx-b.pdf=bbb0|bbb1 f=0', h8);
     // separate fields that share a name are judged node by node
