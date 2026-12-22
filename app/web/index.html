@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-/YXhHkdodLUQejyjQlehuhVeAyW55qmMWczFaEkvuqQ=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-tlA3Fv0YethMLLXsZk4hh4Vu2huaW8XccKioKgk4/ng=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -8430,6 +8430,8 @@ async function mdOpenFile(f,kind){
       try{dx=docxRender(r.parts)}catch(e){console.error(e)}r.parts=null;   // the raw XML is not kept
       if(!dx){tabMainClose(id);toast(mdErrText('docx-bad'),1);return false}}
     else if(!r.ok||typeof r.text!=='string'){tabMainClose(id);toast(mdErrText('read'),1);return false}   // not taken over: the main process must forget the tab
+    await tabQuiet();   // Ctrl+S while the file was read: that save ends before the tabs are switched
+    if(autoBusy||saveHold){tabMainClose(id);toast('Bitte kurz warten.');return false}
     const from=TAB;let t;
     try{t=mdEnterNew(id,r,dx)}catch(e){console.error(e);tabMainClose(id);
       const k=TABS.findIndex(x=>x.id===id);if(k>=0){mdDrop(TABS.splice(k,1)[0]);await tabSwitch_(from)}   // take the half-built tab out again

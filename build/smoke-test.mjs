@@ -4932,6 +4932,13 @@ else {
             docxRender=p=>{r.framed=framed;return real(p)};try{r.ok=await mdOpenFile(null,'docx')}finally{docxRender=real;mo.disconnect()}r.en=I18N_EN['Word-Datei wird gelesen…'];return r})()`, 60000);
           ok('Word-UI: Hinweis "Word-Datei wird gelesen…" (de/en) ist vor dem Parsen sichtbar, Tab-Schliessen waehrenddessen wird abgelehnt', hint?.ok === true && hint?.seen === 'Word-Datei wird gelesen…' && hint?.framed === true && hint?.closed === false && hint?.en === 'Reading Word file…', hint);
           await closeDx();
+          // a save that starts while the file is read is finished before the tabs are switched
+          fs.writeFileSync(D + 'q.docx', mkDocx(P('Speichern'))); pick('q.docx');
+          const sq = await ev(`(async()=>{const realR=docxRender,realB=mdBuild,r={};
+            docxRender=p=>{saveHold++;setTimeout(()=>{saveHold--},400);return realR(p)};mdBuild=t=>{r.held=saveHold;return realB(t)};
+            try{r.ok=await mdOpenFile(null,'docx')}finally{docxRender=realR;mdBuild=realB}return r})()`, 60000);
+          ok('Word-UI: ein waehrend des Lesens begonnenes Speichern ist vor dem Tab-Wechsel fertig', sq?.ok === true && sq?.held === 0, sq);
+          await closeDx();
           fs.writeFileSync(D + 'ole.docx', Buffer.concat([Buffer.from([0xd0, 0xcf, 0x11, 0xe0]), Buffer.alloc(600)])); fs.writeFileSync(D + 'bad.docx', 'not a zip');
           fs.writeFileSync(D + 'mac.docx', zip([{ name: 'word/document.xml' }, { name: 'word/vbaProject.bin' }])); fs.writeFileSync(D + 'xml.docx', zip([{ name: 'word/document.xml', data: '<w:document><w:body>' }]));
           fs.writeFileSync(D + 'big.docx', Buffer.alloc(25 * 1024 * 1024 + 1)); fs.writeFileSync(D + 'w.rtf', 'x');
