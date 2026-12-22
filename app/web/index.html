@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-JIgE1JjEvlcE6l1FGtSLtbLRfk0vfUalTbFzIqp/LTg=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-s29hsyxXe2DB4lwpurE+dz0Cacb/ipQDFbRXoZSPdus=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -7237,7 +7237,7 @@ function fieldsGone(src,kept){const{PDFName,PDFDict,PDFArray}=PDFLib,N=n=>PDFNam
   const full=d=>{const t=[];for(const n of chain(d)){const v=n.lookup(N('T'));if(v&&v.decodeText)t.unshift(v.decodeText())}return t.length?t.join('.'):null};
   const take=(d,side)=>{let v=false;for(const n of chain(d)){nodes[side].add(n);const f=full(n);if(f==null)continue;names[side].add(f);if(!v&&n.has(N('V'))){v=true;shows[side].add(f)}}};
   const widget=d=>d instanceof PDFDict&&d.get(N('Subtype'))===N('Widget');
-  pages.forEach((pg,i)=>{const an=pg.node.lookup(N('Annots'));if(an instanceof PDFArray)for(let k=0;k<an.size();k++){const d=cx.lookup(an.get(k));if(widget(d)){listed.add(d);take(d,keep.has(i)?1:0);if(!keep.has(i)){own.add(d.has(N('T'))?d:d.lookup(N('Parent')));const c=chain(d);c.slice(0,c.findIndex(n=>n.has(N('V')))+1).forEach(n=>own.add(n))}}}}); // also up to the node holding the value
+  pages.forEach((pg,i)=>{const an=pg.node.lookup(N('Annots'));if(an instanceof PDFArray)for(let k=0;k<an.size();k++){const d=cx.lookup(an.get(k));if(widget(d)){listed.add(d);take(d,keep.has(i)?1:0);if(!keep.has(i)){own.add(d.has(N('T'))?d:d.lookup(N('Parent')));const c=chain(d);c.slice(0,c.findLastIndex(n=>['V','DV','RV'].some(k=>n.has(N(k))))+1).forEach(n=>own.add(n))}}}}); // also up to the topmost node holding a value
   // a widget no page lists still belongs to the page its /P names
   const gonePages=new Set(pages.filter((p,i)=>!keep.has(i)).map(p=>String(p.ref)));
   const keptPages=new Set(pages.filter((p,i)=>keep.has(i)).map(p=>String(p.ref)));

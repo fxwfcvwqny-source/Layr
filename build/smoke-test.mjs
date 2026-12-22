@@ -5521,7 +5521,11 @@ else {
         set(m,'Kids',[wa]);set(a,'Kids',[m,l]);set(b,'Kids',[wb]);set(r,'Kids',[a,b]);p[0].node.set(N('Annots'),cx.obj([wa]));p[1].node.set(N('Annots'),cx.obj([wb]));d.catalog.set(N('AcroForm'),cx.obj({Fields:[r]}));return D.load(await d.save())};
       const run=async list=>{const src=await make(),out=await D.create(),g=fieldsGone(src,list);(await copyKept(out,src,list)).forEach(x=>out.addPage(x));fixAcroForm(src,out);pdfPrune(out,g);
         const t=(await D.load(await out.save())).context.enumerateIndirectObjects().map(z=>String(z[1])).join(' ');return['SECRET_V','KEPT_V'].filter(w=>t.includes(w)).join()};
-      return{drop:await run([1]),sort:await run([1,0])}})()`);
+      const dv=async list=>{const src=await make();const w=src.getPages()[0].node.Annots().lookup(0),m=w.lookup(N('Parent')),a=m.lookup(N('Parent'));m.set(N('V'),S_.of('SECRET_MID'));a.delete(N('V'));a.set(N('DV'),S_.of('SECRET_DV'));
+        const out=await D.create(),g=fieldsGone(src,list);(await copyKept(out,src,list)).forEach(x=>out.addPage(x));fixAcroForm(src,out);pdfPrune(out,g);
+        const t=(await D.load(await out.save())).context.enumerateIndirectObjects().map(z=>String(z[1])).join(' ');return['SECRET_MID','SECRET_DV','KEPT_V'].filter(w=>t.includes(w)).join()};
+      return{drop:await run([1]),sort:await run([1,0]),dvDrop:await dv([1]),dvSort:await dv([1,0])}})()`);
+    ok('Form fields: a default value above the node with the value goes too', !!r && r.dvDrop === 'KEPT_V' && r.dvSort === 'SECRET_MID,SECRET_DV,KEPT_V', r);
     ok('Form fields: a value two levels above the widget of a removed page goes, sorting keeps it', !!r && r.drop === 'KEPT_V' && r.sort === 'SECRET_V,KEPT_V', r);
   }
   {
