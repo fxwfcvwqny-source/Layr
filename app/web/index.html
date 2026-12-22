@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-rPoUVP5CTHdQDwEjurA3SVdoiAdJUZaBx9Z4PoMVcPA=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-wcKU4kOFnLqqlzER32f9xY9qn1RrSrvA0YSVorPj/ds=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -11339,9 +11339,11 @@ addEventListener('afterprint',()=>{if(document.documentElement.classList.contain
 
 // files handed over by a second start open one after the other, however long a running load takes
 let openChain=Promise.resolve();
-function openSecond(name,bytes,ticket){return openChain=openChain.then(async()=>{while(tabBusy||rbBusy||dsBusy)await tabSleep(25);
-  await tabGate(()=>tabOpenWith(async()=>{if(ticket&&werkbank.tabClaim){const r=await werkbank.tabClaim(ticket);if(r&&r.dup)return r;if(!r){toast(tr('Diese Datei lässt sich nicht öffnen.'));return false}} // without a path on the main side a later save would go elsewhere
-    return tabLoad(new Uint8Array(bytes),name)}))}).catch(e=>console.error(e))}
+function openSecond(name,bytes,ticket){return openChain=openChain.then(async()=>{
+  // a refused gate (busy, or a save that does not finish) keeps the file in the queue
+  for(let ran=false;!ran;){while(tabBusy||rbBusy||dsBusy)await tabSleep(25);
+  await tabGate(()=>{ran=true;return tabOpenWith(async()=>{if(ticket&&werkbank.tabClaim){const r=await werkbank.tabClaim(ticket);if(r&&r.dup)return r;if(!r){toast(tr('Diese Datei lässt sich nicht öffnen.'));return false}} // without a path on the main side a later save would go elsewhere
+    return tabLoad(new Uint8Array(bytes),name)})});if(!ran)await tabSleep(500)}}).catch(e=>console.error(e))}
 if(window.werkbank)werkbank.onOpen(openSecond);
 setColor(S.color,true);setTool('select');buildCats();updUndo();
 async function openBlank(){

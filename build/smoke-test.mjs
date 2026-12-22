@@ -5106,6 +5106,9 @@ else {
       await __fx.reset();await __fx.open(await make(),'fx-f1.pdf');await rebuildPages([{i:1},{i:0,rot:90}]);const rot=await has(S.bytes);
       await __fx.reset();await __fx.open(await make(),'fx-f2.pdf');S.pages[0].objs.push({type:'redact',x:250,y:250,w:20,h:20,oid:'fxf'});await rdApply();const red=await has(S.bytes);S.dirty=false;return{rot,red}})()`);
     ok('Form fields: rotating keeps every value, redacting leaves no value of the redacted page', !!s7 && String(s7.rot) === 'SECRET_PARENT,KEPT_B,KEPT_ORPHAN,SECRET_NOKIDS,SECRET_NORECT' && String(s7.red) === 'KEPT_B,KEPT_ORPHAN', s7);
+    // a second start that meets a save which does not finish in time is queued again, not dropped
+    const s8 = await ev(`(async()=>{await __fx.reset();const b=await __fx.pdf('requeue');window.TAB_WAIT=8;saveHold++;const q=openSecond('fx-requeue.pdf',b);await __fx.wait(1500);const early=S.name;saveHold--;window.TAB_WAIT=2400;await q;await __fx.wait(500);const r={early,name:S.name};await __fx.reset();return r})()`, 60000);
+    ok('A second start refused by a running save opens afterwards', !!s8 && s8.early !== 'fx-requeue.pdf' && s8.name === 'fx-requeue.pdf', s8);
     // end of review-fix checks
     await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
   }
