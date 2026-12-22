@@ -220,6 +220,11 @@ is('2001 entries', zip([doc(), ...Array.from({ length: 2000 }, (_, i) => ({ name
     return read(n.map(i => img('i' + i, 'media/' + i)), n.map(i => ({ name: 'word/media/' + i, data: png(5000, 5000) }))).images.length === 4; })());
   t('pictures: GIF frames inside the screen, at most 500, complete', one(gif(10, 10, Array(500).fill([10, 10]))) === 'a:image/gif'
     && [gif(10, 10, [[10, 10], [11, 10]]), gif(1, 1, [[60000, 60000]]), gif(1, 1, Array(501).fill([1, 1])), gif(1, 1, []), gif(1, 1).subarray(0, 25)].every(d => one(d) === ''));
+  { const sos = [0xff, 0xda, 0, 2, 1, 0xff, 0, 2, 0xff, 0xd0, 3, 0xff], eoi = Buffer.from([0xff, 0xd9]);
+    const scans = (n, ...more) => Buffer.concat([jpeg(2, 2), Buffer.from(Array(n).fill(sos).flat()), ...more, eoi]);
+    t('pictures: JPEG with at most 100 scans and one frame header', one(scans(100)) === 'a:image/jpeg' && one(scans(101)) === '' && one(scans(101).subarray(0, -2)) === ''
+      && one(scans(1, Buffer.from([0xff, 0xc2, 0, 2]))) === '' && one(scans(1, Buffer.from([0, 7, 0xff, 0xff, 0xc0, 0, 2]))) === ''
+      && one(scans(1, Buffer.from([0xff, 0xfe, 0, 4, 0xff, 0xc0]))) === 'a:image/jpeg'); }
   t('pictures: JPEG fill bytes are fine, junk or a restart marker before the frame header is not', one(jpeg(2, 2, [0xff])) === 'a:image/jpeg' && one(jpeg(2, 2, [0])) === '' && one(jpeg(2, 2, [0xff, 0xd0])) === '' && one(jpeg(2, 2, [0xff, 0xda, 0, 2])) === '');
 }
 

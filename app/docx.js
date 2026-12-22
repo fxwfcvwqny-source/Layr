@@ -15,6 +15,7 @@ const DOCX_MAX_FILE = 25 * MB, DOCX_MAX_ENTRIES = 2000, DOCX_MAX_PART = 8 * MB, 
 const DOCX_RATIO_FROM = MB, DOCX_MAX_RATIO = 200;   // unpacked/packed, checked from 1 MB unpacked on
 const DOCX_MAX_IMAGE = 5 * MB, DOCX_MAX_IMAGE_TOTAL = 20 * MB, DOCX_MAX_IMAGES = 100;
 // The page decodes to 4 bytes per pixel: a few bytes of file must not ask for gigabytes of memory.
+const DOCX_MAX_JPEG_SCANS = 100;   // a progressive JPEG with thousands of scans keeps the decoder busy for a minute
 const DOCX_MAX_PIXELS = 25e6, DOCX_MAX_PIXELS_TOTAL = 100e6, DOCX_MAX_GIF_FRAMES = 500;
 
 const fail = error => ({ ok: false, error });
@@ -148,6 +149,25 @@ function gifFramesOk(b, width, height) {
   return false;
 }
 
+// JPEG behind the frame header, up to the end marker: at most DOCX_MAX_JPEG_SCANS scans and no second frame header.
+// Like libjpeg, anything up to the next marker is skipped (scan data, stuffed FF00, fill bytes).
+function jpegScansOk(b, p) {
+  let scans = 0;
+  while ((p = b.indexOf(0xff, p)) >= 0 && p + 1 < b.length) {
+    const marker = b[p + 1];
+    if (marker === 0xff) { p++; continue; }
+    p += 2;
+    if (marker === 0 || marker === 1 || (marker >= 0xd0 && marker <= 0xd7)) continue;
+    if (marker === 0xd9) return true;
+    if (marker < 0xc0) return false;   // reserved, no decoder accepts it
+    if (marker === 0xd8 || (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc)) return false;
+    if (marker === 0xda && ++scans > DOCX_MAX_JPEG_SCANS) return false;
+    if (p + 2 > b.length) break;
+    p += Math.max(2, b.readUInt16BE(p));
+  }
+  return true;   // cut off: every scan there is has been counted
+}
+
 // Type and pixel size from the signature and header of a picture, or null. The file name plays no part.
 function imageInfo(b) {
   if (b.length >= 24 && b.readUInt32BE(0) === 0x89504e47 && b.readUInt32BE(4) === 0x0d0a1a0a) {
@@ -166,7 +186,7 @@ function imageInfo(b) {
       if (marker === 0xff) { p++; continue; }   // fill byte
       if (marker < 0xc0 || (marker >= 0xd0 && marker <= 0xda)) return null;
       if (marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc)
-        return p + 9 <= b.length ? { type: 'image/jpeg', width: b.readUInt16BE(p + 7), height: b.readUInt16BE(p + 5) } : null;
+        return p + 9 <= b.length && jpegScansOk(b, p + 2 + Math.max(2, b.readUInt16BE(p + 2))) ? { type: 'image/jpeg', width: b.readUInt16BE(p + 7), height: b.readUInt16BE(p + 5) } : null;
       p += 2 + Math.max(2, b.readUInt16BE(p + 2));
     }
   }
