@@ -5534,6 +5534,11 @@ else {
       const out=[ctx.getAttribute('role'),ctx.getAttribute('aria-label'),tab(),tab()];closeMenu();pageMenu(0,10,10);out.push(ctx.getAttribute('role'),ctx.getAttribute('aria-label'));closeMenu();await __fx.reset();return out})()`);
     ok('Move to page: a labelled dialog that keeps Tab; menus stay menus', !!r && String(r) === 'dialog,Auf Seite verschieben,button,input,menu,', r);
   }
+  {
+    const r = await ev(`(()=>{const v=Object.values(I18N_EN).filter(x=>typeof x==='string'),bad=v.filter(x=>/re-arrang|Take over the activities|^Center|"(Edit|Today)/.test(x));
+      return{bad,c:I18N_EN['Mitte']}})()`);
+    ok('English: British spelling, “curly” quotes', !!r && r.c === 'Centre' && r.bad.length === 0, r);
+  }
   // small312 end
   // last check: crashes the page on purpose (fresh debugger connection afterwards). The saved copy, not the original, must come back.
   if (process.platform === 'linux') {
