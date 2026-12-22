@@ -148,6 +148,20 @@ try {
     await fresh('q4.md'); await run(`type(md('q4.md'),'typed\\n');await tabClose(md('q4.md'));await w(6500)`);
     ok('Tab close: autosave goes on when the window has passed', rd('q4.md') === 'typed\n', rd('q4.md'));
   });
+
+  await start(); const pdf = await ev('(async()=>{const d=await PDFLib.PDFDocument.create();d.addPage([300,300]);return Array.from(await d.save())})()'); await kill();
+  const orig = Buffer.from(pdf), unchanged = n => fs.readFileSync(D(n)).equals(orig);
+  for (const n of ['x.pdf', 'y.pdf']) fs.writeFileSync(D(n), orig);
+  await part('PDF close', async () => {
+    fs.writeFileSync(D('close.txt'), '1 6000'); await run('flip(true);markDirty()'); await closeWin(); await gone();
+    ok('PDF: nothing is autosaved while the close question is open', unchanged('x.pdf'));
+  }, D('x.pdf'));
+  await part('PDF tab close', async () => {
+    await run('flip(false);markDirty();await tabClose(TAB);flip(true);await w(3300)');
+    const during = unchanged('y.pdf'); await run('await tabClose(TAB);await w(3000)');
+    ok('PDF: no autosave inside the "click again" window of the tab', during && unchanged('y.pdf'), [during, unchanged('y.pdf')]);
+  }, D('y.pdf'));
+
 } catch (e) { ok('test run', false, String(e && e.stack || e)); }
 finally {
   await kill();

@@ -565,6 +565,7 @@ listen('log', (_e, t) => { if (process.env.LAYR_DEBUG !== '1') return; try { fs.
 listen('new-doc', () => { savedPath = null; currentFile = null; });
 handle('autosave', (_e, name, data, fresh, tab) => {
   if (!isPdfBytes(data) || otherTab(tab)) return null;
+  if (closeAsk) return { later: true };
   const known = savedPath || (fresh ? null : currentFile);   // a new document never takes over the file that was last opened
   if (known) { if (isReadOnly(known)) return { ro: path.basename(known) }; writeSafe(known, data); savedPath = known; addRecent(known); return path.basename(known); }
   // neues Blatt: im zuletzt benutzten Ordner unter einem freien Namen anlegen, nie eine vorhandene Datei ersetzen
