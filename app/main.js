@@ -338,6 +338,31 @@ if (MD_LINK_TEST) handle('md-link-test', (_e, cmd, v) => {
   if (cmd === 'reset') { mdLinkRec.dialogs = []; mdLinkRec.opened = []; return true; }
   return { dialogs: mdLinkRec.dialogs, opened: mdLinkRec.opened, busy: mdLinkBusy };
 });
+// Drafts: text of a Markdown tab that autosave could not (or may not) write, kept in userData/md-drafts/<sha256 of the path>.json.
+// Folder 0700, files 0600, written atomically. The page only names a tab, never a path.
+const DRAFT_DIR = () => path.join(app.getPath('userData'), 'md-drafts');
+const draftFile = p => path.join(DRAFT_DIR(), crypto.createHash('sha256').update(process.platform === 'win32' ? p.toLowerCase() : p).digest('hex') + '.json');
+let draftsClosed = false;   // "Don't save" at quit: a late write must not bring a draft back
+function draftWrite(d) {
+  fs.mkdirSync(DRAFT_DIR(), { recursive: true, mode: 0o700 }); try { fs.chmodSync(DRAFT_DIR(), 0o700); } catch (e) {}
+  const f = draftFile(d.p), tmp = f + '.' + crypto.randomBytes(8).toString('hex') + '.tmp';
+  try { fs.writeFileSync(tmp, JSON.stringify(d), { flag: 'wx', mode: 0o600, flush: true }); replaceFile(tmp, f); }
+  catch (e) { try { fs.unlinkSync(tmp); } catch (x) {} throw e; }
+}
+const draftDrop = p => { try { fs.unlinkSync(draftFile(p)); } catch (e) {} };
+// the same limits as md-save
+const mdTextError = text => typeof text !== 'string' ? 'arg' : text.length > MD_MAX + MD_SLACK || Buffer.byteLength(text) > MD_MAX + MD_SLACK ? 'size'
+  : text.includes('\0') ? 'nul' : typeof text.isWellFormed === 'function' && !text.isWellFormed() ? 'utf8' : null;
+handle('md-draft', (_e, id, text) => {
+  const m = typeof id === 'string' && TAB_RX.test(id) ? MDS.get(id) : null;
+  if (!m) return { error: 'tab' };
+  if (m.ro) return { error: 'ro' };
+  const bad = mdTextError(text); if (bad) return { error: bad };
+  if (draftsClosed) return { error: 'closed' };
+  try { draftWrite({ p: m.p, sig: m.sig, bom: m.bom, eol: m.eol, mixed: m.mixed, t: Date.now(), text, tries: 0 }); } catch (e) { return { error: 'write' }; }
+  return { ok: true };
+});
+listen('md-draft-drop', (_e, id) => { const m = MDS.get(id); if (m && !m.ro) draftDrop(m.p); });
 let mdGen = 0;   // bumped by initial-file (page reload) and tab-close: an md-open that waited for its dialog across one of them must not register a tab
 // state of the file when it was read or last written by us: a save over a file that changed meanwhile (other program, sync client) asks first
 const mdSig = st => ({ mt: st.mtimeMs, sz: st.size, ino: st.ino });
@@ -441,6 +466,7 @@ handle('md-save', async (_e, id, text, saveAs, auto) => {
   if (MDS.get(id) !== m) return { error: 'tab' };   // re-check right before writing: the overwrite dialog above was awaited (tab closed, or the path taken meanwhile)
   if (mdClash(target, id)) return { error: 'dup' };
   try { writeSafe(target, buf); } catch (e) { return { error: 'write' }; }
+  draftDrop(m.p); draftDrop(target);
   if (MDS.get(id) === m) MDS.set(id, { ...m, p: target, mixed: false, sig: mdStatSig(target) });
   return m.mixed ? { ok: true, name: path.basename(target), normalized: true } : { ok: true, name: path.basename(target) };
 });
@@ -542,9 +568,12 @@ async function handleClose() {
     const st = await askRenderer(CLOSE_HANG_TEST ? 'new Promise(() => {})' : '(window.__wbState ? window.__wbState() : { dirty: false })', CLOSE_HANG_TEST ? 300 : 1500);
     if (!st || st.dirty) {
       {
-        const c = await dialog.showMessageBox(win, { type: 'question', buttons: [T('Speichern'), T('Nicht speichern'), T('Abbrechen')], defaultId: 0, cancelId: 2,
+        // test hook (unpackaged only): <LAYR_MD_TEST_DIR>/close.txt holds the answer of this dialog
+        let c = null; if (MD_TEST_DIR) { try { c = { response: +fs.readFileSync(path.join(MD_TEST_DIR, 'close.txt'), 'utf8') }; } catch (e) {} }
+        if (!c) c = await dialog.showMessageBox(win, { type: 'question', buttons: [T('Speichern'), T('Nicht speichern'), T('Abbrechen')], defaultId: 0, cancelId: 2,
           message: T('Änderungen speichern?'), detail: T('Es gibt ungespeicherte Änderungen.') });
         if (c.response === 2) return;
+        if (c.response === 1) { draftsClosed = true; for (const m of MDS.values()) if (!m.ro) draftDrop(m.p); }
         if (c.response === 0 && !(await askRenderer('window.__wbSaveForClose()', 120000))) return;
       }
     }

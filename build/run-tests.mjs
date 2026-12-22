@@ -20,6 +20,7 @@ const steps = [
   ['Smoke test', ['build/smoke-test.mjs', bin], 25 * 60e3],
   ['Fingerprint check', ['build/fingerprint.mjs', bin, 'check', 'build/fingerprint-ref-3.10.0-main.json'], 5 * 60e3],
   ['Close timeout', ['build/test-close-timeout.mjs', bin], 5 * 60e3],
+  ['Markdown drafts and recovery', ['build/test-md-recovery.mjs', bin], 5 * 60e3],
   ['Ensure draft', ['build/test-ensure-draft.mjs'], 5 * 60e3],
   ['Timeout kills process group', ['build/test-run-tests-timeout.mjs'], 2 * 60e3],
 ];

@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-7IA/IE0K2vfiscdPMqpztOfztrJKpQt+63BkFhrBq2o=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-8UpllVN/+FaJs7KiNB1Py98q/KnNQhp5pLp+Ita8Vww=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -8523,6 +8523,7 @@ async function tabMainDrop(t){const y=TABS.find(x=>x!==t&&x.kind!=='md');
   if(y){await tabMain(y.id);LASTPDF=y}else{LASTPDF=null;try{window.werkbank&&werkbank.newDoc&&werkbank.newDoc()}catch(e){}}
   tabMainClose(t.id)}
 async function mdClose(t,k){
+  if(t.md){clearTimeout(t.md.aT);if(window.werkbank&&werkbank.mdDraftDrop)werkbank.mdDraftDrop(t.id)}   // closed on purpose: a clean or discarded tab keeps no draft
   if(TABS.length===1){   // last tab: a new blank sheet takes its place (same as closing the last PDF tab)
     TABS.splice(0,1);mdDrop(t);tabMainClose(t.id);const nt={id:tabNewId(),snap:null};TABS.push(nt);TAB=nt;LASTPDF=null;mdShow(null);await tabMain(nt.id);
     tabSame=true;try{await openBlank()}finally{tabSame=false}return}
@@ -8612,7 +8613,7 @@ async function mdSaveTab(t,saveAs,quiet){const m=t&&t.md,W=window.werkbank;if(m&
   if(!m.ta)return !!r.ok;                              // tab was closed meanwhile
   if(r.ro){toast(`„${r.ro}“ ist schreibgeschützt und wurde nicht überschrieben. Mit „Speichern unter“ sicherst du eine Kopie.`,1);return false}
   if(r.error||!r.ok){toast(mdErrText(r.error,true),1);return false}
-  m.base=text;if(r.name)m.name=r.name;if(r.normalized)m.mixed=false;m.told=null;
+  m.base=text;if(r.name)m.name=r.name;if(r.normalized)m.mixed=false;m.told=null;m.hasDraft=false;
   if(m.locked){m.locked=false;m.rtext=null;if(m.view==='read')mdRenderRead(t)}   // Save as made a writable copy
   mdDirtyCheck(t,true);tabRender();mdBar(t);
   toast(r.normalized?`Gespeichert in „${m.name}“. Die Zeilenenden wurden vereinheitlicht.`:`Gespeichert in „${m.name}“.`);return !m.dirty}
@@ -8629,15 +8630,19 @@ function mdTell(t,why){const m=t.md;if(m.told===why)return;m.told=why;const n=`�
     :`${n} konnte nicht automatisch gespeichert werden.`,1)}
 async function mdAuto(t){const m=t.md;clearTimeout(m.aT);m.aT=0;if(!m.ta)return;
   if(m.busy||m.saving){m.aT=setTimeout(()=>mdAuto(t),500);return}
-  m.aStart=0;mdDirtyCheck(t,true);if(!m.dirty)return;
+  m.aStart=0;mdDirtyCheck(t,true);
+  if(!m.dirty){if(m.hasDraft){m.hasDraft=false;werkbank.mdDraftDrop(t.id)}return}   // back to the saved text: nothing to keep
   m.saving=mdAutoSave(t);try{await m.saving}finally{m.saving=null}}
 async function mdAutoSave(t){const m=t.md,W=window.werkbank,text=m.ta.value;
-  if(!S.autoSave||!W||!W.mdSave)return;
-  if(text===''&&m.base!==''){mdTell(t,'empty');return}
-  let r=null;try{r=await W.mdSave(t.id,text,false,true)}catch(e){r=null}
-  if(!m.ta)return;
-  if(r&&r.ok){m.base=text;m.told=null;mdDirtyCheck(t,true);tabRender();mdBar(t);return}
-  mdTell(t,r&&r.ro?'ro':r&&r.changed?'changed':r&&r.mixed?'mixed':'fail')}
+  if(!W||!W.mdSave)return;
+  if(S.autoSave){let why='empty';
+    if(text!==''||m.base===''){let r=null;try{r=await W.mdSave(t.id,text,false,true)}catch(e){r=null}
+      if(!m.ta)return;
+      if(r&&r.ok){m.base=text;m.told=null;m.hasDraft=false;mdDirtyCheck(t,true);tabRender();mdBar(t);return}
+      why=r&&r.ro?'ro':r&&r.changed?'changed':r&&r.mixed?'mixed':'fail'}
+    mdTell(t,why)}
+  // off, or not written: keep the text as a draft
+  m.hasDraft=true;try{await W.mdDraft(t.id,text)}catch(e){}}
 // switching "Automatisch speichern" on plans the open unsaved tabs
 {const c=$('#autoSave'),ch=c.onchange;c.onchange=e=>{ch(e);if(S.autoSave)for(const t of TABS)if(t.md&&t.md.ta){mdDirtyCheck(t,true);if(t.md.dirty)mdPlan(t)}}}
 // Keys while a Markdown tab is shown (also called from the global handler when focus is outside the area). Returns true when handled.
