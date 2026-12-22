@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-wcKU4kOFnLqqlzER32f9xY9qn1RrSrvA0YSVorPj/ds=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-tO7/XaFRmiEldqi05avRKffadwUkx0Zr4+UYEiAigt8=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -4873,12 +4873,15 @@ function saveFlush(){if(saveT){clearTimeout(saveT);saveRun()}}   // run the pend
 // With a name (Save As): the document now is that file, so name, file name field/tab and the key of notes and pending edits follow it
 function recSaved(rev,name){if(name&&name!==S.name){const ok=storeKey();S.name=name;const f=$('#fname');f.textContent=name;f.title=name+' · '+tr('Klicken zum Umbenennen (F2)');
     try{const nk=storeKey();for(const suf of['',':notes',':tasks']){const v=localStorage.getItem(ok+suf);if(v!=null&&localStorage.getItem(nk+suf)==null){localStorage.setItem(nk+suf,v);localStorage.removeItem(ok+suf)}}}catch(e){}}
-  if(S.rev!==rev)return;clearTimeout(saveT);saveT=0;try{localStorage.removeItem(storeKey())}catch(e){}
+  if(S.rev!==rev)return;clearTimeout(saveT);saveT=0;recForget()
   if(S.recOld&&S.recOld.length){try{const I=lkIdxGet(),n=storeKey(),o=S.recOld.filter(k=>I[k]).pop();if(o&&!I[n]){I[n]=I[o];localStorage.setItem('pdfwerkbank:cardsdue',JSON.stringify(I))}}catch(e){}recDrop(S.recOld);S.recOld=[]}
   imgLsSweep()}
 // every recovery key of the open document; the bare name:length key is shared by look-alike files and only counts when its snapshot fits
 function recKeys(){return[storeKey(),...(S.fpOld?[storeKeyOld()+':'+S.fpOld]:[]),...(S.recOld||[]),...(S.fp&&snapFits(localStorage.getItem(storeKeyOld()))?[storeKeyOld()]:[])]}
-function recDrop(keys){try{const used=new Set(TABS.filter(t=>t!==TAB&&t.snap&&t.snap.bytes).map(t=>'pdfwerkbank:'+t.snap.name+':'+t.snap.bytes.length+(t.snap.fp?':'+t.snap.fp:'')));
+// keys of the other open tabs: a tab with the same file shares its recovery snapshot
+const recUsed=()=>new Set(TABS.filter(t=>t!==TAB&&t.snap&&t.snap.bytes).map(t=>'pdfwerkbank:'+t.snap.name+':'+t.snap.bytes.length+(t.snap.fp?':'+t.snap.fp:'')));
+function recForget(){try{const k=storeKey();if(!recUsed().has(k))localStorage.removeItem(k)}catch(e){}}
+function recDrop(keys){try{const used=recUsed();
   keys=keys.filter(k=>!used.has(k)); // another open tab still needs its own
   for(const k of keys)for(const suf of['',':notes',':tasks'])localStorage.removeItem(k+suf);
   const I=lkIdxGet();if(keys.some(k=>k in I)){keys.forEach(k=>delete I[k]);localStorage.setItem('pdfwerkbank:cardsdue',JSON.stringify(I))}}catch(e){}}
@@ -8186,7 +8189,7 @@ function tabStep(d){if(TABS.length<2)return;const k=TABS.indexOf(TAB);tabSwitch(
 function tabClose(t){if(!t)return;return tabGate(async()=>{armOff();lnPreOff();
   if(tabDirty(t)&&tabArm!==t){tabArm=t;setTimeout(()=>{if(tabArm===t)tabArm=null},4000);toast(tr('Nicht gespeichert. Zum Schließen ohne Speichern noch einmal auf × klicken.'));return}
   const disc=t===TAB&&t.kind!=='md'&&tabDirty(t);tabArm=null;const k=TABS.indexOf(t);if(k<0)return;
-  if(disc&&S.bytes){clearTimeout(saveT);saveT=0;try{localStorage.removeItem(storeKey())}catch(e){}recDrop(S.recOld||[])}   // discarded on purpose: no recovery snapshot of this tab stays behind
+  if(disc&&S.bytes){clearTimeout(saveT);saveT=0;recForget();recDrop(S.recOld||[])}   // discarded on purpose: no recovery snapshot of this tab stays behind
   if(t.kind==='md')return mdClose(t,k);
   if(TABS.length===1){tabSame=true;try{await openBlank()}finally{tabSame=false}return}
   if(t!==TAB){if(TAB&&TAB.kind==='md'&&t===LASTPDF)await tabMainDrop(t);TABS.splice(k,1);tabMainClose(t.id);return}

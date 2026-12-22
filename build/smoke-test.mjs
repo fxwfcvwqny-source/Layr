@@ -5109,6 +5109,12 @@ else {
     // a second start that meets a save which does not finish in time is queued again, not dropped
     const s8 = await ev(`(async()=>{await __fx.reset();const b=await __fx.pdf('requeue');window.TAB_WAIT=8;saveHold++;const q=openSecond('fx-requeue.pdf',b);await __fx.wait(1500);const early=S.name;saveHold--;window.TAB_WAIT=2400;await q;await __fx.wait(500);const r={early,name:S.name};await __fx.reset();return r})()`, 60000);
     ok('A second start refused by a running save opens afterwards', !!s8 && s8.early !== 'fx-requeue.pdf' && s8.name === 'fx-requeue.pdf', s8);
+    // saving or discarding one tab leaves the recovery snapshot that another tab with the same file uses
+    const s9 = await ev(`(async()=>{const bytes=await __fx.pdf('same');const two=async()=>{await __fx.reset();await __fx.open(bytes.slice(),'fx-same.pdf');S.pages[0].objs.push(__fx.txt('FIRST','fx1'));markDirty();saveFlush();
+        await tabGate(()=>tabOpenWith(()=>{werkbank.newDoc();return tabLoad(bytes.slice(),'fx-same.pdf')},true));return storeKey()};
+      let k=await two();S.pages[0].objs.push(__fx.txt('SECOND','fx2'));markDirty();await tabClose(TAB);await tabClose(TAB);const closed=TABS.length,disc=localStorage.getItem(k)!=null;
+      k=await two();recSaved(S.rev);const saved=localStorage.getItem(k)!=null;localStorage.removeItem(k);await __fx.reset();return{closed,disc,saved}})()`, 90000);
+    ok('Recovery snapshot shared with another tab survives saving and discarding', !!s9 && s9.closed === 1 && s9.disc && s9.saved, s9);
     // end of review-fix checks
     await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
   }
