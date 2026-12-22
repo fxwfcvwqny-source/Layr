@@ -5,6 +5,7 @@
 - Markdown tabs save automatically while "Automatic saving" is on (the default): 2.5 seconds after the last input, at the latest after 10 seconds, straight into the `.md` file. Layr never does this when the file was changed or removed by another program, has mixed line endings, is write-protected or the text is completely empty; it says so once and the tab stays unsaved.
 - Unsaved Markdown text that could not be saved (or with automatic saving off) is kept as a local draft and comes back after a restart, a crash or when you open the file again. Automatic saving of that tab is paused until you save it once yourself.
 - Task boxes (`- [ ]`) in a Markdown file can be ticked in the reading view; the change goes into the text, so Ctrl+Z in "Edit" takes it back.
+- Word reader: open a `.docx` file (*File → Open Word* or drop it) read only in its own tab, with headings, lists, tables, pictures, footnotes and links. Layr never changes a Word file; files with macros and the old `.doc` format are not opened.
 
 ## Note for the AppImage
 
