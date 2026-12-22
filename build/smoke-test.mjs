@@ -4946,6 +4946,11 @@ else {
     const f2 = await ev(`(async()=>{await __fx.reset();await __fx.open(await __fx.pdf('fxkeep',3),'fx-keep.pdf');await __fx.wait(1200);const w=S.pages[0].pdf.width,cv=S.pages[0].pdf;
       const orig=renderAll;renderAll=async()=>{};let r;try{await rebuildPages([{i:0},{i:1},{i:2},{i:2}]);r={w,kept:S.pages[0].pdf===cv,now:S.pages[0].pdf.width,shown:S.pages[0].shown}}finally{renderAll=orig}S.dirty=false;renderAll();return r})()`);
     ok('Page rebuild keeps the rendered canvas of visible pages (no blank flash, no second fade)', !!f2 && f2.w > 1 && f2.kept && f2.now === f2.w && f2.shown === 1, f2);
+    // a page that leaves the viewport while rendering has its render task cancelled
+    const f3 = await ev(`(async()=>{await __fx.reset();await __fx.open(await __fx.pdf('fxstop',1),'fx-stop.pdf');await __fx.wait(800);const P=S.pages[0],pg=await S.doc.getPage(1),orig=pg.render.bind(pg);let cancelled=0;
+      pg.render=a=>{let no;const promise=new Promise((res,rej)=>{no=rej});return{promise,cancel:()=>{cancelled++;no(new Error('cancelled'))}}};
+      const p=renderPage(0,renderGen);await __fx.wait(100);pgLive(0,false);const done=await Promise.race([p.then(()=>true),__fx.wait(2000).then(()=>false)]);pg.render=orig;pgLive(0,true);return{cancelled,done}})()`);
+    ok('A page leaving the viewport cancels its running render task', !!f3 && f3.cancelled === 1 && f3.done === true, f3);
     // end of review-fix checks
     await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
   }
