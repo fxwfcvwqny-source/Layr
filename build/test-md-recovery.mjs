@@ -154,9 +154,9 @@ try {
     const during = await has(); await sleep(5000);
     const after = await has();
     ok('Close: a file from a second start waits for the answer and opens after "Cancel"', !during && after, [during, after]);
-    await run('flip(true)');   // the setting outlives the restart
   });
   await part('Tab close', async () => {
+    await run('flip(true)');
     await fresh('q3.md'); await run(`type(md('q3.md'),'typed\\n');await tabClose(md('q3.md'));await w(3300)`);
     const during = rd('q3.md'); await run(`await tabClose(md('q3.md'));await w(3000)`);
     ok('Tab close: no autosave inside the "click again" window, discarding leaves the file', during === 'q3.md original\n' && same('q3.md'), [during, rd('q3.md')]);
