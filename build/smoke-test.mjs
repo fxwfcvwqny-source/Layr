@@ -5023,6 +5023,9 @@ else {
     // marking table rows is announced like marking columns
     const t3 = await ev(`(async()=>{await __fx.reset();const t=newTable(20,20,3,3);t.w=200;t.h=90;t.oid='fxr3';S.pages[0].objs.push(t);setSel({p:0,o:t});tblMark(t,0,0);const a=$('#selLive').textContent;tblMark(t,0,1);const r=[a,$('#selLive').textContent];setSel(null);S.pages[0].objs=[];S.dirty=false;return r})()`);
     ok('Marked table rows are announced', String(t3) === 'Zeile 1 markiert,Zeilen 1 bis 2 markiert', t3);
+    // inputs without a visible label have an accessible name in both languages
+    const t4 = await ev(`(async()=>{const q=['#dcFmt','#dcStart','#dcWmT','#dcWmOp','#sxN','#ffName','#dgSrc'],get=()=>q.map(s=>{const e=$(s),l=e.getAttribute('aria-labelledby');return(l?$('#'+l).textContent:e.getAttribute('aria-label'))||''});const de=get();setLang('en');await __fx.wait(100);const en=get();setLang('de');return{de,en}})()`);
+    ok('Inputs have an accessible name (de and en)', !!t4 && t4.de.every(Boolean) && t4.en.every((v, i) => v && v !== t4.de[i]), t4);
     // end of review-fix checks
     await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
   }
