@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-UHxl1FlSLOV3aAbujqRPdR6hmP8EDEoGh8qIflERiY4=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-V5prQEHxv3Lf1T4Px/0+mJhcUoa0Iw9JEMTqENLA8Bk=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -3497,7 +3497,7 @@ segBind('fill',v=>{
   if(S.tool==='symbol'||(o&&o.type==='sym'))S.fillSym=v;else S.fillShape=v;segSet('fill',v)});
 function syncFill(){const o=S.sel&&S.sel.o;segSet('fill',o&&o.fill?o.fill:(S.tool==='symbol'?S.fillSym:S.fillShape))}
 S.tblR=3;S.tblC=3;S.tblHead=true;
-{const op=(dr,dc)=>{const t=tblTarget();if(t){pushHist();tblResize(t,dr,dc);redraw(S.sel.p);markDirty()}else{S.tblR=clamp((S.tblR||3)+dr,1,30);S.tblC=clamp((S.tblC||3)+dc,1,12)}updTblUI()};
+{const op=(dr,dc)=>{closeEditor();const t=tblTarget();if(t){pushHist();tblResize(t,dr,dc);redraw(S.sel.p);markDirty()}else{S.tblR=clamp((S.tblR||3)+dr,1,30);S.tblC=clamp((S.tblC||3)+dc,1,12)}updTblUI()};
   $('#tRp').onclick=()=>op(1,0);$('#tRm').onclick=()=>op(-1,0);$('#tCp').onclick=()=>op(0,1);$('#tCm').onclick=()=>op(0,-1);
   $('#tHead').onchange=e=>{const t=tblTarget();if(t){pushHist();t.head=e.target.checked;redraw(S.sel.p);markDirty()}else S.tblHead=e.target.checked};
   $('#tEven').onclick=()=>{const t=tblTarget();if(!t)return;pushHist();t.cw=eqFr(t.cols);redraw(S.sel.p);markDirty()}}
@@ -3847,7 +3847,8 @@ function editCell(i,o,r,k){const X=tblCols(o),Y=tblRows(o),fs=o.fs||11,lh=fs*1.2
   // editor border 1.5px and padding 2px sit outside the text: shift box so the text lands where drawTable draws it
   const box=makeEditor(i,X[k]+4-3.5/S.zoom,y0-lh/2-1.5/S.zoom,fs,o.color,txt,{w:cw-8,bold:o.head&&r===0,max:20000,onMax:()=>toast('Eine Zelle fasst höchstens 20 000 Zeichen, der Rest wurde gekürzt.')});
   box.style.width=(cw-8)*S.zoom+7+'px';box.style.lineHeight='1.22';box.style.whiteSpace='pre-wrap';box.style.overflowWrap='anywhere';box.style.fontFamily=fam;
-  editorDone=v=>{delete o.__ec;if(v!==((o.cells[r]&&o.cells[r][k])||'')){pushHist();o.cells[r][k]=v;markDirty()}redraw(i)};
+  editorDone=v=>{delete o.__ec;if(r>=o.rows||k>=o.cols){redraw(i);return}   // the cell was removed while it was being edited
+    if(v!==((o.cells[r]&&o.cells[r][k])||'')){pushHist();o.cells[r][k]=v;markDirty()}redraw(i)};
   box.addEventListener('keydown',e=>{if(e.key!=='Tab')return;e.preventDefault();e.stopImmediatePropagation();let n=r*o.cols+k+(e.shiftKey?-1:1);n=(n+o.rows*o.cols)%(o.rows*o.cols);closeEditor();editCell(i,o,Math.floor(n/o.cols),n%o.cols)},true)}
 function tblTarget(){if(!S.sel)return null;const o=S.sel.o;return o.type==='table'?o:null}
 function updTblUI(){try{updImgUI()}catch(e){}const sec=document.getElementById('tblSec');if(!sec)return;const t=tblTarget();sec.hidden=!(S.tool==='table'||t);
@@ -8029,7 +8030,7 @@ function tblGripUp(o,z){return o.y>=16/z}
 function tblGripBox(o,k,z){const X=tblCols(o),h=12/z;return{x:X[k]+1/z,y:tblGripUp(o,z)?o.y-h-3/z:o.y+o.h+3/z,w:Math.max(2/z,X[k+1]-X[k]-2/z),h}}
 // hit zone: at least 24 px high (9 px beyond the grip away from the table, up to the table edge on the other side) and wide where the column allows; the nearest centre wins when narrow zones overlap
 function tblGripAt(o,x,y){if(!tblMarkOk(o))return -1;const z=S.zoom,up=tblGripUp(o,z);let best=-1,bd=Infinity;for(let k=0;k<o.cols;k++){const g=tblGripBox(o,k,z),cx=g.x+g.w/2,hw=Math.max(g.w,24/z)/2,y0=up?g.y-9/z:g.y-3/z,y1=up?g.y+g.h+3/z:g.y+g.h+9/z;if(Math.abs(x-cx)<=hw&&y>=y0&&y<=y1&&Math.abs(x-cx)<bd){best=k;bd=Math.abs(x-cx)}}return best}
-function tblMenu(i,o,r,c,x,y){ctx.innerHTML='';const add=(t,f,dis)=>{const b=document.createElement('button');b.setAttribute('role','menuitem');b.textContent=tr(t);b.disabled=!!dis;b.onclick=()=>{closeMenu();pushHist();f();redraw(i);markDirty();updTblUI()};ctx.appendChild(b)};
+function tblMenu(i,o,r,c,x,y){ctx.innerHTML='';const add=(t,f,dis)=>{const b=document.createElement('button');b.setAttribute('role','menuitem');b.textContent=tr(t);b.disabled=!!dis;b.onclick=()=>{closeMenu();closeEditor();pushHist();f();redraw(i);markDirty();updTblUI()};ctx.appendChild(b)};
   const sep=()=>ctx.appendChild(document.createElement('hr'));
   {const b=document.createElement('button');b.setAttribute('role','menuitem');b.textContent=tr('Zelle bearbeiten');b.onclick=()=>{closeMenu();editCell(i,o,r,c)};ctx.appendChild(b)}
   {const b=document.createElement('button');b.setAttribute('role','menuitem');b.textContent=tr('Zeile markieren');b.disabled=!tblMarkOk(o)||o.rows<=1;b.onclick=()=>{closeMenu();if(!S.sel||S.sel.o!==o)setSel({p:i,o});if(tblMark(o,r,r))toast(tr('Zeile markiert. Entf löscht sie, Pfeil hoch/runter wechselt, Umschalt erweitert.'))};ctx.appendChild(b)}

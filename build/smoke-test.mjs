@@ -4955,6 +4955,13 @@ else {
     const n1 = await ev(`(async()=>{await __fx.reset();for(const n of['fx-n1.pdf','fx-n2.pdf'])await __fx.open(await __fx.pdf(n),n);const cur=TAB,other=TABS.find(t=>t!==TAB);S.dirty=false;
       const t=$('#ntText');t.value='typed just before the switch';t.dispatchEvent(new Event('input'));await tabSwitch(other);const r={dirty:!!(cur.snap&&cur.snap.dirty),notes:cur.snap&&cur.snap.notes};if(cur.snap)cur.snap.dirty=false;return r})()`);
     ok('A note typed just before a tab switch keeps its tab unsaved', !!n1 && n1.dirty === true && n1.notes === 'typed just before the switch', n1);
+    // removing a table row or column while its cell editor is open
+    const td = await ev(`(async()=>{await __fx.reset();const t=newTable(20,20,3,3);t.w=200;t.h=90;t.oid='fxt';S.pages[0].objs.push(t);redraw(0);setSel({p:0,o:t});const r={err:[]},h=e=>r.err.push(e.message);addEventListener('error',h);
+      editCell(0,t,2,2);editorTa.value='zz';$('#tRm').click();r.closedR=!editorEl;try{closeEditor()}catch(e){r.err.push(e.message)}
+      editCell(0,t,1,2);editorTa.value='yy';$('#tCm').click();r.closedC=!editorEl;try{closeEditor()}catch(e){r.err.push(e.message)}
+      editCell(0,t,1,1);editorTa.value='xx';tblDelete(t,'r',1);try{closeEditor()}catch(e){r.err.push(e.message)}
+      await __fx.wait(100);removeEventListener('error',h);r.size=[t.rows,t.cols,t.cells.length];S.dirty=false;return r})()`);
+    ok('Removing a table row or column closes the cell editor first', !!td && td.closedR && td.closedC && td.err.length === 0 && String(td.size) === '1,2,1', td);
     // end of review-fix checks
     await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
   }
