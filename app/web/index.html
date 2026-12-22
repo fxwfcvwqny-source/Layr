@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Ki1uNQvnd0TKPjsGDnVt9UInwAzMRFnycQI9+Q08G/I=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-z6aB+aucS8nCxzMBc1PUOIHPhwyXgiqr1r41Bm31SZE=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -8512,7 +8512,8 @@ function mdBuild(t){const m=t.md,pane=document.createElement('div');pane.classNa
 const MD_BIG=20000;
 function mdDirtyCheck(t,now){const m=t&&t.md;if(!m||!m.ta)return;clearTimeout(m.dT);m.dT=0;const v=m.ta.value;
   if(!now&&v.length>=MD_BIG&&v.length===m.base.length){m.dT=setTimeout(()=>mdDirtyCheck(t,true),150);return}
-  const d=!!m.force||v.length!==m.base.length||v!==m.base;if(d!==m.dirty){m.dirty=d;tabRender();mdBar(t)}}
+  const d=!!m.force||v.length!==m.base.length||v!==m.base;
+  if(!d&&m.hasDraft){m.hasDraft=false;werkbank.mdDraftDrop(t.id)}   // back to the saved text: nothing to keepif(d!==m.dirty){m.dirty=d;tabRender();mdBar(t)}}
 // register a freshly opened file (answer of werkbank.mdOpen) as a new Markdown tab behind the current one; call inside tabGate
 // dx = the result of docxRender: a read-only Word tab (ro) without a text field
 function mdEnterNew(id,r,dx){const from=TAB;mdLeavePdf();
@@ -8645,7 +8646,7 @@ function mdTell(t,why){const m=t.md;if(m.told===why)return;m.told=why;const n=`â
 async function mdAuto(t){const m=t.md;clearTimeout(m.aT);m.aT=0;if(!m.ta)return;
   if(m.busy||m.saving||tabArm===t){m.aT=setTimeout(()=>mdAuto(t),500);return}
   m.aStart=0;mdDirtyCheck(t,true);
-  if(!m.dirty){if(m.hasDraft){m.hasDraft=false;werkbank.mdDraftDrop(t.id)}return}   // back to the saved text: nothing to keep
+  if(!m.dirty)return;
   m.saving=mdAutoSave(t);try{await m.saving}finally{m.saving=null}}
 async function mdAutoSave(t){const m=t.md,W=window.werkbank,text=m.ta.value;
   if(!W||!W.mdSave)return;

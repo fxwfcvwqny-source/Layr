@@ -179,6 +179,11 @@ try {
     ok('Left-over temp files of drafts are removed at restore', !fs.existsSync(path.join(draftDir0, 'left.json.0011.tmp')));
   } catch (e) { ok('tmp', false, String(e)); }
   await kill();
+  await part('Clean draft', async () => {
+    await run('flip(false)'); await fresh('cl.md'); await run(`type(md('cl.md'),'typed\\n');await w(3300)`);
+    const had = !!draftOf('cl.md'); await run(`type(md('cl.md'),'cl.md original\\n');await w(300)`);
+    ok('Draft: dropped at once when the text is clean again (before the timer)', had && !draftOf('cl.md'), [had, !!draftOf('cl.md')]);
+  });
 } catch (e) { ok('test run', false, String(e && e.stack || e)); }
 finally {
   await kill();
