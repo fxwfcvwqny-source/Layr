@@ -5160,6 +5160,12 @@ else {
     await sleep(3500); fs.rmSync(mdDir + '/close.txt', { force: true });
     const q2 = await ev(`(async()=>{const r=await autoSaveNow();S.autoSave=false;return r})()`);
     ok('Autosave writes nothing while the close question is open, and does after "Cancel"', q1 === false && q1same && q2 === true && !same('fx-ask.pdf', o2), { q1, q1same, q2 });
+    // "click again" armed on one tab, then on another: the dirty current tab is still autosaved (no explicit autoSaveNow here)
+    await ev('__fx.reset()'); fs.writeFileSync(D + 'fx-two.pdf', Buffer.from(await ev(`(async()=>{const b=await __fx.pdf('two');return btoa(String.fromCharCode(...b))})()`), 'base64')); const o3 = fs.readFileSync(D + 'fx-two.pdf');
+    await ev(`(async()=>{S.autoSave=false;await __fx.open(await __fx.pdf('other'),'fx-other-tab.pdf');await __fx.open(await __fx.pdf('two'),'fx-two.pdf')})()`); await setInput('#fxIn', D + 'fx-two.pdf');
+    const k3 = await ev(`(async()=>{await werkbank.setFile($('#fxIn').files[0]);S.isNew=false;S.sample=false;const a=TAB,b=TABS.find(t=>t!==a);b.snap.dirty=true;markDirty();await tabClose(a);const armedA=tabArm===a;
+      S.autoSave=true;markDirty();await tabClose(b);const armedB=tabArm===b;await __fx.wait(8000);S.autoSave=false;const r={tabs:TABS.length,armedA,armedB,dirty:S.dirty};b.snap.dirty=false;await __fx.reset();return r})()`);
+    ok('"Click again" on one tab and then on another leaves autosave running', !!k3 && k3.tabs === 2 && k3.armedA && k3.armedB && k3.dirty === false && !same('fx-two.pdf', o3), k3);
     // end of review-fix checks
     await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
   }
