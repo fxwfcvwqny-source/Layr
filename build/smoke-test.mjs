@@ -4882,6 +4882,22 @@ else {
       const out=await crSeal(await buildOutput(),S.crypt);let s='';for(let i=0;i<out.length;i+=8192)s+=String.fromCharCode(...out.subarray(i,i+8192));
       return{pages:S.pages.length,enc:/\\/Encrypt/.test(s),crypt:!!S.crypt,leak:F.ls('MERGESECRET')}})()`);
     ok('Merge with a password-protected document keeps the protection (output encrypted, no plaintext recovery snapshot)', m && m.pages === 2 && m.enc && m.crypt && m.leak.length === 0, m);
+    // recovery snapshots and cached images of earlier bytes are cleaned up
+    const r = await ev(`(async()=>{const F=__fx,r={};const other='pdfwerkbank:fx-rec.pdf:1:0000';localStorage.setItem(other,'[]');
+      await F.open(await F.pdf('fxrec',2),'fx-rec.pdf');S.pages[0].objs.push(F.txt('RECSECRET','fxr'));markDirty();saveFlush();const k0=storeKey();localStorage.setItem(k0+':notes','RECSECRET note');
+      await rebuildPages([{i:0},{i:1},{i:1}]);saveFlush();r.moved=storeKey()!==k0;r.keptUnsaved=localStorage.getItem(k0)!=null;
+      recSaved(S.rev);r.afterSave=F.ls('RECSECRET');r.other=localStorage.getItem(other)!=null;localStorage.removeItem(other);return r})()`);
+    ok('Recovery snapshot of the previous bytes survives until the save, then is removed; other files keep theirs', r && r.moved && r.keptUnsaved && r.afterSave && r.afterSave.length === 0 && r.other, r);
+    const im = `(()=>{const c=document.createElement('canvas');c.width=c.height=8;const x=c.getContext('2d');x.fillStyle='#'+Math.floor(Math.random()*16777215).toString(16).padStart(6,'0');x.fillRect(0,0,8,8);const src=c.toDataURL(),id=imgId(src);S.imgs[id]=src;imgLsPut(id,src);S.pages[0].objs.push({type:'image',img:id,x:30,y:30,w:40,h:40,oid:'fxi'+id});return id})()`;
+    // redaction and password protection forget everything at once
+    const red = await ev(`(async()=>{const F=__fx;await F.open(await F.pdf('fxrd',2),'fx-rd.pdf');S.pages[0].objs.push(F.txt('RDSECRET','fxd'));const id=${im};markDirty();saveFlush();
+      await rebuildPages([{i:0},{i:1},{i:1}]);saveFlush();const had=F.ls('RDSECRET').length;S.pages[0].objs.push({type:'redact',x:0,y:0,w:300,h:300,oid:'fxx'});await rdApply();saveFlush();
+      return{had,leak:F.ls('RDSECRET'),img:localStorage.getItem('pdfwerkbank:img:'+id)!=null}})()`);
+    ok('Redaction removes every recovery snapshot and cached image of this document', red && red.had > 0 && red.leak && red.leak.length === 0 && red.img === false, red);
+    const pw = await ev(`(async()=>{const F=__fx;await F.open(await F.pdf('fxpw',2),'fx-pw.pdf');S.pages[0].objs.push(F.txt('PWSECRET','fxp'));const id=${im};markDirty();saveFlush();
+      await rebuildPages([{i:0},{i:1},{i:1}]);saveFlush();const had=F.ls('PWSECRET').length;pwsOpen();$('#pwsA').value=$('#pwsB').value='secretpass1';pwsApply();await F.wait(600);
+      return{had,leak:F.ls('PWSECRET'),img:localStorage.getItem('pdfwerkbank:img:'+id)!=null}})()`);
+    ok('Setting a password removes every recovery snapshot and cached image of this document', pw && pw.had > 0 && pw.leak && pw.leak.length === 0 && pw.img === false, pw);
     // end of review-fix checks
     await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
   }
