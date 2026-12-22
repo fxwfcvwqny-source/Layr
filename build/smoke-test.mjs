@@ -4966,6 +4966,13 @@ else {
           await ev("setLang('de')"); await sleep(400);
           const de = await ev("TAB.md.doc.querySelector('.md-img').textContent");
           ok('Word-UI: Sprachwechsel uebersetzt Platzhalter, Notiz-Ueberschriften und Hinweise, den Dokumenttext nicht', en && en.h2.join() === 'Footnotes,Endnotes' && en.ph === '[Object not shown]' && en.ref === 'Footnote 1' && /Tracked changes/.test(en.note) && en.ro === 'Read only' && en.first === 'gutjsdateiintern-relvorlageanker' && de === '[Objekt nicht angezeigt]', [en, de]);
+          // accessibility and English messages
+          const ax = () => ev(`(()=>{const t=TAB,n=document.getElementById('dxNote');return{role:t.md.rd.getAttribute('role'),label:t.md.rd.getAttribute('aria-label'),tab:t.md.rd.tabIndex,bar:document.getElementById('mdBar').getAttribute('aria-label'),note:n.getAttribute('role')}})()`);
+          const a1 = await ax(); await ev("setLang('en')"); await sleep(400); const a2 = await ax(); await closeDx();
+          const enErr = []; for (const n of ['ole.docx', 'bad.docx', 'mac.docx', 'big.docx', 'w.rtf']) enErr.push((await openDx(n)).toast);
+          await ev("setLang('de')"); await sleep(400);
+          ok('Word-UI: Lesebereich ist eine benannte Region (de/en), Leiste "Word-Dokument", Hinweis als note', a1 && a1.role === 'region' && a1.label === 'l.docx, Word-Dokument, nur lesen' && a1.tab === 0 && a1.bar === 'Word-Dokument' && a1.note === 'note' && a2 && a2.label === 'l.docx, Word document, read only' && a2.bar === 'Word document', [a1, a2]);
+          ok('Word-UI: Meldungen auf Englisch', enErr.length === 5 && [/old Word format/, /damaged or invalid/, /macros/, /too large/, /only reads Word files in \.docx/].every((rx, i) => rx.test(enErr[i])), enErr);
           await closeDx();
         } finally {
           await closeDx().catch(() => {});

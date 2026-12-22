@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-D0oniy0PCJPe0/5re/sDyUzsz5zhZGWnNdxK+1iMnyM=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-vTjxJZ1orihiEleMnq9B4/3CUvlbT1D93JYHj96WoRc=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -8345,11 +8345,12 @@ function mdRenderRead(t){const m=t.md;if(m.ro)return;const v=m.ta.value;if(m.rte
 function mdView(t,v,focus,fresh){const m=t.md;if(!m||!m.rd)return;if(m.ro)v='read';if(!fresh)mdLeave(t);   // fresh: the pane was just unhidden, its scrollTop reads 0 and must not overwrite the remembered position
   if(v==='read')mdRenderRead(t);m.view=v;m.rd.hidden=v!=='read';if(m.ta)m.ta.hidden=v==='read';
   const sc=v==='read'?m.rd:m.ta;sc.scrollTop=v==='read'?m.sRead:m.sEdit;if(focus)sc.focus({preventScroll:true});mdBar(t)}
+const dxRegion=(rd,m)=>rd.setAttribute('aria-label',m.name+', '+tr('Word-Dokument, nur lesen'));
 function mdBuild(t){const m=t.md,pane=document.createElement('div');pane.className='md-pane';pane.hidden=true;pane.dataset.id=t.id;
   const rd=document.createElement('div');rd.className='md-read';rd.tabIndex=0;rd.setAttribute('data-noi18n','');rd.setAttribute('role','region');rd.setAttribute('aria-label',m.name);   // the document is user content: never translated
   const doc=document.createElement('div');doc.className=m.ro?'md-doc dx-doc':'md-doc';rd.appendChild(doc);
   let ta=null;if(!m.ro){ta=document.createElement('textarea');ta.className='md-ta';ta.hidden=true;ta.spellcheck=false;ta.setAttribute('autocomplete','off');ta.setAttribute('autocapitalize','off');ta.setAttribute('aria-label','Markdown-Text bearbeiten');ta.value=m.base}
-  else{doc.appendChild(m.frag);m.frag=null}
+  else{doc.appendChild(m.frag);m.frag=null;dxRegion(rd,m)}
   pane.append(rd);if(ta){pane.append(ta);ta.addEventListener('input',()=>mdDirtyCheck(t))}$('#mdStack').appendChild(pane);Object.assign(m,{pane,rd,doc,ta});
   doc.addEventListener('click',mdLinkClick);doc.addEventListener('auxclick',mdLinkAux);doc.addEventListener('keydown',mdLinkKey)}
 // Large text of the same length as the saved one is compared debounced (150 ms), not on every input; now=true forces the exact answer (save, tab state, quit)
@@ -8463,9 +8464,9 @@ $('#mdArea').addEventListener('keydown',e=>{mdKey(e);e.stopPropagation()});
 $('#mdBtnRead').onclick=()=>{if(TAB&&TAB.kind==='md')mdView(TAB,'read',true)};
 $('#mdBtnEdit').onclick=()=>{if(TAB&&TAB.kind==='md')mdView(TAB,'edit',true)};
 $('#mdSave').onclick=()=>mdSaveCur(false);$('#mdSaveAs').onclick=()=>mdSaveCur(true);
-{const sl=setLang;setLang=function(l){sl(l);for(const t of TABS)if(t.md&&t.md.ro&&t.md.doc)dxRelabel(t.md.doc)}}
+{const sl=setLang;setLang=function(l){sl(l);for(const t of TABS)if(t.md&&t.md.ro&&t.md.doc){dxRelabel(t.md.doc);dxRegion(t.md.rd,t.md)}}}
 Object.assign(I18N_EN,{
-  'Word öffnen':'Open Word','Word-Dokument (.docx), nur lesen':'Word document (.docx), read only','Word-Dokument':'Word document','Nur lesen':'Read only',
+  'Word öffnen':'Open Word','Word-Dokument (.docx), nur lesen':'Word document (.docx), read only','Word-Dokument':'Word document','Nur lesen':'Read only','Word-Dokument, nur lesen':'Word document, read only',
   'Word-Dateien werden nur gelesen.':'Word files are read only.',
   'Word-Dateien lassen sich nur in der Desktop-App öffnen.':'Word files can only be opened in the desktop app.',
   'Word-Dateien bitte einzeln öffnen, nicht zusammen mit anderen Dateien.':'Please open Word files one at a time, not together with other files.',
