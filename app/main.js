@@ -10,29 +10,46 @@ const STORE = process.windowsStore === true || process.env.LAYR_STORE_TEST === '
 const path = require('path');
 const fs = require('fs');
 const { moveNoReplace, replaceFile, openQueue } = require('./mainutil.js');
-// a second start hands its file over here; the ticket is made at delivery, after a page load has cleared the old ones
-const opens = openQueue(({ file, data }) => {
-  if (!win || win.isDestroyed()) return;
-  const t = crypto.randomBytes(9).toString('hex');
-  TICKETS.set(t, file); if (TICKETS.size > 20) TICKETS.delete(TICKETS.keys().next().value); win.webContents.send('open-file', path.basename(file), data, t);
-});
 // Linux: Einstellungen und Zwischenspeicher immer im selben Ordner wie bisher (.deb und AppImage teilen sie sich)
 if (process.platform === 'linux') { try { app.setPath('userData', path.join(app.getPath('appData'), 'PDF-Werkbank')); } catch (e) {} }
 
-let win = null;
-let currentFile = null;              // Pfad der geöffneten Originaldatei
 let lastDir = app.getPath('documents');
-let initialFile = null, initialSaved = false;
-let savedPath = null;               // Zieldatei für Speichern/Autospeichern
-let allowClose = false, closing = false;
-let closeAsk = false;               // the "save changes?" question is open: autosave must not decide for the user
+// Everything that belongs to one window, keyed by its webContents (created in createWindow)
+const CTX = new Map();
+let frontCtx = null;                // the window that had the focus last: files of a second start go there
+const earlyOpens = [];              // files of a second start that arrive before the first window exists
+function newContext(win, file) {
+  const ctx = { win,
+    currentFile: null,              // Pfad der geöffneten Originaldatei
+    savedPath: null,                // Zieldatei für Speichern/Autospeichern
+    initialFile: file, initialSaved: false,
+    // Tabs: Speicherort je Tab (Schlüssel = zufällige Tab-Kennung aus der Oberfläche). Die Oberfläche bekommt nie Pfade.
+    activeTab: null, DOCS: new Map(), TICKETS: new Map(),
+    MDS: new Map(),                 // Markdown tabs: tab id -> { p: path, bom, eol } or, for a Word document, { p, ro: true }; separate from DOCS/currentFile/savedPath (see the md handlers below)
+    mdGen: 0,                       // bumped by initial-file (page reload) and tab-close: an md-open that waited for its dialog across one of them must not register a tab
+    draftsSeen: new Set(),          // drafts this page has already asked for
+    draftsClosed: false,            // "Don't save" at close: a late write must not bring a draft back
+    allowClose: false, closing: false,
+    closeAsk: false,                // the "save changes?" question is open: autosave must not decide for the user
+    lastCrash: 0 };
+  // a second start hands its file over here; the ticket is made at delivery, after a page load has cleared the old ones
+  ctx.opens = openQueue(({ file, data }) => {
+    if (win.isDestroyed()) return;
+    const t = crypto.randomBytes(9).toString('hex');
+    ctx.TICKETS.set(t, file); if (ctx.TICKETS.size > 20) ctx.TICKETS.delete(ctx.TICKETS.keys().next().value); win.webContents.send('open-file', path.basename(file), data, t);
+  });
+  return ctx;
+}
+// for work that is global (updater, dictation) and reports to the page
+const sendAll = (ch, ...a) => { for (const { win } of CTX.values()) if (!win.isDestroyed()) win.webContents.send(ch, ...a); };
+const closeAll = () => { for (const { win } of [...CTX.values()]) { try { win.close(); } catch (e) {} } };
 
 // ---------- Sicherheit ----------
 // Alle Renderer laufen in der Sandbox (außer jemand startet Layr ausdrücklich mit --no-sandbox, z. B. als root in Tests).
 // Linux bleibt bei X11/XWayland (getestete Texteingabe, siehe IME-Hinweis unten). Chromium wählt die Plattform vor main.js,
 // darum erzwingt das Paket sie per Startparameter (package.json executableArgs) und main.js startet sonst einmal neu (needX11).
 if (!app.commandLine.hasSwitch('no-sandbox')) app.enableSandbox();
-// Nur die eigene Seite (Hauptfenster, oberster Rahmen) darf Programmfunktionen aufrufen.
+// Nur die eigene Seite (Programmfenster, oberster Rahmen) darf Programmfunktionen aufrufen.
 const APP_PAGE = () => pathToFileURL(path.join(__dirname, 'web', 'index.html')).href;
 const samePage = u => typeof u === 'string' && u.split(/[?#]/)[0] === APP_PAGE();
 // 3.6.1: Die Seite darf über file:// nur die eigenen Programmdateien (Ordner web) laden – keine anderen Dateien auf dem Rechner.
@@ -42,12 +59,14 @@ function webFileOk(u) {
   try { const p = path.resolve(fileURLToPath(u)); const a = process.platform === 'win32' ? p.toLowerCase() : p, b = process.platform === 'win32' ? WEB_DIR.toLowerCase() : WEB_DIR;
     return a.startsWith(b + path.sep) && !/[\\/]\.\.?([\\/]|$)/.test(p); } catch (e) { return false; }
 }
+// Returns the context of the calling window, or null; handlers get it as first argument
 function okSender(e) {
-  try { return !!(win && !win.isDestroyed() && e.sender === win.webContents && e.senderFrame && e.senderFrame === win.webContents.mainFrame && samePage(e.senderFrame.url)); }
-  catch (x) { return false; }
+  try { const ctx = CTX.get(e.sender); if (!ctx) return null; const { win } = ctx;
+    return !win.isDestroyed() && e.sender === win.webContents && e.senderFrame && e.senderFrame === win.webContents.mainFrame && samePage(e.senderFrame.url) ? ctx : null; }
+  catch (x) { return null; }
 }
-const handle = (ch, fn) => ipcMain.handle(ch, (e, ...a) => (okSender(e) ? fn(e, ...a) : null));
-const listen = (ch, fn) => ipcMain.on(ch, (e, ...a) => { if (okSender(e)) fn(e, ...a); });
+const handle = (ch, fn) => ipcMain.handle(ch, (e, ...a) => { const ctx = okSender(e); return ctx ? fn(ctx, ...a) : null; });
+const listen = (ch, fn) => ipcMain.on(ch, (e, ...a) => { const ctx = okSender(e); if (ctx) fn(ctx, ...a); });
 // Externe Links: nur https auf die eigene GitHub-Seite
 const okExternal = u => { try { const x = new URL(u); return x.protocol === 'https:' && x.hostname === 'github.com' && !x.username && !x.password && (x.pathname === '/' + REPO || x.pathname.startsWith('/' + REPO + '/')); } catch (e) { return false; } };
 // Namen aus der Oberfläche sind nur Namen, nie Pfade
@@ -86,15 +105,12 @@ const getLang = () => { if (uiLang) return uiLang; try { const v = fs.readFileSy
 const T = s => (getLang() === 'en' && DLG_EN[s]) || s;
 // relative paths belong to the folder the (second) start was made in
 const pdfArg = (argv, cwd = process.cwd()) => argv.slice(1).filter(a => !a.startsWith('-')).map(a => path.resolve(cwd, a)).find(isPdfPath);
-// Tabs: Speicherort je Tab (Schlüssel = zufällige Tab-Kennung aus der Oberfläche). Die Oberfläche bekommt nie Pfade.
-const DOCS = new Map(); let activeTab = null; const TICKETS = new Map();
-const MDS = new Map();   // Markdown tabs: tab id -> { p: path, bom, eol } or, for a Word document, { p, ro: true }; separate from DOCS/currentFile/savedPath (see the md handlers below)
 const TAB_RX = /^[a-z0-9]{1,24}$/;
 const realOf = p => { try { return fs.realpathSync(p); } catch (e) { try { return path.join(fs.realpathSync(path.dirname(p)), path.basename(p)); } catch (e2) { return null; } } };
 const samePath = (a, b) => { if (!a || !b) return false; const win32 = process.platform === 'win32', eq = (x, y) => win32 ? x.toLowerCase() === y.toLowerCase() : x === y;
   const x = path.resolve(a), y = path.resolve(b); if (eq(x, y)) return true; const rx = realOf(x), ry = realOf(y); return !!rx && !!ry && eq(rx, ry); };
-function dupOf(p) { for (const [id, m] of MDS) if (samePath(m.p, p)) return id; for (const [id, d] of DOCS) if (id !== activeTab && (samePath(d.s, p) || (!d.s && samePath(d.c, p)))) return id; return null; }
-const readPdf = f => { if (fs.statSync(f).size > 2e9) throw new Error('size'); savedPath = null; currentFile = path.resolve(f); lastDir = path.dirname(currentFile); const data = fs.readFileSync(f); addRecent(currentFile); return { name: path.basename(f), data }; };
+function dupOf(ctx, p) { for (const [id, m] of ctx.MDS) if (samePath(m.p, p)) return id; for (const [id, d] of ctx.DOCS) if (id !== ctx.activeTab && (samePath(d.s, p) || (!d.s && samePath(d.c, p)))) return id; return null; }
+const readPdf = (ctx, f) => { if (fs.statSync(f).size > 2e9) throw new Error('size'); ctx.savedPath = null; ctx.currentFile = path.resolve(f); lastDir = path.dirname(ctx.currentFile); const data = fs.readFileSync(f); addRecent(ctx.currentFile); return { name: path.basename(f), data }; };
 
 // Zuletzt geöffnet: nur Dateipfade, nur auf diesem Rechner (recent.json im privaten Programmordner).
 // Abschaltbar unter Personalisieren; dann wird die Liste geleert und nichts mehr gemerkt.
@@ -165,8 +181,8 @@ else {
   });
   app.on('second-instance', (_e, argv, cwd) => {
     const f = pdfArg(argv, cwd || undefined);
-    if (f) { try { if (fs.statSync(f).size > 2e9) throw new Error('size'); opens.push({ file: f, data: fs.readFileSync(f) }); } catch (e) {} }
-    if (win) {
+    if (f) { try { if (fs.statSync(f).size > 2e9) throw new Error('size'); const x = { file: f, data: fs.readFileSync(f) }; if (frontCtx) frontCtx.opens.push(x); else earlyOpens.push(x); } catch (e) {} }
+    if (frontCtx) { const { win } = frontCtx;
       if (win.isMinimized()) win.restore();
       win.focus();
     }
@@ -184,89 +200,100 @@ else {
     session.defaultSession.setPermissionRequestHandler((wc, perm, cb, details) => {
       if (perm === 'clipboard-sanitized-write') return cb(true);
       const d = details || {};
-      cb(perm === 'media' && micArmed && !!win && !win.isDestroyed() && wc === win.webContents && samePage(d.requestingUrl) &&
+      const ctx = CTX.get(wc);
+      cb(perm === 'media' && micArmed && !!ctx && !ctx.win.isDestroyed() && samePage(d.requestingUrl) &&
         Array.isArray(d.mediaTypes) && d.mediaTypes.length > 0 && d.mediaTypes.every(t => t === 'audio'));
     });
     session.defaultSession.setPermissionCheckHandler((wc, perm, _origin, details) => perm === 'clipboard-sanitized-write' ||
-      (perm === 'media' && micArmed && !!win && !win.isDestroyed() && wc === win.webContents && !!details && samePage(details.requestingUrl) && details.mediaType === 'audio'));
+      (perm === 'media' && micArmed && CTX.has(wc) && !CTX.get(wc).win.isDestroyed() && !!details && samePage(details.requestingUrl) && details.mediaType === 'audio'));
     session.defaultSession.on('will-download', e => e.preventDefault());
     // Die Rechtschreibprüfung macht Layr selbst (Hunspell, lokal). Chromiums eigene Prüfung bleibt aus und lädt nichts von Google.
     try { session.defaultSession.setSpellCheckerEnabled(false); session.defaultSession.setSpellCheckerLanguages([]); session.defaultSession.setSpellCheckerDictionaryDownloadURL('https://127.0.0.1:9/'); } catch (e) {}
-    initialFile = pdfArg(process.argv) || null;
-    win = new BrowserWindow({
-      width: 1400, height: 900, minWidth: 420, minHeight: 400,
-      title: 'Layr', backgroundColor: '#e6eaee',
-      icon: process.platform === 'win32' ? path.join(__dirname, 'icon-transparent.ico').replace('app.asar' + path.sep, 'app.asar.unpacked' + path.sep) : path.join(__dirname, 'icon-transparent.png'), // .ico lets Windows pick the hand-tuned 16/20/24 px entries; the native window icon loader cannot read inside app.asar, so only the (asarUnpack'd) .ico is redirected; the Linux PNG stays in app.asar
-      webPreferences: { preload: path.join(__dirname, 'preload.js'), spellcheck: false, contextIsolation: true, nodeIntegration: false, sandbox: true,
-        webSecurity: true, navigateOnDragDrop: false, safeDialogs: true, devTools: process.env.LAYR_DEBUG === '1',
-        additionalArguments: MD_LINK_TEST ? ['--layr-md-link-test'] : [] },   // lets the preload expose the Markdown link test hook only in test runs
-    });
-    win.loadFile(path.join(__dirname, 'web', 'index.html'));
-    win.on('close', e => { if (allowClose) return; e.preventDefault(); handleClose(); });
-    if (CLOSE_HANG_TEST) win.webContents.once('did-finish-load', () => setTimeout(() => win.close(), 1500)); // test hook: request a close
-    // Ungespeicherte Änderungen: nachfragen statt das Schließen still zu blockieren
-    win.webContents.on('will-prevent-unload', e => {
-      const c = dialog.showMessageBoxSync(win, { type: 'question', buttons: [T('Ohne Speichern schließen'), T('Abbrechen')], defaultId: 1, cancelId: 1,
-        message: T('Es gibt ungespeicherte Beschriftungen.'), detail: T('Sie bleiben im Zwischenspeicher und kommen beim nächsten Öffnen derselben Datei wieder.') });
-      if (c === 0) e.preventDefault();
-    });
-    // Seite abgestürzt (weißes Fenster): Grund festhalten und dieselbe Datei neu laden.
-    // Die Beschriftungen kommen aus dem Zwischenspeicher zurück.
-    let lastCrash = 0;
-    win.webContents.on('render-process-gone', (_e, d) => {
-      crashLog(`Seite abgestürzt: ${d.reason} (Code ${d.exitCode})`); opens.setReady(false);
-      setTimeout(copyLatestDump, 2500);
-      if (Date.now() - lastCrash < 15000) { opens.close(); crashLog('zweiter Absturz kurz hintereinander, kein automatisches Neuladen'); return; }
-      lastCrash = Date.now(); initialFile = savedPath || currentFile || null; initialSaved = !!savedPath;   // after "save as" the copy is the document, not the original
-      setTimeout(() => { try { win.webContents.reload(); } catch (e) {} }, 300);
-    });
-    win.webContents.on('unresponsive', () => crashLog('Seite reagiert nicht mehr'));
-    win.webContents.on('responsive', () => crashLog('Seite reagiert wieder'));
-    win.webContents.setWindowOpenHandler(({ url }) => { if (okExternal(url)) shell.openExternal(url); return { action: 'deny' }; });
-    const stayHome = (e, u) => { if (!samePage(u)) e.preventDefault(); };
-    win.webContents.on('will-navigate', stayHome);
-    win.webContents.on('will-redirect', stayHome);
-    win.webContents.on('will-frame-navigate', e => { if (!e.isMainFrame || !samePage(e.url)) e.preventDefault(); });
-    win.webContents.on('before-input-event', (_e, i) => {
-      if (i.type !== 'keyDown') return;
-      if (i.key === 'F11') win.setFullScreen(!win.isFullScreen());
-      if (i.key === 'F12') win.webContents.toggleDevTools();
-    });
+    createWindow(pdfArg(process.argv) || null);
   });
 }
 
-handle('initial-file', () => {
-  mdGen++; draftsSeen.clear(); DOCS.clear(); MDS.clear(); activeTab = null; TICKETS.clear();   // Seite neu geladen (Start oder nach Absturz): Tabs beginnen von vorn
+// every window gets the same security options and navigation locks
+function createWindow(file) {
+  const win = new BrowserWindow({
+    width: 1400, height: 900, minWidth: 420, minHeight: 400,
+    title: 'Layr', backgroundColor: '#e6eaee',
+    icon: process.platform === 'win32' ? path.join(__dirname, 'icon-transparent.ico').replace('app.asar' + path.sep, 'app.asar.unpacked' + path.sep) : path.join(__dirname, 'icon-transparent.png'), // .ico lets Windows pick the hand-tuned 16/20/24 px entries; the native window icon loader cannot read inside app.asar, so only the (asarUnpack'd) .ico is redirected; the Linux PNG stays in app.asar
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), spellcheck: false, contextIsolation: true, nodeIntegration: false, sandbox: true,
+      webSecurity: true, navigateOnDragDrop: false, safeDialogs: true, devTools: process.env.LAYR_DEBUG === '1',
+      additionalArguments: MD_LINK_TEST ? ['--layr-md-link-test'] : [] },   // lets the preload expose the Markdown link test hook only in test runs
+  });
+  const ctx = newContext(win, file);
+  CTX.set(win.webContents, ctx); frontCtx = ctx;
+  for (const x of earlyOpens.splice(0)) ctx.opens.push(x);
+  win.on('focus', () => { frontCtx = ctx; });
+  win.loadFile(path.join(__dirname, 'web', 'index.html'));
+  win.on('close', e => { if (ctx.allowClose) return; e.preventDefault(); handleClose(ctx); });
+  if (CLOSE_HANG_TEST) win.webContents.once('did-finish-load', () => setTimeout(() => win.close(), 1500)); // test hook: request a close
+  // Ungespeicherte Änderungen: nachfragen statt das Schließen still zu blockieren
+  win.webContents.on('will-prevent-unload', e => {
+    const c = dialog.showMessageBoxSync(win, { type: 'question', buttons: [T('Ohne Speichern schließen'), T('Abbrechen')], defaultId: 1, cancelId: 1,
+      message: T('Es gibt ungespeicherte Beschriftungen.'), detail: T('Sie bleiben im Zwischenspeicher und kommen beim nächsten Öffnen derselben Datei wieder.') });
+    if (c === 0) e.preventDefault();
+  });
+  // Seite abgestürzt (weißes Fenster): Grund festhalten und dieselbe Datei neu laden.
+  // Die Beschriftungen kommen aus dem Zwischenspeicher zurück.
+  win.webContents.on('render-process-gone', (_e, d) => {
+    crashLog(`Seite abgestürzt: ${d.reason} (Code ${d.exitCode})`); ctx.opens.setReady(false);
+    setTimeout(copyLatestDump, 2500);
+    if (Date.now() - ctx.lastCrash < 15000) { ctx.opens.close(); crashLog('zweiter Absturz kurz hintereinander, kein automatisches Neuladen'); return; }
+    ctx.lastCrash = Date.now(); ctx.initialFile = ctx.savedPath || ctx.currentFile || null; ctx.initialSaved = !!ctx.savedPath;   // after "save as" the copy is the document, not the original
+    setTimeout(() => { try { win.webContents.reload(); } catch (e) {} }, 300);
+  });
+  win.webContents.on('unresponsive', () => crashLog('Seite reagiert nicht mehr'));
+  win.webContents.on('responsive', () => crashLog('Seite reagiert wieder'));
+  win.webContents.setWindowOpenHandler(({ url }) => { if (okExternal(url)) shell.openExternal(url); return { action: 'deny' }; });
+  const stayHome = (e, u) => { if (!samePage(u)) e.preventDefault(); };
+  win.webContents.on('will-navigate', stayHome);
+  win.webContents.on('will-redirect', stayHome);
+  win.webContents.on('will-frame-navigate', e => { if (!e.isMainFrame || !samePage(e.url)) e.preventDefault(); });
+  win.webContents.on('before-input-event', (_e, i) => {
+    if (i.type !== 'keyDown') return;
+    if (i.key === 'F11') win.setFullScreen(!win.isFullScreen());
+    if (i.key === 'F12') win.webContents.toggleDevTools();
+  });
+  return ctx;
+}
+
+handle('initial-file', ctx => {
+  const { opens } = ctx;
+  ctx.mdGen++; ctx.draftsSeen.clear(); ctx.DOCS.clear(); ctx.MDS.clear(); ctx.activeTab = null; ctx.TICKETS.clear();   // Seite neu geladen (Start oder nach Absturz): Tabs beginnen von vorn
   opens.setReady(false); setImmediate(() => opens.setReady(true));   // the page listens before it asks; deliver waiting files after this answer
-  if (!initialFile) return null;
-  const r = readPdf(initialFile); if (initialSaved) savedPath = currentFile; initialFile = null; initialSaved = false; return r;
+  if (!ctx.initialFile) return null;
+  const r = readPdf(ctx, ctx.initialFile); if (ctx.initialSaved) ctx.savedPath = ctx.currentFile; ctx.initialFile = null; ctx.initialSaved = false; return r;
 });
-handle('set-file', (_e, p) => { if (!isPdfPath(p)) return null; const dup = dupOf(p); if (dup) { addRecent(path.resolve(p)); return { dup }; }
-  savedPath = null; currentFile = path.resolve(p); lastDir = path.dirname(currentFile); addRecent(currentFile); return { ok: true }; });
-handle('tab-activate', (_e, id) => {
+handle('set-file', (ctx, p) => { if (!isPdfPath(p)) return null; const dup = dupOf(ctx, p); if (dup) { addRecent(path.resolve(p)); return { dup }; }
+  ctx.savedPath = null; ctx.currentFile = path.resolve(p); lastDir = path.dirname(ctx.currentFile); addRecent(ctx.currentFile); return { ok: true }; });
+handle('tab-activate', (ctx, id) => {
+  const { DOCS, MDS } = ctx;
   if (typeof id !== 'string' || !TAB_RX.test(id) || MDS.has(id)) return false;   // Markdown tabs never become the PDF tab of the main process
-  if (activeTab === null) { activeTab = id; return true; }          // erster Tab übernimmt den bisherigen Zustand
-  if (id === activeTab) return true;
-  DOCS.set(activeTab, { c: currentFile, s: savedPath });
+  if (ctx.activeTab === null) { ctx.activeTab = id; return true; }          // erster Tab übernimmt den bisherigen Zustand
+  if (id === ctx.activeTab) return true;
+  DOCS.set(ctx.activeTab, { c: ctx.currentFile, s: ctx.savedPath });
   const d = DOCS.get(id) || { c: null, s: null }; DOCS.delete(id);
-  currentFile = d.c; savedPath = d.s; activeTab = id;
+  ctx.currentFile = d.c; ctx.savedPath = d.s; ctx.activeTab = id;
   while (DOCS.size > 200) DOCS.delete(DOCS.keys().next().value);
   return true;
 });
-listen('tab-close', (_e, id) => { if (typeof id === 'string' && id !== activeTab) { if (MDS.has(id)) mdGen++; DOCS.delete(id); MDS.delete(id); } });
-handle('tab-claim', (_e, t) => {
-  const p = typeof t === 'string' ? TICKETS.get(t) : null; if (!p) return null; TICKETS.delete(t);
-  const dup = dupOf(p); if (dup) { addRecent(p); return { dup }; }
-  savedPath = null; currentFile = p; lastDir = path.dirname(p); addRecent(p); return { ok: true };
+listen('tab-close', (ctx, id) => { if (typeof id === 'string' && id !== ctx.activeTab) { if (ctx.MDS.has(id)) ctx.mdGen++; ctx.DOCS.delete(id); ctx.MDS.delete(id); } });
+handle('tab-claim', (ctx, t) => {
+  const p = typeof t === 'string' ? ctx.TICKETS.get(t) : null; if (!p) return null; ctx.TICKETS.delete(t);
+  const dup = dupOf(ctx, p); if (dup) { addRecent(p); return { dup }; }
+  ctx.savedPath = null; ctx.currentFile = p; lastDir = path.dirname(p); addRecent(p); return { ok: true };
 });
 // the page says which tab the bytes belong to; a write for any other tab than the active one is refused
-const otherTab = tab => typeof tab === 'string' && tab !== '' && activeTab !== null && tab !== activeTab;
-handle('save', async (_e, name, data, saveAs, tab) => {
-  if (!isPdfBytes(data) || otherTab(tab)) return null;
-  const known = savedPath || currentFile, base = safeBase(name);
+const otherTab = (ctx, tab) => typeof tab === 'string' && tab !== '' && ctx.activeTab !== null && tab !== ctx.activeTab;
+handle('save', async (ctx, name, data, saveAs, tab) => {
+  if (!isPdfBytes(data) || otherTab(ctx, tab)) return null;
+  const { win } = ctx, known = ctx.savedPath || ctx.currentFile, base = safeBase(name);
   if (!saveAs && known) {
     if (isReadOnly(known)) return { ro: path.basename(known) };   // the page shows a hint; "Speichern unter" still overwrites on purpose
-    writeSafe(known, data); savedPath = known; addRecent(known); return path.basename(known);
+    writeSafe(known, data); ctx.savedPath = known; addRecent(known); return path.basename(known);
   }
   // neues Dokument oder „Speichern unter“: der Ort kommt immer aus dem Dialog des Systems
   const r = await dialog.showSaveDialog(win, { title: T('Speichern unter'), defaultPath: path.join(known ? path.dirname(known) : lastDir, base), filters: [{ name: 'PDF', extensions: ['pdf'] }], properties: ['showOverwriteConfirmation', 'createDirectory'] });
@@ -274,13 +301,13 @@ handle('save', async (_e, name, data, saveAs, tab) => {
   let target = path.resolve(r.filePath);
   const appended = !/\.pdf$/i.test(target); if (appended) target += '.pdf';
   // never overwrite the file of another open tab (it would later be saved over by that tab; same rule as the export)
-  if (dupOf(target)) { await dialog.showMessageBox(win, { type: 'warning', buttons: ['OK'], message: T('Diese Datei ist in einem anderen Tab geöffnet. Bitte einen anderen Namen wählen.') }); return null; }
+  if (dupOf(ctx, target)) { await dialog.showMessageBox(win, { type: 'warning', buttons: ['OK'], message: T('Diese Datei ist in einem anderen Tab geöffnet. Bitte einen anderen Namen wählen.') }); return null; }
   if (appended) {
     // the system dialog only asks for the name as typed, so confirm an overwrite of the appended .pdf here
     if (fs.existsSync(target) && (await dialog.showMessageBox(win, { type: 'warning', buttons: [T('Überschreiben'), T('Abbrechen')], defaultId: 1, cancelId: 1, message: T('Die Datei existiert bereits. Überschreiben?') })).response !== 0) return null;
   }
-  if (otherTab(tab)) return null;   // the tab changed while a dialog was open
-  writeSafe(target, data); lastDir = path.dirname(target); savedPath = target; addRecent(savedPath);
+  if (otherTab(ctx, tab)) return null;   // the tab changed while a dialog was open
+  writeSafe(target, data); lastDir = path.dirname(target); ctx.savedPath = target; addRecent(target);
   return path.basename(target);
 });
 
@@ -295,10 +322,10 @@ const DOCX_MAX_TABS = 20;
 const MD_TEST_DIR = !app.isPackaged && path.isAbsolute(process.env.LAYR_MD_TEST_DIR || '') ? path.resolve(process.env.LAYR_MD_TEST_DIR) : null;
 const mdTestPick = () => { try { const n = fs.readFileSync(path.join(MD_TEST_DIR, 'pick.txt'), 'utf8').trim(); return n ? path.join(MD_TEST_DIR, path.basename(n)) : null; } catch (e) { return null; } };
 // a path that a PDF tab or another Markdown tab already uses (never open it twice, never write over it)
-function mdClash(p, id) {
-  for (const [k, m] of MDS) if (k !== id && samePath(m.p, p)) return k;
-  if (samePath(savedPath, p) || samePath(currentFile, p)) return activeTab || 'pdf';
-  for (const [k, d] of DOCS) if (samePath(d.s, p) || samePath(d.c, p)) return k;
+function mdClash(ctx, p, id) {
+  for (const [k, m] of ctx.MDS) if (k !== id && samePath(m.p, p)) return k;
+  if (samePath(ctx.savedPath, p) || samePath(ctx.currentFile, p)) return ctx.activeTab || 'pdf';
+  for (const [k, d] of ctx.DOCS) if (samePath(d.s, p) || samePath(d.c, p)) return k;
   return null;
 }
 handle('md-state', () => ({ testHook: !!MD_TEST_DIR }));
@@ -307,15 +334,16 @@ handle('md-state', () => ({ testHook: !!MD_TEST_DIR }));
 const MD_LINK_TEST = !app.isPackaged && process.env.LAYR_MD_TEST_LINKS === '1';
 const mdLinkRec = { answer: 0, hold: false, release: null, dialogs: [], opened: [] };
 let mdLinkBusy = false;
-const mdLinkAsk = o => {
+const mdLinkAsk = (win, o) => {
   if (!MD_LINK_TEST) return dialog.showMessageBox(win, o);
   mdLinkRec.dialogs.push({ message: o.message, detail: o.detail, buttons: o.buttons, defaultId: o.defaultId, cancelId: o.cancelId, modal: !!win });
   if (!mdLinkRec.hold) return Promise.resolve({ response: mdLinkRec.answer });
   return new Promise(res => { mdLinkRec.release = () => { mdLinkRec.release = null; res({ response: mdLinkRec.answer }); }; });
 };
-handle('md-open-link', async (_e, raw) => {
+handle('md-open-link', async (ctx, raw) => {
+  const { win } = ctx;
   const url = mdLinkOk(raw);   // never trust the page: check again here
-  if (!url || mdLinkBusy || !win || win.isDestroyed()) return false;
+  if (!url || mdLinkBusy || win.isDestroyed()) return false;
   mdLinkBusy = true;
   try {
     const u = new URL(url);
@@ -324,7 +352,7 @@ handle('md-open-link', async (_e, raw) => {
     let detail = T(mail ? 'Im E-Mail-Programm öffnen?' : 'Diesen Link im Systembrowser öffnen?') + '\n\n' + T('Adresse') + ': ' + url;
     if (!mail && /xn--/.test(u.hostname)) detail += '\n' + T('Host (ASCII/Punycode)') + ': ' + u.hostname;
     if (!mail && mdHostLocal(u.hostname)) detail += '\n' + T('Achtung: Adresse im lokalen Netz oder auf diesem Rechner (Loopback)');
-    const r = await mdLinkAsk({ type: 'question', buttons: [T('Öffnen'), T('Abbrechen')], defaultId: 1, cancelId: 1, noLink: true, message: mail ? T('E-Mail an') + ' ' + decodeURIComponent(u.pathname) : T('Link zu') + ' ' + u.hostname, detail });
+    const r = await mdLinkAsk(win, { type: 'question', buttons: [T('Öffnen'), T('Abbrechen')], defaultId: 1, cancelId: 1, noLink: true, message: mail ? T('E-Mail an') + ' ' + decodeURIComponent(u.pathname) : T('Link zu') + ' ' + u.hostname, detail });
     if (r.response !== 0) return false;
     if (MD_LINK_TEST) { mdLinkRec.opened.push(url); return true; }
     await shell.openExternal(url);
@@ -343,7 +371,6 @@ if (MD_LINK_TEST) handle('md-link-test', (_e, cmd, v) => {
 // Folder 0700, files 0600, written atomically. The page only names a tab, never a path.
 const DRAFT_DIR = () => path.join(app.getPath('userData'), 'md-drafts');
 const draftFile = p => path.join(DRAFT_DIR(), crypto.createHash('sha256').update(process.platform === 'win32' ? p.toLowerCase() : p).digest('hex') + '.json');
-let draftsClosed = false;   // "Don't save" at quit: a late write must not bring a draft back
 function draftWrite(d) {
   fs.mkdirSync(DRAFT_DIR(), { recursive: true, mode: 0o700 }); try { fs.chmodSync(DRAFT_DIR(), 0o700); } catch (e) {}
   const f = draftFile(d.p), tmp = f + '.' + crypto.randomBytes(8).toString('hex') + '.tmp';
@@ -364,9 +391,10 @@ function draftLoad(f) {
 }
 // Recovery: after a start or reload the page asks for one draft after the other. A draft whose restore failed twice
 // (tries is counted up before and reset once the page shows the tab) is left alone; opening the file still restores it.
-const DRAFT_TRIES = 2, draftsSeen = new Set();
+const DRAFT_TRIES = 2;
 let draftsSwept = false;   // temp files of a write cut off by a crash go at the first restore
-handle('md-restore', async (_e, id) => {
+handle('md-restore', async (ctx, id) => {
+  const { DOCS, MDS, draftsSeen } = ctx;
   let names = []; try { names = fs.readdirSync(DRAFT_DIR()).sort(); } catch (e) {}
   if (!draftsSwept) { draftsSwept = true; for (const n of names) if (n.endsWith('.tmp')) try { fs.unlinkSync(path.join(DRAFT_DIR(), n)); } catch (e) {} }
   names = names.filter(n => n.endsWith('.json'));
@@ -376,45 +404,44 @@ handle('md-restore', async (_e, id) => {
     try { draftWrite({ ...d, tries: (d.tries | 0) + 1 }); } catch (e) { continue; }
     let gone = false; try { fs.statSync(d.p); } catch (e) { gone = e.code === 'ENOENT'; }
     let unreadable = false;
-    if (!gone) { const r = await mdOpen(id, d.p); if (r && r.ok) return r; if (!r || !['nul', 'utf8', 'size', 'read'].includes(r.error)) return { skip: true }; unreadable = true; }
+    if (!gone) { const r = await mdOpen(ctx, id, d.p); if (r && r.ok) return r; if (!r || !['nul', 'utf8', 'size', 'read'].includes(r.error)) return { skip: true }; unreadable = true; }
     // the original is gone or cannot be read: show the draft anyway (unreadable: no signature, so a manual save always asks)
-    if (typeof id !== 'string' || !TAB_RX.test(id) || id === activeTab || DOCS.has(id) || MDS.has(id) || mdClash(d.p, id) || !MD_EXT.test(d.p)) return { skip: true };
+    if (typeof id !== 'string' || !TAB_RX.test(id) || id === ctx.activeTab || DOCS.has(id) || MDS.has(id) || mdClash(ctx, d.p, id) || !MD_EXT.test(d.p)) return { skip: true };
     const bom = d.bom === true, eol = d.eol === 'crlf' ? 'crlf' : 'lf', mixed = d.mixed === true;
     MDS.set(id, { p: d.p, bom, eol, mixed, sig: unreadable ? null : d.sig });
     return { ok: true, name: path.basename(d.p), text: '', bom, eol, mixed, readOnly: false, draft: d.text, ...(unreadable ? { unreadable: true } : { missing: true }) };
   }
   return null;
 });
-listen('md-draft-shown', (_e, id) => { const m = MDS.get(id); const d = m && !m.ro && draftLoad(draftFile(m.p)); if (d) try { draftWrite({ ...d, tries: 0 }); } catch (e) {} });
+listen('md-draft-shown', (ctx, id) => { const m = ctx.MDS.get(id); const d = m && !m.ro && draftLoad(draftFile(m.p)); if (d) try { draftWrite({ ...d, tries: 0 }); } catch (e) {} });
 // the same limits as md-save
 const mdTextError = text => typeof text !== 'string' ? 'arg' : text.length > MD_MAX + MD_SLACK || Buffer.byteLength(text) > MD_MAX + MD_SLACK ? 'size'
   : text.includes('\0') ? 'nul' : typeof text.isWellFormed === 'function' && !text.isWellFormed() ? 'utf8' : null;
-handle('md-draft', (_e, id, text) => {
-  const m = typeof id === 'string' && TAB_RX.test(id) ? MDS.get(id) : null;
+handle('md-draft', (ctx, id, text) => {
+  const m = typeof id === 'string' && TAB_RX.test(id) ? ctx.MDS.get(id) : null;
   if (!m) return { error: 'tab' };
   if (m.ro) return { error: 'ro' };
   const bad = mdTextError(text); if (bad) return { error: bad };
-  if (draftsClosed) return { error: 'closed' };
+  if (ctx.draftsClosed) return { error: 'closed' };
   try { draftWrite({ p: m.p, sig: m.sig, bom: m.bom, eol: m.eol, mixed: m.mixed, t: Date.now(), text, tries: 0 }); } catch (e) { return { error: 'write' }; }
   return { ok: true };
 });
-listen('md-draft-drop', (_e, id) => { const m = MDS.get(id); if (m && !m.ro) draftDrop(m.p); });
-let mdGen = 0;   // bumped by initial-file (page reload) and tab-close: an md-open that waited for its dialog across one of them must not register a tab
+listen('md-draft-drop', (ctx, id) => { const m = ctx.MDS.get(id); if (m && !m.ro) draftDrop(m.p); });
 // state of the file when it was read or last written by us: a save over a file that changed meanwhile (other program, sync client) asks first
 const mdSig = st => ({ mt: st.mtimeMs, sz: st.size, ino: st.ino });
 const mdSigSame = (a, b) => !!a && !!b && a.mt === b.mt && a.sz === b.sz && a.ino === b.ino;
 const mdStatSig = f => { try { return mdSig(fs.statSync(f)); } catch (e) { return null; } };
 // Word documents (.docx) open as read-only tabs: same path checks, the parts come from docx.js. A .docx is accepted only with kind 'docx', and that kind only takes .docx.
 let docxBusy = false;   // readDocx blocks the main process: one Word document at a time
-handle('md-open', async (_e, id, p, kind) => {
-  if (kind !== 'docx') return mdOpen(id, p, kind);
+handle('md-open', async (ctx, id, p, kind) => {
+  if (kind !== 'docx') return mdOpen(ctx, id, p, kind);
   if (docxBusy) return { error: 'busy' };
   docxBusy = true;
-  try { return await mdOpen(id, p, kind); } finally { docxBusy = false; }
+  try { return await mdOpen(ctx, id, p, kind); } finally { docxBusy = false; }
 });
-async function mdOpen(id, p, kind) {
-  const gen = mdGen;
-  if (typeof id !== 'string' || !TAB_RX.test(id) || id === activeTab || DOCS.has(id)) return { error: 'tab' };
+async function mdOpen(ctx, id, p, kind) {
+  const { win, DOCS, MDS } = ctx, gen = ctx.mdGen;
+  if (typeof id !== 'string' || !TAB_RX.test(id) || id === ctx.activeTab || DOCS.has(id)) return { error: 'tab' };
   if (p !== null && p !== undefined && (typeof p !== 'string' || !path.isAbsolute(p))) return { error: 'path' };
   if (kind !== undefined && kind !== 'docx') return { error: 'arg' };
   if (!MDS.has(id) && MDS.size >= 200) return { error: 'tabs' };
@@ -430,7 +457,7 @@ async function mdOpen(id, p, kind) {
   if (process.platform === 'win32' && (mdWinPathBad(p) || mdWinNameBad(path.basename(p)))) return { error: 'name' };
   try { if (fs.lstatSync(p).isSymbolicLink() && !ext.test(fs.realpathSync(p))) return { error: 'ext' }; } catch (e) { return { error: 'read' }; }   // a link must not lead to some other kind of file
   let buf;
-  const dup = mdClash(p, id); if (dup) return { dup };
+  const dup = mdClash(ctx, p, id); if (dup) return { dup };
   if (docx && !MDS.get(id)?.ro && [...MDS.values()].filter(m => m.ro).length >= DOCX_MAX_TABS) return { error: 'docx-tabs' };
   let fd = -1, sig = null;   // one descriptor for check and read (no gap between stat and read); O_NONBLOCK so a FIFO cannot hang the open
   try { fd = fs.openSync(p, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
@@ -442,7 +469,7 @@ async function mdOpen(id, p, kind) {
     if (got > max) return { error: tooBig };
     buf = tmp.subarray(0, got); } catch (e) { return { error: 'read' }; }
   finally { if (fd >= 0) { try { fs.closeSync(fd); } catch (e) {} } }
-  const stale = () => gen !== mdGen || id === activeTab || DOCS.has(id) || mdClash(p, id);   // the page was reloaded / a tab closed while the dialog was open
+  const stale = () => gen !== ctx.mdGen || id === ctx.activeTab || DOCS.has(id) || mdClash(ctx, p, id);   // the page was reloaded / a tab closed while the dialog was open
   if (docx) {
     const r = readDocx(buf); if (!r.ok) return { error: 'docx-' + r.error };
     if (stale()) return { error: 'tab' };
@@ -468,7 +495,8 @@ async function mdOpen(id, p, kind) {
 // So the whole file is written in the majority style recorded at open (eol) and the answer carries normalized:true when the file was mixed
 // (the page should not write back an unchanged document; that is the UI's job). After a successful save the file is uniform, so the tab is no longer mixed.
 // auto = autosave: never a dialog; anything that would need one (or a question to the user) is answered instead and nothing is written.
-handle('md-save', async (_e, id, text, saveAs, auto) => {
+handle('md-save', async (ctx, id, text, saveAs, auto) => {
+  const { win, MDS } = ctx;
   if (typeof id !== 'string' || !TAB_RX.test(id) || !MDS.has(id)) return { error: 'tab' };
   if (MDS.get(id).ro) return { error: 'ro' };   // Word documents are read only: no dialog, no write
   if (typeof text !== 'string' || typeof saveAs !== 'boolean' || (auto !== undefined && typeof auto !== 'boolean') || (auto && saveAs)) return { error: 'arg' };
@@ -491,7 +519,7 @@ handle('md-save', async (_e, id, text, saveAs, auto) => {
     if (MDS.get(id) !== m) return { error: 'tab' };   // the tab was closed while the dialog was open
   }
   if (!MD_EXT.test(realOf(target) || target)) return { error: 'ext' };   // writeSafe follows a link: only ever write into a Markdown file
-  if (mdClash(target, id)) return { error: 'dup' };
+  if (mdClash(ctx, target, id)) return { error: 'dup' };
   if (isReadOnly(target)) return { ro: path.basename(target) };
   if (auto) {
     if (m.mixed) return { mixed: true };
@@ -500,11 +528,11 @@ handle('md-save', async (_e, id, text, saveAs, auto) => {
   if (appended && !MD_TEST_DIR && fs.existsSync(target) && (await dialog.showMessageBox(win, { type: 'warning', buttons: [T('Überschreiben'), T('Abbrechen')], defaultId: 1, cancelId: 1, message: T('Die Datei existiert bereits. Überschreiben?') })).response !== 0) return null;
   if (samePath(target, m.p)) {
     const now = mdStatSig(target);
-    if (now && !mdSigSame(m.sig, now) && (await mdLinkAsk({ type: 'warning', buttons: [T('Überschreiben'), T('Abbrechen')], defaultId: 1, cancelId: 1, noLink: true, message: T('Datei wurde extern geändert – überschreiben?'), detail: path.basename(target) })).response !== 0) return null;
+    if (now && !mdSigSame(m.sig, now) && (await mdLinkAsk(win, { type: 'warning', buttons: [T('Überschreiben'), T('Abbrechen')], defaultId: 1, cancelId: 1, noLink: true, message: T('Datei wurde extern geändert – überschreiben?'), detail: path.basename(target) })).response !== 0) return null;
   }
   if (MDS.get(id) !== m) return { error: 'tab' };   // re-check right before writing: the overwrite dialog above was awaited (tab closed, or the path taken meanwhile)
-  if (mdClash(target, id)) return { error: 'dup' };
-  if (auto && closeAsk) return { later: true };
+  if (mdClash(ctx, target, id)) return { error: 'dup' };
+  if (auto && ctx.closeAsk) return { later: true };
   // autosave: the signature once more after the temp file is written (that takes a while for a large text)
   const still = () => { if (MD_TEST_DIR && fs.existsSync(path.join(MD_TEST_DIR, 'race'))) fs.writeFileSync(target, 'raced\n');   // test hook: another program writes now
     return mdSigSame(m.sig, mdStatSig(target)); };
@@ -528,7 +556,8 @@ const exportKind = (d, name) => {
   if (d[0] === 0x50 && d[1] === 0x4b && d[2] === 0x03 && d[3] === 0x04) return 'zip';
   return null;
 };
-handle('export', async (_e, name, data) => {
+handle('export', async (ctx, name, data) => {
+  const { win } = ctx;
   const kind = exportKind(data, name); if (!kind) return null;
   const [label, ext] = EXPORT_KINDS[kind];
   let b = path.basename(String(name || '').replace(/\\/g, '/')).replace(/[\\/:*?"<>|\x00-\x1f]/g, '-').replace(/^[.\s]+/, '').trim().slice(0, 200);
@@ -537,7 +566,7 @@ handle('export', async (_e, name, data) => {
   if (r.canceled || !r.filePath) return null;
   let target = path.resolve(r.filePath); if (path.extname(target).toLowerCase() !== '.' + ext && !(ext === 'jpg' && /\.jpe?g$/i.test(target))) target += '.' + ext;
   // nie eine geöffnete Datei überschreiben (auch nicht die eines anderen Tabs)
-  const open = [savedPath, currentFile, ...[...DOCS.values()].flatMap(d => [d.c, d.s]), ...[...MDS.values()].map(m => m.p)].filter(Boolean);
+  const open = [ctx.savedPath, ctx.currentFile, ...[...ctx.DOCS.values()].flatMap(d => [d.c, d.s]), ...[...ctx.MDS.values()].map(m => m.p)].filter(Boolean);
   if (open.some(p => samePath(p, target))) return null;
   writeSafe(target, data); lastDir = path.dirname(target);
   return path.basename(target);
@@ -573,18 +602,18 @@ function writeSafe(t, data, noReplace, unchanged) {   // unchanged(): last check
 }
 // Fehlersuche-Protokoll nur mit LAYR_DEBUG=1 und nur im privaten Programmordner (es enthält gedrückte Tasten)
 listen('log', (_e, t) => { if (process.env.LAYR_DEBUG !== '1') return; try { fs.writeFileSync(path.join(app.getPath('userData'), 'debug-log.txt'), `${app.getVersion()}\n${t}`); } catch (e) {} });
-listen('new-doc', () => { savedPath = null; currentFile = null; });
-handle('autosave', (_e, name, data, fresh, tab) => {
-  if (!isPdfBytes(data) || otherTab(tab)) return null;
-  if (closeAsk) return { later: true };
-  const known = savedPath || (fresh ? null : currentFile);   // a new document never takes over the file that was last opened
-  if (known) { if (isReadOnly(known)) return { ro: path.basename(known) }; writeSafe(known, data); savedPath = known; addRecent(known); return path.basename(known); }
+listen('new-doc', ctx => { ctx.savedPath = null; ctx.currentFile = null; });
+handle('autosave', (ctx, name, data, fresh, tab) => {
+  if (!isPdfBytes(data) || otherTab(ctx, tab)) return null;
+  if (ctx.closeAsk) return { later: true };
+  const known = ctx.savedPath || (fresh ? null : ctx.currentFile);   // a new document never takes over the file that was last opened
+  if (known) { if (isReadOnly(known)) return { ro: path.basename(known) }; writeSafe(known, data); ctx.savedPath = known; addRecent(known); return path.basename(known); }
   // neues Blatt: im zuletzt benutzten Ordner unter einem freien Namen anlegen, nie eine vorhandene Datei ersetzen
   const dir = path.resolve(lastDir), b = safeBase(name).replace(/\.pdf$/i, '');
   for (let n = 1; n < 1000; n++) {
     const t = path.join(dir, n === 1 ? b + '.pdf' : `${b} (${n}).pdf`); if (path.dirname(t) !== dir || fs.existsSync(t)) continue;
     try { writeSafe(t, data, true); } catch (e) { if (e.code === 'EEXIST') continue; throw e; }
-    savedPath = t; addRecent(t); return path.basename(t);
+    ctx.savedPath = t; addRecent(t); return path.basename(t);
   }
   return null;
 });
@@ -593,38 +622,39 @@ handle('recent-list', () => {
   return { on: r.on, items: r.items.map(x => ({ path: x.p, name: path.basename(x.p), dir: path.dirname(x.p), t: x.t, exists: fs.existsSync(x.p) })) };
 });
 // Öffnet nur Dateien, die wirklich in der Liste stehen
-handle('recent-open', (_e, p) => {
+handle('recent-open', (ctx, p) => {
   const r = recentLoad(); if (typeof p !== 'string' || !r.items.some(x => x.p === p)) return null;
-  try { if (!fs.statSync(p).isFile()) return null; const dup = dupOf(p); if (dup) { addRecent(path.resolve(p)); return { dup }; } return readPdf(p); } catch (e) { return null; }
+  try { if (!fs.statSync(p).isFile()) return null; const dup = dupOf(ctx, p); if (dup) { addRecent(path.resolve(p)); return { dup }; } return readPdf(ctx, p); } catch (e) { return null; }
 });
 listen('recent-remove', (_e, p) => { const r = recentLoad(); r.items = r.items.filter(x => x.p !== p); recentSave(); });
 listen('recent-clear', () => { const r = recentLoad(); r.items = []; recentSave(); try { app.clearRecentDocuments(); } catch (e) {} });
 listen('recent-enable', (_e, on) => { const r = recentLoad(); r.on = !!on; if (!r.on) { r.items = []; try { app.clearRecentDocuments(); } catch (e) {} } recentSave(); });
 
-function askRenderer(code, ms) {
+function askRenderer({ win }, code, ms) {
   return Promise.race([win.webContents.executeJavaScript(code).catch(() => null), new Promise(r => setTimeout(() => r(null), ms))]);
 }
 const CLOSE_HANG_TEST = !app.isPackaged && process.env.LAYR_CLOSE_HANG_TEST === '1';
-async function handleClose() {
-  if (closing) return; closing = true;
+async function handleClose(ctx) {
+  if (ctx.closing) return; ctx.closing = true;
+  const { win, MDS } = ctx;
   try {
     // No answer (timeout/failure) must never count as "clean": ask the user instead of closing silently (S2-06).
     // CLOSE_HANG_TEST (unpackaged only) simulates a renderer that does not answer.
-    const st = await askRenderer(CLOSE_HANG_TEST ? 'new Promise(() => {})' : '(window.__wbState ? window.__wbState() : { dirty: false })', CLOSE_HANG_TEST ? 300 : 1500);
+    const st = await askRenderer(ctx, CLOSE_HANG_TEST ? 'new Promise(() => {})' : '(window.__wbState ? window.__wbState() : { dirty: false })', CLOSE_HANG_TEST ? 300 : 1500);
     if (!st || st.dirty) {
       {
-        closeAsk = true;
+        ctx.closeAsk = true;
         // test hook (unpackaged only): <LAYR_MD_TEST_DIR>/close.txt holds the answer of this dialog, optionally followed by a delay in ms
         let c = null; if (MD_TEST_DIR) { try { const [r, ms] = fs.readFileSync(path.join(MD_TEST_DIR, 'close.txt'), 'utf8').trim().split(' '); await new Promise(res => setTimeout(res, +ms || 0)); c = { response: +r }; } catch (e) {} }
         if (!c) c = await dialog.showMessageBox(win, { type: 'question', buttons: [T('Speichern'), T('Nicht speichern'), T('Abbrechen')], defaultId: 0, cancelId: 2,
           message: T('Änderungen speichern?'), detail: T('Es gibt ungespeicherte Änderungen.') });
         if (c.response === 2) return;
-        if (c.response === 1) { draftsClosed = true; for (const m of MDS.values()) if (!m.ro) draftDrop(m.p); }
-        if (c.response === 0) { closeAsk = false; if (!(await askRenderer('window.__wbSaveForClose()', 120000))) return; }
+        if (c.response === 1) { ctx.draftsClosed = true; for (const m of MDS.values()) if (!m.ro) draftDrop(m.p); }
+        if (c.response === 0) { ctx.closeAsk = false; if (!(await askRenderer(ctx, 'window.__wbSaveForClose()', 120000))) return; }
       }
     }
-    allowClose = true; win.close();
-  } finally { closing = false; if (!allowClose) closeAsk = false; }
+    ctx.allowClose = true; win.close();
+  } finally { ctx.closing = false; if (!ctx.allowClose) ctx.closeAsk = false; }
 }
 
 // Updates: fragt nur die öffentliche Release-Seite auf GitHub nach der neuesten Version. Es werden keine Daten gesendet.
@@ -652,10 +682,10 @@ listen('open-release', (_e, u) => {
 });
 
 // ---------- Datei umbenennen (Klick auf den Namen oben links) ----------
-handle('rename-file', (_e, base) => {
+handle('rename-file', (ctx, base) => {
   base = safeBase(base).replace(/\.pdf$/i, '');
   if (!base) return { error: 'name' };
-  const src = savedPath || currentFile;
+  const src = ctx.savedPath || ctx.currentFile;
   if (!src) return { ok: true, disk: false, name: base + '.pdf' };
   const target = path.join(path.dirname(src), base + '.pdf');
   if (path.resolve(target) === path.resolve(src)) return { ok: true, disk: true, name: path.basename(target) };
@@ -667,8 +697,8 @@ handle('rename-file', (_e, base) => {
     if (same) fs.renameSync(src, target);
     else { const m = moveNoReplace(src, target); if (m.error) return m; }   // legt nur an, wenn das Ziel nicht existiert
   } catch (e) { return { error: 'fs', msg: String(e && e.code || e) }; }
-  if (savedPath && path.resolve(savedPath) === path.resolve(src)) savedPath = target;
-  if (currentFile && path.resolve(currentFile) === path.resolve(src)) currentFile = target;
+  if (ctx.savedPath && path.resolve(ctx.savedPath) === path.resolve(src)) ctx.savedPath = target;
+  if (ctx.currentFile && path.resolve(ctx.currentFile) === path.resolve(src)) ctx.currentFile = target;
   const r = recentLoad(), from = path.resolve(src); r.items = r.items.filter(x => x.p === from || !samePath(x.p, target)).map(x => x.p === from ? { p: target, t: Date.now() } : x); recentSave();
   return { ok: true, disk: true, name: path.basename(target) };
 });
@@ -807,13 +837,13 @@ handle('upd-download', async () => {
     try { const rd = r.body.getReader();
       for (;;) { const { done, value } = await rd.read(); if (done) break; got += value.length; if (got > want.size) throw new Error('size');
         h.update(value); fs.writeSync(fd, value); kick();
-        if (Date.now() - last > 150 && win && !win.isDestroyed()) { last = Date.now(); win.webContents.send('upd-progress', got, want.size); } }
+        if (Date.now() - last > 150) { last = Date.now(); sendAll('upd-progress', got, want.size); } }
     } finally { fs.closeSync(fd); }
     if (got !== want.size || h.digest('base64') !== want.sha512) throw new Error('hash');
     fs.renameSync(part, file);
     pending = { version: rel.version, file, type, sha512: want.sha512, notes: rel.notes };
     fs.writeFileSync(path.join(dir, 'pending.json'), JSON.stringify(pending), { mode: 0o600 });
-    if (win && !win.isDestroyed()) win.webContents.send('upd-progress', want.size, want.size);
+    sendAll('upd-progress', want.size, want.size);
     return { ok: true, version: rel.version };
   } catch (e) {
     try { fs.rmSync(dir, { recursive: true, force: true }); } catch (x) {}
@@ -906,13 +936,13 @@ handle('upd-install', async (_e, auto) => {
     }
     keepLang(); try { fs.rmSync(UPD_DIR(), { recursive: true, force: true }); } catch (e) {} pending = null;
     app.relaunch(); relaunchAfter = false; installOnQuit = false;
-    setImmediate(() => { try { win.close(); } catch (e) {} });
+    setImmediate(closeAll);
     return { ok: true };
   }
   installOnQuit = true; relaunchAfter = pending.type === 'nsis';
   // AppImage: Electron startet die (dann ausgetauschte) Datei erst neu, wenn diese Instanz ganz beendet ist
   if (pending.type === 'appimage') app.relaunch({ execPath: process.env.APPIMAGE });
-  setImmediate(() => { try { win.close(); } catch (e) {} });
+  setImmediate(closeAll);
   return { ok: true };
 });
 handle('upd-terminal', async () => {
@@ -931,7 +961,7 @@ handle('upd-terminal', async () => {
     en ? 'Press Enter to close …' : 'Enter drücken zum Schließen …']);
   if (!ok) return { error: 'noterm', cmd: debCmd() };
   keepLang(); installOnQuit = false; relaunchAfter = false;
-  setTimeout(() => { try { win.close(); } catch (e) {} }, 400);
+  setTimeout(closeAll, 400);
   return { ok: true };
 });
 listen('upd-auto-install', (_e, on) => { if (pending && (pending.type === 'nsis' || pending.type === 'appimage')) installOnQuit = !!on; });
@@ -959,7 +989,7 @@ const ASR_DIR = () => path.join(ASR_ROOT(), 'parakeet-tdt-0.6b-v3');
 const ASR_UNPACKED = Object.values(ASR_PKG.files).reduce((a, f) => a + f[0], 0);
 let micArmed = false, asrJob = null, asrW = null, asrReady = null, asrIdle = 0, asrSeq = 0;
 const asrPend = new Map();
-const asrSend = (...a) => { try { if (win && !win.isDestroyed()) win.webContents.send('asr-progress', ...a); } catch (e) {} };
+const asrSend = (...a) => { try { sendAll('asr-progress', ...a); } catch (e) {} };
 function asrInstalled() {
   // models installed before 2026-12-14 (verified by hash when they were installed) keep working: accept the file sizes of the older uploads too
   const OLD = [{ 'encoder.int8.onnx': 652184281, 'decoder.int8.onnx': 11845275 }, { 'encoder.int8.onnx': 652282294 }];
@@ -1055,11 +1085,11 @@ handle('asr-install', () => asrRunJob(async (job, part) => {
   } catch (e) { if (g.hit() && !job.canceled) throw new Error('timeout'); throw e; } finally { g.stop(); }
 }));
 // Offline import: the user picks a local .tar.bz2; it is copied (and hashed while copying) into the private part file, so nothing can change between check and unpacking.
-handle('asr-import', () => asrRunJob(async (job, part) => {
+handle('asr-import', ({ win }) => asrRunJob(async (job, part) => {
   const bad = code => Object.assign(new Error(code), { importRead: code === 'read' });
   let src = ASR_IMPORT_TEST;
   if (!src) {
-    const r = await dialog.showOpenDialog(win && !win.isDestroyed() ? win : undefined, { title: T('Modell aus Datei laden'), properties: ['openFile'], filters: [{ name: T('Parakeet-Modellpaket') + ' (*.tar.bz2)', extensions: ['bz2'] }] });
+    const r = await dialog.showOpenDialog(!win.isDestroyed() ? win : undefined, { title: T('Modell aus Datei laden'), properties: ['openFile'], filters: [{ name: T('Parakeet-Modellpaket') + ' (*.tar.bz2)', extensions: ['bz2'] }] });
     if (r.canceled || !r.filePaths || !r.filePaths[0]) throw Object.assign(new Error('canceled'), { canceled: true });
     src = r.filePaths[0];
   }
