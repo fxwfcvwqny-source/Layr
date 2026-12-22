@@ -1,13 +1,16 @@
 'use strict';
 // Minimal ZIP reader for .docx in the main process (3.12, prepared: nothing uses it yet). No Electron, nothing is written to disk.
 // readDocx(buffer) returns {ok:true, parts:{name: xmlText}} or {ok:false, error:'old'|'macro'|'bad'|'limit'} and never throws.
-// Only the XML parts in DOCX_PARTS are ever unpacked.
+// Only _rels/.rels and the XML parts in DOCX_PARTS are ever unpacked. The main document is the one _rels/.rels names; it is
+// always returned as word/document.xml (its relationships as word/_rels/document.xml.rels). parts has no prototype.
 const zlib = require('zlib');
+if (typeof zlib.crc32 !== 'function') throw new Error('docx: zlib.crc32 is missing in this Node version');   // otherwise every file would be 'bad'
 
 const DOCX_PARTS = ['[Content_Types].xml', 'word/document.xml', 'word/styles.xml', 'word/numbering.xml', 'word/_rels/document.xml.rels', 'word/footnotes.xml', 'word/endnotes.xml'];
-const DOCX_REQUIRED = 'word/document.xml';
+const DOCX_MAIN = 'word/document.xml', DOCX_MAIN_RELS = 'word/_rels/document.xml.rels', DOCX_ROOT_RELS = '_rels/.rels';
 const MB = 1024 * 1024;
-const DOCX_MAX_FILE = 25 * MB, DOCX_MAX_ENTRIES = 2000, DOCX_MAX_PART = 30 * MB, DOCX_MAX_TOTAL = 60 * MB;
+// Part limits are low on purpose: everything is unpacked synchronously in the main process and blocks the whole app.
+const DOCX_MAX_FILE = 25 * MB, DOCX_MAX_ENTRIES = 2000, DOCX_MAX_PART = 20 * MB, DOCX_MAX_TOTAL = 32 * MB;
 const DOCX_RATIO_FROM = MB, DOCX_MAX_RATIO = 200;   // unpacked/packed, checked from 1 MB unpacked on
 
 const fail = error => ({ ok: false, error });
@@ -17,7 +20,7 @@ function hasZip64Extra(x) {
   for (let i = 0; i + 4 <= x.length; i += 4 + x.readUInt16LE(i + 2)) if (x.readUInt16LE(i) === 1) return true;
   return false;
 }
-const badName = n => n === '' || n.includes('..') || n.includes('\\') || n.includes('\0') || n.startsWith('/') || /^[a-z]:/i.test(n);
+const badName = n => n === '' || n.split('/').includes('..') || n.includes('\\') || n.includes('\0') || n.startsWith('/') || /^[a-z]:/i.test(n);
 
 // End of central directory: the last record whose comment reaches exactly to the end of the file.
 function findEnd(b) {
@@ -50,7 +53,6 @@ function readIndex(b) {
     if (flags & 0x2041) return { error: 'bad' };   // encrypted, strong encryption, masked headers
     if ((method !== 0 && method !== 8) || disk !== 0) return { error: 'bad' };
     if (csize === 0xffffffff || usize === 0xffffffff || local === 0xffffffff) return { error: 'bad' };
-    if (hasZip64Extra(b.subarray(p + 46 + nameLen, p + 46 + nameLen + extraLen))) return { error: 'bad' };
     const rawName = b.subarray(p + 46, p + 46 + nameLen), name = rawName.toString('utf8');
     if (badName(name)) return { error: 'bad' };
     const lower = name.toLowerCase();
@@ -63,10 +65,13 @@ function readIndex(b) {
     const lNameLen = b.readUInt16LE(local + 26), lExtraLen = b.readUInt16LE(local + 28);
     const data = local + 30 + lNameLen + lExtraLen;
     if (data + csize > start) return { error: 'bad' };
-    if (b.readUInt16LE(local + 6) !== flags || b.readUInt16LE(local + 8) !== method) return { error: 'bad' };
+    // Only the flag bits that change how the data is read must agree: encryption, data descriptor, masked headers.
+    if (((b.readUInt16LE(local + 6) ^ flags) & 0x2049) !== 0 || b.readUInt16LE(local + 8) !== method) return { error: 'bad' };
     if (!b.subarray(local + 30, local + 30 + lNameLen).equals(rawName)) return { error: 'bad' };
-    if (hasZip64Extra(b.subarray(local + 30 + lNameLen, data))) return { error: 'bad' };
-    const same = (at, v) => { const l = b.readUInt32LE(local + at); return l === v || ((flags & 8) !== 0 && l === 0); };   // bit 3: values follow in a data descriptor
+    // bit 3: values follow in a data descriptor. A writer that streams (Info-ZIP) puts 0xFFFFFFFF sizes and a Zip64 extra field
+    // here although the entry is small; the central directory, which must hold the real sizes, is what counts.
+    const zip64 = hasZip64Extra(b.subarray(local + 30 + lNameLen, data));
+    const same = (at, v) => { const l = b.readUInt32LE(local + at); return l === v || ((flags & 8) !== 0 && (l === 0 || (zip64 && at !== 14 && l === 0xffffffff))); };
     if (!same(14, crc) || !same(18, csize) || !same(22, usize)) return { error: 'bad' };
 
     ranges.push([local, data + csize]);
@@ -79,6 +84,43 @@ function readIndex(b) {
   return macro ? { error: 'macro' } : { entries };
 }
 
+// Character references are resolved first, so "macro&#69;nabled" does not slip through.
+const unref = s => s.replace(/&#(x[0-9a-f]+|\d+);/gi, (m, n) => { const c = Number(n[0] === 'x' || n[0] === 'X' ? '0' + n : n); return c < 128 ? String.fromCharCode(c) : m; });
+
+// The Relationship elements of a .rels part as attribute objects. Comments are skipped.
+function relationships(xml) {
+  const plain = xml.split('<!--').map((s, i) => { if (i === 0) return s; const end = s.indexOf('-->'); return end < 0 ? '' : s.slice(end + 3); }).join('');
+  return Array.from(plain.matchAll(/<(?:[\w.-]+:)?Relationship\s([^<>"']*(?:(?:"[^<"]*"|'[^<']*')[^<>"']*)*)>/g), m => {
+    const rel = Object.create(null);
+    for (const a of m[1].matchAll(/([^\s=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'))?/g)) rel[a[1]] = unref(a[2] ?? a[3] ?? '');
+    return rel;
+  });
+}
+
+// Name of the main document as _rels/.rels gives it, or null unless there is exactly one, internal and directly below word/.
+function mainPart(xml) {
+  const found = relationships(xml).filter(r => (r.Type || '').endsWith('/officeDocument'));
+  if (found.length !== 1 || found[0].TargetMode === 'External') return null;
+  const target = (found[0].Target || '').replace(/^\//, '');
+  return /^word\/[A-Za-z0-9_-]+\.xml$/.test(target) ? target : null;
+}
+
+// Unpacks one entry to text, or returns null. May throw.
+function unpack(buffer, e) {
+  let data = buffer.subarray(e.data, e.data + e.csize);
+  if (e.method === 8) {
+    const out = zlib.inflateRawSync(data, { maxOutputLength: Math.max(e.usize, 1), info: true });   // throws when the declared size was too small
+    if (out.engine.bytesWritten !== e.csize) return null;   // bytes behind the end of the deflate stream
+    data = out.buffer;
+  }
+  if (data.length !== e.usize || zlib.crc32(data) !== e.crc) return null;
+  const text = new TextDecoder('utf-8', { fatal: true }).decode(data);   // strips a BOM
+  if (text.includes('\0') || /<!DOCTYPE|<!ENTITY/i.test(text)) return null;   // NUL: UTF-16 without BOM
+  const declaration = /^<\?xml\s[^>]*>/.exec(text), encoding = declaration && /\bencoding\s*=\s*(["'])(.*?)\1/.exec(declaration[0]);
+  if (encoding && encoding[2].toLowerCase() !== 'utf-8') return null;
+  return text;
+}
+
 function readDocx(buffer) {
   try {
     if (!Buffer.isBuffer(buffer)) return fail('bad');
@@ -86,30 +128,38 @@ function readDocx(buffer) {
     if (buffer.length > DOCX_MAX_FILE) return fail('limit');
     const index = readIndex(buffer);
     if (index.error) return fail(index.error);
-    const wanted = DOCX_PARTS.filter(n => index.entries.has(n));
-    if (!wanted.includes(DOCX_REQUIRED)) return fail('bad');
+    const { entries } = index;
 
-    // Declared sizes first, so nothing is unpacked from a file over the limits.
+    // Declared sizes are checked before anything is unpacked.
     let total = 0;
-    for (const name of wanted) {
-      const { csize, usize } = index.entries.get(name);
+    const over = ({ csize, usize }) => {
       total += usize;
-      if (usize > DOCX_MAX_PART || total > DOCX_MAX_TOTAL || (usize >= DOCX_RATIO_FROM && usize > csize * DOCX_MAX_RATIO)) return fail('limit');
-    }
+      return usize > DOCX_MAX_PART || total > DOCX_MAX_TOTAL || (usize >= DOCX_RATIO_FROM && usize > csize * DOCX_MAX_RATIO);
+    };
 
-    const parts = {}, utf8 = new TextDecoder('utf-8', { fatal: true });
-    for (const name of wanted) {
-      const e = index.entries.get(name);
-      let data = buffer.subarray(e.data, e.data + e.csize);
-      if (e.method === 8) data = zlib.inflateRawSync(data, { maxOutputLength: Math.max(e.usize, 1) });   // throws when the declared size was too small
-      if (data.length !== e.usize || zlib.crc32(data) !== e.crc) return fail('bad');
-      const text = utf8.decode(data);   // strips a BOM
-      if (/<!DOCTYPE|<!ENTITY/i.test(text)) return fail('bad');
-      parts[name] = text;
+    let main = DOCX_MAIN;
+    const root = entries.get(DOCX_ROOT_RELS);
+    if (root) {
+      if (over(root)) return fail('limit');
+      const text = unpack(buffer, root);
+      if (text === null) return fail('bad');
+      main = mainPart(text);
     }
-    // Character references are resolved first, so "macro&#69;nabled" does not slip through.
-    const types = (parts['[Content_Types].xml'] || '').replace(/&#(x[0-9a-f]+|\d+);/gi, (m, n) => { const c = Number(n[0] === 'x' || n[0] === 'X' ? '0' + n : n); return c < 128 ? String.fromCharCode(c) : m; });
-    if (/macroEnabled/i.test(types)) return fail('macro');
+    if (!main || !entries.has(main)) return fail('bad');
+
+    // [key in parts, entry name]
+    const source = { [DOCX_MAIN]: main, [DOCX_MAIN_RELS]: main.replace(/^word\/(.*)$/, 'word/_rels/$1.rels') };
+    const wanted = DOCX_PARTS.map(key => [key, entries.get(source[key] ?? key)]).filter(([, e]) => e);
+    if (wanted.some(([, e]) => over(e))) return fail('limit');
+
+    const parts = Object.create(null);
+    for (const [key, e] of wanted) {
+      const text = unpack(buffer, e);
+      if (text === null) return fail('bad');
+      parts[key] = text;
+    }
+    if (/macroEnabled|vbaProject/i.test(unref(parts['[Content_Types].xml'] || ''))) return fail('macro');
+    if (relationships(parts[DOCX_MAIN_RELS] || '').some(r => /vbaProject/i.test(r.Type || ''))) return fail('macro');
     return { ok: true, parts };
   } catch (e) { return fail('bad'); }
 }
