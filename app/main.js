@@ -33,7 +33,9 @@ function newContext(win, file) {
     docxBusy: false, mdLinkBusy: false,   // one Word document / one link question at a time per window
     allowClose: false, closing: false,
     closeAsk: false,                // the "save changes?" question is open: autosave must not decide for the user
-    move: null,                     // a tab on its way into its own window: { t: ticket, p: path, saved }
+    move: null,                     // a tab on its way into its own window: { t: ticket, p: path, data: bytes, saved }
+    initialData: null,              // bytes of initialFile when they were already read (moved tab)
+    dead: false,                    // crashed twice: no automatic reload, never the target of a second start
     lastCrash: 0 };
   // a second start hands its file over here; the ticket is made at delivery, after a page load has cleared the old ones
   ctx.opens = openQueue(({ file, data }) => {
@@ -115,7 +117,9 @@ const samePath = (a, b) => { if (!a || !b) return false; const win32 = process.p
   const x = path.resolve(a), y = path.resolve(b); if (eq(x, y)) return true; const rx = realOf(x), ry = realOf(y); return !!rx && !!ry && eq(rx, ry); };
 // the window (other than ctx) that has this file open; asking for a file that is open elsewhere brings that window to the front
 const holderOf = (ctx, p) => [...CTX.values()].find(x => x !== ctx && ([...x.MDS.values()].some(m => samePath(m.p, p)) ||
-  [...x.DOCS.values(), { c: x.currentFile, s: x.savedPath }].some(d => samePath(d.s, p) || (!d.s && samePath(d.c, p))))) || null;
+  [...x.DOCS.values(), { c: x.currentFile, s: x.savedPath }, { c: x.initialFile }].some(d => samePath(d.s, p) || (!d.s && samePath(d.c, p))))) || null;
+// for a second start: the window that has the file open, else the one used last; a crashed one only if there is nothing else
+const targetFor = f => { const h = f && holderOf(null, f); return (h && !h.dead && h) || [frontCtx, ...CTX.values()].find(x => x && !x.dead) || frontCtx; };
 const showHolder = (ctx, p) => { const x = holderOf(ctx, p); if (x) focusWin(x); };
 // every window counts; the active tab of another window too (the caller's own active tab does not)
 function dupOf(ctx, p) {
@@ -123,11 +127,11 @@ function dupOf(ctx, p) {
   for (const x of CTX.values()) {
     for (const [id, m] of x.MDS) if (samePath(m.p, p)) return id;
     for (const [id, d] of x.DOCS) if (id !== x.activeTab && holds(d.s, d.c)) return id;
-    if (x !== ctx && holds(x.savedPath, x.currentFile)) return x.activeTab || 'pdf';
+    if (x !== ctx && (holds(x.savedPath, x.currentFile) || (x.initialFile && samePath(x.initialFile, p)))) return x.activeTab || 'pdf';   // initialFile: the page has not asked for it yet
   }
   return null;
 }
-const readPdf = (ctx, f) => { if (fs.statSync(f).size > 2e9) throw new Error('size'); ctx.savedPath = null; ctx.currentFile = path.resolve(f); ctx.lastDir = path.dirname(ctx.currentFile); const data = fs.readFileSync(f); addRecent(ctx.currentFile); return { name: path.basename(f), data }; };
+const readPdf = (ctx, f, bytes) => { if (!bytes && fs.statSync(f).size > 2e9) throw new Error('size'); ctx.savedPath = null; ctx.currentFile = path.resolve(f); ctx.lastDir = path.dirname(ctx.currentFile); const data = bytes || fs.readFileSync(f); addRecent(ctx.currentFile); return { name: path.basename(f), data }; };
 
 // Zuletzt geöffnet: nur Dateipfade, nur auf diesem Rechner (recent.json im privaten Programmordner).
 // Abschaltbar unter Personalisieren; dann wird die Liste geleert und nichts mehr gemerkt.
@@ -198,7 +202,7 @@ else {
   });
   app.on('second-instance', (_e, argv, cwd) => {
     const f = pdfArg(argv, cwd || undefined);
-    const target = (f && holderOf(null, f)) || frontCtx;   // the window that has the file open, else the one used last
+    const target = targetFor(f);
     if (f) { try { if (fs.statSync(f).size > 2e9) throw new Error('size'); const x = { file: f, data: fs.readFileSync(f) }; if (target) target.opens.push(x); else earlyOpens.push(x); } catch (e) {} }
     if (target) focusWin(target);
   });
@@ -229,7 +233,7 @@ else {
 }
 
 // every window gets the same security options and navigation locks
-function createWindow(file, saved = false) {
+function createWindow(file, saved = false, data = null) {
   const win = new BrowserWindow({
     width: 1400, height: 900, minWidth: 420, minHeight: 400,
     title: 'Layr', backgroundColor: '#e6eaee',
@@ -239,7 +243,7 @@ function createWindow(file, saved = false) {
       additionalArguments: [...(MD_LINK_TEST ? ['--layr-md-link-test'] : []), ...(WIN_TEST ? ['--layr-windows-test'] : [])] },   // lets the preload expose the test hooks only in test runs
   });
   const ctx = newContext(win, file);
-  ctx.initialSaved = saved;
+  ctx.initialSaved = saved; ctx.initialData = data;
   const wc = win.webContents;
   CTX.set(wc, ctx); frontCtx = ctx;
   // a closed window holds no file any more
@@ -260,8 +264,8 @@ function createWindow(file, saved = false) {
   win.webContents.on('render-process-gone', (_e, d) => {
     crashLog(`Seite abgestürzt: ${d.reason} (Code ${d.exitCode})`); ctx.opens.setReady(false); ctx.micArmed = false;
     setTimeout(copyLatestDump, 2500);
-    if (Date.now() - ctx.lastCrash < 15000) { ctx.opens.close(); crashLog('zweiter Absturz kurz hintereinander, kein automatisches Neuladen'); return; }
-    ctx.lastCrash = Date.now(); ctx.initialFile = ctx.savedPath || ctx.currentFile || null; ctx.initialSaved = !!ctx.savedPath;   // after "save as" the copy is the document, not the original
+    if (Date.now() - ctx.lastCrash < 15000) { ctx.opens.close(); crashLog('zweiter Absturz kurz hintereinander, kein automatisches Neuladen'); ctx.dead = true; return; }
+    ctx.lastCrash = Date.now(); ctx.initialData = null; ctx.initialFile = ctx.savedPath || ctx.currentFile || null; ctx.initialSaved = !!ctx.savedPath;   // after "save as" the copy is the document, not the original
     setTimeout(() => { try { win.webContents.reload(); } catch (e) {} }, 300);
   });
   win.webContents.on('unresponsive', () => crashLog('Seite reagiert nicht mehr'));
@@ -286,16 +290,19 @@ if (WIN_TEST) handle('win-test', (ctx, cmd, file) => {
   if (cmd === 'close') { setImmediate(() => ctx.win.close()); return true; }
   if (cmd === 'closeAll') { setImmediate(closeAll); return true; }
   if (cmd === 'front') return ctx === frontCtx;
+  if (cmd === 'installing') { installStarted = file === '1'; return true; }
   return CTX.size;
 });
 
 handle('initial-file', ctx => {
   const { opens } = ctx;
-  ctx.mdGen++; ctx.micArmed = false; ctx.draftsSeen.clear(); ctx.DOCS.clear(); ctx.MDS.clear(); ctx.activeTab = null; ctx.TICKETS.clear();   // Seite neu geladen (Start oder nach Absturz): Tabs beginnen von vorn
+  ctx.mdGen++; ctx.move = null; ctx.dead = false; ctx.micArmed = false; ctx.draftsSeen.clear(); ctx.DOCS.clear(); ctx.MDS.clear(); ctx.activeTab = null; ctx.TICKETS.clear();   // Seite neu geladen (Start oder nach Absturz): Tabs beginnen von vorn
   opens.setReady(false); setImmediate(() => opens.setReady(true));   // the page listens before it asks; deliver waiting files after this answer
   if (!ctx.initialFile) return null;
-  if (dupOf(ctx, ctx.initialFile)) { ctx.initialFile = null; ctx.initialSaved = false; return null; }   // already open in another window
-  const r = readPdf(ctx, ctx.initialFile); if (ctx.initialSaved) ctx.savedPath = ctx.currentFile; ctx.initialFile = null; ctx.initialSaved = false; return r;
+  const file = ctx.initialFile, saved = ctx.initialSaved, bytes = ctx.initialData;
+  if (dupOf(ctx, file)) { ctx.initialFile = null; ctx.initialSaved = false; ctx.initialData = null; return null; }   // already open in another window
+  ctx.initialFile = null; ctx.initialSaved = false; ctx.initialData = null;
+  const r = readPdf(ctx, file, bytes); if (saved) ctx.savedPath = ctx.currentFile; return r;
 });
 handle('set-file', (ctx, p) => { if (!isPdfPath(p)) return null; const dup = dupOf(ctx, p); if (dup) { showHolder(ctx, p); addRecent(path.resolve(p)); return { dup }; }
   ctx.savedPath = null; ctx.currentFile = path.resolve(p); ctx.lastDir = path.dirname(ctx.currentFile); addRecent(ctx.currentFile); return { ok: true }; });
@@ -317,17 +324,26 @@ handle('tab-claim', (ctx, t) => {
   ctx.savedPath = null; ctx.currentFile = p; ctx.lastDir = path.dirname(p); addRecent(p); return { ok: true };
 });
 // Move a saved tab into its own window: the page asks for a ticket, closes the tab, then trades the ticket for the window. No path ever reaches the page.
-handle('tab-ticket', (ctx, id) => {
+// The file is read here, while the tab is still there: if that fails, nothing is closed. No new window while an update is being installed.
+handle('tab-ticket', async (ctx, id) => {
+  ctx.move = null;
   if (typeof id !== 'string' || !TAB_RX.test(id)) return null;
+  // test hook (unpackaged only): waits while <dir>/hold-move exists
+  if (WIN_TEST && MD_TEST_DIR) while (fs.existsSync(path.join(MD_TEST_DIR, 'hold-move'))) await new Promise(r => setTimeout(r, 50));
   const d = id === ctx.activeTab ? { c: ctx.currentFile, s: ctx.savedPath } : ctx.DOCS.get(id), p = d && (d.s || d.c);
-  if (!isPdfPath(p)) return null;
-  ctx.move = { t: crypto.randomBytes(9).toString('hex'), p, saved: !!d.s };
+  if (!p) return null;
+  if (installing()) return { error: 'install' };
+  let data;
+  try { const st = fs.statSync(p); if (!st.isFile() || st.size > 2e9) throw new Error('size'); data = fs.readFileSync(p); if (!isPdfBytes(data)) throw new Error('type'); }
+  catch (e) { return { error: 'read' }; }
+  ctx.move = { t: crypto.randomBytes(9).toString('hex'), p, data, saved: !!d.s };
   return ctx.move.t;
 });
+// one ticket, one try: any call drops the bytes kept for it
 handle('tab-window', (ctx, t) => {
-  const m = ctx.move; if (!m || t !== m.t) return false; ctx.move = null;
-  if (dupOf(null, m.p)) return false;   // the tab still holds the file, or another window took it meanwhile
-  createWindow(m.p, m.saved); return true;
+  const m = ctx.move; ctx.move = null;
+  if (!m || t !== m.t || installing() || dupOf(null, m.p)) return false;   // dupOf: the tab still holds the file, or another window took it meanwhile
+  try { createWindow(m.p, m.saved, m.data); return true; } catch (e) { crashLog('Neues Fenster: ' + e.message); return false; }
 });
 // the page says which tab the bytes belong to; a write for any other tab than the active one is refused
 const otherTab = (ctx, tab) => typeof tab === 'string' && tab !== '' && ctx.activeTab !== null && tab !== ctx.activeTab;
@@ -610,7 +626,7 @@ handle('export', async (ctx, name, data) => {
   if (r.canceled || !r.filePath) return null;
   let target = path.resolve(r.filePath); if (path.extname(target).toLowerCase() !== '.' + ext && !(ext === 'jpg' && /\.jpe?g$/i.test(target))) target += '.' + ext;
   // nie eine geöffnete Datei überschreiben (auch nicht die eines anderen Tabs)
-  const open = [...CTX.values()].flatMap(x => [x.savedPath, x.currentFile, ...[...x.DOCS.values()].flatMap(d => [d.c, d.s]), ...[...x.MDS.values()].map(m => m.p)]).filter(Boolean);
+  const open = [...CTX.values()].flatMap(x => [x.savedPath, x.currentFile, x.initialFile, ...[...x.DOCS.values()].flatMap(d => [d.c, d.s]), ...[...x.MDS.values()].map(m => m.p)]).filter(Boolean);
   if (open.some(p => samePath(p, target))) return null;
   writeSafe(target, data); ctx.lastDir = path.dirname(target);
   return path.basename(target);
@@ -843,6 +859,8 @@ function sigOk(text, sigText) {
     return crypto.verify(null, Buffer.from(text, 'utf8'), crypto.createPublicKey(UPDATE_PUBKEY), sig); } catch (e) { return false; }
 }
 let lastRel = null, pending = null, dlBusy = false, installOnQuit = false, relaunchAfter = false;
+let installStarted = false;   // an install runs outside this handler (on quit, or in a terminal): stays set until Layr ends
+const installing = () => installStarted || !!pkChild;
 function pkgType() {
   if (STORE) return null;
   if (process.platform === 'win32') return 'nsis';
@@ -1003,7 +1021,7 @@ handle('upd-install', async (_e, auto) => {
     setImmediate(closeAll);
     return { ok: true };
   }
-  installOnQuit = true; relaunchAfter = pending.type === 'nsis';
+  installStarted = true; installOnQuit = true; relaunchAfter = pending.type === 'nsis';
   // AppImage: Electron startet die (dann ausgetauschte) Datei erst neu, wenn diese Instanz ganz beendet ist
   if (pending.type === 'appimage') app.relaunch({ execPath: process.env.APPIMAGE });
   setImmediate(closeAll);
@@ -1025,6 +1043,7 @@ handle('upd-terminal', async () => {
     en ? 'The installation did not work.' : 'Die Installation hat nicht geklappt.',
     en ? 'Press Enter to close …' : 'Enter drücken zum Schließen …']);
   if (!ok) return { error: 'noterm', cmd: debCmd() };
+  installStarted = true;
   keepLang(); installOnQuit = false; relaunchAfter = false;
   setTimeout(closeAll, 400);
   return { ok: true };

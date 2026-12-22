@@ -195,12 +195,83 @@ try {
   const moved = [await t1.run(names), await t2.run(names)];
   ok('Move: the tab leaves the first window and opens in a new one', (await count(2)) === 2 && J(moved) === J([['b.pdf'], ['a.pdf']]), moved);
   ok('Move: the file now belongs to the new window only', !!(await t1.ev(`werkbank.recentOpen(${J(D('a.pdf'))})`))?.dup && (await t2.ev(`werkbank.autoSave('a',new Uint8Array(${J(bytes)}),false,TAB.id)`)) === 'a.pdf');
-  ok('Move: a ticket is only valid once', (await t1.ev(`werkbank.tabWindow('0123456789abcdef01')`)) === false);
+  ok('Move: a made-up ticket opens nothing', (await t1.ev(`werkbank.tabWindow('0123456789abcdef01')`)) === false && (await count(2)) === 2);
   await t2.run('flip(true);await w(500)');
   const on = await t1.run(`return [S.autoSave,document.getElementById('autoSave').checked]`);
   await t2.run('flip(false);await w(500)');
   const off = await t1.run(`return [S.autoSave,document.getElementById('autoSave').checked]`);
   ok('Windows: the autosave switch follows a change in another window', J(on) === J([true, true]) && J(off) === J([false, false]), [on, off]);
+
+  // the move with real tickets, failures and changes in between
+  await kill();
+  for (const n of ['a.pdf', 'b.pdf', 'c.pdf', 'd.pdf']) fs.writeFileSync(D(n), orig);
+  fs.rmSync(draftDir, { recursive: true, force: true });
+  const v1 = await start(D('a.pdf'));
+  await v1.run('flip(false)');
+  await second(D('b.pdf')); await v1.run('await w(1500)');
+  const toastSeen = 'const o=toast,seen=[];toast=(t,...a)=>{seen.push(t);return o(t,...a)};';
+  const idOf = name => `TABS.find(t=>(t===TAB?S.name:t.snap&&t.snap.name)===${J(name)})`;
+  const real1 = await v1.run(`const t=await werkbank.tabTicket(${idOf('a.pdf')}.id);return [typeof t,await werkbank.tabWindow(t),await werkbank.tabWindow(t)]`);
+  ok('Move: a real ticket opens nothing while the tab still holds the file', J(real1) === J(['string', false, false]) && (await count(1)) === 1, real1);
+
+  fs.rmSync(D('a.pdf'));
+  const gone = await v1.run(`${toastSeen}await tabMove(${idOf('a.pdf')});await w(500);toast=o;return seen`);
+  ok('Move: a missing file keeps the tab and says so', gone.some(x => /nicht lesen|cannot be read/.test(x)) && J(await v1.run(names)) === J(['a.pdf', 'b.pdf']) && (await count(1)) === 1, gone);
+  fs.writeFileSync(D('a.pdf'), 'no pdf');
+  const notPdf = await v1.run(`return await werkbank.tabTicket(${idOf('a.pdf')}.id)`);
+  ok('Move: a file that is no PDF any more gives a read error', notPdf?.error === 'read', notPdf);
+  fs.writeFileSync(D('a.pdf'), orig);
+
+  fs.writeFileSync(D('hold-move'), '');
+  await v1.run(`window.__seen=[];const o=toast;toast=(t,...a)=>{__seen.push(t);return o(t,...a)};window.__move=tabMove(TAB);await w(400)`);
+  const locked = await v1.run(`const n=S.pages[0].objs.length;const e=new KeyboardEvent('keydown',{key:'a',ctrlKey:true,bubbles:true,cancelable:true});document.body.dispatchEvent(e);return [document.body.inert,e.defaultPrevented,tabMoving]`);
+  await v1.run('markDirty()');
+  fs.rmSync(D('hold-move'));
+  const after = await v1.run(`await __move;await w(500);return [__seen,document.body.inert,tabMoving,TABS.length]`);
+  ok('Move: input is locked during the move', J(locked) === J([true, true, true]), locked);
+  ok('Move: a change during the move stops it', after[0].some(x => /währenddessen|meanwhile/.test(x)) && after[1] === false && after[2] === false && after[3] === 2 && (await count(1)) === 1, after);
+  await v1.run('S.dirty=false;setSaveState()');
+
+  await v1.ev(`werkbank.winTest('installing','1')`);
+  const inst = await v1.run(`${toastSeen}await tabMove(TAB);await w(300);toast=o;return seen`);
+  ok('Move: no new window while an update is being installed', inst.some(x => /Update/.test(x)) && J(await v1.run(names)) === J(['a.pdf', 'b.pdf']) && (await count(1)) === 1, inst);
+  await v1.ev(`werkbank.winTest('installing','0')`);
+
+  await v1.open('one.md');
+  const real = await v1.run(`const id=${idOf('a.pdf')}.id;await tabMove(TABS.find(t=>t.id===id));await w(500);return [TABS.map(t=>t.kind==='md'?t.md.name:t.snap&&t.snap.name),TAB.kind]`);
+  const v2 = await attach();
+  ok('Move: works while a Markdown tab is in front', J(real) === J([['b.pdf', 'one.md'], 'md']) && J(await v2.run(names)) === J(['a.pdf']), real);
+  const once = await v1.run(`const t=TABS.find(t=>t.kind!=='md');const k=await werkbank.tabTicket(t.id);await werkbank.tabActivate('zz9');tabMainClose(t.id);await w(100);return [typeof k,await werkbank.tabWindow(k),await werkbank.tabWindow(k)]`);
+  const v3 = await attach();
+  ok('Move: a real ticket opens exactly one window', J(once) === J(['string', true, false]) && (await count(3)) === 3 && (await v3.ev('S.name')) === 'b.pdf', once);
+  await v3.ev(`setTimeout(()=>werkbank.winTest('close'),100)`); await count(2);
+
+  await v2.run(`Storage.prototype.__set=Storage.prototype.setItem;window.__n=0;Storage.prototype.setItem=function(k,v){if(k==='pdfwerkbank:autosave')__n++;return this.__set(k,v)}`);
+  await v1.run('flip(true);await w(500)');
+  const sync = await v2.run('return [S.autoSave,__n]');
+  ok('Windows: following the autosave switch does not store it again', J(sync) === J([true, 0]), sync);
+
+  // a file that a new window has not loaded yet already counts as open
+  pick('c.pdf');
+  const early = await v1.ev(`werkbank.winTest('open',${J(D('c.pdf'))}).then(()=>werkbank.exportFile('x.pdf',new Uint8Array(${J(bytes)})))`);
+  const v4 = await attach();
+  ok('Windows: the file of a window that is still loading is never overwritten', early === null && (await v4.ev('S.name')) === 'c.pdf', early);
+  await v4.ev(`setTimeout(()=>werkbank.winTest('close'),100)`); await count(2);
+  await v1.ev(`werkbank.winTest('open',${J(D('d.pdf'))})`); fs.rmSync(D('d.pdf'));
+  const v5 = await attach();
+  const said = await v5.ev(`[...document.querySelectorAll('.toast')].map(x=>x.textContent).join(' ')`);
+  ok('Windows: a new window that cannot read its file says so', /nicht öffnen|cannot be opened|can’t be opened|can't be opened/.test(said), said);
+  await v5.ev(`setTimeout(()=>werkbank.winTest('close'),100)`); await count(2);
+
+  // a window that crashed twice is no target any more
+  await v1.ev('1'); await second(D('a.pdf'));   // v2 holds a.pdf and becomes the front window
+  v2.send('Page.crash', {}); await sleep(3000); known.delete(v2.id);
+  const v2b = await attach();
+  v2b.send('Page.crash', {}); await sleep(2000);
+  fs.writeFileSync(D('d.pdf'), orig);
+  await second(D('d.pdf'));
+  const to = await v1.run(names);
+  ok('Windows: a window that crashed twice gets no more files', to.includes('d.pdf'), to);
 } catch (e) { ok('test run', false, String(e && e.stack || e)); }
 finally {
   await kill();
