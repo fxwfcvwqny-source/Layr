@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-JAOUucfy6g8ZCy2VG9OlG3ZuGLPER/qwAdvUdEJIpFY=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-nOmC5jb5B1H6vd+OgFlLXILVedBtEuQmZ3+OD8PRY9k=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -8371,7 +8371,7 @@ var TAB_WAIT=2400; // x 25 ms = 60 s
 // false: a save is still running after the wait, so the tab must not change (the save would land in the other tab's file)
 async function tabQuiet(){closeEditor();tkFlush();ntFlush();saveFlush();for(let n=0;(autoBusy||saveHold)&&n<TAB_WAIT;n++)await tabSleep(25);if(autoBusy||saveHold)return false;await flushAuto();clearTimeout(autoT);return true}
 // Nur eine Tab-Aktion gleichzeitig
-async function tabGate(fn){if(tabBusy||rbBusy||dsBusy){toast(tr('Bitte kurz warten, es läuft noch eine Seitenänderung.'));return false}tabBusy=true;try{if(!await tabQuiet()){toast(tr('Es wird noch gespeichert. Bitte gleich noch einmal versuchen.'));return false}return await fn()}finally{tabBusy=false;tabRender()}}
+async function tabGate(fn){if(tabBusy||rbBusy||dsBusy){toast(tr('Bitte kurz warten, es läuft noch eine Seitenänderung.'));return false}tabBusy=true;try{if(!await tabQuiet()){toast(tr('Es wird noch gespeichert. Bitte gleich noch einmal versuchen.'));return false}return await fn()}finally{tabBusy=false;if(S.dirty)scheduleAutoSave();tabRender()}}   /* tabQuiet cleared the autosave timer */
 // Neuen Tab beginnen; S bleibt dabei unverändert (der alte Tab ist so per tabBack sofort wieder da)
 async function tabOpen_(noReuse){armOff();lnPreOff();
   if(tabSame){tabSame=false;return{t:TAB,reused:true}}

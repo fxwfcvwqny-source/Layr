@@ -156,7 +156,7 @@ try {
 
   await start(); const pdf = await ev('(async()=>{const d=await PDFLib.PDFDocument.create();d.addPage([300,300]);return Array.from(await d.save())})()'); await kill();
   const orig = Buffer.from(pdf), unchanged = n => fs.readFileSync(D(n)).equals(orig);
-  for (const n of ['x.pdf', 'y.pdf']) fs.writeFileSync(D(n), orig);
+  for (const n of ['x.pdf', 'y.pdf', 'z.pdf']) fs.writeFileSync(D(n), orig);
   await part('PDF close', async () => {
     fs.writeFileSync(D('close.txt'), '1 6000'); await run('flip(true);markDirty()'); await closeWin(); await gone();
     ok('PDF: nothing is autosaved while the close question is open', unchanged('x.pdf'));
@@ -166,6 +166,12 @@ try {
     const during = unchanged('y.pdf'); await run('await tabClose(TAB);await w(3000)');
     ok('PDF: no autosave inside the "click again" window of the tab', during && unchanged('y.pdf'), [during, unchanged('y.pdf')]);
   }, D('y.pdf'));
+
+  await part('PDF autosave after a tab action', async () => {
+    await run('flip(false)'); await fresh('zb.md');
+    await run('await tabSwitch(TABS.find(t=>t.kind!=="md"));markDirty();await tabClose(TAB);flip(true);await tabClose(md("zb.md"));await w(9000)');
+    ok('PDF: autosave goes on after another tab was closed inside the "click again" window', !unchanged('z.pdf'), unchanged('z.pdf'));
+  }, D('z.pdf'));
 
   await part('Draft paths', async () => {
     fs.writeFileSync(D('n.md'), 'n\n');
