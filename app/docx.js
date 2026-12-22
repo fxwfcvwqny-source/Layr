@@ -17,6 +17,7 @@ const DOCX_MAX_IMAGE = 5 * MB, DOCX_MAX_IMAGE_TOTAL = 20 * MB, DOCX_MAX_IMAGES =
 // The page decodes to 4 bytes per pixel: a few bytes of file must not ask for gigabytes of memory.
 const DOCX_MAX_JPEG_SCANS = 100;   // a progressive JPEG with thousands of scans keeps the decoder busy for a minute
 const DOCX_MAX_PIXELS = 25e6, DOCX_MAX_PIXELS_TOTAL = 100e6, DOCX_MAX_GIF_FRAMES = 500;
+const DOCX_MAX_ANIMATION_PIXELS = 200e6;   // width x height x frames of an animated GIF or PNG
 
 const fail = error => ({ ok: false, error });
 
@@ -141,7 +142,7 @@ function gifFramesOk(b, width, height) {
     const kind = b[p];
     if (kind === 0x3b) return frames > 0;
     if (kind === 0x21) { p += 2; skipBlocks(); continue; }
-    if (kind !== 0x2c || p + 10 > b.length || ++frames > DOCX_MAX_GIF_FRAMES) return false;
+    if (kind !== 0x2c || p + 10 > b.length || ++frames > DOCX_MAX_GIF_FRAMES || width * height * frames > DOCX_MAX_ANIMATION_PIXELS) return false;
     if (b.readUInt16LE(p + 1) + b.readUInt16LE(p + 5) > width || b.readUInt16LE(p + 3) + b.readUInt16LE(p + 7) > height) return false;
     p += 11 + table(b[p + 9]);   // descriptor, local colour table, LZW code size
     skipBlocks();
@@ -168,11 +169,24 @@ function jpegScansOk(b, p) {
   return true;   // cut off: every scan there is has been counted
 }
 
+// Frames of an animated PNG: what acTL announces or the number of fcTL chunks, whichever is more. 0 for a still picture.
+function pngFrames(b) {
+  let announced = 0, found = 0;
+  for (let p = 8; p + 8 <= b.length; p += 12 + b.readUInt32BE(p)) {
+    const type = b.toString('latin1', p + 4, p + 8);
+    if (type === 'IEND') break;
+    if (type === 'acTL' && p + 12 <= b.length) announced = Math.max(announced, b.readUInt32BE(p + 8));
+    if (type === 'fcTL') found++;
+  }
+  return Math.max(announced, found);
+}
+
 // Type and pixel size from the signature and header of a picture, or null. The file name plays no part.
 function imageInfo(b) {
   if (b.length >= 24 && b.readUInt32BE(0) === 0x89504e47 && b.readUInt32BE(4) === 0x0d0a1a0a) {
     if (b.readUInt32BE(8) !== 13 || b.toString('latin1', 12, 16) !== 'IHDR') return null;
-    return { type: 'image/png', width: b.readUInt32BE(16), height: b.readUInt32BE(20) };
+    const width = b.readUInt32BE(16), height = b.readUInt32BE(20);
+    return width * height * pngFrames(b) > DOCX_MAX_ANIMATION_PIXELS ? null : { type: 'image/png', width, height };
   }
   if (b.length >= 14 && /^GIF8[79]a$/.test(b.toString('latin1', 0, 6))) {
     const width = b.readUInt16LE(6), height = b.readUInt16LE(8);

@@ -225,6 +225,10 @@ is('2001 entries', zip([doc(), ...Array.from({ length: 2000 }, (_, i) => ({ name
     t('pictures: JPEG with at most 100 scans and one frame header', one(scans(100)) === 'a:image/jpeg' && one(scans(101)) === '' && one(scans(101).subarray(0, -2)) === ''
       && one(scans(1, Buffer.from([0xff, 0xc2, 0, 2]))) === '' && one(scans(1, Buffer.from([0, 7, 0xff, 0xff, 0xc0, 0, 2]))) === ''
       && one(scans(1, Buffer.from([0xff, 0xfe, 0, 4, 0xff, 0xc0]))) === 'a:image/jpeg'); }
+  { const chunk = (type, len, value = 0) => { const b = Buffer.alloc(12 + len); b.writeUInt32BE(len, 0); b.write(type, 4, 'latin1'); if (len) b.writeUInt32BE(value, 8); return b; };
+    const apng = (frames, fctl = 0) => Buffer.concat([png(1000, 1000, 33), chunk('acTL', 8, frames), ...Array(fctl).fill(chunk('fcTL', 26)), chunk('IEND', 0)]);
+    t('pictures: GIF and APNG at most 200 megapixels over all frames', one(gif(1000, 1000, Array(200).fill([1, 1]))) === 'a:image/gif' && one(gif(1000, 1000, Array(201).fill([1, 1]))) === ''
+      && one(apng(200, 200)) === 'a:image/png' && one(apng(201)) === '' && one(apng(1, 201)) === '' && one(apng(0xffffffff)) === ''); }
   t('pictures: JPEG fill bytes are fine, junk or a restart marker before the frame header is not', one(jpeg(2, 2, [0xff])) === 'a:image/jpeg' && one(jpeg(2, 2, [0])) === '' && one(jpeg(2, 2, [0xff, 0xd0])) === '' && one(jpeg(2, 2, [0xff, 0xda, 0, 2])) === '');
 }
 
