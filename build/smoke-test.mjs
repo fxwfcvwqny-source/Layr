@@ -5175,6 +5175,19 @@ else {
       await tabSwitch(b);pushHist();S.pages[0].objs.push(__fx.txt('B','fxb'));markDirty();const sb=await save(),bUndo=H.u.length;
       await tabSwitch(a);const sa=await save(),r={tabs:TABS.length,before,sb,bUndo,sa,aUndo:H.u.length,aRedo:H.r.length};await __fx.reset();return r})()`, 90000);
     ok('Redaction, another tab saved, then saved: no undo back to the unredacted page', !!u1 && u1.tabs === 2 && u1.before > 0 && u1.sb === true && u1.bUndo > 0 && u1.sa === true && u1.aUndo === 0 && u1.aRedo === 0, u1);
+    // a second start while the close question is open waits for "Cancel"; the current tab is saved before it is left
+    if (process.platform === 'linux') {
+      const o4 = await arm('fx-hold.pdf'); fs.writeFileSync(D + 'fx-late.pdf', o4); fs.writeFileSync(mdDir + '/close.txt', '2 5000');
+      await ev('S.autoSave=true');
+      { const b = new WebSocket((await (await fetch(`http://127.0.0.1:${PORT}/json/version`)).json()).webSocketDebuggerUrl);
+        await new Promise((res, rej) => { b.onopen = res; b.onerror = rej; }); b.send(JSON.stringify({ id: 1, method: 'Browser.close' })); await sleep(300); try { b.close(); } catch (e) {} }
+      const late = spawn(exe, [...args, D + 'fx-late.pdf'], { env, stdio: 'ignore' });
+      await sleep(3000); const during = await ev('({name:S.name,tabs:TABS.length})');
+      let opened = false; for (let i = 0; i < 40 && !opened; i++) { await sleep(500); opened = await ev("S.name==='fx-late.pdf'") === true; }
+      try { late.kill('SIGKILL'); } catch (e) {} await sleep(3000); fs.rmSync(mdDir + '/close.txt', { force: true });   // the delayed answer has arrived by now
+      const h1 = await ev(`(async()=>{await __fx.wait(500);const t=TABS.find(x=>x!==TAB),r={tabs:TABS.length,parkedDirty:!!(t&&t.snap&&t.snap.dirty)};S.autoSave=false;if(t&&t.snap)t.snap.dirty=false;await __fx.reset();return r})()`);
+      ok('A second start during the close question opens after "Cancel" and leaves no unsaved tab behind', !!during && during.name === 'fx-hold.pdf' && during.tabs === 1 && opened && !!h1 && h1.tabs === 2 && h1.parkedDirty === false && !same('fx-hold.pdf', o4), { during, opened, h1 });
+    }
     // end of review-fix checks
     await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
   }
