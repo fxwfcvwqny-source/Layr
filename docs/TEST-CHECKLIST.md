@@ -184,6 +184,17 @@ Windows-Skalierung: vorab notieren (Einstellungen, Anzeige) und möglichst bei 1
 - [ ] Hell, Dunkel, Kontrast-/Forced-Colors und Englisch: beide Dialoge gut lesbar, Fokus sichtbar, Tab bleibt im Dialog, Esc schließt und gibt den Fokus zurück.
 - [ ] Gantt-Balken sind in einer älteren Layr-Version nur Umrisse (bekannte Grenze).
 
+## 17. Tab in eigenes Fenster (3.12)
+- [ ] Zwei PDFs offen → Rechtsklick auf einen gespeicherten, unveränderten Tab → "In neuem Fenster öffnen": Tab verschwindet, neues Fenster zeigt dieselbe Datei. Bei nur einem Tab, bei ungespeicherten Änderungen, bei neuem Blatt und bei Markdown/Word fehlt der Punkt.
+- [ ] Eine Datei, die in Fenster 1 offen ist, in Fenster 2 öffnen (Öffnen, "Zuletzt geöffnet") → "Diese Datei ist schon geöffnet", Fenster 1 kommt nach vorn. "Speichern unter", Export und Umbenennen auf diese Datei werden abgelehnt.
+- [ ] Datei doppelklicken, während zwei Fenster offen sind → sie landet im Fenster, das sie schon offen hat, sonst im zuletzt benutzten.
+- [ ] Jedes Fenster fragt beim Schließen nur nach seinen eigenen Änderungen; "Abbrechen" lässt alle Fenster offen; das letzte Fenster beendet Layr.
+- [ ] "Automatisch speichern" in einem Fenster umschalten → der Schalter im anderen folgt.
+- [ ] Update "Neu starten" bzw. Terminal-Installation mit zwei Fenstern → Meldung "Bitte zuerst alle anderen Layr-Fenster schließen"; mit einem Fenster wie bisher.
+- [ ] Diktat in Fenster 1 läuft, in Fenster 2 "Sprachmodell entfernen" → wird abgelehnt. Fenster während "Modell aus Datei laden" schließen → Import bricht ab, erneuter Versuch geht.
+- [ ] Absturz einer Seite (falls beobachtet) lädt nur dieses Fenster neu.
+- [ ] [Windows] Zweites Fenster: Symbol in der Taskleiste, F11, Fenster nach vorn holen.
+
 ## Bekannte Grenzen (bitte nicht melden)
 - Gedrehter Text hat achsenparallele Hervorhebung; Texthintergrund und Wortformatierung fehlen bei gestapeltem Text.
 - Zuschneiden blendet nur aus, das ganze Bild bleibt in der Datei (Schwärzen entfernt endgültig).
