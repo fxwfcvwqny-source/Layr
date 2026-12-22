@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-BOXps/raLfGcqoXbq3ZJzbSPtFyI52+wapay/q6igFQ=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-9urnJD/ruUkV9kJx5pdEp0r/XkMXIGlmdB89kiDAi94=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -8794,14 +8794,14 @@ async function rebuildPages(entries,msg,focus){
   if(autoBusy){toast(tr('Es wird noch gespeichert. Bitte gleich noch einmal versuchen.'));return false}
   closeEditor();
   const t0=TAB,b0=S.bytes;
-  const src=await PDFLib.PDFDocument.load(S.bytes.slice(),{ignoreEncryption:true}),out=await PDFLib.PDFDocument.create(),srcPages=src.getPages();
+  const src=await PDFLib.PDFDocument.load(S.bytes.slice(),{ignoreEncryption:true}),out=await PDFLib.PDFDocument.create();
   // shortcut: outlines/bookmarks are dropped (pdf-lib has no API), keep until the rebuild is done in place
   try{for(const[g,s]of[['getTitle','setTitle'],['getAuthor','setAuthor'],['getSubject','setSubject'],['getCreator','setCreator']]){const v=src[g]();if(v)out[s](v)}const kw=src.getKeywords();if(kw)out.setKeywords([kw]);const cd=src.getCreationDate();if(cd)out.setCreationDate(cd)}catch(e){}
   const copies=await copyKept(out,src,entries.filter(en=>!en.blank).map(en=>en.i));let nc=0;
   for(const en of entries){
     if(en.blank){const ref=S.pages[en.like];let dims=[595.28,841.89];if(en.fmt&&FMT[en.fmt])dims=FMT[en.fmt];else if(ref)dims=[ref.w,ref.h]; // the size on screen, not the MediaBox
       paintBg(out.addPage(dims),en.bg!=null?en.bg:(S.isNew?S.bg:'blank'),en.paper!=null?en.paper:(S.isNew?S.paper:'white'))}
-    else{const cp=copies[nc++];if(en.rot)cp.setRotation(PDFLib.degrees((((cp.getRotation().angle+en.rot)%360)+360)%360));out.addPage(cp)}
+    else{const cp=copies[nc++];if(en.rot){const a=cp.getRotation().angle;cp.setRotation(PDFLib.degrees(((((a%90?0:a)+en.rot)%360)+360)%360))} /* like pdf.js: an odd angle counts as 0 */out.addPage(cp)}
   }
   fixAcroForm(src,out);pdfPrune(out);
   const bytes=await out.save();

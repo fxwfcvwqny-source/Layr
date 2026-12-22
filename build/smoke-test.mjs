@@ -5009,6 +5009,10 @@ else {
     const p3 = await ev(`(async()=>{await __fx.reset();const D=PDFLib.PDFDocument,d=await D.create();d.addPage([300,300]).setCropBox(0,0,100,200);await __fx.open(await d.save(),'fx-like.pdf');
       await rebuildPages([{i:0},{blank:1,like:0}]);const r=[S.pages[1].w,S.pages[1].h];S.dirty=false;return r})()`);
     ok('A blank page "like page x" has the displayed size', String(p3) === '100,200', p3);
+    // turning a page with an odd /Rotate value gives a multiple of 90
+    const p4 = await ev(`(async()=>{await __fx.reset();const D=PDFLib.PDFDocument,d=await D.create();d.addPage([300,200]).node.set(PDFLib.PDFName.of('Rotate'),d.context.obj(45));await __fx.open(await d.save(),'fx-rot.pdf');
+      await rebuildPages([{i:0,rot:90}]);const o=await D.load(S.bytes.slice()),r=[o.getPage(0).getRotation().angle,S.pages[0].w,S.pages[0].h];S.dirty=false;return r})()`);
+    ok('Turning a page with /Rotate 45 gives 90 degrees', String(p4) === '90,200,300', p4);
     // end of review-fix checks
     await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
   }
