@@ -4,7 +4,6 @@
 // Only _rels/.rels and the XML parts in DOCX_PARTS are ever unpacked. The main document is the one _rels/.rels names; it is
 // always returned as word/document.xml (its relationships as word/_rels/document.xml.rels). parts has no prototype.
 const zlib = require('zlib');
-if (typeof zlib.crc32 !== 'function') throw new Error('docx: zlib.crc32 is missing in this Node version');   // otherwise every file would be 'bad'
 
 const DOCX_PARTS = ['[Content_Types].xml', 'word/document.xml', 'word/styles.xml', 'word/numbering.xml', 'word/_rels/document.xml.rels', 'word/footnotes.xml', 'word/endnotes.xml'];
 const DOCX_MAIN = 'word/document.xml', DOCX_MAIN_RELS = 'word/_rels/document.xml.rels', DOCX_ROOT_RELS = '_rels/.rels';
@@ -116,14 +115,14 @@ function unpack(buffer, e) {
   if (data.length !== e.usize || zlib.crc32(data) !== e.crc) return null;
   const text = new TextDecoder('utf-8', { fatal: true }).decode(data);   // strips a BOM
   if (text.includes('\0') || /<!DOCTYPE|<!ENTITY/i.test(text)) return null;   // NUL: UTF-16 without BOM
-  const declaration = /^<\?xml\s[^>]*>/.exec(text), encoding = declaration && /\bencoding\s*=\s*(["'])(.*?)\1/.exec(declaration[0]);
+  const declaration = /^\s*<\?xml\s[^>]*>/.exec(text), encoding = declaration && /\bencoding\s*=\s*(["'])(.*?)\1/.exec(declaration[0]);
   if (encoding && encoding[2].toLowerCase() !== 'utf-8') return null;
   return text;
 }
 
 function readDocx(buffer) {
   try {
-    if (!Buffer.isBuffer(buffer)) return fail('bad');
+    if (!Buffer.isBuffer(buffer) || typeof zlib.crc32 !== 'function') return fail('bad');   // no zlib.crc32: nothing can be verified
     if (buffer.length >= 4 && buffer.readUInt32BE(0) === 0xd0cf11e0) return fail('old');   // OLE: .doc or password protected
     if (buffer.length > DOCX_MAX_FILE) return fail('limit');
     const index = readIndex(buffer);

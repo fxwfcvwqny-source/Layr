@@ -139,6 +139,7 @@ is('UTF-16 LE without BOM', std({ data: Buffer.from('<a/>', 'utf16le') }), 'bad'
 is('UTF-16 BE without BOM', std({ data: Buffer.from('<a/>', 'utf16le').swap16() }), 'bad');
 is('NUL in the XML', std({ data: '<a>\0</a>' }), 'bad');
 for (const enc of ['UTF-7', 'ISO-8859-1', 'utf-16', '']) is('declared encoding ' + JSON.stringify(enc), std({ data: `<?xml version="1.0" encoding="${enc}"?><a/>` }), 'bad');
+for (const lead of [' ', '\r\n\t ']) is('declared encoding behind leading white space ' + JSON.stringify(lead), std({ data: lead + '<?xml version="1.0" encoding="UTF-7"?><a/>' }), 'bad');
 is('declared encoding behind a BOM', std({ data: "\ufeff<?xml version='1.0' encoding = 'UTF-7'?><a/>" }), 'bad');
 
 // Headers, offsets, overlap, CRC, sizes
@@ -190,13 +191,13 @@ is('ratio over 200', std({ data: Buffer.alloc(2e6, 'a') }), 'limit');
 }
 is('2001 entries', zip([doc(), ...Array.from({ length: 2000 }, (_, i) => ({ name: 'x/' + i, method: 0 }))]), 'limit');
 
-{ // a Node without zlib.crc32 must fail loudly on load, not answer 'bad' for every file
-  const real = zlib.crc32, path = require.resolve('../app/docx.js');
-  let message = '';
+{ // a Node without zlib.crc32 must not break the require of the app, readDocx refuses instead
+  const real = zlib.crc32, path = require.resolve('../app/docx.js'), buf = std();
+  let result = null;
   zlib.crc32 = undefined; delete require.cache[path];
-  try { require(path); } catch (e) { message = e.message; }
+  try { result = require(path).readDocx(buf); } catch (e) {}
   zlib.crc32 = real; delete require.cache[path];
-  t('missing zlib.crc32 is reported on load', message.includes('crc32'));
+  t('missing zlib.crc32: module loads, readDocx answers bad', !!result && result.ok === false && result.error === 'bad');
 }
 
 // Fuzz: random byte mutations and cuts of good files must never throw or hang
