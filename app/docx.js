@@ -137,17 +137,17 @@ function unpack(buffer, e) {
 function gifFramesOk(b, width, height) {
   const table = flags => flags & 0x80 ? 3 << ((flags & 7) + 1) : 0;
   let p = 13 + table(b[10]), frames = 0;
-  const skipBlocks = () => { while (p < b.length && b[p] !== 0) p += b[p] + 1; p++; };
+  const skipBlocks = () => { while (p < b.length && b[p] !== 0) p += b[p] + 1; return p++ < b.length; };   // false: cut off
   while (p < b.length) {
     const kind = b[p];
     if (kind === 0x3b) return frames > 0;
-    if (kind === 0x21) { p += 2; skipBlocks(); continue; }
+    if (kind === 0x21) { p += 2; if (!skipBlocks()) return false; continue; }
     if (kind !== 0x2c || p + 10 > b.length || ++frames > DOCX_MAX_GIF_FRAMES || width * height * frames > DOCX_MAX_ANIMATION_PIXELS) return false;
     if (b.readUInt16LE(p + 1) + b.readUInt16LE(p + 5) > width || b.readUInt16LE(p + 3) + b.readUInt16LE(p + 7) > height) return false;
     p += 11 + table(b[p + 9]);   // descriptor, local colour table, LZW code size
-    skipBlocks();
+    if (!skipBlocks()) return false;
   }
-  return false;
+  return frames > 0;   // no trailer byte, but the last frame is complete
 }
 
 // JPEG behind the frame header, up to the end marker: at most DOCX_MAX_JPEG_SCANS scans and no second frame header.
@@ -210,11 +210,14 @@ function imageInfo(b) {
 // Pictures of the main document as [{ids: relationship ids, type, data}]. External targets are never looked at.
 function pictures(buffer, entries, rels) {
   const wanted = new Map();   // entry name -> relationship ids
-  const used = new Set();
+  const used = new Set(), names = new Map(Array.from(entries.keys(), n => [n.toLowerCase(), n]));   // part names ignore case
   for (const r of rels) {
     if (!r.Id || used.has(r.Id) || r.TargetMode === 'External' || !(r.Type || '').endsWith('/image')) continue;
-    const target = r.Target || '', name = target.startsWith('/') ? target.slice(1) : 'word/' + target;
-    if (!/^word\/media\/[^/]+$/.test(name) || !entries.has(name)) continue;
+    let target = r.Target || '';
+    try { target = decodeURIComponent(target); } catch (e) {}
+    const absolute = target.startsWith('/'), path = target.replace(/^\/?(\.\/)*/, '');
+    const name = names.get((absolute ? path : 'word/' + path).toLowerCase());
+    if (!name || !/^word\/media\/[^/]+$/i.test(name)) continue;
     used.add(r.Id);
     if (wanted.has(name)) wanted.get(name).push(r.Id); else wanted.set(name, [r.Id]);
   }

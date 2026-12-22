@@ -230,6 +230,9 @@ is('2001 entries', zip([doc(), ...Array.from({ length: 2000 }, (_, i) => ({ name
     t('pictures: GIF and APNG at most 200 megapixels over all frames', one(gif(1000, 1000, Array(200).fill([1, 1]))) === 'a:image/gif' && one(gif(1000, 1000, Array(201).fill([1, 1]))) === ''
       && one(apng(200, 200)) === 'a:image/png' && one(apng(201)) === '' && one(apng(1, 201)) === '' && one(apng(0xffffffff)) === ''); }
   t('pictures: no side over 16384 pixels', one(png(16384, 1)) === 'a:image/png' && [png(16385, 1), png(1, 16385), jpeg(16385, 1), gif(1, 16385)].every(d => one(d) === ''));
+  t('pictures: target percent-encoded, with ./ and in other case', got([img('a', './media/My%20Pic.png'), img('b', 'MEDIA/y.PNG'), img('c', '/Word/Media/z'), img('d', 'media/100%'), img('e', 'media/sub%2Fx'), img('f', '%2E%2E/word/media/z')],
+    [{ name: 'word/media/My Pic.png', data: png(1, 1) }, { name: 'word/media/y.png', data: png(1, 1) }, { name: 'word/media/Z', data: png(1, 1) }, { name: 'word/media/100%', data: png(1, 1) }, { name: 'word/media/sub/x', data: png(1, 1) }]) === 'a:image/png,b:image/png,c:image/png,d:image/png');
+  t('pictures: GIF without trailer byte is fine, with a cut frame not', one(gif(2, 2).subarray(0, -1)) === 'a:image/gif' && one(gif(2, 2).subarray(0, -2)) === '' && one(gif(2, 2).subarray(0, -4)) === '');
   t('pictures: JPEG fill bytes are fine, junk or a restart marker before the frame header is not', one(jpeg(2, 2, [0xff])) === 'a:image/jpeg' && one(jpeg(2, 2, [0])) === '' && one(jpeg(2, 2, [0xff, 0xd0])) === '' && one(jpeg(2, 2, [0xff, 0xda, 0, 2])) === '');
 }
 
