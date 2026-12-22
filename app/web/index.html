@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-RPZL05Z1ApcaPN2L6oWIJWdIYqY6/SS9K3G1XKgYgGY=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-0uGkRt0w5/mbQxu6Oxc9uUijWUs4LBxPyYPVFkmw0dU=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -6303,7 +6303,7 @@ function ip6Parse(s){s=String(s).trim().replace(/^\[|\]$/g,'').replace(/%[\w.-]+
   if(parts.length!==8||parts.some(g=>!/^[0-9a-f]{1,4}$/i.test(g)))return null;
   let n=0n;for(const g of parts)n=(n<<16n)|BigInt(parseInt(g,16));return{n,p:p==null?64:p,hadP:p!=null}}
 const ip6Full=n=>{const g=[];for(let k=7;k>=0;k--)g.push(((n>>BigInt(k*16))&0xffffn).toString(16).padStart(4,'0'));return g.join(':')};
-function ip6Short(n){if((n>>32n)===0xffffn)return'::ffff:'+n2ip(Number(n&0xffffffffn));const g=ip6Full(n).split(':').map(x=>x.replace(/^0+(?=.)/,''));let bs=-1,bl=0;for(let i=0;i<8;){if(g[i]==='0'){let j=i;while(j<8&&g[j]==='0')j++;if(j-i>bl&&j-i>=2){bs=i;bl=j-i}i=j}else i++}
+function ip6Short(n,hex){if(!hex&&(n>>32n)===0xffffn)return'::ffff:'+n2ip(Number(n&0xffffffffn));const g=ip6Full(n).split(':').map(x=>x.replace(/^0+(?=.)/,''));let bs=-1,bl=0;for(let i=0;i<8;){if(g[i]==='0'){let j=i;while(j<8&&g[j]==='0')j++;if(j-i>bl&&j-i>=2){bs=i;bl=j-i}i=j}else i++}
   if(bs<0)return g.join(':');return g.slice(0,bs).join(':')+'::'+g.slice(bs+bl).join(':')}
 const M128=(1n<<128n)-1n,pm6=p=>p===0?0n:(M128<<BigInt(128-p))&M128;
 function ip6Kind(n){const t=(b,p)=>(n&pm6(p))===b;
@@ -6312,22 +6312,22 @@ function ip6Kind(n){const t=(b,p)=>(n&pm6(p))===b;
   if(t(0xfe80n<<112n,10))return tr('Link-lokal (fe80::/10)');if(t(0xfcn<<120n,7))return tr('Unique Local (fc00::/7, privat)');if(t(0xffn<<120n,8))return tr('Multicast (ff00::/8)');
   if(t(0x2n<<125n,3))return tr('Global Unicast (2000::/3, öffentlich)');return tr('Reserviert / sonstiges')}
 const pow2=e=>e<=53?(2**e).toLocaleString(LANG==='en'?'en':'de'):'2^'+e+' ≈ '+(2**e).toExponential(2).replace('e+',' · 10^').replace('.',LANG==='en'?'.':',');
-function ip6Rows(mode,P){const N=P.n&pm6(P.p),last=N|(M128^pm6(P.p));let head,rows;
+function ip6Rows(mode,P){const N=P.n&pm6(P.p),last=N|(M128^pm6(P.p));let head,rows,more=false;
   if(mode==='info'){head=['Wert','Ergebnis'];rows=[['Adresse (gekürzt)',ip6Short(P.n)],['Adresse (vollständig)',ip6Full(P.n)],['Netz',ip6Short(N)+'/'+P.p],['Präfixlänge','/'+P.p+(P.hadP?'':' '+tr('(angenommen)'))],
       ['Erste Adresse',ip6Short(N)],['Letzte Adresse',ip6Short(last)],['Adressen im Netz',pow2(128-P.p)],['Adresstyp',ip6Kind(P.n)]];
-    if(P.p<=64)rows.push(['Interface-ID (64 Bit)',ip6Short(P.n&((1n<<64n)-1n)).replace(/^::/,'::')]);
+    if(P.p<=64)rows.push(['Interface-ID (64 Bit)',ip6Short(P.n&((1n<<64n)-1n),true).replace(/^::/,'::')]);
     if(P.p<=64)rows.push(['/64-Subnetze darin',pow2(64-P.p)]);
     rows.push(['Reverse-DNS',[...ip6Full(N).replace(/:/g,'').slice(0,Math.ceil(P.p/4))].reverse().join('.')+'.ip6.arpa'])}
   else if(mode==='split'){const n=Math.max(2,Math.min(65536,parseInt($('#ipCount').value,10)||2)),add=Math.ceil(Math.log2(n)),np=P.p+add;if(np>128)return{err:'So viele Subnetze passen nicht in dieses Netz.'};
     head=['Nr.','Netz','Erste Adresse','Letzte Adresse','Adressen'];rows=[];const sz=1n<<BigInt(128-np);
-    for(let k=0;k<2**add&&k<256;k++){const s=N+BigInt(k)*sz;rows.push([String(k+1),ip6Short(s)+'/'+np,ip6Short(s),ip6Short(s+sz-1n),pow2(128-np)])}}
+    more=2**add>256;for(let k=0;k<2**add&&k<256;k++){const s=N+BigInt(k)*sz;rows.push([String(k+1),ip6Short(s)+'/'+np,ip6Short(s),ip6Short(s+sz-1n),pow2(128-np)])}}
   else return{err:'VLSM gibt es hier nur für IPv4. Für IPv6 nimm „In Subnetze teilen“ – meist bekommt jedes Netz ein /64.'};
-  return{head,rows}}
+  return{head,rows,more}}
 // EUI-64: MAC → Interface-ID und link-lokale Adresse
 function macRows(s){const h=String(s).trim().replace(/[:.\-\s]/g,'');if(!/^[0-9a-f]{12}$/i.test(h))return null;const b=h.match(/../g).map(x=>parseInt(x,16));
   const e=[b[0]^2,b[1],b[2],0xff,0xfe,b[3],b[4],b[5]];let id=0n;for(const v of e)id=(id<<8n)|BigInt(v);
   return{head:['Wert','Ergebnis'],rows:[['MAC-Adresse',b.map(v=>v.toString(16).padStart(2,'0')).join(':')],['EUI-64 (7. Bit umgedreht)',e.map(v=>v.toString(16).padStart(2,'0')).join(':')],
-    ['Interface-ID',ip6Short(id).replace(/^::/,'::')],['Link-lokale Adresse',ip6Short((0xfe80n<<112n)|id)],['Rechenweg',tr('ff:fe in die Mitte, im 1. Byte das 7. Bit umdrehen (')+b[0].toString(16).padStart(2,'0')+' → '+(b[0]^2).toString(16).padStart(2,'0')+')']]}}
+    ['Interface-ID',ip6Short(id,true).replace(/^::/,'::')],['Link-lokale Adresse',ip6Short((0xfe80n<<112n)|id)],['Rechenweg',tr('ff:fe in die Mitte, im 1. Byte das 7. Bit umdrehen (')+b[0].toString(16).padStart(2,'0')+' → '+(b[0]^2).toString(16).padStart(2,'0')+')']]}}
 
 const ip2n=s=>{const m=String(s).trim().match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);if(!m)return null;const p=m.slice(1).map(Number);if(p.some(v=>v>255))return null;return((p[0]<<24)>>>0)+(p[1]<<16)+(p[2]<<8)+p[3]};
 const n2ip=n=>[n>>>24,(n>>>16)&255,(n>>>8)&255,n&255].join('.');
@@ -6347,24 +6347,24 @@ function ipCompute(){const out=$('#ipOut'),mode=document.querySelector('#ipMode 
   $('#ipSplitIn').hidden=mode!=='split';$('#ipVlsmIn').hidden=mode!=='vlsm';
   const err=t=>{IPR=null;out.innerHTML='<p class="ip-err"></p>';out.firstChild.textContent=tr(t);$('#ipPlace').disabled=true;$('#ipCopy').disabled=true};
   {const raw=$('#ipAddr').value;if(!P&&(/:/.test(raw)||/^[0-9a-f]{12}$/i.test(raw.trim().replace(/[.\-]/g,'')))){const mr=macRows(raw),P6=mr?null:ip6Parse(raw);
-    if(!mr&&!P6)return err('Diese IPv6-Adresse stimmt so nicht, z. B. 2001:db8:10::1/48 oder fe80::1/64');const R=mr||ip6Rows(mode,P6);if(R.err)return err(R.err);ipShow(R.head,R.rows);return}}
+    if(!mr&&!P6)return err('Diese IPv6-Adresse stimmt so nicht, z. B. 2001:db8:10::1/48 oder fe80::1/64');const R=mr||ip6Rows(mode,P6);if(R.err)return err(R.err);ipShow(R.head,R.rows,R.more);return}}
   if(!P)return err('Bitte eine IPv4- oder IPv6-Adresse eingeben, z. B. 192.168.10.0/24 oder 2001:db8::/48 – oder eine MAC-Adresse für EUI-64');
-  const N=ipNet(P.ip,P.p);let head,rows;
+  const N=ipNet(P.ip,P.p);let head,rows,more=false;
   if(mode==='info'){head=['Wert','Ergebnis'];rows=[['Netzadresse',n2ip(N.net)+'/'+N.p],['Subnetzmaske',n2ip(N.m)+' (/'+N.p+')'],['Wildcard-Maske',n2ip((~N.m)>>>0)],['Broadcast',n2ip(N.bc)],
       ['Erster Host',n2ip(N.first)],['Letzter Host',n2ip(N.last)],['Nutzbare Hosts',N.hosts.toLocaleString(LANG==='en'?'en':'de')],['Adressbereich',ipKind(P.ip)],['Maske binär',bin8(N.m)]]}
   else if(mode==='split'){const n=Math.max(2,Math.min(1024,parseInt($('#ipCount').value,10)||2)),add=Math.ceil(Math.log2(n)),np=N.p+add;
     if(np>30)return err('So viele Subnetze passen nicht in dieses Netz.');const sz=2**(32-np);head=['Nr.','Netz','Erster Host','Letzter Host','Broadcast','Hosts'];rows=[];
-    for(let k=0;k<2**add&&k<256;k++){const s=ipNet((N.net+k*sz)>>>0,np);rows.push([String(k+1),n2ip(s.net)+'/'+np,n2ip(s.first),n2ip(s.last),n2ip(s.bc),String(s.hosts)])}}
+    more=2**add>256;for(let k=0;k<2**add&&k<256;k++){const s=ipNet((N.net+k*sz)>>>0,np);rows.push([String(k+1),n2ip(s.net)+'/'+np,n2ip(s.first),n2ip(s.last),n2ip(s.bc),String(s.hosts)])}}
   else{const req=$('#ipHosts').value.split(/[,;\s]+/).map(v=>parseInt(v,10)).filter(v=>v>0);if(!req.length)return err('Bitte die benötigten Hosts je Subnetz eingeben, z. B. 50, 20, 10');
     const L=req.map((h,k)=>({h,k})).sort((a,b)=>b.h-a.h);let cur=N.net;head=['Bedarf','Netz','Erster Host','Letzter Host','Broadcast','Hosts'];rows=[];
     for(const q of L){const p=32-Math.ceil(Math.log2(q.h+2));if(p<N.p)return err('Das Netz ist zu klein für diese Anforderungen.');const sz=2**(32-p);cur=Math.ceil(cur/sz)*sz;
       if(cur+sz-1>N.bc)return err('Das Netz ist zu klein für diese Anforderungen.');const s=ipNet(cur>>>0,p);rows.push([String(q.h),n2ip(s.net)+'/'+p,n2ip(s.first),n2ip(s.last),n2ip(s.bc),String(s.hosts)]);cur+=sz}}
   IPR={head:head.map(tr),rows:rows.map(r=>r.map((v,j)=>mode==='info'&&j===0?tr(v):v))};
   let h='<table><thead><tr>'+IPR.head.map(v=>'<th>'+v+'</th>').join('')+'</tr></thead><tbody>';for(const r of IPR.rows)h+='<tr>'+r.map(v=>'<td>'+v.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</td>').join('')+'</tr>';
-  out.innerHTML=h+'</tbody></table>'+(rows.length>=256?'<p class="hint">'+tr('Es werden nur die ersten 256 Subnetze angezeigt.')+'</p>':'');$('#ipPlace').disabled=false;$('#ipCopy').disabled=false}
-function ipShow(head,rows){const out=$('#ipOut');IPR={head:head.map(tr),rows:rows.map(r=>r.map((v,j)=>head[0]==='Wert'&&j===0?tr(v):v))};
+  out.innerHTML=h+'</tbody></table>'+(more?'<p class="hint">'+tr('Es werden nur die ersten 256 Subnetze angezeigt.')+'</p>':'');$('#ipPlace').disabled=false;$('#ipCopy').disabled=false}
+function ipShow(head,rows,more){const out=$('#ipOut');IPR={head:head.map(tr),rows:rows.map(r=>r.map((v,j)=>head[0]==='Wert'&&j===0?tr(v):v))};
   let h='<table><thead><tr>'+IPR.head.map(v=>'<th>'+v+'</th>').join('')+'</tr></thead><tbody>';for(const r of IPR.rows)h+='<tr>'+r.map(v=>'<td>'+String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</td>').join('')+'</tr>';
-  out.innerHTML=h+'</tbody></table>'+(rows.length>=256?'<p class="hint">'+tr('Es werden nur die ersten 256 Subnetze angezeigt.')+'</p>':'');$('#ipPlace').disabled=false;$('#ipCopy').disabled=false}
+  out.innerHTML=h+'</tbody></table>'+(more?'<p class="hint">'+tr('Es werden nur die ersten 256 Subnetze angezeigt.')+'</p>':'');$('#ipPlace').disabled=false;$('#ipCopy').disabled=false}
 function openIpDlg(){const d=$('#ipDlg');showEl(d);ipCompute();setTimeout(()=>{const a=$('#ipAddr');a.focus();a.select()},60)}
 function closeIpDlg(){animHide($('#ipDlg'))}
 function ipPlace(){if(!IPR||!S.pages.length)return;const i=curPage(),P=S.pages[i],rows=IPR.rows.length+1,cols=IPR.head.length;
@@ -7477,8 +7477,8 @@ function cparse(x){let t=String(x).trim().replace(/\s/g,'');const sp=t.match(/[.
   else if(/^[-+]?[1-9]\d{0,2}([.,]\d{3})+$/.test(t)&&(sp.length>1||sp[0]===(cLoc()==='de'?'.':',')))t=t.replace(/[.,]/g,'');
   else t=t.replace(',','.');return t}
 // amount field with optional unit suffix ('9 TiB', '9tib'): the suffix wins over the unit select
-// exact spelling 'Mb','Gb','Tb','kb','Kb' = bits (Mbit...); 'MB','kB','mb' etc. stay bytes
-const DATA_BITSFX={Mb:'Mbit',Gb:'Gbit',Tb:'Tbit',kb:'kbit',Kb:'kbit'};
+// exact spelling 'b','Mb','Gb','Tb','kb','Kb' = bits (Mbit...); 'B','MB','kB','mb' etc. stay bytes
+const DATA_BITSFX={b:'bit',Mb:'Mbit',Gb:'Gbit',Tb:'Tbit',kb:'kbit',Kb:'kbit'};
 function cAmt(id,sel){const t=String(cval(id)).trim(),m=/^(.*?)\s*([a-z]+)$/i.exec(t),l=m&&m[2].toLowerCase(),u=m&&DATA_BITSFX.hasOwnProperty(m[2])&&DATA_U.find(x=>x[0]===DATA_BITSFX[m[2]])||m&&DATA_U.find(x=>x[0]===m[2])||m&&DATA_U.find(x=>x[0].toLowerCase()===l||x[1].toLowerCase()===l);
   return u?{v:cnumv(id,m[1]),u}:{v:cnumv(id),u:DATA_U.find(x=>x[0]===cval(sel))}}
 const cnumv=(id,raw)=>{const t=cparse(raw==null?cval(id):raw);if(!/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(t))return NaN;return parseFloat(t)};
@@ -7608,7 +7608,7 @@ function npCalc(rows){
   /* Kahn: topological order, leftover nodes mean a cycle */
   const deg=N.map(v=>v.p.length),ord=[],q=N.filter(v=>!deg[v.i]).map(v=>v.i);
   for(let h=0;h<q.length;h++){const a=q[h];ord.push(a);for(const b of N[a].s)if(--deg[b]===0)q.push(b)}
-  if(ord.length<N.length){const bad=N.filter(v=>!ord.includes(v.i)).map(v=>v.n);return{err:'Zyklus zwischen den Vorgängen '+bad.join(', ')+'.'}}
+  if(ord.length<N.length)return{err:'Zyklus zwischen den Vorgängen '+npOnCycle(N,'s').join(', ')+'.'};
   for(const a of ord){const v=N[a];v.faz=v.p.length?npR2(Math.max(...v.p.map(j=>N[j].fez))):0;v.fez=npR2(v.faz+v.d);v.depth=v.p.length?Math.max(...v.p.map(j=>N[j].depth))+1:0}
   const T=npR2(Math.max(...N.map(v=>v.fez)));
   for(let h=ord.length-1;h>=0;h--){const v=N[ord[h]];v.sez=v.s.length?npR2(Math.min(...v.s.map(j=>N[j].saz))):T;v.saz=npR2(v.sez-v.d);
@@ -7729,6 +7729,8 @@ function npdApply(){const ed=NPD.edit,P=ed.P;if(S.pages[ed.p]!==P||!ed.E.every(o
   npdClose();setTool('select');selectItems(ed.p,b.objs);redraw(ed.p);markDirty();toast(tr('Netzplan aktualisiert.')+(b.hint?' '+tr('Mehr als 25 Vorgänge: Der Plan wird auf dem Blatt sehr klein.'):''))}
 function npdPlace(){if(!NPD.res||NPD.res.err)return;if(NPD.edit){npdApply();return}const r=npPlace(npRowsCalc());if(r.err){npdRun();return}
   npSave();npdClose();toast(tr('Netzplan eingefügt.')+(r.hint?' '+tr('Mehr als 25 Vorgänge: Der Plan wird auf dem Blatt sehr klein.'):''))}
+// activities that lie on a cycle (can reach themselves), not the ones that merely depend on one
+const npOnCycle=(N,succ)=>N.filter(v=>{const seen=new Set(),st=[...v[succ]];while(st.length){const j=st.pop();if(j===v.i)return true;if(!seen.has(j)){seen.add(j);st.push(...N[j][succ])}}return false}).map(v=>v.n);
 /* CSV/Zwischenablage: Tabulator, Semikolon oder Komma; Anführungszeichen, Leerzeilen, Kopfzeile (Nr/Vorgang/Dauer/Vorgänger) */
 function npSplitLine(line,d){const out=[];let cur='',q=false;
   for(let i=0;i<line.length;i++){const c=line[i];
@@ -7791,7 +7793,7 @@ function ganttCalc(rows,opt){
   for(const v of N)for(const j of v.p)N[j].sc.push(v.i);
   const deg=N.map(v=>v.p.length),ord=[],q=N.filter(v=>!deg[v.i]).map(v=>v.i);
   for(let h=0;h<q.length;h++){const a=q[h];ord.push(a);for(const b of N[a].sc)if(--deg[b]===0)q.push(b)}
-  if(ord.length<N.length){const bad=N.filter(v=>!ord.includes(v.i)).map(v=>v.n);return{err:'Zyklus zwischen den Vorgängen '+bad.join(', ')+'.'}}
+  if(ord.length<N.length)return{err:'Zyklus zwischen den Vorgängen '+npOnCycle(N,'sc').join(', ')+'.'};
   for(const a of ord){const v=N[a];v.es=npR2(Math.max(0,v.s||0,...v.p.map(j=>N[j].ef+v.lag)));v.ef=npR2(v.es+v.d)}
   const T=npR2(Math.max(...N.map(v=>v.ef)));
   for(let h=ord.length-1;h>=0;h--){const v=N[ord[h]];v.lf=v.sc.length?npR2(Math.min(...v.sc.map(j=>N[j].ls-N[j].lag))):T;v.ls=npR2(v.lf-v.d);

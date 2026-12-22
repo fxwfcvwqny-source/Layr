@@ -3224,7 +3224,7 @@ else {
     await ev("document.querySelectorAll('.modal').forEach(m=>{m.hidden=true;m._ah=null});setLang('de');localStorage.removeItem('pdfwerkbank:calc');CALC.v={};openCalcDlg('data')"); await sleep(300);
     // unit suffix spelling: exact Mb/Gb/Tb/kb/Kb are bits, MB/kB/mb/gb stay bytes
     const sfx = await ev(`(()=>{const o={},old=CALC.v.dVal;for(const t of ['100 Mb','100Mb','100 MB','100 mb','100 Gb','100 gb','2 kb','2 Kb','2 kB','2 KB','100 b']){CALC.v.dVal=t;const a=cAmt('dVal','dUnit');o[t]=a.u[0]+'|'+Number((a.v*a.u[2]/8e6).toPrecision(10))}if(old===undefined)delete CALC.v.dVal;else CALC.v.dVal=old;return JSON.stringify(o)})()`).then(JSON.parse);
-    ok('IT-Rechner: "100 Mb" = 100 Mbit = 12,5 MB; "100 MB"/"100 mb" bleiben Byte-Einheiten; kb/Kb = kbit, kB/KB = Byte', sfx['100 Mb'] === 'Mbit|12.5' && sfx['100Mb'] === 'Mbit|12.5' && sfx['100 MB'] === 'MB|100' && sfx['100 mb'] === 'MB|100' && sfx['100 Gb'] === 'Gbit|12500' && sfx['100 gb'] === 'GB|100000' && sfx['2 kb'] === 'kbit|0.00025' && sfx['2 Kb'] === 'kbit|0.00025' && sfx['2 kB'] === 'KB|0.002' && sfx['2 KB'] === 'KB|0.002' && sfx['100 b'] === 'B|0.0001', sfx);
+    ok('IT-Rechner: "100 Mb" = 100 Mbit = 12,5 MB; "100 MB"/"100 mb" bleiben Byte-Einheiten; kb/Kb = kbit, kB/KB = Byte', sfx['100 Mb'] === 'Mbit|12.5' && sfx['100Mb'] === 'Mbit|12.5' && sfx['100 MB'] === 'MB|100' && sfx['100 mb'] === 'MB|100' && sfx['100 Gb'] === 'Gbit|12500' && sfx['100 gb'] === 'GB|100000' && sfx['2 kb'] === 'kbit|0.00025' && sfx['2 Kb'] === 'kbit|0.00025' && sfx['2 kB'] === 'KB|0.002' && sfx['2 KB'] === 'KB|0.002' && sfx['100 b'] === 'bit|0.0000125', sfx);
     ok('IT-Rechner: Datenmengen listet bit, B, KB, MB, GB, TB, PB, KiB, MiB, GiB, TiB, PiB, kbit, Mbit, Gbit, Tbit', await ev("[...document.querySelectorAll('#c_dUnit option')].map(o=>o.value).join()") === 'bit,B,KB,MB,GB,TB,PB,KiB,MiB,GiB,TiB,PiB,kbit,Mbit,Gbit,Tbit');
     await pickC('dUnit', 'TiB'); await typeC('dVal', '9');
     const r9 = await resC(); ok('IT-Rechner: 9 TiB (de) = Eingabe-Zeile + exakte Umrechnung in 10 Einheiten', same(r9, 'de') && r9[0][0] === 'Eingabe', r9);
@@ -4921,6 +4921,15 @@ else {
     // comma CSV keeps every predecessor
     const csv = await ev(`(()=>{const p=t=>{const r=npParseTable(t);return r.err?r.err:r.rows[2].p};return[p('1,A,2\\n2,B,1\\n3,C,1,1,2'),p('1,A,2\\n2,B,1\\n3,C,1,1,'),p('1;A;2\\n2;B;1\\n3;C;1;1;Meier')]})()`);
     ok('CSV with comma delimiter keeps all predecessors', JSON.stringify(csv) === '["1, 2","1","1"]', csv);
+    // cycle message, lone b, IPv6 interface ID, subnet hint
+    const cy = await ev(`(()=>{const rows=[['1','2'],['2','1'],['3','2'],['4','3']];return[npCalc(rows.map(([n,p])=>({n,d:'1',p:[p]}))).err,ganttCalc(rows.map(([n,p])=>({n,d:'1',p:[p]}))).err]})()`);
+    ok('Cycle message names only the activities on a cycle', cy && cy.every(e => e === 'Zyklus zwischen den Vorgängen 1, 2.'), cy);
+    const bit = await ev(`(()=>{const old=CALC.v.fxAmt,u=t=>{CALC.v.fxAmt=t;return cAmt('fxAmt','fxSel').u[0]};const r=[u('8 b'),u('8 B'),u('8 Mb'),u('8 MB')];if(old===undefined)delete CALC.v.fxAmt;return r})()`);
+    ok('Calculator: a lone "b" means bit, "B" stays byte', JSON.stringify(bit) === '["bit","B","Mbit","MB"]', bit);
+    const v6 = await ev(`(async()=>{const id=ip6Rows('info',ip6Parse('2001:db8::ffff:c0a8:101/64')).rows.find(r=>r[0].startsWith('Interface-ID'))[1];
+      const F=__fx,hint=async(mode,addr,n)=>{openIpDlg();document.querySelector('#ipMode [data-v="'+mode+'"]').click();$('#ipAddr').value=addr;$('#ipCount').value=n;ipCompute();return!!document.querySelector('#ipOut .hint')};
+      const r={id,v4eq:await hint('split','10.0.0.0/8','256'),v4more:await hint('split','10.0.0.0/8','300'),v6eq:await hint('split','2001:db8::/32','256'),v6more:await hint('split','2001:db8::/32','300')};document.querySelector('#ipMode [data-v="info"]').click();closeIpDlg();await F.wait(300);return r})()`);
+    ok('IPv6 interface ID is not written as IPv4-mapped; "first 256" hint only when more exist', v6 && v6.id === '::ffff:c0a8:101' && !v6.v4eq && v6.v4more && !v6.v6eq && v6.v6more, v6);
     // end of review-fix checks
     await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
   }
