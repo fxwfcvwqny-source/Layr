@@ -4939,6 +4939,10 @@ else {
             try{r.ok=await mdOpenFile(null,'docx')}finally{docxRender=realR;mdBuild=realB}return r})()`, 60000);
           ok('Word-UI: ein waehrend des Lesens begonnenes Speichern ist vor dem Tab-Wechsel fertig', sq?.ok === true && sq?.held === 0, sq);
           await closeDx();
+          // the hint goes away once the document is there
+          const gone = async () => { fs.writeFileSync(D + 'g.docx', mkDocx(P('Weg'))); const r = await openDx('g.docx'); await sleep(700); const t = await ev("(()=>{const t=document.querySelector('.toast');return{hidden:t.hidden,text:t.textContent}})()"); await closeDx(); return { ok: r?.ok, ...t }; };
+          const gd = await gone(); await ev("setLang('en')"); await sleep(400); const ge = await gone(); await ev("setLang('de')"); await sleep(400);
+          ok('Word-UI: der Lese-Hinweis wird nach dem Oeffnen ausgeblendet (de/en)', gd?.ok === true && gd?.hidden === true && ge?.ok === true && ge?.hidden === true, [gd, ge]);
           fs.writeFileSync(D + 'ole.docx', Buffer.concat([Buffer.from([0xd0, 0xcf, 0x11, 0xe0]), Buffer.alloc(600)])); fs.writeFileSync(D + 'bad.docx', 'not a zip');
           fs.writeFileSync(D + 'mac.docx', zip([{ name: 'word/document.xml' }, { name: 'word/vbaProject.bin' }])); fs.writeFileSync(D + 'xml.docx', zip([{ name: 'word/document.xml', data: '<w:document><w:body>' }]));
           fs.writeFileSync(D + 'big.docx', Buffer.alloc(25 * 1024 * 1024 + 1)); fs.writeFileSync(D + 'w.rtf', 'x');
