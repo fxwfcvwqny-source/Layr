@@ -155,6 +155,15 @@ try {
     const after = await has();
     ok('Close: a file from a second start waits for the answer and opens after "Cancel"', !during && after, [during, after]);
   });
+  await part('Second start already waiting at the close question', async () => {
+    await run('flip(false)'); await fresh('q6.md'); fs.writeFileSync(D('close.txt'), '2 5000'); fs.writeFileSync(D('wait.pdf'), fs.readFileSync(D('late.pdf')));
+    const has = () => run('return [...document.querySelectorAll("#tabBar .tn")].some(x=>/wait/.test(x.textContent))');
+    await run(`type(md('q6.md'),'typed\\n');OCR.busy=true`);
+    spawn(exe, ['--no-sandbox', D('wait.pdf')], { env, stdio: 'ignore' }); await sleep(2500);
+    await closeWin(); await sleep(1000); await run('OCR.busy=false'); await sleep(1500);
+    const during = await has(); await sleep(5000); const after = await has();
+    ok('Close: a file the page already holds back also waits for the answer', !during && after, [during, after]);
+  });
   await part('Tab close', async () => {
     await run('flip(true)');
     await fresh('q3.md'); await run(`type(md('q3.md'),'typed\\n');await tabClose(md('q3.md'));await w(3300)`);
