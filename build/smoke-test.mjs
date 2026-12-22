@@ -4905,6 +4905,116 @@ else {
           for (const f of fs.readdirSync(mdDir)) { try { fs.rmSync(D + f, { recursive: true, force: true }); } catch (e) {} }
         }
       }
+      // Word reader (3.12, renderer): read-only tab built from self-made .docx files (mdOpenFile answers from the test hook)
+      { const DW = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+        const mkDocx = (body, extra = []) => zip([{ name: 'word/document.xml', data: `<w:document xmlns:w="${DW}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" xmlns:v="urn:schemas-microsoft-com:vml"><w:body>${body}</w:body></w:document>` }, ...extra]);
+        const P = (t, ppr = '', rpr = '') => `<w:p><w:pPr>${ppr}</w:pPr><w:r><w:rPr>${rpr}</w:rPr><w:t xml:space="preserve">${t}</w:t></w:r></w:p>`;
+        const toastTx = "(document.querySelector('.toast')||{}).textContent||''";
+        const openDx = async n => { pick(n); return await ev(`(async()=>{document.querySelectorAll('.toast').forEach(x=>{x.textContent=''});const ok=await mdOpenFile(null,'docx');return{ok,toast:${toastTx}}})()`, 60000); };
+        const closeDx = () => ev(`(async()=>{for(let k=0;k<12;k++){const t=TABS.find(x=>x.kind==='md');if(!t)break;if(t.md)t.md.dirty=false;await tabClose(t)}document.querySelectorAll('.toast').forEach(x=>{x.textContent=''})})()`, 60000);
+        try {
+          fs.writeFileSync(D + 'w1.docx', mkDocx(P('Hallo Word')));
+          const w1 = await openDx('w1.docx');
+          const w1s = await ev(`(async()=>{const t=TAB,m=t.md,r={};if(!m)return null;r.md={kind:t.kind,ro:m.ro,fmt:m.fmt,ta:!!m.ta,area:m.pane.querySelectorAll('textarea').length,parts:'parts'in m,text:m.doc.textContent,dirty:m.dirty};
+            r.bar=['mdBtnRead','mdBtnEdit','mdSave','mdSaveAs'].map(i=>document.getElementById(i).hidden);r.ro=!document.getElementById('dxRo').hidden;r.name=document.getElementById('mdName').textContent;
+            const k=new KeyboardEvent('keydown',{key:'s',ctrlKey:true,bubbles:true,cancelable:true});m.rd.dispatchEvent(k);await new Promise(q=>setTimeout(q,300));r.s={prevented:k.defaultPrevented,toast:${toastTx}};
+            r.quit={dirty:window.__wbState().dirty,save:await window.__wbSaveForClose()};
+            document.getElementById('bFileMenu').click();await new Promise(q=>setTimeout(q,300));r.menu=[...document.querySelectorAll('#ctx .hm-l')].map(e=>e.textContent);closeMenu();return r})()`, 60000);
+          ok('Word-UI: .docx oeffnet als schreibgeschuetzter Tab (ro, kein Textfeld, nur Name und "Nur lesen" in der Leiste, rohe parts nicht behalten)', w1 && w1.ok === true && w1s && w1s.md.kind === 'md' && w1s.md.ro === true && w1s.md.fmt === 'docx' && w1s.md.ta === false && w1s.md.area === 0 && w1s.md.parts === false && w1s.md.text === 'Hallo Word' && w1s.md.dirty === false && w1s.bar.every(x => x === true) && w1s.ro === true && w1s.name === 'w1.docx', [w1, w1s]);
+          ok('Word-UI: Strg+S meldet "nur gelesen", Beenden ohne Rueckfrage, Datei-Menue ohne Speichern, mit "Word oeffnen"', !!w1s && w1s.s.prevented === true && /nur gelesen|read only/.test(w1s.s.toast) && w1s.quit.dirty === false && w1s.quit.save === true && w1s.menu.includes('Word öffnen') && !w1s.menu.includes('Speichern') && !w1s.menu.includes('Speichern unter'), w1s && [w1s.s, w1s.quit, w1s.menu]);
+          await closeDx();
+          fs.writeFileSync(D + 'ole.docx', Buffer.concat([Buffer.from([0xd0, 0xcf, 0x11, 0xe0]), Buffer.alloc(600)])); fs.writeFileSync(D + 'bad.docx', 'not a zip');
+          fs.writeFileSync(D + 'mac.docx', zip([{ name: 'word/document.xml' }, { name: 'word/vbaProject.bin' }])); fs.writeFileSync(D + 'xml.docx', zip([{ name: 'word/document.xml', data: '<w:document><w:body>' }]));
+          fs.writeFileSync(D + 'big.docx', Buffer.alloc(25 * 1024 * 1024 + 1)); fs.writeFileSync(D + 'w.rtf', 'x');
+          const n0 = await ev('TABS.length'), we = [];
+          for (const [n, rx] of [['ole.docx', /alten Word-Format/], ['bad.docx', /beschädigt/], ['xml.docx', /beschädigt/], ['mac.docx', /Makros/], ['big.docx', /zu groß/], ['w.rtf', /nur im Format \.docx/]]) { const r = await openDx(n); we.push(r && r.ok === false && rx.test(r.toast) ? 'ok' : n + ':' + JSON.stringify(r)); }
+          ok('Word-UI: Meldungen fuer .doc/Kennwort, beschaedigt (auch ungueltiges XML), Makros, zu gross, .rtf; kein Tab entsteht', we.every(x => x === 'ok') && await ev('TABS.length') === n0, we);
+          // drop and the file input (Ctrl+O) go through loadFile
+          const drop = await ev(`(async()=>{document.querySelectorAll('.toast').forEach(x=>{x.textContent=''});const two=mdDropFiles([new File(['x'],'a.docx'),new File(['x'],'b.docx')]);await new Promise(q=>setTimeout(q,100));return{two,toast:${toastTx},acc:document.getElementById('fileIn').accept}})()`);
+          ok('Word-UI: mehrere Word-Dateien beim Ziehen geben einen Hinweis, der Datei-Dialog nimmt .docx an', !!drop && drop.two === true && /Word-Dateien bitte einzeln/.test(drop.toast) && drop.acc.includes('.docx'), drop);
+          await cdp('DOM.enable', {});
+          const fin = await cdp('Runtime.evaluate', { expression: "document.getElementById('fileIn')", returnByValue: false });
+          await cdp('DOM.setFileInputFiles', { files: [D + 'w1.docx'], objectId: fin.result.result.objectId });
+          const viaInput = await waitFor("!!(TAB&&TAB.md&&TAB.md.ro&&TAB.md.doc.textContent==='Hallo Word')", 15000);
+          await cdp('DOM.disable', {}).catch(() => {});
+          ok('Word-UI: Oeffnen ueber das Dateifeld (Strg+O, "+", Ablegen: loadFile)', viaInput === true, viaInput);
+          await closeDx();
+          // rendering: headings, emphasis, lists, tables
+          const H = (n, t) => P(t, `<w:pStyle w:val="H${n}"/>`);
+          const styles = `<w:styles xmlns:w="${DW}">` + [1, 2, 6].map(n => `<w:style w:type="paragraph" w:styleId="H${n}"><w:name w:val="heading ${n}"/></w:style>`).join('') + '<w:style w:type="character" w:styleId="Strong"><w:name w:val="Strong"/><w:rPr><w:b/></w:rPr></w:style></w:styles>';
+          const lvl = (i, f) => `<w:lvl w:ilvl="${i}"><w:start w:val="1"/><w:numFmt w:val="${f}"/></w:lvl>`;
+          const numbering = `<w:numbering xmlns:w="${DW}"><w:abstractNum w:abstractNumId="0">${lvl(0, 'decimal')}${lvl(1, 'lowerLetter')}</w:abstractNum><w:abstractNum w:abstractNumId="1">${lvl(0, 'bullet')}</w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num></w:numbering>`;
+          const LI = (t, id, l = 0) => P(t, `<w:numPr><w:ilvl w:val="${l}"/><w:numId w:val="${id}"/></w:numPr>`);
+          const TC = (t, pr = '') => `<w:tc><w:tcPr>${pr}</w:tcPr>${P(t)}</w:tc>`;
+          const table = `<w:tbl><w:tr><w:trPr><w:tblHeader/></w:trPr>${TC('K1', '<w:gridSpan w:val="2"/>')}${TC('K3')}</w:tr><w:tr>${TC('A', '<w:vMerge w:val="restart"/>')}${TC('B')}${TC('C')}</w:tr><w:tr>${TC('', '<w:vMerge/>')}${TC('D')}${TC('E')}</w:tr></w:tbl>`;
+          const body = H(1, 'Eins') + H(2, 'Zwei') + H(6, 'Sechs') + P('fett', '', '<w:b/>') + P('kursiv', '', '<w:i/>') + P('unter', '', '<w:u w:val="single"/>') + P('durch', '', '<w:strike/>') + P('stil', '', '<w:rStyle w:val="Strong"/>') + P('aus', '', '<w:b w:val="0"/>') + P('versteckt', '', '<w:vanish/>')
+            + '<w:p><w:r><w:t>Zeile</w:t><w:br/><w:t>zwei</w:t><w:tab/><w:t>tab</w:t></w:r></w:p><w:p><w:r><w:br w:type="page"/></w:r></w:p><w:p/>'
+            + LI('n1', 1) + LI('n1a', 1, 1) + LI('n2', 1) + LI('b1', 2) + P('dazwischen') + LI('n3', 1) + table
+            + `<w:sdt><w:sdtContent>${P('im Steuerelement')}</w:sdtContent></w:sdt><w:p><w:r><w:t>&lt;img src=x onerror="window.__dx=1"&gt;</w:t></w:r></w:p>`;
+          fs.writeFileSync(D + 'r.docx', mkDocx(body, [{ name: 'word/styles.xml', data: styles }, { name: 'word/numbering.xml', data: numbering }]));
+          const r0 = await openDx('r.docx');
+          const r1 = await ev(`(()=>{const d=TAB.md.doc,q=s=>[...d.querySelectorAll(s)].map(e=>e.textContent);return{h:[q('h1'),q('h2'),q('h6')],fmt:[q('strong'),q('em'),q('u'),q('del')],br:d.querySelectorAll('br').length,hr:d.querySelectorAll('hr').length,ps:q('p'),
+            list:[...d.children].filter(e=>/^(OL|UL)$/.test(e.tagName)).map(e=>e.tagName+':'+(e.getAttribute('start')||1)+':'+[...e.children].map(l=>l.firstChild.textContent).join('|')),sub:q('ol>li>ol[type=a]>li'),
+            cells:[...d.querySelectorAll('tr')].map(tr=>[...tr.children].map(c=>c.tagName+':'+c.textContent+':'+c.colSpan+':'+c.rowSpan+':'+(c.getAttribute('scope')||''))),head:d.querySelectorAll('thead tr').length,img:d.querySelectorAll('img').length,style:d.querySelectorAll('[style]').length,inj:window.__dx===undefined}})()`);
+          ok('Word-UI: Ueberschriften h1/h2/h6, fett/kursiv/unterstrichen/durchgestrichen (auch ueber Zeichenformat, val=0 hebt auf), versteckter Text fehlt, Umbrueche und Seitenumbruch', r0 && r0.ok === true && r1 && r1.h.join() === 'Eins,Zwei,Sechs' && r1.fmt.join(';') === 'fett,stil;kursiv;unter;durch' && r1.br === 1 && r1.hr === 1 && r1.ps.includes('aus') && !r1.ps.includes('versteckt') && r1.ps.includes('Zeilezwei\ttab') && r1.ps.includes('im Steuerelement'), [r0, r1]);
+          ok('Word-UI: Listen verschachtelt, Nummerierung laeuft nach Unterbrechung weiter, Aufzaehlung getrennt', r1 && r1.list.join(' ') === 'OL:1:n1|n2 UL:1:b1 OL:3:n3' && r1.sub.join() === 'n1a', r1 && [r1.list, r1.sub]);
+          ok('Word-UI: Tabelle mit gridSpan, vMerge (rowspan), Kopfzeile als th mit scope', r1 && r1.head === 1 && JSON.stringify(r1.cells) === JSON.stringify([['TH:K1:2:1:colgroup', 'TH:K3:1:1:col'], ['TD:A:1:2:', 'TD:B:1:1:', 'TD:C:1:1:'], ['TD:D:1:1:', 'TD:E:1:1:']]), r1 && r1.cells);
+          ok('Word-UI: Markup im Text bleibt Text (kein Element, keine Ausfuehrung), keine Stile aus dem Dokument', r1 && r1.img === 0 && r1.style === 0 && r1.inj === true && r1.ps.some(t => t.startsWith('<img ')), r1);
+          await closeDx();
+          // limits: nesting 12, at most 200 000 created nodes; both announced
+          let deep = P('tief');
+          for (let i = 20; i > 0; i--) deep = `<w:tbl><w:tr><w:tc>${P('E' + i)}${deep}</w:tc></w:tr></w:tbl>`;
+          fs.writeFileSync(D + 'deep.docx', mkDocx(deep));
+          fs.writeFileSync(D + 'many.docx', zip([{ name: 'word/document.xml', method: 0, data: `<w:document xmlns:w="${DW}"><w:body>${'<w:p><w:r><w:t>x</w:t></w:r></w:p>'.repeat(150000)}</w:body></w:document>` }]));
+          const lim = [];
+          for (const n of ['deep.docx', 'many.docx']) { const r = await openDx(n); lim.push(await ev(`(()=>{const d=TAB.md.doc;return{ok:${r && r.ok},tables:d.querySelectorAll('table').length,p:d.querySelectorAll('p').length,nodes:d.querySelectorAll('*').length,note:document.getElementById('dxNote').textContent,shown:!document.getElementById('dxNote').hidden}})()`)); await closeDx(); }
+          ok('Word-UI: Verschachtelung endet bei 12, sichtbarer Kuerzungs-Hinweis', lim[0] && lim[0].ok === true && lim[0].tables === 12 && lim[0].shown === true && /gekürzt/.test(lim[0].note), lim[0]);
+          ok('Word-UI: hoechstens 200000 erzeugte Knoten (oder Zeitbudget), sichtbarer Kuerzungs-Hinweis', lim[1] && lim[1].ok === true && lim[1].p > 1000 && lim[1].p <= 100001 && lim[1].shown === true && /gekürzt/.test(lim[1].note), lim[1]);
+          await closeDx();
+          // links, footnotes/endnotes, tracked changes, placeholders
+          const HL = (rid, t, extra = '') => `<w:hyperlink ${rid ? `r:id="${rid}"` : extra}><w:r><w:t>${t}</w:t></w:r></w:hyperlink>`;
+          const rel = (id, target, mode = 'External', type = 'hyperlink') => `<Relationship Id="${id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/${type}" Target="${target}"${mode ? ` TargetMode="${mode}"` : ''}/>`;
+          const rels = `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rel('a', 'https://example.org/dx')}${rel('b', 'javascript:alert(1)')}${rel('c', 'file:///etc/passwd')}${rel('d', 'https://example.org/internal', '')}${rel('e', 'https://example.org/t.dotx', 'External', 'attachedTemplate')}</Relationships>`;
+          const note = (tag, id, t, type = '') => `<w:${tag} w:id="${id}"${type ? ` w:type="${type}"` : ''}><w:p><w:r><w:${tag}Ref/></w:r><w:r><w:t>${t}</w:t></w:r></w:p></w:${tag}>`;
+          const notes = (tag, a) => `<w:${tag}s xmlns:w="${DW}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${note(tag, -1, 'SEP', 'separator')}${a}</w:${tag}s>`;
+          const R = t => `<w:r><w:t xml:space="preserve">${t}</w:t></w:r>`, fc = k => `<w:r><w:fldChar w:fldCharType="${k}"/></w:r>`;
+          const body5 = `<w:p>${HL('a', 'gut')}${HL('b', 'js')}${HL('c', 'datei')}${HL('d', 'intern-rel')}${HL('e', 'vorlage')}${HL('', 'anker', 'w:anchor="x"')}</w:p>`
+            + `<w:p>${R('Text')}<w:r><w:footnoteReference w:id="2"/></w:r><w:r><w:endnoteReference w:id="1"/></w:r><w:r><w:footnoteReference w:id="1"/></w:r><w:r><w:footnoteReference w:id="99"/></w:r></w:p>`
+            + `<w:p>${R('neu: ')}<w:ins w:id="1">${R('eingefuegt')}</w:ins><w:del w:id="2"><w:r><w:delText>geloescht</w:delText></w:r></w:del><w:moveFrom w:id="3">${R('weg')}</w:moveFrom></w:p>`
+            + `<w:tbl><w:tr><w:trPr><w:del w:id="4"/></w:trPr><w:tc><w:p>${R('Zeile weg')}</w:p></w:tc></w:tr><w:tr><w:tc><w:p>${R('Zeile da')}</w:p></w:tc></w:tr></w:tbl>`
+            + `<w:p>${R('Feld: ')}${fc('begin')}<w:r><w:instrText> PAGE </w:instrText></w:r>${R('NICHT')}${fc('separate')}${R('Ergebnis')}${fc('end')}</w:p>`
+            + `<w:p><w:r><w:object/></w:r><m:oMath><m:r><m:t>FORMEL</m:t></m:r></m:oMath><w:r><w:drawing><a:blip xmlns:a="urn:a"/></w:drawing></w:r><w:r><w:drawing/></w:r><w:r><w:pict><v:shape><v:textbox><w:txbxContent><w:p>${R('BOX')}</w:p></w:txbxContent></v:textbox></v:shape></w:pict></w:r></w:p>`;
+          fs.writeFileSync(D + 'l.docx', mkDocx(body5, [{ name: 'word/_rels/document.xml.rels', data: rels }, { name: 'word/footnotes.xml', data: notes('footnote', note('footnote', 1, 'Erste Fussnote') + note('footnote', 2, 'Zweite Fussnote').replace('</w:p>', `${HL('a', ' fnlink')}</w:p>`)) }, { name: 'word/endnotes.xml', data: notes('endnote', note('endnote', 1, 'Am Ende')) }]));
+          const l0 = await openDx('l.docx');
+          const l1 = await ev(`(()=>{const d=TAB.md.doc,a=[...d.querySelectorAll('a')];return{a:a.map(x=>[x.textContent,x.getAttribute('data-md-url'),x.hasAttribute('href'),x.getAttribute('role'),x.tabIndex]),first:d.querySelector('p').textContent,
+            ref:[...d.querySelectorAll('sup.dx-ref')].map(e=>e.textContent+'/'+e.getAttribute('aria-label')),h2:[...d.querySelectorAll('.dx-notes h2')].map(e=>e.textContent),li:[...d.querySelectorAll('.dx-notes li')].map(e=>e.textContent),
+            text:d.textContent,ph:[...d.querySelectorAll('.md-img')].map(e=>e.textContent),rows:d.querySelectorAll('tr').length,note:document.getElementById('dxNote').textContent}})()`);
+          ok('Word-UI: nur der externe https-Link wird ein Link (data-md-url, kein href); javascript:, file:, interne und fremde Beziehungen bleiben Text', l0 && l0.ok === true && l1 && JSON.stringify(l1.a) === JSON.stringify([['gut', 'https://example.org/dx', false, 'link', 0]]) && l1.first === 'gutjsdateiintern-relvorlageanker', [l0, l1 && l1.a, l1 && l1.first]);
+          ok('Word-UI: Fuss- und Endnoten in Reihenfolge der Verweise, Trenner und unbekannte Verweise weggelassen', l1 && l1.ref.join() === '1/Fußnote 1,i/Endnote i,2/Fußnote 2' && l1.h2.join() === 'Fußnoten,Endnoten' && l1.li.join('|') === 'Zweite Fussnote fnlink|Erste Fussnote|Am Ende' && !l1.text.includes('SEP'), l1 && [l1.ref, l1.h2, l1.li]);
+          ok('Word-UI: Aenderungsverfolgung zeigt die angenommene Fassung mit Hinweis; Feldbefehl verborgen, Ergebnis sichtbar', l1 && l1.text.includes('neu: eingefuegt') && !/geloescht|weg|NICHT|PAGE/.test(l1.text) && l1.rows === 1 && l1.text.includes('Feld: Ergebnis') && /Änderungsverfolgung/.test(l1.note), l1 && [l1.text, l1.rows, l1.note]);
+          ok('Word-UI: Platzhalter fuer OLE, Formel, Bild, Zeichnung und Textfeld', l1 && l1.ph.join() === '[Objekt nicht angezeigt],[Objekt nicht angezeigt],[Bild nicht angezeigt],[Objekt nicht angezeigt],[Objekt nicht angezeigt]' && !/FORMEL|BOX/.test(l1.text), l1 && l1.ph);
+          await ev("werkbank.mdLinkTest('reset')"); await ev("werkbank.mdLinkTest('set',0)");
+          const lk = await ev(`(async()=>{const a=TAB.md.doc.querySelector('a[data-md-url]');const c=new MouseEvent('click',{bubbles:true,cancelable:true});a.dispatchEvent(c);await new Promise(q=>setTimeout(q,400));return{prev:c.defaultPrevented,r:await werkbank.mdLinkTest('get')}})()`);
+          ok('Word-UI: Klick auf den Link geht ueber md-open-link (Bestaetigungsdialog)', lk && lk.prev === true && lk.r.dialogs.length === 1 && lk.r.opened.join() === 'https://example.org/dx', lk);
+          await ev("werkbank.mdLinkTest('reset')");
+          await ev("setLang('en')"); await sleep(400);
+          const en = await ev(`(()=>{const d=TAB.md.doc;return{h2:[...d.querySelectorAll('.dx-notes h2')].map(e=>e.textContent),ph:d.querySelector('.md-img').textContent,ref:d.querySelector('sup.dx-ref').getAttribute('aria-label'),note:document.getElementById('dxNote').textContent,ro:document.getElementById('dxRo').textContent,first:d.querySelector('p').textContent}})()`);
+          await ev("setLang('de')"); await sleep(400);
+          const de = await ev("TAB.md.doc.querySelector('.md-img').textContent");
+          ok('Word-UI: Sprachwechsel uebersetzt Platzhalter, Notiz-Ueberschriften und Hinweise, den Dokumenttext nicht', en && en.h2.join() === 'Footnotes,Endnotes' && en.ph === '[Object not shown]' && en.ref === 'Footnote 1' && /Tracked changes/.test(en.note) && en.ro === 'Read only' && en.first === 'gutjsdateiintern-relvorlageanker' && de === '[Objekt nicht angezeigt]', [en, de]);
+          // accessibility and English messages
+          const ax = () => ev(`(()=>{const t=TAB,n=document.getElementById('dxNote');return{role:t.md.rd.getAttribute('role'),label:t.md.rd.getAttribute('aria-label'),tab:t.md.rd.tabIndex,bar:document.getElementById('mdBar').getAttribute('aria-label'),note:n.getAttribute('role')}})()`);
+          const a1 = await ax(); await ev("setLang('en')"); await sleep(400); const a2 = await ax(); await closeDx();
+          const enErr = []; for (const n of ['ole.docx', 'bad.docx', 'mac.docx', 'big.docx', 'w.rtf']) enErr.push((await openDx(n)).toast);
+          await ev("setLang('de')"); await sleep(400);
+          ok('Word-UI: Lesebereich ist eine benannte Region (de/en), Leiste "Word-Dokument", Hinweis als note', a1 && a1.role === 'region' && a1.label === 'l.docx, Word-Dokument, nur lesen' && a1.tab === 0 && a1.bar === 'Word-Dokument' && a1.note === 'note' && a2 && a2.label === 'l.docx, Word document, read only' && a2.bar === 'Word document', [a1, a2]);
+          ok('Word-UI: Meldungen auf Englisch', enErr.length === 5 && [/old Word format/, /damaged or invalid/, /macros/, /too large/, /only reads Word files in \.docx/].every((rx, i) => rx.test(enErr[i])), enErr);
+          await closeDx();
+        } finally {
+          await closeDx().catch(() => {});
+          for (const f of fs.readdirSync(mdDir)) { try { fs.rmSync(D + f, { recursive: true, force: true }); } catch (e) {} }
+        }
+      }
     } else console.log('SKIP Markdown: md-open/md-save-Gutfaelle uebersprungen (Test-Hook LAYR_MD_TEST_DIR nicht aktiv)');
   }
   await cdp('Emulation.clearDeviceMetricsOverride', {});

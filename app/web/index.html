@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-duHshMe65yhfSbzpXv9XDvwluiSr6EwiVsT+jduTNwo=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-5B14I9qT1J+MPJ7AEc5ynQjlhiVuWL4wKBFcg7Z1tmo=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -1726,6 +1726,7 @@ body.md-on :is(#bUndo,#bRedo,#bZoomOut,#bFit,#bZoomIn,#bFind,#bSplit,#bNew,#bMer
 .md-name{font-weight:600;max-width:42ch;min-height:24px;line-height:24px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:8px}
 .md-dot{display:inline-block;flex:none;width:10px;height:10px;border-radius:50%;background:var(--accent)}
 .md-sp{flex:1}
+.dx-ro{color:var(--muted);font-size:13px}
 .md-note{flex:none;padding:8px 14px;background:var(--accent-soft);border-bottom:1px solid var(--line);color:var(--ink);line-height:1.4}
 .md-stack{position:relative;flex:1;min-height:0}
 .md-pane{position:absolute;inset:0}
@@ -1755,6 +1756,9 @@ body.md-on :is(#bUndo,#bRedo,#bZoomOut,#bFit,#bZoomIn,#bFind,#bSplit,#bNew,#bMer
 .md-doc th{background:var(--fill);font-weight:700}
 .md-doc :is(th,td).md-al-center{text-align:center}.md-doc :is(th,td).md-al-right{text-align:right}
 .md-doc .md-img{color:var(--muted);font-style:italic}
+.dx-doc :is(p,h1,h2,h3,h4,h5,h6,li){white-space:pre-wrap}
+.dx-doc :is(th,td)>p{margin:0}.dx-doc :is(th,td)>p+p{margin-top:.4em}.dx-doc ul.dx-none{list-style:none}
+.dx-doc .dx-ref{color:var(--accent);padding-inline:1px}.dx-doc .dx-notes{margin-top:2em;border-top:1px solid var(--line);font-size:.93em}.dx-doc .dx-notes h2{font-size:1.15em}
 .md-link{color:var(--accent);text-decoration:underline;text-underline-offset:2px;cursor:pointer;border-radius:2px;padding-block:3px}
 .md-link:hover{text-decoration-thickness:2px}
 .md-link:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -1804,7 +1808,7 @@ body.md-on :is(#bUndo,#bRedo,#bZoomOut,#bFit,#bZoomIn,#bFind,#bSplit,#bNew,#bMer
       <button class="ib hmb" id="bSetMenu" aria-haspopup="menu" aria-expanded="false" title="Einstellungen"><svg class="ph" aria-hidden="true"><use href="#ph-gear"/></svg><span class="upd-dot" aria-hidden="true"></span></button>
       <button class="ib mobile-only" id="bPanel" title="Optionen"><svg class="ph" aria-hidden="true"><use href="#ph-sliders-horizontal"/></svg></button>
     </div>
-    <input type="file" id="fileIn" accept="application/pdf,.pdf,.md,.markdown,text/markdown" hidden>
+    <input type="file" id="fileIn" accept="application/pdf,.pdf,.md,.markdown,text/markdown,.docx" hidden>
     <input type="file" id="imgIn" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,image/bmp" multiple hidden>
   </header>
   <div class="tabbar" id="tabBar" role="tablist" aria-label="Geöffnete Dateien" hidden></div>
@@ -1819,12 +1823,13 @@ body.md-on :is(#bUndo,#bRedo,#bZoomOut,#bFit,#bZoomIn,#bFind,#bSplit,#bNew,#bMer
       <div class="md-bar" id="mdBar" role="toolbar" aria-label="Markdown">
         <button type="button" class="btn" id="mdBtnRead" aria-pressed="true" title="Formatierte Ansicht"><svg class="ph" aria-hidden="true"><use href="#ph-eye"/></svg><span>Lesen</span></button>
         <button type="button" class="btn" id="mdBtnEdit" aria-pressed="false" title="Den Text bearbeiten"><svg class="ph" aria-hidden="true"><use href="#ph-pencil-simple"/></svg><span>Bearbeiten</span></button>
-        <span class="md-name" id="mdName" data-noi18n></span><span class="md-dot" id="mdDot" role="img" aria-label="Nicht gespeichert" title="Nicht gespeichert" hidden></span>
+        <span class="md-name" id="mdName" data-noi18n></span><span class="dx-ro" id="dxRo" hidden>Nur lesen</span><span class="md-dot" id="mdDot" role="img" aria-label="Nicht gespeichert" title="Nicht gespeichert" hidden></span>
         <span class="md-sp"></span>
         <button type="button" class="btn primary" id="mdSave" title="Speichern (Strg+S)"><svg class="ph" aria-hidden="true"><use href="#ph-floppy-disk"/></svg><span>Speichern</span></button>
         <button type="button" class="btn" id="mdSaveAs" title="Speichern unter (Strg+Umschalt+S)"><span>Speichern unter</span></button>
       </div>
       <div class="md-note" id="mdNote" role="note" hidden>Diese Datei hat gemischte Zeilenenden (Windows und Linux). Beim Speichern werden sie vereinheitlicht.</div>
+      <div class="md-note" id="dxNote" role="note" hidden></div>
       <div class="md-stack" id="mdStack"></div>
     </div>
     <div class="findbar" id="findBar" role="search" hidden>
@@ -2669,6 +2674,165 @@ function mdRender(text){
   const lines=text.replace(/\r\n?/g,'\n').replace(/\u0000/g,'\ufffd').split('\n');
   for(let k=0;k<lines.length;k++){const l=lines[k],c0=l.charCodeAt(0);if(c0!==9&&c0!==32)continue;const w=/^[ \t]*/.exec(l)[0];if(w.indexOf('\t')<0)continue;let c=0;for(const ch of w)c=ch==='\t'?(c+4)-(c%4):c+1;lines[k]=' '.repeat(c)+l.slice(w.length)}
   mdBlocks(lines,frag,0,false);return frag}
+/* Word documents (.docx, read only): docxRender(parts) turns the XML parts from md-open into a DocumentFragment built with createElement/textContent only
+   (no innerHTML, no styles from the document). Returns {frag,notes} or null when a part cannot be parsed. Limits: nesting DX_MAXDEPTH (tables and wrappers),
+   DX_MAXEL created nodes, DX_MAXMS of rendering time; what is over a limit is left out and announced in notes. */
+const DX_W=new Set(['http://schemas.openxmlformats.org/wordprocessingml/2006/main','http://purl.oclc.org/ooxml/wordprocessingml/main']);
+const DX_MC='http://schemas.openxmlformats.org/markup-compatibility/2006';
+const DX_MATH=new Set(['http://schemas.openxmlformats.org/officeDocument/2006/math','http://purl.oclc.org/ooxml/officeDocument/math']);
+const DX_REL=['http://schemas.openxmlformats.org/officeDocument/2006/relationships','http://purl.oclc.org/ooxml/officeDocument/relationships'];
+const DX_TRACKED=['ins','del','moveFrom','moveTo','rPrChange','pPrChange','tblPrChange','trPrChange','tcPrChange','sectPrChange','cellIns','cellDel'];
+const DX_WRAP=new Set(['sdt','smartTag','customXml','ins','moveTo','dir','bdo','fldSimple']); // only their content is shown; del and moveFrom are never entered
+const DX_MAXDEPTH=12,DX_MAXEL=200000,DX_MAXMS=4000,DX_OLTYPE={lowerLetter:'a',upperLetter:'A',lowerRoman:'i',upperRoman:'I'};
+/* texts of ours inside the document (it is data-noi18n, so they are translated here, again on a language switch) */
+function dxRelabel(root){for(const e of root.querySelectorAll('[data-dx]'))e.textContent=tr(e.dataset.dx);
+  for(const e of root.querySelectorAll('[data-dx-label]'))e.setAttribute('aria-label',tr(e.dataset.dxLabel)+' '+e.textContent)}
+function dxXml(text,root){if(typeof text!=='string')return null;let d;try{d=new DOMParser().parseFromString(text,'application/xml')}catch(e){return null}
+  if(d.getElementsByTagNameNS('http://www.w3.org/1999/xhtml','parsererror').length)return null;const e=d.documentElement;return e&&e.localName===root?e:null}
+function dxKid(e,name){if(e)for(let c=e.firstElementChild;c;c=c.nextElementSibling)if(c.localName===name&&DX_W.has(c.namespaceURI))return c;return null}
+const dxAttr=(e,name)=>e?e.getAttributeNS(e.namespaceURI,name):null;
+const dxVal=(e,name)=>dxAttr(dxKid(e,name),'val');   // w:val of a child
+const dxInt=(v,min,max,d)=>{const n=parseInt(v,10);return Number.isFinite(n)?Math.min(max,Math.max(min,n)):d};
+function dxOn(pr,name){const e=dxKid(pr,name);if(!e)return null;const v=dxAttr(e,'val');return!(v==='0'||v==='false'||v==='off'||v==='none')}   // null = not set
+function dxStyles(root){const map=new Map();if(root)for(let c=root.firstElementChild;c;c=c.nextElementSibling)if(c.localName==='style')
+  map.set(dxAttr(c,'styleId'),{name:dxVal(c,'name')||'',base:dxVal(c,'basedOn'),ppr:dxKid(c,'pPr'),rpr:dxKid(c,'rPr')});return map}
+function dxChain(styles,id){const out=[];while(id&&out.length<DX_MAXDEPTH){const x=styles.get(id);if(!x)break;out.push(x);id=x.base}return out}
+function dxFlag(prs,name){for(const pr of prs){const v=dxOn(pr,name);if(v!==null)return v}return false}   // first of direct, character style, paragraph style
+/* heading level 1-6 or 0: outline level (direct or from the style) or the built-in style names (English in every Word language) */
+function dxHeading(ppr,chain){let o=dxVal(ppr,'outlineLvl');
+  if(o===null)for(const x of chain){const m=/^heading ([1-9])$/i.exec(x.name);if(m)return Math.min(6,+m[1]);if(/^title$/i.test(x.name))return 1;o=dxVal(x.ppr,'outlineLvl');if(o!==null)break}
+  const n=dxInt(o,0,9,9);return n<9?Math.min(6,n+1):0}
+function dxNumbering(root){const abs=new Map(),nums=new Map();if(root)for(let c=root.firstElementChild;c;c=c.nextElementSibling){
+  if(c.localName==='abstractNum'){const lv=new Map();for(let l=c.firstElementChild;l;l=l.nextElementSibling)if(l.localName==='lvl')lv.set(dxInt(dxAttr(l,'ilvl'),0,8,0),{fmt:dxVal(l,'numFmt')||'decimal',start:dxInt(dxVal(l,'start'),0,1e6,1)});abs.set(dxAttr(c,'abstractNumId'),lv)}
+  else if(c.localName==='num'){const over=new Map();for(let l=c.firstElementChild;l;l=l.nextElementSibling)if(l.localName==='lvlOverride'){const v=dxVal(l,'startOverride');if(v!==null)over.set(dxInt(dxAttr(l,'ilvl'),0,8,0),dxInt(v,0,1e6,1))}
+    nums.set(dxAttr(c,'numId'),{abs:dxVal(c,'abstractNumId'),over})}}
+  return{abs,nums}}
+function docxRender(parts){
+  const doc=parts&&dxXml(parts['word/document.xml'],'document');if(!doc||!DX_W.has(doc.namespaceURI))return null;
+  const aux=(name,root)=>{const t=parts['word/'+name];if(t===undefined)return undefined;return dxXml(t,root)};
+  const stylesXml=aux('styles.xml','styles'),numXml=aux('numbering.xml','numbering');if(stylesXml===null||numXml===null)return null;
+  const styles=dxStyles(stylesXml),numbering=dxNumbering(numXml),counters=new Map();
+  const relsXml=aux('_rels/document.xml.rels','Relationships'),footXml=aux('footnotes.xml','footnotes'),endXml=aux('endnotes.xml','endnotes');
+  if(relsXml===null||footXml===null||endXml===null)return null;
+  // only the addresses of external hyperlinks are read; no relationship target is ever loaded
+  const links=new Map();if(relsXml)for(let c=relsXml.firstElementChild;c;c=c.nextElementSibling)
+    if(c.getAttribute('TargetMode')==='External'&&String(c.getAttribute('Type')).endsWith('/hyperlink'))links.set(c.getAttribute('Id'),c.getAttribute('Target'));
+  const notesOf=(root,name)=>{const map=new Map();if(root)for(let c=root.firstElementChild;c;c=c.nextElementSibling)if(c.localName===name&&['normal',null,''].includes(dxAttr(c,'type')))map.set(dxAttr(c,'id'),c);return map};
+  const kinds={footnoteReference:{title:'Fußnoten',label:'Fußnote',all:notesOf(footXml,'footnote'),used:new Map()},endnoteReference:{title:'Endnoten',label:'Endnote',all:notesOf(endXml,'endnote'),used:new Map(),roman:true}};
+  const roman=n=>{let o='';for(const[v,c]of[[1000,'m'],[900,'cm'],[500,'d'],[400,'cd'],[100,'c'],[90,'xc'],[50,'l'],[40,'xl'],[10,'x'],[9,'ix'],[5,'v'],[4,'iv'],[1,'i']])while(n>=v){o+=c;n-=v}return o};
+  const fields=[];   // complex fields: true while in the instruction part (not shown), false in the result
+  let inNote=false;
+  let made=0,seen=0,stop=false,cut=false;const t0=performance.now();
+  const tick=()=>{if(!stop&&(made>=DX_MAXEL||(++seen&255)===0&&performance.now()-t0>DX_MAXMS))stop=cut=true;return!stop};
+  const el=(tag,cls)=>{made++;return mdEl(tag,cls)};
+  const add=(parent,text)=>{made++;parent.appendChild(document.createTextNode(text))};
+  const holder=(key,tag)=>{const e=el(tag||'span','md-img');e.dataset.dx=key;e.textContent=tr(key);return e};   // placeholder for what is not shown
+  const object=()=>holder('[Objekt nicht angezeigt]'),picture=()=>holder('[Bild nicht angezeigt]');
+  function noteRef(kind,id){
+    if(inNote||!kind.all.has(id))return null;
+    let no=kind.used.get(id);if(no===undefined)kind.used.set(id,no=kind.used.size+1);
+    const e=el('sup','dx-ref');e.textContent=kind.roman?roman(no):String(no);e.setAttribute('role','doc-noteref');e.dataset.dxLabel=kind.label;return e}
+  // the child elements of node, content of wrappers (and of mc:AlternateContent) inlined
+  function*each(node,depth){for(let c=node.firstElementChild;c&&tick();c=c.nextElementSibling){
+    let inner=null;
+    if(c.namespaceURI===DX_MC&&c.localName==='AlternateContent'){const kids=[...c.children];inner=kids.find(k=>k.localName==='Fallback')||kids.find(k=>k.localName==='Choice')}
+    else if(DX_W.has(c.namespaceURI)&&DX_WRAP.has(c.localName))inner=c.localName==='sdt'?dxKid(c,'sdtContent'):c;
+    else{yield c;continue}
+    if(inner){if(depth>=DX_MAXDEPTH)cut=true;else yield*each(inner,depth+1)}}}
+  function run(r,out,chain){
+    const rpr=dxKid(r,'rPr'),prs=[rpr,...dxChain(styles,dxVal(rpr,'rStyle')).map(x=>x.rpr),...chain.map(x=>x.rpr)];
+    if(dxFlag(prs,'vanish'))return;
+    const got=[];
+    for(let c=r.firstElementChild;c&&tick();c=c.nextElementSibling){
+      if(c.namespaceURI===DX_MC&&c.localName==='AlternateContent'){got.push(object());continue}   // shapes, text boxes, charts
+      if(!DX_W.has(c.namespaceURI))continue;
+      if(c.localName==='fldChar'){const k=dxAttr(c,'fldCharType');if(k==='begin')fields.push(true);else if(k==='separate'&&fields.length)fields[fields.length-1]=false;else if(k==='end')fields.pop();continue}
+      if(fields.includes(true))continue;
+      switch(c.localName){
+        case 'footnoteReference':case 'endnoteReference':{const e=noteRef(kinds[c.localName],dxAttr(c,'id'));if(e)got.push(e);break}
+        case 'object':got.push(object());break;
+        case 'drawing':got.push(c.getElementsByTagNameNS('*','blip').length?picture():object());break;
+        case 'pict':if(c.getElementsByTagNameNS('*','imagedata').length)got.push(picture());
+          else if([...c.getElementsByTagNameNS('*','rect')].some(x=>[...x.attributes].some(a=>a.localName==='hr'&&a.value==='t')))got.push(el('hr'));else got.push(object());break;
+        case 't':if(c.textContent)got.push(c.textContent);break;
+        case 'tab':case 'ptab':got.push('\t');break;
+        case 'noBreakHyphen':got.push('\u2011');break;
+        case 'softHyphen':got.push('\u00ad');break;
+        case 'cr':got.push(el('br'));break;
+        case 'br':{const k=dxAttr(c,'type');got.push(el(k==='page'||k==='column'?'hr':'br'));break}
+        case 'sym':{const n=parseInt(dxAttr(c,'char'),16);got.push(n>=32&&n<0xd800?String.fromCharCode(n):'\u25a1');break}}}   // symbol fonts use the private area
+    if(!got.length)return;
+    const v=dxVal(rpr,'vertAlign');
+    for(const[on,tag]of[[dxFlag(prs,'b'),'strong'],[dxFlag(prs,'i'),'em'],[dxFlag(prs,'u'),'u'],[dxFlag(prs,'strike')||dxFlag(prs,'dstrike'),'del'],[v==='superscript','sup'],[v==='subscript','sub']])
+      if(on){const e=el(tag);out.appendChild(e);out=e}
+    for(const x of got)if(typeof x==='string')add(out,x);else out.appendChild(x)}
+  function inline(node,out,depth,chain,inLink){for(const c of each(node,depth)){
+    if(DX_MATH.has(c.namespaceURI)&&(c.localName==='oMath'||c.localName==='oMathPara')){out.appendChild(object());continue}
+    if(!DX_W.has(c.namespaceURI))continue;
+    if(c.localName==='r')run(c,out,chain);
+    else if(c.localName==='hyperlink'){
+      if(depth>=DX_MAXDEPTH){cut=true;continue}
+      // internal anchors and anything but https/http/mailto stay plain text
+      const rid=DX_REL.map(ns=>c.getAttributeNS(ns,'id')).find(x=>x),url=inLink||inNote?null:mdSafeUrl(links.get(rid));   // ids in notes belong to their own .rels part, which is not read: no link there
+      if(!url){inline(c,out,depth+1,chain,inLink);continue}
+      const a=el('a','md-link');inline(c,a,depth+1,chain,true);if(!a.textContent)continue;
+      a.setAttribute('data-md-url',url);a.setAttribute('role','link');a.setAttribute('tabindex','0');a.title=url;out.appendChild(a)}}}
+  function para(p,parent,depth,lists){
+    const ppr=dxKid(p,'pPr'),chain=dxChain(styles,dxVal(ppr,'pStyle')),h=dxHeading(ppr,chain);
+    let numId=null,lvl=null;
+    for(const pr of[ppr,...chain.map(x=>x.ppr)]){const n=dxKid(pr,'numPr');if(numId===null)numId=dxVal(n,'numId');if(lvl===null)lvl=dxVal(n,'ilvl')}
+    const num=h?undefined:numbering.nums.get(numId);lvl=dxInt(lvl,0,8,0);
+    const box=el(h?'h'+h:num?'li':'p');
+    inline(p,box,depth,h?[]:chain);   // a heading element is bold already
+    while(fields.length&&fields[fields.length-1])fields.pop();   // a field instruction does not reach beyond its paragraph: a damaged field must not hide the rest
+    if(dxFlag([ppr,...chain.map(x=>x.ppr)],'pageBreakBefore')){lists.length=0;parent.appendChild(el('hr'))}
+    if(!box.firstChild)return;   // empty paragraphs only make space in Word
+    if([...box.childNodes].every(x=>x.nodeName==='HR')){lists.length=0;parent.append(...box.childNodes);return}
+    if(!num){lists.length=0;parent.appendChild(box);return}
+    const def=(numbering.abs.get(num.abs)||new Map()).get(lvl)||{fmt:'bullet',start:1};
+    const key=num.over.size?'n'+numId:'a'+num.abs;let cnt=counters.get(key);if(!cnt)counters.set(key,cnt=[]);
+    const no=cnt[lvl]===undefined?(num.over.has(lvl)?num.over.get(lvl):def.start):cnt[lvl]+1;cnt[lvl]=no;cnt.length=lvl+1;
+    while(lists.length){const top=lists[lists.length-1];if(top.lvl>lvl||top.lvl===lvl&&top.num!==numId)lists.pop();else break}
+    let top=lists[lists.length-1];
+    if(!top||top.lvl<lvl){const ordered=def.fmt!=='bullet'&&def.fmt!=='none',list=el(ordered?'ol':'ul',def.fmt==='none'?'dx-none':'');
+      if(ordered){if(DX_OLTYPE[def.fmt])list.type=DX_OLTYPE[def.fmt];if(no!==1)list.start=no}
+      (top?top.li:parent).appendChild(list);lists.push(top={list,lvl,num:numId,li:null})}
+    top.list.appendChild(box);top.li=box}
+  function table(tbl,parent,depth){
+    const t=el('table'),head=el('thead'),body=el('tbody'),open=[];   // open[column]: the cell a vertical merge continues
+    for(const tr of each(tbl,depth)){if(tr.localName!=='tr'||!DX_W.has(tr.namespaceURI))continue;
+      const trPr=dxKid(tr,'trPr'),isHead=dxOn(trPr,'tblHeader')===true&&!body.firstChild,group=isHead?head:body,row=el('tr');
+      if(dxKid(trPr,'del'))continue;   // a deleted row (tracked change)
+      let col=dxInt(dxVal(trPr,'gridBefore'),0,63,0);
+      if(col){const e=el('td');e.colSpan=col;row.appendChild(e)}
+      for(const tc of each(tr,depth)){if(tc.localName!=='tc'||!DX_W.has(tc.namespaceURI))continue;
+        const pr=dxKid(tc,'tcPr'),span=dxInt(dxVal(pr,'gridSpan'),1,63,1),vm=dxKid(pr,'vMerge'),above=open[col];
+        if(vm&&dxAttr(vm,'val')!=='restart'&&above&&above.group===group)above.cell.rowSpan++;
+        else{const cell=el(isHead?'th':'td');if(isHead)cell.scope=span>1?'colgroup':'col';if(span>1)cell.colSpan=span;
+          blocks(tc,cell,depth,[]);row.appendChild(cell);open[col]=vm?{cell,group}:null}
+        col+=span}
+      group.appendChild(row)}
+    if(head.firstChild)t.appendChild(head);if(body.firstChild)t.appendChild(body);
+    if(t.firstChild){const wrap=el('div','md-tablewrap');wrap.appendChild(t);parent.appendChild(wrap)}}
+  function blocks(node,parent,depth,lists){
+    for(const c of each(node,depth)){
+      if(DX_MATH.has(c.namespaceURI)&&c.localName==='oMathPara'){lists.length=0;parent.appendChild(holder('[Objekt nicht angezeigt]','p'));continue}
+      if(!DX_W.has(c.namespaceURI))continue;
+      if(c.localName==='altChunk'){lists.length=0;parent.appendChild(holder('[Objekt nicht angezeigt]','p'));continue}
+      if(c.localName==='p')para(c,parent,depth,lists);
+      else if(c.localName==='tbl'){lists.length=0;if(depth>=DX_MAXDEPTH)cut=true;else table(c,parent,depth+1)}}}
+  const frag=document.createDocumentFragment(),body=dxKid(doc,'body');
+  if(body)blocks(body,frag,0,[]);
+  inNote=true;
+  for(const kind of Object.values(kinds)){if(!kind.used.size)continue;
+    const box=el('section','dx-notes'),h=el('h2'),list=el('ol');h.dataset.dx=kind.title;h.textContent=tr(kind.title);if(kind.roman)list.type='i';
+    for(const id of kind.used.keys()){const li=el('li');fields.length=0;blocks(kind.all.get(id),li,0,[]);list.appendChild(li)}
+    box.append(h,list);frag.appendChild(box)}
+  dxRelabel(frag);
+  const notes=[];
+  if([doc,footXml,endXml].some(x=>x&&DX_TRACKED.some(n=>x.getElementsByTagNameNS(x.namespaceURI,n).length)))notes.push('Änderungsverfolgung: Angezeigt wird die Fassung mit allen angenommenen Änderungen.');
+  if(cut)notes.push('Das Dokument ist sehr groß oder tief verschachtelt und wird gekürzt angezeigt.');
+  return{frag,notes}}
 /* Ausblenden mit kurzer Schließen-Animation; ohne Bewegung sofort */
 function motionOff(){return document.documentElement.dataset.motion==='off'||matchMedia('(prefers-reduced-motion: reduce)').matches}
 /* Offene Fenster (Dialoge, Studio, Menü): solange eins offen ist, ist die App inert; Fokus kehrt zum Auslöser zurück */
@@ -5910,7 +6074,7 @@ function fitZoom(apply=true){S.autoFit=true;const mw=Math.max(...S.pages.map(p=>
 const fileIn=$('#fileIn');
 $('#bOpen').onclick=()=>fileIn.click();
 fileIn.onchange=async()=>{const f=fileIn.files[0];if(f)await loadFile(f);fileIn.value=''};
-async function loadFile(f){if(isMdName(f.name))return mdOpenFile(f);if(!/pdf$/i.test(f.type)&&!/\.pdf$/i.test(f.name)){toast('Bitte eine PDF-Datei wählen.');return}
+async function loadFile(f){if(isMdName(f.name)||isWordName(f.name))return mdOpenFile(f);if(!/pdf$/i.test(f.type)&&!/\.pdf$/i.test(f.name)){toast('Bitte eine PDF-Datei wählen.');return}
   return tabGate(()=>tabOpenWith(async()=>{if(window.werkbank){const r=await werkbank.setFile(f);if(r&&r.dup)return r}return tabLoad(new Uint8Array(await f.arrayBuffer()),f.name)}))}
 let dragN=0;
 addEventListener('dragenter',e=>{if([...e.dataTransfer.types].includes('Files')){dragN++;$('#drop').hidden=false}});
@@ -8115,10 +8279,10 @@ function tabClose(t){if(!t)return;return tabGate(async()=>{armOff();lnPreOff();
   if(n.kind==='md'){await tabMainDrop(t);mdParkS();mdShow(n);return}   // the closed PDF tab is gone: the Markdown neighbour becomes active, S is parked
   await tabMain(n.id);tabMainClose(t.id);await tabRestore(sn);n.snap=null})}
 function tabRender(force){const bar=document.getElementById('tabBar');if(!bar)return;
-  const info=TABS.map(t=>[t.id,t.kind==='md'?(t.md&&t.md.name)||'':(t===TAB?S.name:t.snap&&t.snap.name)||'',tabDirty(t),t===TAB,t.kind==='md']);const sig=JSON.stringify(info);if(!force&&sig===tabSig)return;tabSig=sig;
+  const info=TABS.map(t=>[t.id,t.kind==='md'?(t.md&&t.md.name)||'':(t===TAB?S.name:t.snap&&t.snap.name)||'',tabDirty(t),t===TAB,t.kind==='md',!!(t.md&&t.md.ro)]);const sig=JSON.stringify(info);if(!force&&sig===tabSig)return;tabSig=sig;
   bar.hidden=TABS.length<2&&!TABS.some(t=>t.kind==='md');bar.textContent='';
-  for(const[id,name,dirty,act,isMd]of info){const t=TABS.find(x=>x.id===id);const b=document.createElement('div');b.className='tab'+(act?' on':'');b.dataset.id=id;b.setAttribute('role','tab');b.setAttribute('aria-selected',act?'true':'false');b.tabIndex=act?0:-1;if(!isMd)b.title=name;
-    if(isMd)b.insertAdjacentHTML('beforeend','<svg class="ph tmd" aria-hidden="true"><use href="#ph-markdown-logo"/></svg>');
+  for(const[id,name,dirty,act,isMd,isDocx]of info){const t=TABS.find(x=>x.id===id);const b=document.createElement('div');b.className='tab'+(act?' on':'');b.dataset.id=id;b.setAttribute('role','tab');b.setAttribute('aria-selected',act?'true':'false');b.tabIndex=act?0:-1;if(!isMd)b.title=name;
+    if(isMd)b.insertAdjacentHTML('beforeend','<svg class="ph tmd" aria-hidden="true"><use href="#ph-'+(isDocx?'file':'markdown-logo')+'"/></svg>');
     const n=document.createElement('span');n.className='tn';if(isMd){n.dataset.noi18n='';n.title=name}n.textContent=isMd?name:name.replace(/\.pdf$/i,'');b.appendChild(n);
     if(dirty){const d=document.createElement('i');d.className='td';d.title=tr('Nicht gespeichert');b.appendChild(d)}
     const x=document.createElement('button');x.type='button';x.className='tx';x.title=tr('Tab schließen (Strg+W)');x.setAttribute('aria-label',tr('Tab schließen (Strg+W)'));
@@ -8164,34 +8328,41 @@ function mdParkS(){mdQuietS();S.bytes=null;S.dirty=false;S.sel=null;S.draft=null
 // leave the current tab for a Markdown tab (inside tabGate): a PDF tab is captured and S parked, a Markdown tab just remembers its scroll
 function mdLeavePdf(){const from=TAB;if(from&&from.kind==='md'){mdLeave(from);return}
   mdQuietS();if(from){from.snap=tabCapture();LASTPDF=from}mdParkS()}
-function mdLeave(t){const m=t&&t.md;if(!m||!m.rd)return;if(!m.rd.hidden)m.sRead=m.rd.scrollTop;if(!m.ta.hidden)m.sEdit=m.ta.scrollTop}
+function mdLeave(t){const m=t&&t.md;if(!m||!m.rd)return;if(!m.rd.hidden)m.sRead=m.rd.scrollTop;if(m.ta&&!m.ta.hidden)m.sEdit=m.ta.scrollTop}
 function mdBar(t){t=t||TAB;if(!t||t!==TAB||t.kind!=='md'||!t.md||!t.md.rd)return;const m=t.md;
   $('#mdBtnRead').setAttribute('aria-pressed',m.view==='read'?'true':'false');$('#mdBtnEdit').setAttribute('aria-pressed',m.view==='edit'?'true':'false');
   $('#mdName').textContent=m.name;$('#mdName').title=m.name;$('#mdDot').hidden=!m.dirty;$('#mdNote').hidden=!m.mixed;
+  for(const id of ['mdBtnRead','mdBtnEdit','mdSave','mdSaveAs'])$('#'+id).hidden=!!m.ro;   // Word documents are read only
+  $('#dxRo').hidden=!m.ro;$('#mdBar').setAttribute('aria-label',m.ro?'Word-Dokument':'Markdown');
+  const notes=$('#dxNote');notes.replaceChildren(...(m.ro?m.notes:[]).map(s=>{const d=mdEl('div');d.textContent=s;return d}));notes.hidden=!notes.firstChild;
   const f=$('#fname');if(f.textContent!==m.name){f.textContent=m.name;f.title=m.name}}
 function mdShow(t){const on=!!t&&t.kind==='md';const wasHidden=on&&!!t.md.pane&&t.md.pane.hidden;document.body.classList.toggle('md-on',on);$('#mdArea').hidden=!on;
   for(const x of TABS)if(x.kind==='md'&&x.md&&x.md.pane){const hide=!(on&&x===t);if(hide&&x.md.pane.contains(document.activeElement))document.activeElement.blur();x.md.pane.hidden=hide}   // never leave the focus in a hidden text field
   if(on){const f=$('#fname');f.textContent=t.md.name;f.title=t.md.name;mdView(t,t.md.view,false,wasHidden)}
   tabRender()}
-function mdRenderRead(t){const m=t.md,v=m.ta.value;if(m.rtext===v)return;m.rtext=v;m.doc.replaceChildren(mdRender(v));
+function mdRenderRead(t){const m=t.md;if(m.ro)return;const v=m.ta.value;if(m.rtext===v)return;m.rtext=v;m.doc.replaceChildren(mdRender(v));
   for(const a of m.doc.querySelectorAll('a[data-md-url]'))a.title=a.getAttribute('data-md-url')}
-function mdView(t,v,focus,fresh){const m=t.md;if(!m||!m.rd)return;if(!fresh)mdLeave(t);   // fresh: the pane was just unhidden, its scrollTop reads 0 and must not overwrite the remembered position
-  if(v==='read')mdRenderRead(t);m.view=v;m.rd.hidden=v!=='read';m.ta.hidden=v==='read';
+function mdView(t,v,focus,fresh){const m=t.md;if(!m||!m.rd)return;if(m.ro)v='read';if(!fresh)mdLeave(t);   // fresh: the pane was just unhidden, its scrollTop reads 0 and must not overwrite the remembered position
+  if(v==='read')mdRenderRead(t);m.view=v;m.rd.hidden=v!=='read';if(m.ta)m.ta.hidden=v==='read';
   const sc=v==='read'?m.rd:m.ta;sc.scrollTop=v==='read'?m.sRead:m.sEdit;if(focus)sc.focus({preventScroll:true});mdBar(t)}
+const dxRegion=(rd,m)=>rd.setAttribute('aria-label',m.name+', '+tr('Word-Dokument, nur lesen'));
 function mdBuild(t){const m=t.md,pane=document.createElement('div');pane.className='md-pane';pane.hidden=true;pane.dataset.id=t.id;
   const rd=document.createElement('div');rd.className='md-read';rd.tabIndex=0;rd.setAttribute('data-noi18n','');rd.setAttribute('role','region');rd.setAttribute('aria-label',m.name);   // the document is user content: never translated
-  const doc=document.createElement('div');doc.className='md-doc';rd.appendChild(doc);
-  const ta=document.createElement('textarea');ta.className='md-ta';ta.hidden=true;ta.spellcheck=false;ta.setAttribute('autocomplete','off');ta.setAttribute('autocapitalize','off');ta.setAttribute('aria-label','Markdown-Text bearbeiten');ta.value=m.base;
-  pane.append(rd,ta);$('#mdStack').appendChild(pane);Object.assign(m,{pane,rd,doc,ta});
-  ta.addEventListener('input',()=>mdDirtyCheck(t));doc.addEventListener('click',mdLinkClick);doc.addEventListener('auxclick',mdLinkAux);doc.addEventListener('keydown',mdLinkKey)}
+  const doc=document.createElement('div');doc.className=m.ro?'md-doc dx-doc':'md-doc';rd.appendChild(doc);
+  let ta=null;if(!m.ro){ta=document.createElement('textarea');ta.className='md-ta';ta.hidden=true;ta.spellcheck=false;ta.setAttribute('autocomplete','off');ta.setAttribute('autocapitalize','off');ta.setAttribute('aria-label','Markdown-Text bearbeiten');ta.value=m.base}
+  else{doc.appendChild(m.frag);m.frag=null;dxRegion(rd,m)}
+  pane.append(rd);if(ta){pane.append(ta);ta.addEventListener('input',()=>mdDirtyCheck(t))}$('#mdStack').appendChild(pane);Object.assign(m,{pane,rd,doc,ta});
+  doc.addEventListener('click',mdLinkClick);doc.addEventListener('auxclick',mdLinkAux);doc.addEventListener('keydown',mdLinkKey)}
 // Large text of the same length as the saved one is compared debounced (150 ms), not on every input; now=true forces the exact answer (save, tab state, quit)
 const MD_BIG=20000;
 function mdDirtyCheck(t,now){const m=t&&t.md;if(!m||!m.ta)return;clearTimeout(m.dT);m.dT=0;const v=m.ta.value;
   if(!now&&v.length>=MD_BIG&&v.length===m.base.length){m.dT=setTimeout(()=>mdDirtyCheck(t,true),150);return}
   const d=v.length!==m.base.length||v!==m.base;if(d!==m.dirty){m.dirty=d;tabRender();mdBar(t)}}
 // register a freshly opened file (answer of werkbank.mdOpen) as a new Markdown tab behind the current one; call inside tabGate
-function mdEnterNew(id,r){const from=TAB;mdLeavePdf();
+// dx = the result of docxRender: a read-only Word tab (ro) without a text field
+function mdEnterNew(id,r,dx){const from=TAB;mdLeavePdf();
   const t={id,kind:'md',snap:null,md:{name:String(r.name||'').slice(0,255),base:String(r.text),bom:!!r.bom,eol:r.eol==='crlf'?'crlf':'lf',mixed:!!r.mixed,view:'read',dirty:false,rtext:null,sRead:0,sEdit:0,warned:false,busy:false}};
+  if(dx)Object.assign(t.md,{ro:true,fmt:'docx',base:'',frag:dx.frag,notes:dx.notes});
   TABS.splice(from?TABS.indexOf(from)+1:TABS.length,0,t);TAB=t;mdBuild(t);mdShow(t);return t}
 function mdDrop(t){const m=t.md;if(!m)return;clearTimeout(m.dT);m.dT=0;try{m.pane&&m.pane.remove()}catch(e){}m.pane=m.rd=m.doc=m.ta=null}
 // the main process must forget a PDF tab it still holds as its active one (a Markdown tab is in front): hand over to another PDF tab, or reset
@@ -8210,7 +8381,18 @@ async function mdClose(t,k){
 /* Opening: a File (file input, drop) or null (system dialog of the main process). Only names and text cross the bridge, never paths. */
 const MD_NAME=/\.(md|markdown)$/i;
 function isMdName(n){return MD_NAME.test(String(n||''))}
-function mdErrText(code,saving){
+const WORD_NAME=/\.(docx|docm|dotx|dotm|doc|odt|rtf)$/i;   // anything but .docx is refused by the main process with a message
+function isWordName(n){return WORD_NAME.test(String(n||''))}
+function mdErrText(code,saving,word){
+  switch(code){
+    case 'docx-old':return 'Diese Datei ist im alten Word-Format (.doc) oder mit einem Kennwort geschützt und wird nicht geöffnet.';
+    case 'docx-bad':return 'Die Word-Datei ist beschädigt oder ungültig und wird nicht geöffnet.';
+    case 'docx-macro':return 'Die Word-Datei enthält Makros und wird aus Sicherheitsgründen nicht geöffnet.';
+    case 'docx-limit':return 'Die Word-Datei ist zu groß und wird nicht geöffnet.';
+    case 'busy':return 'Es wird gerade eine andere Datei gelesen. Bitte kurz warten und noch einmal versuchen.';
+  }
+  if(word&&code==='ext')return 'Layr liest Word-Dateien nur im Format .docx (nicht .doc, .odt oder .rtf).';
+  if(word&&code==='path')return 'Der Speicherort dieser Datei ist nicht bekannt (z. B. aus einem Archiv oder einer Vorschau). Bitte über „Datei › Word öffnen“ auswählen.';
   switch(code){
     case 'path':return 'Der Speicherort dieser Datei ist nicht bekannt (z. B. aus einem Archiv oder einer Vorschau). Bitte über „Datei › Markdown öffnen“ auswählen.';
     case 'ext':return saving?'Markdown lässt sich nur als .md-Datei speichern. Bitte einen Namen mit .md wählen.':'Das ist keine Markdown-Datei (.md oder .markdown).';
@@ -8224,21 +8406,26 @@ function mdErrText(code,saving){
     case 'name':return 'Dieser Dateiname ist unter Windows nicht erlaubt.';
     case 'write':return 'Speichern hat nicht geklappt. Bitte Ordner und Rechte prüfen.';
     default:return saving?'Speichern hat nicht geklappt.':'Die Datei konnte nicht geöffnet werden.'}}
-async function mdOpenFile(f){
-  const W=window.werkbank;if(!W||!W.mdOpen){toast('Markdown-Dateien lassen sich nur in der Desktop-App öffnen.');return false}
+// kind 'docx' = Word dialog; a Word file name (drop, Ctrl+O) implies it
+async function mdOpenFile(f,kind){
+  const word=kind==='docx'||!!f&&isWordName(f.name);
+  const W=window.werkbank;if(!W||!W.mdOpen){toast(word?'Word-Dateien lassen sich nur in der Desktop-App öffnen.':'Markdown-Dateien lassen sich nur in der Desktop-App öffnen.');return false}
   return tabGate(async()=>{
     if(!TAB||(TAB.kind!=='md'&&!S.bytes)){toast('Bitte kurz warten.');return false}
     const id=tabNewId();let r=null;
-    try{r=await W.mdOpen(id,f||null)}catch(e){r=null}
-    if(!r){if(f)toast(mdErrText('path'),1);return false}   // null without a file = dialog cancelled
+    try{r=await W.mdOpen(id,f||null,word?'docx':undefined)}catch(e){r=null}
+    if(!r){if(f)toast(mdErrText('path',false,word),1);return false}   // null without a file = dialog cancelled
     if(r.dup){const d=TABS.find(x=>x.id===r.dup);if(d&&d!==TAB)await tabSwitch_(d);toast('Diese Datei ist schon geöffnet.');return false}
-    if(r.error){toast(mdErrText(r.error),1);return false}
-    if(!r.ok||typeof r.text!=='string'){tabMainClose(id);toast(mdErrText('read'),1);return false}   // not taken over: the main process must forget the tab
-    const t=mdEnterNew(id,r);try{t.md.rd.focus({preventScroll:true})}catch(e){}return true})}
+    if(r.error){toast(mdErrText(r.error,false,word),1);return false}
+    let dx=null;
+    if(r.ok&&r.fmt==='docx'){try{dx=docxRender(r.parts)}catch(e){console.error(e)}r.parts=null;   // the raw XML is not kept
+      if(!dx){tabMainClose(id);toast(mdErrText('docx-bad'),1);return false}}
+    else if(!r.ok||typeof r.text!=='string'){tabMainClose(id);toast(mdErrText('read'),1);return false}   // not taken over: the main process must forget the tab
+    const t=mdEnterNew(id,r,dx);try{t.md.rd.focus({preventScroll:true})}catch(e){}return true})}
 // drop: one Markdown file opens it; Markdown together with other files gets a hint (no merge dialog); while a Markdown tab is shown only one PDF is accepted
-function mdDropFiles(fs){const md=fs.filter(f=>isMdName(f.name));
-  if(md.length){if(fs.length===1)loadFile(md[0]);else toast('Markdown-Dateien bitte einzeln öffnen, nicht zusammen mit anderen Dateien.');return true}
-  if(MDON()&&fs.length){if(fs.length===1&&(/pdf$/i.test(fs[0].type)||/\.pdf$/i.test(fs[0].name)))return false;toast('Hier lassen sich nur eine PDF- oder eine Markdown-Datei öffnen.');return true}
+function mdDropFiles(fs){const md=fs.filter(f=>isMdName(f.name)||isWordName(f.name));
+  if(md.length){if(fs.length===1)loadFile(md[0]);else toast(md.some(f=>isWordName(f.name))?'Word-Dateien bitte einzeln öffnen, nicht zusammen mit anderen Dateien.':'Markdown-Dateien bitte einzeln öffnen, nicht zusammen mit anderen Dateien.');return true}
+  if(MDON()&&fs.length){if(fs.length===1&&(/pdf$/i.test(fs[0].type)||/\.pdf$/i.test(fs[0].name)))return false;toast('Hier lässt sich nur eine PDF-, Markdown- oder Word-Datei öffnen.');return true}
   return false}
 // Reading view: links carry no href. A click asks the main process to open the address (it checks again and confirms in a native dialog); Shift+click / Shift+Enter copies the address.
 async function mdCopyUrl(url){let ok=false;try{await navigator.clipboard.writeText(url);ok=true}catch(e){}
@@ -8250,7 +8437,7 @@ function mdLinkAux(e){const a=e.target&&e.target.closest?e.target.closest('a[dat
 function mdLinkKey(e){const a=e.target;if((e.key==='Enter'||e.key===' ')&&a&&a.matches&&a.matches('a[data-md-url]'))mdLinkGo(e,a)}
 // Saving: a document that was not changed is never written back (Save as still allows a copy). Mixed line endings are announced once before the first save.
 // quiet = called while closing the app (no hints, no second click)
-async function mdSaveTab(t,saveAs,quiet){const m=t&&t.md,W=window.werkbank;if(!m||!m.ta||!W||!W.mdSave||m.busy)return false;
+async function mdSaveTab(t,saveAs,quiet){const m=t&&t.md,W=window.werkbank;if(m&&m.ro){if(!quiet)toast('Word-Dateien werden nur gelesen.');return false}if(!m||!m.ta||!W||!W.mdSave||m.busy)return false;
   mdDirtyCheck(t,true);
   if(!saveAs&&!m.dirty){if(!quiet)toast('Keine Änderungen zu speichern.');return true}
   if(!quiet&&m.mixed&&!m.warned){m.warned=true;toast('Diese Datei hat gemischte Zeilenenden. Beim Speichern werden sie vereinheitlicht. Zum Speichern noch einmal auf Speichern klicken.');return false}
@@ -8277,11 +8464,26 @@ $('#mdArea').addEventListener('keydown',e=>{mdKey(e);e.stopPropagation()});
 $('#mdBtnRead').onclick=()=>{if(TAB&&TAB.kind==='md')mdView(TAB,'read',true)};
 $('#mdBtnEdit').onclick=()=>{if(TAB&&TAB.kind==='md')mdView(TAB,'edit',true)};
 $('#mdSave').onclick=()=>mdSaveCur(false);$('#mdSaveAs').onclick=()=>mdSaveCur(true);
+{const sl=setLang;setLang=function(l){sl(l);for(const t of TABS)if(t.md&&t.md.ro&&t.md.doc){dxRelabel(t.md.doc);dxRegion(t.md.rd,t.md)}}}
 Object.assign(I18N_EN,{
+  'Word öffnen':'Open Word','Word-Dokument (.docx), nur lesen':'Word document (.docx), read only','Word-Dokument':'Word document','Nur lesen':'Read only','Word-Dokument, nur lesen':'Word document, read only',
+  'Word-Dateien werden nur gelesen.':'Word files are read only.',
+  'Word-Dateien lassen sich nur in der Desktop-App öffnen.':'Word files can only be opened in the desktop app.',
+  'Word-Dateien bitte einzeln öffnen, nicht zusammen mit anderen Dateien.':'Please open Word files one at a time, not together with other files.',
+  'Diese Datei ist im alten Word-Format (.doc) oder mit einem Kennwort geschützt und wird nicht geöffnet.':'This file is in the old Word format (.doc) or password protected and was not opened.',
+  'Die Word-Datei ist beschädigt oder ungültig und wird nicht geöffnet.':'The Word file is damaged or invalid and was not opened.',
+  'Die Word-Datei enthält Makros und wird aus Sicherheitsgründen nicht geöffnet.':'The Word file contains macros and was not opened for security reasons.',
+  'Die Word-Datei ist zu groß und wird nicht geöffnet.':'The Word file is too large and was not opened.',
+  'Es wird gerade eine andere Datei gelesen. Bitte kurz warten und noch einmal versuchen.':'Another file is being read right now. Please wait a moment and try again.',
+  'Layr liest Word-Dateien nur im Format .docx (nicht .doc, .odt oder .rtf).':'Layr only reads Word files in .docx format (not .doc, .odt or .rtf).',
+  'Der Speicherort dieser Datei ist nicht bekannt (z. B. aus einem Archiv oder einer Vorschau). Bitte über „Datei › Word öffnen“ auswählen.':'The location of this file is unknown (for example from an archive or a preview). Please choose it via “File › Open Word”.',
+  'Das Dokument ist sehr groß oder tief verschachtelt und wird gekürzt angezeigt.':'The document is very large or deeply nested and is shown shortened.',
+  'Änderungsverfolgung: Angezeigt wird die Fassung mit allen angenommenen Änderungen.':'Tracked changes: showing the version with all changes accepted.',
+  '[Objekt nicht angezeigt]':'[Object not shown]','[Bild nicht angezeigt]':'[Picture not shown]','Fußnoten':'Footnotes','Fußnote':'Footnote','Endnoten':'Endnotes','Endnote':'Endnote',
   'Markdown öffnen':'Open Markdown','Textdatei (.md) lesen und bearbeiten':'Read and edit a text file (.md)','Bitte kurz warten.':'Please wait a moment.',
   'Markdown-Dateien lassen sich nur in der Desktop-App öffnen.':'Markdown files can only be opened in the desktop app.',
   'Markdown-Dateien bitte einzeln öffnen, nicht zusammen mit anderen Dateien.':'Please open Markdown files one at a time, not together with other files.',
-  'Hier lassen sich nur eine PDF- oder eine Markdown-Datei öffnen.':'Only a single PDF or Markdown file can be opened here.',
+  'Hier lässt sich nur eine PDF-, Markdown- oder Word-Datei öffnen.':'Only a single PDF, Markdown or Word file can be opened here.',
   'Der Speicherort dieser Datei ist nicht bekannt (z. B. aus einem Archiv oder einer Vorschau). Bitte über „Datei › Markdown öffnen“ auswählen.':'The location of this file is unknown (for example from an archive or a preview). Please choose it via “File › Open Markdown”.',
   'Das ist keine Markdown-Datei (.md oder .markdown).':'This is not a Markdown file (.md or .markdown).',
   'Markdown lässt sich nur als .md-Datei speichern. Bitte einen Namen mit .md wählen.':'Markdown can only be saved as a .md file. Please choose a name ending in .md.',
@@ -9172,6 +9374,7 @@ $('#bFileMenu').onclick=()=>hmOpen($('#bFileMenu'),[
   {h:'Öffnen & Neu'},
   {ic:'open',t:'PDF öffnen',k:kbOf('open'),run:()=>fileIn.click()},
   {svg:PH('markdown-logo'),t:'Markdown öffnen',d:'Textdatei (.md) lesen und bearbeiten',run:()=>mdOpenFile(null)},
+  {svg:PH('file'),t:'Word öffnen',d:'Word-Dokument (.docx), nur lesen',run:()=>mdOpenFile(null,'docx')},
   {ic:'recent',t:'Zuletzt geöffnet',d:'Deine letzten Dateien',k:kbOf('recent'),hidden:$('#bRecent').hidden,run:()=>openRecent()},
   {ic:'newdoc',t:'Neues Blatt',d:'Oder leere Seiten einfügen',k:kbOf('newDoc'),run:()=>$('#bNew').click()},
   {ic:'img2pdf',t:'Bilder zu PDF',d:'Fotos von Blättern als PDF, gerade und klar',run:()=>imOpen('files')},
@@ -9194,10 +9397,11 @@ $('#bFileMenu').onclick=()=>hmOpen($('#bFileMenu'),[
   hmOpen($('#bFileMenu'),[{h:'Öffnen & Neu'},
     {ic:'open',t:'PDF öffnen',k:kbOf('open'),run:()=>fileIn.click()},
     {svg:PH('markdown-logo'),t:'Markdown öffnen',d:'Textdatei (.md) lesen und bearbeiten',run:()=>mdOpenFile(null)},
+    {svg:PH('file'),t:'Word öffnen',d:'Word-Dokument (.docx), nur lesen',run:()=>mdOpenFile(null,'docx')},
     {ic:'recent',t:'Zuletzt geöffnet',d:'Deine letzten Dateien',k:kbOf('recent'),hidden:$('#bRecent').hidden,run:()=>openRecent()},
-    {h:'Speichern & Bearbeiten'},
-    {svg:PH('floppy-disk'),t:'Speichern',k:kbOf('save'),run:()=>mdSaveCur(false)},
-    {ic:'saveas',t:'Speichern unter',d:'Als neue Datei',k:kbOf('saveAs'),run:()=>mdSaveCur(true)}],'Datei')}}
+    {h:'Speichern & Bearbeiten',hidden:!!(TAB.md&&TAB.md.ro)},
+    {svg:PH('floppy-disk'),t:'Speichern',k:kbOf('save'),hidden:!!(TAB.md&&TAB.md.ro),run:()=>mdSaveCur(false)},
+    {ic:'saveas',t:'Speichern unter',d:'Als neue Datei',k:kbOf('saveAs'),hidden:!!(TAB.md&&TAB.md.ro),run:()=>mdSaveCur(true)}],'Datei')}}
 $('#bViewMenu').onclick=()=>hmOpen($('#bViewMenu'),[
   {h:'Anzeige'},
   {ic:'thumbs',t:'Seitenvorschau',get:()=>hmPressed('bThumbs'),k:kbOf('thumbs'),run:()=>$('#bThumbs').click()},
