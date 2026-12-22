@@ -182,11 +182,11 @@ is('ratio over 200', std({ data: Buffer.alloc(2e6, 'a') }), 'limit');
 { // about ratio 8: 100 random characters per 1000
   const block = () => crypto.randomBytes(50).toString('hex') + 'a'.repeat(900);
   const make = n => Buffer.from(Array.from({ length: Math.ceil(n / 1000) }, block).join('').slice(0, n));
-  const MB = 1024 * 1024, half = make(16 * MB);
-  good('one part of exactly 20 MB', std({ data: make(20 * MB) }));
-  is('part over 20 MB', std({ data: make(20 * MB + 1) }), 'limit');
-  good('parts together exactly 32 MB', zip([doc({ data: half }), { name: 'word/styles.xml', data: half }]));
-  is('parts together over 32 MB', zip([doc({ data: half }), { name: 'word/styles.xml', data: half }, { name: 'word/numbering.xml' }]), 'limit');
+  const MB = 1024 * 1024, half = make(8 * MB);
+  good('one part of exactly 8 MB', std({ data: make(8 * MB) }));
+  is('part over 8 MB', std({ data: make(8 * MB + 1) }), 'limit');
+  good('parts together exactly 16 MB', zip([doc({ data: half }), { name: 'word/styles.xml', data: half }]));
+  is('parts together over 16 MB', zip([doc({ data: half }), { name: 'word/styles.xml', data: half }, { name: 'word/numbering.xml' }]), 'limit');
   is('_rels/.rels counts towards the total', zip([officeRels('word/document.xml'), doc({ data: half }), { name: 'word/styles.xml', data: half }]), 'limit');
 }
 is('2001 entries', zip([doc(), ...Array.from({ length: 2000 }, (_, i) => ({ name: 'x/' + i, method: 0 }))]), 'limit');

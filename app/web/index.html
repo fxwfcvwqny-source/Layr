@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-5B14I9qT1J+MPJ7AEc5ynQjlhiVuWL4wKBFcg7Z1tmo=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-y8sBZPkiK7UDZrvcofWkeA9tzStbW3Ug1thyz0OKvfc=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -2681,9 +2681,9 @@ const DX_W=new Set(['http://schemas.openxmlformats.org/wordprocessingml/2006/mai
 const DX_MC='http://schemas.openxmlformats.org/markup-compatibility/2006';
 const DX_MATH=new Set(['http://schemas.openxmlformats.org/officeDocument/2006/math','http://purl.oclc.org/ooxml/officeDocument/math']);
 const DX_REL=['http://schemas.openxmlformats.org/officeDocument/2006/relationships','http://purl.oclc.org/ooxml/officeDocument/relationships'];
-const DX_TRACKED=['ins','del','moveFrom','moveTo','rPrChange','pPrChange','tblPrChange','trPrChange','tcPrChange','sectPrChange','cellIns','cellDel'];
+const DX_TRACKED=new Set(['ins','del','moveFrom','moveTo','rPrChange','pPrChange','tblPrChange','trPrChange','tcPrChange','sectPrChange','cellIns','cellDel']);
 const DX_WRAP=new Set(['sdt','smartTag','customXml','ins','moveTo','dir','bdo','fldSimple']); // only their content is shown; del and moveFrom are never entered
-const DX_MAXDEPTH=12,DX_MAXEL=200000,DX_MAXMS=4000,DX_OLTYPE={lowerLetter:'a',upperLetter:'A',lowerRoman:'i',upperRoman:'I'};
+const DX_MAXDEPTH=12,DX_MAXEL=50000,DX_MAXMS=1500,DX_OLTYPE={lowerLetter:'a',upperLetter:'A',lowerRoman:'i',upperRoman:'I'};
 /* texts of ours inside the document (it is data-noi18n, so they are translated here, again on a language switch) */
 function dxRelabel(root){for(const e of root.querySelectorAll('[data-dx]'))e.textContent=tr(e.dataset.dx);
   for(const e of root.querySelectorAll('[data-dx-label]'))e.setAttribute('aria-label',tr(e.dataset.dxLabel)+' '+e.textContent)}
@@ -2707,6 +2707,9 @@ function dxNumbering(root){const abs=new Map(),nums=new Map();if(root)for(let c=
   else if(c.localName==='num'){const over=new Map();for(let l=c.firstElementChild;l;l=l.nextElementSibling)if(l.localName==='lvlOverride'){const v=dxVal(l,'startOverride');if(v!==null)over.set(dxInt(dxAttr(l,'ilvl'),0,8,0),dxInt(v,0,1e6,1))}
     nums.set(dxAttr(c,'numId'),{abs:dxVal(c,'abstractNumId'),over})}}
   return{abs,nums}}
+// one pass over a part, stops at the first tracked element
+function dxTracked(root){if(!root)return false;const w=root.ownerDocument.createTreeWalker(root,NodeFilter.SHOW_ELEMENT);
+  for(let e=w.currentNode;e;e=w.nextNode())if(DX_TRACKED.has(e.localName)&&e.namespaceURI===root.namespaceURI)return true;return false}
 function docxRender(parts){
   const doc=parts&&dxXml(parts['word/document.xml'],'document');if(!doc||!DX_W.has(doc.namespaceURI))return null;
   const aux=(name,root)=>{const t=parts['word/'+name];if(t===undefined)return undefined;return dxXml(t,root)};
@@ -2830,7 +2833,7 @@ function docxRender(parts){
     box.append(h,list);frag.appendChild(box)}
   dxRelabel(frag);
   const notes=[];
-  if([doc,footXml,endXml].some(x=>x&&DX_TRACKED.some(n=>x.getElementsByTagNameNS(x.namespaceURI,n).length)))notes.push('Änderungsverfolgung: Angezeigt wird die Fassung mit allen angenommenen Änderungen.');
+  if([doc,footXml,endXml].some(dxTracked))notes.push('Änderungsverfolgung: Angezeigt wird die Fassung mit allen angenommenen Änderungen.');
   if(cut)notes.push('Das Dokument ist sehr groß oder tief verschachtelt und wird gekürzt angezeigt.');
   return{frag,notes}}
 /* Ausblenden mit kurzer Schließen-Animation; ohne Bewegung sofort */
@@ -8406,6 +8409,8 @@ function mdErrText(code,saving,word){
     case 'name':return 'Dieser Dateiname ist unter Windows nicht erlaubt.';
     case 'write':return 'Speichern hat nicht geklappt. Bitte Ordner und Rechte prüfen.';
     default:return saving?'Speichern hat nicht geklappt.':'Die Datei konnte nicht geöffnet werden.'}}
+// lets the browser paint once; the timer covers a minimized window, which gets no frames
+const mdFrame=()=>new Promise(r=>{requestAnimationFrame(()=>setTimeout(r,0));setTimeout(r,200)});
 // kind 'docx' = Word dialog; a Word file name (drop, Ctrl+O) implies it
 async function mdOpenFile(f,kind){
   const word=kind==='docx'||!!f&&isWordName(f.name);
@@ -8418,7 +8423,9 @@ async function mdOpenFile(f,kind){
     if(r.dup){const d=TABS.find(x=>x.id===r.dup);if(d&&d!==TAB)await tabSwitch_(d);toast('Diese Datei ist schon geöffnet.');return false}
     if(r.error){toast(mdErrText(r.error,false,word),1);return false}
     let dx=null;
-    if(r.ok&&r.fmt==='docx'){try{dx=docxRender(r.parts)}catch(e){console.error(e)}r.parts=null;   // the raw XML is not kept
+    if(r.ok&&r.fmt==='docx'){const from=TAB;toast('Word-Datei wird gelesen…');await mdFrame();   // the parser blocks the page: show the hint first
+      if(TAB!==from){tabMainClose(id);return false}   // tab actions are refused inside tabGate; never register the file behind another tab
+      try{dx=docxRender(r.parts)}catch(e){console.error(e)}r.parts=null;   // the raw XML is not kept
       if(!dx){tabMainClose(id);toast(mdErrText('docx-bad'),1);return false}}
     else if(!r.ok||typeof r.text!=='string'){tabMainClose(id);toast(mdErrText('read'),1);return false}   // not taken over: the main process must forget the tab
     const t=mdEnterNew(id,r,dx);try{t.md.rd.focus({preventScroll:true})}catch(e){}return true})}
@@ -8468,6 +8475,7 @@ $('#mdSave').onclick=()=>mdSaveCur(false);$('#mdSaveAs').onclick=()=>mdSaveCur(t
 Object.assign(I18N_EN,{
   'Word öffnen':'Open Word','Word-Dokument (.docx), nur lesen':'Word document (.docx), read only','Word-Dokument':'Word document','Nur lesen':'Read only','Word-Dokument, nur lesen':'Word document, read only',
   'Word-Dateien werden nur gelesen.':'Word files are read only.',
+  'Word-Datei wird gelesen…':'Reading Word file…',
   'Word-Dateien lassen sich nur in der Desktop-App öffnen.':'Word files can only be opened in the desktop app.',
   'Word-Dateien bitte einzeln öffnen, nicht zusammen mit anderen Dateien.':'Please open Word files one at a time, not together with other files.',
   'Diese Datei ist im alten Word-Format (.doc) oder mit einem Kennwort geschützt und wird nicht geöffnet.':'This file is in the old Word format (.doc) or password protected and was not opened.',

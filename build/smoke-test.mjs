@@ -4923,6 +4923,13 @@ else {
           ok('Word-UI: .docx oeffnet als schreibgeschuetzter Tab (ro, kein Textfeld, nur Name und "Nur lesen" in der Leiste, rohe parts nicht behalten)', w1 && w1.ok === true && w1s && w1s.md.kind === 'md' && w1s.md.ro === true && w1s.md.fmt === 'docx' && w1s.md.ta === false && w1s.md.area === 0 && w1s.md.parts === false && w1s.md.text === 'Hallo Word' && w1s.md.dirty === false && w1s.bar.every(x => x === true) && w1s.ro === true && w1s.name === 'w1.docx', [w1, w1s]);
           ok('Word-UI: Strg+S meldet "nur gelesen", Beenden ohne Rueckfrage, Datei-Menue ohne Speichern, mit "Word oeffnen"', !!w1s && w1s.s.prevented === true && /nur gelesen|read only/.test(w1s.s.toast) && w1s.quit.dirty === false && w1s.quit.save === true && w1s.menu.includes('Word öffnen') && !w1s.menu.includes('Speichern') && !w1s.menu.includes('Speichern unter'), w1s && [w1s.s, w1s.quit, w1s.menu]);
           await closeDx();
+          // the hint is painted before the parser runs; tab actions during that wait are refused
+          fs.writeFileSync(D + 'h1.docx', mkDocx(P('Hinweis'))); pick('h1.docx');
+          const hint = await ev(`(async()=>{document.querySelectorAll('.toast').forEach(x=>{x.textContent=''});const real=docxRender,r={};let framed=false;
+            const mo=new MutationObserver(()=>{const t=${toastTx};if(/Word-Datei wird gelesen/.test(t)&&!r.seen){r.seen=t;requestAnimationFrame(()=>{framed=true});tabClose(TAB).then(v=>{r.closed=v})}});mo.observe(document.body,{childList:true,subtree:true,characterData:true});
+            docxRender=p=>{r.framed=framed;return real(p)};try{r.ok=await mdOpenFile(null,'docx')}finally{docxRender=real;mo.disconnect()}r.en=I18N_EN['Word-Datei wird gelesen…'];return r})()`, 60000);
+          ok('Word-UI: Hinweis "Word-Datei wird gelesen…" (de/en) ist vor dem Parsen sichtbar, Tab-Schliessen waehrenddessen wird abgelehnt', hint?.ok === true && hint?.seen === 'Word-Datei wird gelesen…' && hint?.framed === true && hint?.closed === false && hint?.en === 'Reading Word file…', hint);
+          await closeDx();
           fs.writeFileSync(D + 'ole.docx', Buffer.concat([Buffer.from([0xd0, 0xcf, 0x11, 0xe0]), Buffer.alloc(600)])); fs.writeFileSync(D + 'bad.docx', 'not a zip');
           fs.writeFileSync(D + 'mac.docx', zip([{ name: 'word/document.xml' }, { name: 'word/vbaProject.bin' }])); fs.writeFileSync(D + 'xml.docx', zip([{ name: 'word/document.xml', data: '<w:document><w:body>' }]));
           fs.writeFileSync(D + 'big.docx', Buffer.alloc(25 * 1024 * 1024 + 1)); fs.writeFileSync(D + 'w.rtf', 'x');
@@ -4961,7 +4968,7 @@ else {
           ok('Word-UI: Tabelle mit gridSpan, vMerge (rowspan), Kopfzeile als th mit scope', r1 && r1.head === 1 && JSON.stringify(r1.cells) === JSON.stringify([['TH:K1:2:1:colgroup', 'TH:K3:1:1:col'], ['TD:A:1:2:', 'TD:B:1:1:', 'TD:C:1:1:'], ['TD:D:1:1:', 'TD:E:1:1:']]), r1 && r1.cells);
           ok('Word-UI: Markup im Text bleibt Text (kein Element, keine Ausfuehrung), keine Stile aus dem Dokument', r1 && r1.img === 0 && r1.style === 0 && r1.inj === true && r1.ps.some(t => t.startsWith('<img ')), r1);
           await closeDx();
-          // limits: nesting 12, at most 200 000 created nodes; both announced
+          // limits: nesting 12, at most 50 000 created nodes; both announced
           let deep = P('tief');
           for (let i = 20; i > 0; i--) deep = `<w:tbl><w:tr><w:tc>${P('E' + i)}${deep}</w:tc></w:tr></w:tbl>`;
           fs.writeFileSync(D + 'deep.docx', mkDocx(deep));
@@ -4969,7 +4976,7 @@ else {
           const lim = [];
           for (const n of ['deep.docx', 'many.docx']) { const r = await openDx(n); lim.push(await ev(`(()=>{const d=TAB.md.doc;return{ok:${r && r.ok},tables:d.querySelectorAll('table').length,p:d.querySelectorAll('p').length,nodes:d.querySelectorAll('*').length,note:document.getElementById('dxNote').textContent,shown:!document.getElementById('dxNote').hidden}})()`)); await closeDx(); }
           ok('Word-UI: Verschachtelung endet bei 12, sichtbarer Kuerzungs-Hinweis', lim[0] && lim[0].ok === true && lim[0].tables === 12 && lim[0].shown === true && /gekürzt/.test(lim[0].note), lim[0]);
-          ok('Word-UI: hoechstens 200000 erzeugte Knoten (oder Zeitbudget), sichtbarer Kuerzungs-Hinweis', lim[1] && lim[1].ok === true && lim[1].p > 1000 && lim[1].p <= 100001 && lim[1].shown === true && /gekürzt/.test(lim[1].note), lim[1]);
+          ok('Word-UI: hoechstens 50000 erzeugte Knoten (oder Zeitbudget), sichtbarer Kuerzungs-Hinweis', lim[1] && lim[1].ok === true && lim[1].p > 1000 && lim[1].p <= 25001 && lim[1].shown === true && /gekürzt/.test(lim[1].note), lim[1]);
           await closeDx();
           // links, footnotes/endnotes, tracked changes, placeholders
           const HL = (rid, t, extra = '') => `<w:hyperlink ${rid ? `r:id="${rid}"` : extra}><w:r><w:t>${t}</w:t></w:r></w:hyperlink>`;

@@ -9,7 +9,7 @@ const DOCX_PARTS = ['[Content_Types].xml', 'word/document.xml', 'word/styles.xml
 const DOCX_MAIN = 'word/document.xml', DOCX_MAIN_RELS = 'word/_rels/document.xml.rels', DOCX_ROOT_RELS = '_rels/.rels';
 const MB = 1024 * 1024;
 // Part limits are low on purpose: everything is unpacked synchronously in the main process and blocks the whole app.
-const DOCX_MAX_FILE = 25 * MB, DOCX_MAX_ENTRIES = 2000, DOCX_MAX_PART = 20 * MB, DOCX_MAX_TOTAL = 32 * MB;
+const DOCX_MAX_FILE = 25 * MB, DOCX_MAX_ENTRIES = 2000, DOCX_MAX_PART = 8 * MB, DOCX_MAX_TOTAL = 16 * MB;
 const DOCX_RATIO_FROM = MB, DOCX_MAX_RATIO = 200;   // unpacked/packed, checked from 1 MB unpacked on
 
 const fail = error => ({ ok: false, error });
