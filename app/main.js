@@ -365,8 +365,11 @@ function draftLoad(f) {
 // Recovery: after a start or reload the page asks for one draft after the other. A draft whose restore failed twice
 // (tries is counted up before and reset once the page shows the tab) is left alone; opening the file still restores it.
 const DRAFT_TRIES = 2, draftsSeen = new Set();
+let draftsSwept = false;   // temp files of a write cut off by a crash go at the first restore
 handle('md-restore', async (_e, id) => {
-  let names = []; try { names = fs.readdirSync(DRAFT_DIR()).filter(n => n.endsWith('.json')).sort(); } catch (e) {}
+  let names = []; try { names = fs.readdirSync(DRAFT_DIR()).sort(); } catch (e) {}
+  if (!draftsSwept) { draftsSwept = true; for (const n of names) if (n.endsWith('.tmp')) try { fs.unlinkSync(path.join(DRAFT_DIR(), n)); } catch (e) {} }
+  names = names.filter(n => n.endsWith('.json'));
   for (const n of names) {
     if (draftsSeen.has(n)) continue; draftsSeen.add(n);
     const d = draftLoad(path.join(DRAFT_DIR(), n)); if (!d || d.tries >= DRAFT_TRIES) continue;

@@ -173,6 +173,12 @@ try {
     const r = await run('return TABS.filter(t=>t.md).length');
     ok('Draft file with a path that is not a normalised Markdown path is ignored', r === 0 && bad.every(f => JSON.parse(fs.readFileSync(f, 'utf8')).tries === 0), [r, bad.map(f => JSON.parse(fs.readFileSync(f, 'utf8')).tries)]);
   });
+  fs.mkdirSync(draftDir0, { recursive: true });
+  try {
+    fs.writeFileSync(path.join(draftDir0, 'left.json.0011.tmp'), 'x'); await start();
+    ok('Left-over temp files of drafts are removed at restore', !fs.existsSync(path.join(draftDir0, 'left.json.0011.tmp')));
+  } catch (e) { ok('tmp', false, String(e)); }
+  await kill();
 } catch (e) { ok('test run', false, String(e && e.stack || e)); }
 finally {
   await kill();
