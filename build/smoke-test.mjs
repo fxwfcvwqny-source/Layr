@@ -5544,6 +5544,10 @@ else {
       press(true);const a=[!!kbRec,KB_USER.fit===had];press(false);const b=[!!kbRec,KB_USER.fit];delete KB_USER.fit;kbSave();kbRec=null;return{a,b}})()`);
     ok('Own shortcuts: a combination with AltGr is refused', !!r && String(r.a) === 'true,true' && String(r.b) === 'false,Ctrl+@', r);
   }
+  {
+    const r = await ev(`[mdErrText('unc'),mdErrText('unc',false,true),mdErrText('name')]`);
+    ok('Markdown from a network folder has its own message', !!r && /Netzwerkordnern/.test(r[0]) && r[1] === r[0] && /Dateiname/.test(r[2]), r);
+  }
   // small312 end
   // last check: crashes the page on purpose (fresh debugger connection afterwards). The saved copy, not the original, must come back.
   if (process.platform === 'linux') {

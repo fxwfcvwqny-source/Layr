@@ -434,7 +434,7 @@ async function mdOpen(id, p, kind) {
     else { const r = await dialog.showOpenDialog(win, { defaultPath: lastDir, filters: [kind === 'docx' ? { name: T('Word-Dokument'), extensions: ['docx'] } : { name: T('Markdown-Text'), extensions: ['md', 'markdown'] }], properties: ['openFile'] }); p = r.canceled || !r.filePaths[0] ? null : r.filePaths[0]; }
     if (!p) return null;
   }
-  if (process.platform === 'win32' && mdWinPathBad(p)) return { error: 'name' };   // UNC, \\?\ and alternate data streams: only plain local paths
+  if (process.platform === 'win32' && mdWinPathBad(p)) return { error: /^[\\/]{2}/.test(p) ? 'unc' : 'name' };   // UNC, \\?\ and alternate data streams: only plain local paths
   p = path.resolve(p);
   const docx = kind === 'docx', ext = docx ? DOCX_EXT : MD_EXT, max = docx ? DOCX_MAX_FILE : MD_MAX, tooBig = docx ? 'docx-limit' : 'size';
   if (!ext.test(p)) return { error: 'ext' };
