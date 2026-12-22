@@ -5129,6 +5129,13 @@ else {
     ok('A second start during text recognition switches at once and the recognition gives up', String(h7) === 'fx-a.pdf=aaa0|aaa1 f=0,fx-b.pdf=bbb0|bbb1 f=0', h7);
     const h8 = await race2(true, `const ld=PDFLib.PDFDocument.load;PDFLib.PDFDocument.load=async function(...a){PDFLib.PDFDocument.load=ld;await F.wait(1500);return ld.apply(this,a)};await F.wait(500);`, 'ffUnbake()');
     ok('A second start while file fields are turned into own fields waits', String(h8) === 'fx-a.pdf=aaa0|aaa1 f=0,fx-b.pdf=bbb0|bbb1 f=0', h8);
+    // separate fields that share a name are judged node by node
+    const s10 = await ev(`(async()=>{const{PDFDocument:D,PDFName,PDFString}=PDFLib,N=n=>PDFName.of(n),S_=PDFString,d=await D.create(),p0=d.addPage([300,300]),p1=d.addPage([300,300]),cx=d.context,reg=o=>cx.register(cx.obj(o));
+      const r=reg({T:S_.of('r')}),x=reg({T:S_.of('a'),FT:'Tx',V:S_.of('SECRET_TWIN'),Parent:r}),y=reg({T:S_.of('a'),FT:'Tx',V:S_.of('KEPT_TWIN'),Parent:r}),W=p=>reg({Type:'Annot',Subtype:'Widget',Rect:[0,0,50,10],Parent:p}),wx=W(x),wy=W(y);
+      cx.lookup(x).set(N('Kids'),cx.obj([wx]));cx.lookup(y).set(N('Kids'),cx.obj([wy]));cx.lookup(r).set(N('Kids'),cx.obj([x,y]));p0.node.set(N('Annots'),cx.obj([wx]));p1.node.set(N('Annots'),cx.obj([wy]));d.catalog.set(N('AcroForm'),cx.obj({Fields:[r]}));
+      await __fx.reset();await __fx.open(await d.save(),'fx-twin.pdf');S.pages[0].objs.push({type:'redact',x:250,y:250,w:20,h:20,oid:'fxt'});await rdApply();
+      const s=(await D.load(S.bytes.slice())).context.enumerateIndirectObjects().map(z=>String(z[1])).join(' ');S.dirty=false;return['SECRET_TWIN','KEPT_TWIN'].filter(w=>s.includes(w))})()`);
+    ok('Separate fields of one name: the one on the redacted page goes with its value', String(s10) === 'KEPT_TWIN', s10);
     // end of review-fix checks
     await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
   }
