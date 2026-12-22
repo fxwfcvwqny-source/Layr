@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-li7BtK/j7zW0Xc3ovSZqtPLxxf5QRWb2UHmW90A8aM8=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-H+Zo2l+W8+nVFkUzLBsxmBO9POY8bLdSdIqvP+FLT28=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -4346,7 +4346,9 @@ function rdBar(){let b=document.getElementById('rdBar');const n=S.pages&&S.pages
 function rdAsk(){const n=rdCount();if(!n)return;const pages=S.pages.filter(P=>P.objs.some(o=>o.type==='redact')).length;
   $('#rdInfo').textContent=(pages===1?tr('1 Seite'):pages+tr(' Seiten'))+tr(' wird neu als Bild gespeichert. Text auf dieser Seite lässt sich danach nicht mehr markieren oder durchsuchen, Formularfelder dort werden fest eingetragen.')+tr(' Beschriftungen, die einen markierten Bereich auch nur berühren, werden mit entfernt.');
   showEl($('#rdDlg'));setTimeout(()=>$('#rdNo').focus(),0)}
-async function rdApply(){const rd=S.pages.map(P=>P.objs.filter(o=>o.type==='redact'));if(!rd.some(a=>a.length))return;closeEditor();setSel(null);
+// rdApply runs inside tabGate: a second start (or a tab click) must not swap the document while pages are being blacked out
+function rdApply(){return tabGate(rdApply_)}
+async function rdApply_(){const t0=TAB,b0=S.bytes,rd=S.pages.map(P=>P.objs.filter(o=>o.type==='redact'));if(!rd.some(a=>a.length))return;closeEditor();setSel(null);
   const go=$('#rdOk');go.disabled=true;go.textContent=tr('Schwärzt');
   let filled=null; // pdf.js document with the typed form values written in
   try{const src=await PDFLib.PDFDocument.load(S.bytes.slice(),{ignoreEncryption:true}),out=await PDFLib.PDFDocument.create(),objs=[];let removed=0;
@@ -4364,9 +4366,11 @@ async function rdApply(){const rd=S.pages.map(P=>P.objs.filter(o=>o.type==='reda
       const kx=cv.width/P.w,ky=cv.height/P.h;c.fillStyle='#000';for(const r of R)c.fillRect(Math.floor(r.x*kx)-1,Math.floor(r.y*ky)-1,Math.ceil(r.w*kx)+2,Math.ceil(r.h*ky)+2);
       const bl=await new Promise(r=>cv.toBlob(r,'image/jpeg',.9));cv.width=cv.height=0;const img=await out.embedJpg(new Uint8Array(await bl.arrayBuffer()));
       const np=out.addPage([P.w,P.h]);np.drawImage(img,{x:0,y:0,width:P.w,height:P.h})}
-    fixAcroForm(src,out);pdfPrune(out);const bytes=await out.save();H.u.push(docSnap());capDocHist();H.r=[];
+    fixAcroForm(src,out);pdfPrune(out);const bytes=await out.save();
+    if(TAB!==t0||S.bytes!==b0){toast(tr('Das Dokument wurde währenddessen geändert. Die Änderung wurde nicht angewendet.'));return}
+    H.u.push(docSnap());capDocHist();H.r=[];
     animHide($('#rdDlg'));
-    saveFlush();const old=recKeys(),b0=S.bytes;
+    saveFlush();const old=recKeys();
     await openPdf(bytes,S.name,{isNew:S.isNew,bg:S.bg,paper:S.paper,sample:S.sample,objs,keepHist:true});
     if(S.bytes===b0){H.u.pop();updUndo();throw new Error(tr('Diese Datei lässt sich nicht öffnen.'))} // the recovery snapshots stay: nothing changed
     S.rdPurge=true;recDrop(old);S.recOld=[]; // snapshots of the unredacted document still hold the removed annotations
@@ -8128,7 +8132,7 @@ var TAB_WAIT=2400; // x 25 ms = 60 s
 // false: a save is still running after the wait, so the tab must not change (the save would land in the other tab's file)
 async function tabQuiet(){closeEditor();tkFlush();ntFlush();saveFlush();for(let n=0;(autoBusy||saveHold)&&n<TAB_WAIT;n++)await tabSleep(25);if(autoBusy||saveHold)return false;await flushAuto();clearTimeout(autoT);return true}
 // Nur eine Tab-Aktion gleichzeitig
-async function tabGate(fn){if(tabBusy||rbBusy){toast(tr('Bitte kurz warten, es läuft noch eine Seitenänderung.'));return false}tabBusy=true;try{if(!await tabQuiet()){toast(tr('Es wird noch gespeichert. Bitte gleich noch einmal versuchen.'));return false}return await fn()}finally{tabBusy=false;tabRender()}}
+async function tabGate(fn){if(tabBusy||rbBusy||dsBusy){toast(tr('Bitte kurz warten, es läuft noch eine Seitenänderung.'));return false}tabBusy=true;try{if(!await tabQuiet()){toast(tr('Es wird noch gespeichert. Bitte gleich noch einmal versuchen.'));return false}return await fn()}finally{tabBusy=false;tabRender()}}
 // Neuen Tab beginnen; S bleibt dabei unverändert (der alte Tab ist so per tabBack sofort wieder da)
 async function tabOpen_(noReuse){armOff();lnPreOff();
   if(tabSame){tabSame=false;return{t:TAB,reused:true}}
@@ -10148,8 +10152,8 @@ async function imPreview(){const g=++IM.gen,i=clamp(IM.pv|0,0,S.pages.length-1),
   const a=$('#imBefore'),b=$('#imAfter');a.width=c.width;a.height=c.height;a.getContext('2d').drawImage(c,0,0);
   const p=imProcess(c,0,imOpts(),1400);b.width=c.width;b.height=c.height;b.getContext('2d').drawImage(p,0,0,c.width,c.height);$('#imPvL').textContent=tr('Seite ')+(i+1);pv.classList.remove('sk')}
 function imPageDims(c){const a=c.width/c.height;if(IM.fmt==='img')return a>=1?[841.89,841.89/a]:[841.89*a,841.89];return a>1.05?[841.89,595.28]:[595.28,841.89]}
-async function imRun(){if(IM.busy)return;const go=$('#imGo');IM.busy=true;imUI();imSave();btnProg(go,tr('Bereitet vor'),null);const o=imOpts();
-  try{if(IM.mode==='pages'){await imPagesRun(o);return}
+async function imRun(){if(IM.busy)return;const go=$('#imGo');IM.busy=true;imUI();imSave();btnProg(go,tr('Bereitet vor'),null);const o=imOpts(),t0=TAB,b0=S.bytes;
+  const work=async()=>{if(IM.mode==='pages'){await imPagesRun(o);return}
     const pdf=await PDFLib.PDFDocument.create(),mg={none:0,s:14,m:36}[IM.margin]||0;let k=0;
     for(const it of IM.items){btnProg(go,tr('Bereitet vor')+` ${++k}/${IM.items.length}`,(k)/IM.items.length);await new Promise(r=>setTimeout(r,0));
       const c=imProcess(it.bmp,it.rot,o,imMAX),im=await imEmbed(pdf,c,o.fx),[W,H]=imPageDims(c),pg=pdf.addPage([W,H]),s=Math.min((W-2*mg)/c.width,(H-2*mg)/c.height),w=c.width*s,h=c.height*s;
@@ -10157,21 +10161,25 @@ async function imRun(){if(IM.busy)return;const go=$('#imGo');IM.busy=true;imUI()
     const bytes=await pdf.save();
     if(IM.dest==='append'&&S.bytes&&!S.sample){const src=await PDFLib.PDFDocument.load(S.bytes.slice(),{ignoreEncryption:true}),add=await PDFLib.PDFDocument.load(bytes),
         cp=await src.copyPages(add,add.getPageIndices()),n0=S.pages.length;cp.forEach(p=>src.addPage(p));const objs=S.pages.map(P=>JSON.parse(JSON.stringify(P.objs,(k,v)=>k==='_editing'?undefined:v)));cp.forEach(()=>objs.push([]));
-      H.u.push(docSnap());capDocHist();H.r=[];IM.busy=false;imClose();await openPdf(await src.save(),S.name,{isNew:S.isNew,bg:S.bg,paper:S.paper,sample:S.sample,objs,keepHist:true});updUndo();markDirty();scrollToPage(n0);
+      const merged=await src.save();if(TAB!==t0||S.bytes!==b0){toast(tr('Das Dokument wurde währenddessen geändert. Die Änderung wurde nicht angewendet.'));return}
+      H.u.push(docSnap());capDocHist();H.r=[];IM.busy=false;imClose();await openPdf(merged,S.name,{isNew:S.isNew,bg:S.bg,paper:S.paper,sample:S.sample,objs,keepHist:true});updUndo();markDirty();scrollToPage(n0);
       toast(cp.length+tr(cp.length===1?' Seite angehängt. Rückgängig mit Strg+Z.':' Seiten angehängt. Rückgängig mit Strg+Z.'));return}
     const d=new Date(),p2=n=>String(n).padStart(2,'0'),name=`Scan ${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())} ${p2(d.getHours())}-${p2(d.getMinutes())}.pdf`;
     IM.busy=false;imClose();
-    if(await tabGate(()=>tabOpenWith(async()=>{window.werkbank&&werkbank.newDoc&&werkbank.newDoc();const r=await tabLoad(bytes,name,{isNew:true,objs:[]});if(r)markDirty();return r})))toast(tr('„')+name+tr('“ ist erstellt. Tipp: Mit „Text erkennen“ wird sie durchsuchbar.'))}
+    if(await tabGate(()=>tabOpenWith(async()=>{window.werkbank&&werkbank.newDoc&&werkbank.newDoc();const r=await tabLoad(bytes,name,{isNew:true,objs:[]});if(r)markDirty();return r})))toast(tr('„')+name+tr('“ ist erstellt. Tipp: Mit „Text erkennen“ wird sie durchsuchbar.'))};
+  // improving or appending changes the open document: no tab change meanwhile (a new scan opens its own tab at the end)
+  try{if(IM.mode==='pages'||(IM.dest==='append'&&S.bytes&&!S.sample))await tabGate(work);else await work()}
   catch(e){console.error(e);toast(tr('Das hat nicht geklappt: ')+(e&&e.message||e))}
   finally{IM.busy=false;btnProgEnd(go);if(!$('#imDlg').hidden)imUI()}}
-async function imPagesRun(o){const list=prParse($('#imRange').value,S.pages.length);if(!list)return;const go=$('#imGo'),set=new Set(list);
+async function imPagesRun(o){const list=prParse($('#imRange').value,S.pages.length);if(!list)return;const go=$('#imGo'),set=new Set(list),t0=TAB,b0=S.bytes;
   const src=await PDFLib.PDFDocument.load(S.bytes.slice(),{ignoreEncryption:true}),out=await PDFLib.PDFDocument.create();let k=0;
   const copies=await copyKept(out,src,idx(S.pages.length).filter(i=>!set.has(i)));let nc=0;
   for(let i=0;i<S.pages.length;i++){if(!set.has(i)){out.addPage(copies[nc++]);continue}
     btnProg(go,tr('Bereitet vor')+` ${++k}/${list.length}`,(k-1)/list.length);await new Promise(r=>setTimeout(r,0));const P=S.pages[i],c=imProcess(await imPage(i,2.5),0,o,imMAX),im=await imEmbed(out,c,o.fx),pg=out.addPage([P.w,P.h]);
     pg.drawImage(im,{x:0,y:0,width:P.w,height:P.h})}
   fixAcroForm(src,out);pdfPrune(out);const objs=S.pages.map(P=>JSON.parse(JSON.stringify(P.objs,(k,v)=>k==='_editing'?undefined:v)));
-  H.u.push(docSnap());capDocHist();H.r=[];IM.busy=false;imClose();await openPdf(await out.save(),S.name,{isNew:S.isNew,bg:S.bg,paper:S.paper,sample:S.sample,objs,keepHist:true});updUndo();markDirty();
+  const bytes=await out.save();if(TAB!==t0||S.bytes!==b0){toast(tr('Das Dokument wurde währenddessen geändert. Die Änderung wurde nicht angewendet.'));return}
+  H.u.push(docSnap());capDocHist();H.r=[];IM.busy=false;imClose();await openPdf(bytes,S.name,{isNew:S.isNew,bg:S.bg,paper:S.paper,sample:S.sample,objs,keepHist:true});updUndo();markDirty();
   toast(list.length+tr(list.length===1?' Seite verbessert. Rückgängig mit Strg+Z.':' Seiten verbessert. Rückgängig mit Strg+Z.'))}
 {const d=$('#imDlg'),grid=$('#imGrid');
   segBind('imFx',v=>{IM.fx=v;imUI();imRefresh()});segBind('imFmt',v=>{IM.fmt=v;imUI()});segBind('imMargin',v=>{IM.margin=v;imUI()});segBind('imDest',v=>{if(v==='append'&&!(S.bytes&&!S.sample))return;IM.dest=v;imUI()});
@@ -11317,7 +11325,7 @@ addEventListener('afterprint',()=>{if(document.documentElement.classList.contain
 
 // files handed over by a second start open one after the other, however long a running load takes
 let openChain=Promise.resolve();
-function openSecond(name,bytes,ticket){return openChain=openChain.then(async()=>{while(tabBusy||rbBusy)await tabSleep(25);
+function openSecond(name,bytes,ticket){return openChain=openChain.then(async()=>{while(tabBusy||rbBusy||dsBusy)await tabSleep(25);
   await tabGate(()=>tabOpenWith(async()=>{if(ticket&&werkbank.tabClaim){const r=await werkbank.tabClaim(ticket);if(r&&r.dup)return r;if(!r){toast(tr('Diese Datei lässt sich nicht öffnen.'));return false}} // without a path on the main side a later save would go elsewhere
     return tabLoad(new Uint8Array(bytes),name)}))}).catch(e=>console.error(e))}
 if(window.werkbank)werkbank.onOpen(openSecond);
