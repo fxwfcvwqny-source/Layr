@@ -5188,6 +5188,33 @@ else {
       const h1 = await ev(`(async()=>{await __fx.wait(500);const t=TABS.find(x=>x!==TAB),r={tabs:TABS.length,parkedDirty:!!(t&&t.snap&&t.snap.dirty)};S.autoSave=false;if(t&&t.snap)t.snap.dirty=false;await __fx.reset();return r})()`);
       ok('A second start during the close question opens after "Cancel" and leaves no unsaved tab behind', !!during && during.name === 'fx-hold.pdf' && during.tabs === 1 && opened && !!h1 && h1.tabs === 2 && h1.parkedDirty === false && !same('fx-hold.pdf', o4), { during, opened, h1 });
     }
+    // while a tab is still loading, S holds the previous document but TAB already is the target: nothing may be written then
+    {
+      const names = ['fx-raceA.pdf', 'fx-raceB.pdf'];
+      for (const n of names) fs.writeFileSync(D + n, Buffer.from(await ev(`(async()=>{const b=await __fx.pdf('${n}');return btoa(String.fromCharCode(...b))})()`), 'base64'));
+      const orig = names.map(rd), untouched = () => names.map((n, i) => rd(n) === orig[i]);
+      const setup = async list => { await ev('__fx.reset()'); names.forEach((n, i) => fs.writeFileSync(D + n, orig[i], 'latin1'));
+        for (const n of list) { await setInput('#fxIn', D + n); await ev(`(async()=>{S.autoSave=false;const f=$('#fxIn').files[0],b=new Uint8Array(await f.arrayBuffer());await tabGate(()=>tabOpenWith(async()=>{await werkbank.setFile(f);return tabLoad(b,'${n}')}));S.isNew=false;S.sample=false})()`); } };
+      // starts the action with a slow load, edits inside that window, then waits for the autosave timer or presses Ctrl+S
+      const during = (action, manual) => ev(`(async()=>{const o=docFp;let loading=false;docFp=async(...a)=>{docFp=o;loading=true;await __fx.wait(5000);loading=false;return o(...a)};
+        const p=${action};for(let k=0;k<100&&!loading;k++)await __fx.wait(20);S.autoSave=true;markDirty();
+        ${manual ? `document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'s',code:'KeyS',ctrlKey:true,bubbles:true,cancelable:true}));await __fx.wait(2000);` : 'await __fx.wait(3500);'}
+        const inWindow=loading;await p;S.autoSave=false;clearTimeout(autoT);const r={inWindow,name:S.name};S.dirty=false;return r})()`, 60000);
+      for (const [what, action, list, target] of [
+        ['Tab switch', 'tabSwitch(TABS[0])', ['fx-raceB.pdf', 'fx-raceA.pdf'], 'fx-raceB.pdf'],
+        ['Closing the current tab', 'tabClose(TAB)', ['fx-raceB.pdf', 'fx-raceA.pdf'], 'fx-raceB.pdf'],
+        ['Opening a file', `tabGate(()=>tabOpenWith(async()=>{const f=$('#fxIn').files[0];await werkbank.setFile(f);return tabLoad(new Uint8Array(await f.arrayBuffer()),'fx-raceB.pdf')}))`, ['fx-raceA.pdf'], 'fx-raceB.pdf'],
+      ]) for (const manual of [false, true]) {
+        await setup(list);
+        if (what === 'Opening a file') await setInput('#fxIn', D + target);
+        const r = await during(action, manual), same = untouched();
+        ok(`${what} with a slow load: ${manual ? 'Ctrl+S' : 'autosave'} writes nothing into another file`, !!r && r.inWindow === true && r.name === target && same.every(Boolean), { r, same });
+      }
+      // after a slow switch, saving works again
+      await setup(['fx-raceB.pdf', 'fx-raceA.pdf']);
+      const after = await ev(`(async()=>{await tabSwitch(TABS[0]);S.autoSave=true;markDirty();const r=await autoSaveNow();S.autoSave=false;return{r,name:S.name,dirty:S.dirty}})()`, 60000);
+      ok('After a tab switch, autosave writes the file of the new tab again', !!after && after.r === true && after.name === 'fx-raceB.pdf' && String(untouched()) === 'true,false', { after, same: untouched() });
+    }
     // end of review-fix checks
     await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
   }

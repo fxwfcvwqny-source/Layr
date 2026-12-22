@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-cXkzH/TGTvSh/KVxm0c9EKPSDVMbmVPiJ/KpBoBxqvE=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-KTC7zoerf3G1Eoek0blCKWb7XJlfE1u9ibo3db0d240=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -6056,6 +6056,7 @@ async function buildOutput(){
 /* gibt true zurück, wenn gespeichert wurde */
 async function save(saveAs){const r=await save0(saveAs);drawErrNotify();if(r)btnPulse($('#bSave'));return r}
 async function save0(saveAs){
+  if(tabMoving){toast(tr('Bitte kurz warten, es läuft noch eine Seitenänderung.'));return false}
   const tab=TAB;
   await thFlush();if(!S.bytes)return false;closeEditor();clearTimeout(autoT);
   try{
@@ -6103,7 +6104,7 @@ function setSaveState(text){{const ns=document.getElementById('ntState');if(ns){
 function scheduleAutoSave(){if(!window.werkbank||!S.autoSave||S.sample||!S.bytes)return;clearTimeout(autoT);autoT=setTimeout(autoSaveNow,2500)}
 async function autoSaveNow(){
   if(!window.werkbank||!S.bytes||S.sample)return false;if(!S.dirty)return true;
-  if(editorEl||autoBusy||rbBusy||ovBusyPtr()||DRAG||tabArm===TAB){scheduleAutoSave();return false}
+  if(tabMoving||editorEl||autoBusy||rbBusy||ovBusyPtr()||DRAG||tabArm===TAB){scheduleAutoSave();return false}
   autoBusy=true;setSaveState('Speichert …');
   try{const tab=TAB,rev=S.rev,cr=S.crypt,out=await crSeal(await buildOutput(),cr);drawErrNotify();if(TAB!==tab)return false;const r=await werkbank.autoSave(outName(),out,S.isNew,tab&&tab.id);if(TAB!==tab)return!!r&&!r.ro&&!r.later;
     if(r&&r.later){scheduleAutoSave();setSaveState();return false}
@@ -8147,7 +8148,7 @@ function objMenu(i,o,x,y){const P=S.pages[i];
 /* ---------- 3.2: Tabs, Satzanfänge groß, Tabellen-Leiste ---------- */
 /* Tabs: Jede geöffnete Datei ist ein Tab. Der aktive Tab lebt in S; die anderen liegen als Schnappschuss im Speicher.
    Speicherorte kennt nur der Hauptprozess (werkbank.tabActivate wechselt dort den Zielpfad mit). */
-const TABS=[];let TAB=null,tabBusy=false,tabArm=null,tabSig='',tabSame=false,saveHold=0,LASTPDF=null; // LASTPDF: while a Markdown tab is active, the PDF tab the main process still treats as active
+const TABS=[];let TAB=null,tabBusy=false,tabArm=null,tabSig='',tabSame=false,saveHold=0,tabMoving=false,LASTPDF=null; // LASTPDF: while a Markdown tab is active, the PDF tab the main process still treats as active
 const tabNewId=()=>{const a=new Uint8Array(10);crypto.getRandomValues(a);return[...a].map(b=>(b%36).toString(36)).join('')};
 const tabSleep=ms=>new Promise(r=>setTimeout(r,ms));
 function tabCapture(){return{bytes:S.bytes,fp:S.fp,name:S.name,isNew:S.isNew,bg:S.bg,paper:S.paper,sample:S.sample,objs:JSON.parse(snapshot()),notes:S.notes||'',
@@ -8161,7 +8162,8 @@ var TAB_WAIT=2400; // x 25 ms = 60 s
 // false: a save is still running after the wait, so the tab must not change (the save would land in the other tab's file)
 async function tabQuiet(){closeEditor();tkFlush();ntFlush();saveFlush();for(let n=0;(autoBusy||saveHold)&&n<TAB_WAIT;n++)await tabSleep(25);if(autoBusy||saveHold)return false;await flushAuto();clearTimeout(autoT);return true}
 // Nur eine Tab-Aktion gleichzeitig
-async function tabGate(fn){if(tabBusy||rbBusy||dsBusy){toast(tr('Bitte kurz warten, es läuft noch eine Seitenänderung.'));return false}tabBusy=true;try{if(!await tabQuiet()){toast(tr('Es wird noch gespeichert. Bitte gleich noch einmal versuchen.'));return false}return await fn()}finally{tabBusy=false;if(S.dirty)scheduleAutoSave();tabRender()}}
+/* tabMoving: while a tab action runs, TAB can already name the target although S still holds the previous document (slow load), so autosave and save write nothing */
+async function tabGate(fn){if(tabBusy||rbBusy||dsBusy){toast(tr('Bitte kurz warten, es läuft noch eine Seitenänderung.'));return false}tabBusy=true;try{if(!await tabQuiet()){toast(tr('Es wird noch gespeichert. Bitte gleich noch einmal versuchen.'));return false}tabMoving=true;return await fn()}finally{tabMoving=false;tabBusy=false;if(S.dirty)scheduleAutoSave();tabRender()}}
 // Neuen Tab beginnen; S bleibt dabei unverändert (der alte Tab ist so per tabBack sofort wieder da)
 async function tabOpen_(noReuse){armOff();lnPreOff();
   if(tabSame){tabSame=false;return{t:TAB,reused:true}}
