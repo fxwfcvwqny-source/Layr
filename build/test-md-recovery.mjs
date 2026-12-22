@@ -146,6 +146,15 @@ try {
     ok('Close: the text is kept as a draft while autosave has to wait', kept === 'typed\n' && !draftOf('q2.md'), [kept, !!draftOf('q2.md')]);
     ok('Close: autosave waits for the answer and goes on after "Cancel"', during === 'q2.md original\n' && rd('q2.md') === 'typed\n', [during, rd('q2.md')]);
   });
+  await part('Second start during the close question', async () => {
+    await run('flip(false)'); await fresh('q5.md'); fs.writeFileSync(D('close.txt'), '2 5000'); fs.writeFileSync(D('late.pdf'), await ev('(async()=>{const d=await PDFLib.PDFDocument.create();d.addPage([300,300]);return Array.from(await d.save())})()').then(a => Buffer.from(a)));
+    await run(`type(md('q5.md'),'typed\\n')`); await closeWin(); await sleep(1000);
+    spawn(exe, ['--no-sandbox', D('late.pdf')], { env, stdio: 'ignore' }); await sleep(2500);
+    const has = () => run('return tabGate&&JSON.stringify([...document.querySelectorAll("#tabBar .tn")].map(x=>x.textContent))').then(s => /late/.test(s));
+    const during = await has(); await sleep(5000);
+    const after = await has();
+    ok('Close: a file from a second start waits for the answer and opens after "Cancel"', !during && after, [during, after]);
+  });
   await part('Tab close', async () => {
     await fresh('q3.md'); await run(`type(md('q3.md'),'typed\\n');await tabClose(md('q3.md'));await w(3300)`);
     const during = rd('q3.md'); await run(`await tabClose(md('q3.md'));await w(3000)`);

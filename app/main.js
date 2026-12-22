@@ -613,7 +613,7 @@ async function handleClose() {
     const st = await askRenderer(CLOSE_HANG_TEST ? 'new Promise(() => {})' : '(window.__wbState ? window.__wbState() : { dirty: false })', CLOSE_HANG_TEST ? 300 : 1500);
     if (!st || st.dirty) {
       {
-        closeAsk = true;
+        closeAsk = true; opens.hold(true);   // a second start must not add a tab under the question
         // test hook (unpackaged only): <LAYR_MD_TEST_DIR>/close.txt holds the answer of this dialog, optionally followed by a delay in ms
         let c = null; if (MD_TEST_DIR) { try { const [r, ms] = fs.readFileSync(path.join(MD_TEST_DIR, 'close.txt'), 'utf8').trim().split(' '); await new Promise(res => setTimeout(res, +ms || 0)); c = { response: +r }; } catch (e) {} }
         if (!c) c = await dialog.showMessageBox(win, { type: 'question', buttons: [T('Speichern'), T('Nicht speichern'), T('Abbrechen')], defaultId: 0, cancelId: 2,
@@ -624,7 +624,7 @@ async function handleClose() {
       }
     }
     allowClose = true; win.close();
-  } finally { closing = false; if (!allowClose) closeAsk = false; }
+  } finally { closing = false; if (!allowClose) { closeAsk = false; opens.hold(false); } }
 }
 
 // Updates: fragt nur die öffentliche Release-Seite auf GitHub nach der neuesten Version. Es werden keine Daten gesendet.
