@@ -5037,6 +5037,18 @@ else {
       try { second.kill('SIGKILL'); } catch (e) {}
       ok('Second start with a relative path opens the file', opened);
     }
+    // nested form fields: the value of a field whose page is redacted or removed leaves the file; a field without a widget stays
+    const s1 = await ev(`(async()=>{const{PDFDocument:D,PDFName,PDFString}=PDFLib,N=n=>PDFName.of(n),S_=PDFString;
+      const make=async()=>{const d=await D.create(),p0=d.addPage([300,300]),p1=d.addPage([300,300]),cx=d.context,reg=o=>cx.register(cx.obj(o));
+        const person=reg({T:S_.of('person')}),name=reg({T:S_.of('name'),FT:'Tx',V:S_.of('KEPT_NAME'),Parent:person}),ssn=reg({T:S_.of('ssn'),FT:'Tx',V:S_.of('SECRET_SSN'),Parent:person}),calc=reg({T:S_.of('calc'),FT:'Tx',V:S_.of('CALC_VALUE'),Parent:person});
+        const wn=reg({Type:'Annot',Subtype:'Widget',Rect:[0,0,50,10],Parent:name}),ws=reg({Type:'Annot',Subtype:'Widget',Rect:[0,0,50,10],Parent:ssn});
+        cx.lookup(name).set(N('Kids'),cx.obj([wn]));cx.lookup(ssn).set(N('Kids'),cx.obj([ws]));cx.lookup(person).set(N('Kids'),cx.obj([name,ssn,calc]));
+        p0.node.set(N('Annots'),cx.obj([ws]));p1.node.set(N('Annots'),cx.obj([wn]));d.catalog.set(N('AcroForm'),cx.obj({Fields:[person]}));return d.save()};
+      const has=async b=>{const s=(await D.load(b.slice())).context.enumerateIndirectObjects().map(x=>String(x[1])).join(' ');return['SECRET_SSN','KEPT_NAME','CALC_VALUE'].filter(w=>s.includes(w))};
+      await __fx.reset();await __fx.open(await make(),'fx-nest.pdf');S.pages[0].objs.push({type:'redact',x:250,y:250,w:20,h:20,oid:'fxn'});await rdApply();const red=await has(S.bytes);
+      await __fx.reset();await __fx.open(await make(),'fx-nest2.pdf');await rebuildPages([{i:1}]);const del=await has(S.bytes);
+      await __fx.reset();await __fx.open(await make(),'fx-nest3.pdf');await rebuildPages([{i:1},{i:0,rot:90}]);const rot=await has(S.bytes);S.dirty=false;return{red,del,rot}})()`);
+    ok('Nested form fields: no value of a removed page stays, kept and widget-less fields do', !!s1 && String(s1.red) === 'KEPT_NAME,CALC_VALUE' && String(s1.del) === 'KEPT_NAME,CALC_VALUE' && String(s1.rot) === 'SECRET_SSN,KEPT_NAME,CALC_VALUE', s1);
     // end of review-fix checks
     await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
   }
