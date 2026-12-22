@@ -8,6 +8,7 @@ Layr ist eine Desktop-App für PDF-Dateien. Layr hat kein Konto, keine Telemetri
 
 - **Auf deinem Gerät:** Geöffnete PDFs, Notizen, Einstellungen, Unterschriften, dein eigenes Wörterbuch und die Liste „Zuletzt geöffnet“ bleiben auf deinem Gerät.
 - **Automatisch gespeichert:** Neue und zusammengeführte Dokumente speichert Layr automatisch (Schalter „Automatisch speichern“, standardmäßig an) im Ordner „Dokumente“ oder im zuletzt benutzten Ordner. Der Name ist frei, vorhandene Dateien werden nie ersetzt. Geöffnete Dateien speichert Layr an ihrem Ort. Der Schalter schaltet das ab.
+- **Markdown-Entwürfe:** Markdown-Dateien speichert Layr direkt in die Datei, solange „Automatisch speichern“ an ist. Text, der sich nicht speichern ließ (oder bei ausgeschaltetem Speichern), bleibt mit dem Dateipfad als Entwurf im Benutzerordner von Layr auf deinem Gerät und wird wiederhergestellt. Der Entwurf wird gelöscht, sobald du speicherst oder verwirfst.
 - **Mikrofon:** Layr nimmt nur auf, solange du das Diktieren selbst startest. Die Spracherkennung läuft lokal mit sherpa-onnx. Audio und erkannter Text verlassen das Gerät nicht.
 - **Netzzugriff:** Wenn du es auslöst, lädt Layr in zwei Fällen Dateien herunter:
   1. Deutsches Wörterbuch laden: von registry.npmjs.org (ca. 1 MB).
@@ -28,6 +29,7 @@ Layr ist eine Desktop-App für PDF-Dateien. Layr hat kein Konto, keine Telemetri
 Layr is a desktop app for PDF files. Layr has no account, no telemetry and no ads. Layr sends no usage data.
 
 - **On your device:** Opened PDFs, notes, settings, signatures, your own dictionary and the “Recently opened” list stay on your device.
+- **Markdown drafts:** Markdown files are saved in place while “Auto-save” is on. Text that could not be saved (or with auto-save off) is kept as a draft in Layr's user folder on your device, together with the file path, so it can be restored. A draft is deleted once you save or discard it.
 - **Saved automatically:** New and merged documents are saved automatically by Layr (switch “Auto-save”, on by default) to the Documents folder or the last used folder. The name is free, and existing files are never replaced. Opened files are saved in their place. The switch turns this off.
 - **Microphone:** Layr records only while you start dictation yourself. Speech recognition runs locally with sherpa-onnx. Audio and recognised text never leave the device.
 - **Network access:** When you trigger it, Layr downloads files in two cases:
