@@ -14,4 +14,16 @@ function moveNoReplace(src, target, fsx = fs) {
   catch (e) { try { fsx.unlinkSync(target); } catch (x) {} return { error: 'fs', msg: String(e && e.code || e) }; }
   return { ok: true };
 }
-module.exports = { moveNoReplace };
+// Windows: a virus scanner, sync client or viewer can hold the target for a moment. Retry with growing pauses, then say so.
+const sleepSync = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+function replaceFile(tmp, target, { platform = process.platform, fsx = fs, wait = sleepSync, delays = [50, 100, 200, 400, 800] } = {}) {
+  for (let i = 0; ; i++) {
+    try { fsx.renameSync(tmp, target); return; }
+    catch (e) {
+      if (platform !== 'win32' || !['EPERM', 'EBUSY', 'EACCES'].includes(e.code)) throw e;
+      if (i >= delays.length) throw Object.assign(new Error('locked'), { code: 'LOCKED' });
+      wait(delays[i]);
+    }
+  }
+}
+module.exports = { moveNoReplace, replaceFile };

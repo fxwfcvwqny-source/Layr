@@ -13,4 +13,10 @@ const fake = (names, fail = {}) => ({ names: new Set(names), existsSync(p) { ret
 { const f = fake(['a', 'b']); t('move never replaces', u.moveNoReplace('a', 'b', f).error === 'exists' && f.names.size === 2); }
 { const f = fake(['a'], { unlink: 'a' }), r = u.moveNoReplace('a', 'b', f); t('locked source: new name taken back, error fs', r.error === 'fs' && String([...f.names]) === 'a', [r, [...f.names]]); }
 { const f = fake(['a'], { link: 'EPERM' }); t('no hard links: rename', u.moveNoReplace('a', 'b', f).ok === true && String([...f.names]) === 'b'); }
+const busy = (times, code = 'EBUSY') => { let n = 0; return { calls: () => n, renameSync() { if (++n <= times) throw err(code); } }; };
+const run = (fsx, platform) => { const waits = []; try { u.replaceFile('t', 'x', { platform, fsx, wait: ms => waits.push(ms) }); return { waits }; } catch (e) { return { waits, code: e.code }; } };
+{ const f = busy(3), r = run(f, 'win32'); t('win32: retries a locked target', !r.code && f.calls() === 4 && r.waits.length === 3, r); }
+{ const f = busy(99, 'EPERM'), r = run(f, 'win32'); t('win32: gives up with LOCKED', r.code === 'LOCKED' && f.calls() === 6, r); }
+{ const f = busy(1), r = run(f, 'linux'); t('linux: no retry', r.code === 'EBUSY' && f.calls() === 1, r); }
+{ const f = busy(1, 'ENOSPC'), r = run(f, 'win32'); t('other errors pass through', r.code === 'ENOSPC' && f.calls() === 1, r); }
 process.exit(bad ? 1 : 0);
