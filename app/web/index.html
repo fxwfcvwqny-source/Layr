@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-vTjxJZ1orihiEleMnq9B4/3CUvlbT1D93JYHj96WoRc=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-id5DbJzJIPQNXm5589vmeYf5sV91ud9Jdp8/SFbtIyc=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -2773,7 +2773,7 @@ function docxRender(parts){
     else if(c.localName==='hyperlink'){
       if(depth>=DX_MAXDEPTH){cut=true;continue}
       // internal anchors and anything but https/http/mailto stay plain text
-      const rid=DX_REL.map(ns=>c.getAttributeNS(ns,'id')).find(x=>x),url=inLink?null:mdSafeUrl(links.get(rid));
+      const rid=DX_REL.map(ns=>c.getAttributeNS(ns,'id')).find(x=>x),url=inLink||inNote?null:mdSafeUrl(links.get(rid));   // ids in notes belong to their own .rels part, which is not read: no link there
       if(!url){inline(c,out,depth+1,chain,inLink);continue}
       const a=el('a','md-link');inline(c,a,depth+1,chain,true);if(!a.textContent)continue;
       a.setAttribute('data-md-url',url);a.setAttribute('role','link');a.setAttribute('tabindex','0');a.title=url;out.appendChild(a)}}}
