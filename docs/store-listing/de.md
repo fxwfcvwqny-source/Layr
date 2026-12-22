@@ -83,7 +83,7 @@ Kategorie: Produktivität / Dienstprogramme. Erwartete Einstufung: PEGI 3, USK 0
 - Nutzer können miteinander interagieren oder Inhalte austauschen: nein
 - Standort wird verwendet: nein
 - Käufe im Programm: nein
-- Zugriff auf das offene Internet (Browser, Suche): nein. Layr hat keinen Browser. Es lädt nur zwei feste Dateien, und nur nach Bestätigung durch den Nutzer.
+- Zugriff auf das offene Internet (Browser, Suche): nein. Layr hat keinen Browser. Es lädt nur zwei feste Dateien, und nur nach Bestätigung durch den Nutzer. Links in Markdown-Dateien öffnen im Systembrowser oder Mailprogramm, erst nachdem der Nutzer die vollständige Adresse bestätigt hat.
 - Persönliche Daten werden erfasst: nein
 
 ## Hinweise für die Prüfung (Zertifizierung)
