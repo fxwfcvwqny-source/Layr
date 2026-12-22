@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-SYPxaOjU9x71kpPQLqVexcz7WuxqtWCaud1U9TyVAIc=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-9Y3lktPh5Z6mTvMM/8+xcb6M9wTaKhCm9/5d3W1aAFM=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -9419,10 +9419,12 @@ var OCR={busy:false,stop:false,worker:null,wl:'',langs:'deu+eng',which:'all',onl
 try{const j=JSON.parse(localStorage.getItem('pdfwerkbank:ocr')||'{}');if(['deu','eng','deu+eng'].includes(j.langs))OCR.langs=j.langs}catch(e){}
 const ocrAvail=()=>typeof OCR_OFF==='undefined';
 const ocrURL=p=>new URL(p,location.href).href;
-async function ocrWorker(langs,prog,tok){if(OCR.worker&&OCR.wl===langs)return OCR.worker;if(OCR.worker){try{await OCR.worker.terminate()}catch(e){}OCR.worker=null}
+var OCR_IDLE=120000; // an unused worker is ended after this time to give its memory back
+function ocrIdle(){clearTimeout(OCR.idleT);OCR.idleT=setTimeout(()=>{if(OCR.busy||!OCR.worker)return;try{OCR.worker.terminate()}catch(e){}OCR.worker=null},OCR_IDLE)}
+async function ocrWorker(langs,prog,tok){OCR.prog=prog;clearTimeout(OCR.idleT);if(OCR.worker&&OCR.wl===langs)return OCR.worker;   /* the logger outlives a run: it calls the callback of the current one */if(OCR.worker){try{await OCR.worker.terminate()}catch(e){}OCR.worker=null}
   await spScript('ocr/tesseract.min.js');
   const w=await Tesseract.createWorker(langs.split('+'),1,{workerPath:ocrURL('ocr/worker.min.js'),corePath:ocrURL('ocr/tesseract-core-simd-lstm.wasm.js'),langPath:ocrURL('ocr'),
-    gzip:true,cacheMethod:'none',workerBlobURL:false,logger:m=>{try{prog&&prog(m)}catch(e){}},errorHandler:e=>console.warn('OCR',e)});
+    gzip:true,cacheMethod:'none',workerBlobURL:false,logger:m=>{try{OCR.prog&&OCR.prog(m)}catch(e){}},errorHandler:e=>console.warn('OCR',e)});
   if(tok!==undefined&&(OCR.stop||OCR.tok!==tok)){try{await w.terminate()}catch(e){}throw new Error('stop')} // cancelled while the worker was still starting: end only this run's own worker, never OCR.worker of a newer run
   OCR.worker=w;OCR.wl=langs;return w}
 // Seiten ohne (nennenswerten) Text
@@ -9466,7 +9468,7 @@ async function ocrRun(){if(OCR.busy)return;const n=S.pages.length;let P=OCR.whic
     await openPdf(out,S.name,{isNew:S.isNew,bg:S.bg,paper:S.paper,sample:S.sample,objs,keepHist:true});updUndo();markDirty();
     toast(words?(tr('Text erkannt: ')+words+tr(' Wörter auf ')+res.size+(res.size===1?tr(' Seite. Jetzt durchsuchbar.'):tr(' Seiten. Jetzt durchsuchbar.'))):tr('Auf diesen Seiten wurde kein Text gefunden.'))}
   catch(e){if(String(e&&e.message)!=='stop'){console.error(e);toast(tr('Texterkennung hat nicht geklappt: ')+(e&&e.message||e))}else toast(tr('Texterkennung abgebrochen.'))}
-  finally{OCR.busy=false;OCR.cancel=null;ocrUI()}}
+  finally{OCR.busy=false;OCR.cancel=null;OCR.prog=null;ocrIdle();ocrUI()}}
 {const d=$('#ocrDlg');$('#ocrX').onclick=()=>{if(OCR.busy)ocrClose();else animHide(d)};$('#ocrNo').onclick=ocrClose;$('#ocrGo').onclick=ocrRun;
   d.addEventListener('pointerdown',e=>{if(e.target===d&&!OCR.busy)animHide(d)});d.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();if(!OCR.busy)animHide(d)}});
   d.querySelectorAll('#ocrWhich button').forEach(b=>b.onclick=()=>{OCR.which=b.dataset.v;ocrUI();if(OCR.which==='sel')setTimeout(()=>$('#ocrRange').focus(),0)});

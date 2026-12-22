@@ -4978,6 +4978,13 @@ else {
       try{await dictStart();DICT.seg=[new Float32Array(1600),new Float32Array(1600),new Float32Array(1600)];DICT.voiced=3;dictFlush();await DICT.q;await __fx.wait(100);r={on:DICT.on}}
       finally{dictStop();ASR=real;md.getUserMedia=gum;ac.close();notesOpen(false)}return r})()`);
     ok('Dictation stops when the speech helper is gone', !!n5 && n5.on === false, n5);
+    // OCR with a fake engine: the progress of a second run is its own, and the idle worker is ended
+    const n3 = await ev(`(async()=>{await __fx.reset();await __fx.open(await __fx.pdf('fxocr',2),'fx-ocr.pdf');await spScript('ocr/tesseract.min.js');const real=window.Tesseract,texts=[];let ended=0;
+      if(OCR.worker){await OCR.worker.terminate();OCR.worker=null}
+      window.Tesseract={createWorker:async(l,m,o)=>({recognize:async()=>{o.logger({status:'recognizing text',progress:.5});texts.push($('#ocrSt').textContent);return{data:{blocks:[]}}},terminate:async()=>{ended++}})};
+      try{OCR.which='all';OCR.empty=[0,1];await ocrRun();window.OCR_IDLE=200;OCR.which='cur';await ocrRun();await __fx.wait(600);return{texts,ended,gone:!OCR.worker}}
+      finally{window.Tesseract=real;window.OCR_IDLE=120000;OCR.worker=null;S.dirty=false}})()`);
+    ok('OCR: the progress text belongs to the current run and an idle worker is ended', !!n3 && n3.texts.length === 3 && n3.texts.every(t => !/NaN|undefined/.test(t)) && n3.ended === 1 && n3.gone, n3);
     // end of review-fix checks
     await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
   }
