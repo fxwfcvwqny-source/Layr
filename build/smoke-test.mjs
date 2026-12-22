@@ -5057,6 +5057,33 @@ else {
           ok('Word-UI: Lesebereich ist eine benannte Region (de/en), Leiste "Word-Dokument", Hinweis als note', a1 && a1.role === 'region' && a1.label === 'l.docx, Word-Dokument, nur lesen' && a1.tab === 0 && a1.bar === 'Word-Dokument' && a1.note === 'note' && a2 && a2.label === 'l.docx, Word document, read only' && a2.bar === 'Word document', [a1, a2]);
           ok('Word-UI: Meldungen auf Englisch', enErr.length === 5 && [/old Word format/, /damaged or invalid/, /macros/, /too large/, /only reads Word files in \.docx/].every((rx, i) => rx.test(enErr[i])), enErr);
           await closeDx();
+          // pictures: PNG/JPEG/GIF embedded in the document become blob: images, everything else stays a placeholder
+          const crcChunk = (type, data) => { const b = Buffer.concat([Buffer.alloc(4), Buffer.from(type), data, Buffer.alloc(4)]); b.writeUInt32BE(data.length, 0); b.writeUInt32BE(zlib.crc32(b.subarray(4, -4)), b.length - 4); return b; };
+          const ihdr = Buffer.from([0, 0, 0, 40, 0, 0, 0, 20, 8, 2, 0, 0, 0]);
+          const png = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), crcChunk('IHDR', ihdr), crcChunk('IDAT', zlib.deflateSync(Buffer.alloc(20 * 121, 0))), crcChunk('IEND', Buffer.alloc(0))]);
+          const gif = Buffer.from('R0lGODlhAQABAIAAAP///wAAACwAAAAAAQABAAACAkQBADs=', 'base64');
+          const jpg = Buffer.from(await ev("(()=>{const c=document.createElement('canvas');c.width=8;c.height=6;c.getContext('2d').fillRect(0,0,4,4);return c.toDataURL('image/jpeg').split(',')[1]})()"), 'base64');
+          const pic = (id, pr = '', cx = 0, attr = 'embed') => `<w:r><w:drawing><wp:inline xmlns:wp="urn:wp">${cx ? `<wp:extent cx="${cx}" cy="9525"/>` : ''}<wp:docPr id="1" name="p" ${pr}/><a:blip xmlns:a="urn:a" r:${attr}="${id}"/></wp:inline></w:drawing></w:r>`;
+          const irel = (id, target, more = '') => `<Relationship Id="${id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="${target}"${more}/>`;
+          const irels = `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${irel('p', 'media/a.png')}${irel('j', 'media/b.jpg')}${irel('g', 'media/c.gif')}${irel('s', 'media/d.svg')}${irel('x', 'https://example.org/x.png', ' TargetMode="External"')}${rel('a', 'https://example.org/dx')}</Relationships>`;
+          const body7 = `<w:p>${pic('p', 'descr="Ein Plan"', 95250)}</w:p><w:p>${pic('j')}</w:p><w:p>${pic('g')}</w:p><w:p>${pic('p')}</w:p><w:p><w:hyperlink r:id="a">${pic('g')}</w:hyperlink></w:p>`
+            + `<w:p>${pic('s')}</w:p><w:p>${pic('x')}</w:p><w:p>${pic('x', '', 0, 'link')}</w:p><w:p><w:r><w:footnoteReference w:id="1"/></w:r></w:p>`;
+          const media = [['a.png', png], ['b.jpg', jpg], ['c.gif', gif], ['d.svg', '<svg xmlns="http://www.w3.org/2000/svg"/>']].map(([n, data]) => ({ name: 'word/media/' + n, data }));
+          fs.writeFileSync(D + 'img.docx', mkDocx(body7, [{ name: 'word/_rels/document.xml.rels', data: irels }, { name: 'word/footnotes.xml', data: `<w:footnotes xmlns:w="${DW}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:footnote w:id="1"><w:p>${pic('p')}</w:p></w:footnote></w:footnotes>` }, ...media]));
+          const i0 = await openDx('img.docx');
+          const i1 = await ev(`(async()=>{const d=TAB.md.doc,a=[...d.querySelectorAll('img')];await Promise.all(a.map(e=>e.decode().catch(()=>{})));window.__dxUrls=[...new Set(a.map(e=>e.src))];
+            return{n:a.length,blob:a.every(e=>e.src.startsWith('blob:')),urls:window.__dxUrls.length,size:a.map(e=>e.naturalWidth+'x'+e.naturalHeight),w:a[0]&&a[0].width,alt:a.slice(0,2).map(e=>e.alt),link:d.querySelectorAll('a[data-md-url] img').length,
+            ph:d.querySelectorAll('.md-img').length,kept:!!TAB.md.images,live:(await Promise.all(window.__dxUrls.map(u=>fetch(u).then(r=>r.ok,()=>false)))).join()}})()`, 60000);
+          ok('Word-UI: eingebettete PNG/JPEG/GIF als blob:-Bilder (eine Adresse je Datei) mit Breite und Alternativtext, auch als Link', i0 && i0.ok === true && i1 && i1.n === 5 && i1.blob === true && i1.urls === 3 && i1.size?.join() === '40x20,8x6,1x1,40x20,1x1' && i1.w === 10 && i1.alt?.join() === 'Ein Plan,Bild' && i1.link === 1 && i1.kept === false, [i0, i1]);
+          ok('Word-UI: SVG, externes Bild (r:embed und r:link) und Bild in der Fussnote bleiben Platzhalter', i1 && i1.ph === 4, i1);
+          await closeDx();
+          const freed = await ev("Promise.all(window.__dxUrls.map(u=>fetch(u).then(()=>'live',()=>'gone'))).then(x=>x.join())");
+          ok('Word-UI: Schliessen des Tabs gibt die Bild-Adressen frei', i1?.live === 'true,true,true' && freed === 'gone,gone,gone', [i1?.live, freed]);
+          fs.writeFileSync(D + 'n.docx', mkDocx(`<w:p>${pic('p').repeat(105)}</w:p>`, [{ name: 'word/_rels/document.xml.rels', data: irels }, ...media]));
+          await openDx('n.docx');
+          const many = await ev("({img:TAB.md.doc.querySelectorAll('img').length,ph:TAB.md.doc.querySelectorAll('.md-img').length})");
+          ok('Word-UI: hoechstens 100 angezeigte Bilder, der Rest Platzhalter', many?.img === 100 && many?.ph === 5, many);
+          await closeDx();
         } finally {
           await closeDx().catch(() => {});
           for (const f of fs.readdirSync(mdDir)) { try { fs.rmSync(D + f, { recursive: true, force: true }); } catch (e) {} }

@@ -375,7 +375,7 @@ async function mdOpen(id, p, kind) {
     const r = readDocx(buf); if (!r.ok) return { error: 'docx-' + r.error };
     if (stale()) return { error: 'tab' };
     MDS.set(id, { p, ro: true, sig });
-    return { ok: true, name: path.basename(p), fmt: 'docx', parts: r.parts };
+    return { ok: true, name: path.basename(p), fmt: 'docx', parts: r.parts, images: r.images };
   }
   if (buf.includes(0)) return { error: 'nul' };
   const bom = buf.length >= 3 && buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf;

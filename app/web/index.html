@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-hpQUDYMldNow8CYbDNoN/STNlMXzdB7A6pkltIiQy2k=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-0HYXs39sNTVhFi2BMYg9UuGWm1xehbULB7HAtFpQZH8=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -1758,6 +1758,7 @@ body.md-on :is(#bUndo,#bRedo,#bZoomOut,#bFit,#bZoomIn,#bFind,#bSplit,#bNew,#bMer
 .md-doc .md-img{color:var(--muted);font-style:italic}
 .dx-doc :is(p,h1,h2,h3,h4,h5,h6,li){white-space:pre-wrap}
 .dx-doc :is(th,td)>p{margin:0}.dx-doc :is(th,td)>p+p{margin-top:.4em}.dx-doc ul.dx-none{list-style:none}
+.dx-doc .dx-img{max-width:100%;height:auto;vertical-align:bottom}
 .dx-doc .dx-ref{color:var(--accent);padding-inline:1px}.dx-doc .dx-notes{margin-top:2em;border-top:1px solid var(--line);font-size:.93em}.dx-doc .dx-notes h2{font-size:1.15em}
 .md-link{color:var(--accent);text-decoration:underline;text-underline-offset:2px;cursor:pointer;border-radius:2px;padding-block:3px}
 .md-link:hover{text-decoration-thickness:2px}
@@ -2674,19 +2675,24 @@ function mdRender(text){
   const lines=text.replace(/\r\n?/g,'\n').replace(/\u0000/g,'\ufffd').split('\n');
   for(let k=0;k<lines.length;k++){const l=lines[k],c0=l.charCodeAt(0);if(c0!==9&&c0!==32)continue;const w=/^[ \t]*/.exec(l)[0];if(w.indexOf('\t')<0)continue;let c=0;for(const ch of w)c=ch==='\t'?(c+4)-(c%4):c+1;lines[k]=' '.repeat(c)+l.slice(w.length)}
   mdBlocks(lines,frag,0,false);return frag}
-/* Word documents (.docx, read only): docxRender(parts) turns the XML parts from md-open into a DocumentFragment built with createElement/textContent only
+/* Word documents (.docx, read only): docxRender(parts,images) turns the XML parts from md-open into a DocumentFragment built with createElement/textContent only
    (no innerHTML, no styles from the document). Returns {frag,notes} or null when a part cannot be parsed. Limits: nesting DX_MAXDEPTH (tables and wrappers),
-   DX_MAXEL created nodes, DX_MAXMS of rendering time; what is over a limit is left out and announced in notes. */
+   DX_MAXEL created nodes, DX_MAXMS of rendering time; what is over a limit is left out and announced in notes.
+   Pictures: images are the checked PNG/JPEG/GIF bytes from md-open; only r:embed leads to one (at most DX_MAXIMG shown), dxImages gives the
+   created img elements their blob: address when the tab is built, mdDrop revokes it. */
 const DX_W=new Set(['http://schemas.openxmlformats.org/wordprocessingml/2006/main','http://purl.oclc.org/ooxml/wordprocessingml/main']);
 const DX_MC='http://schemas.openxmlformats.org/markup-compatibility/2006';
 const DX_MATH=new Set(['http://schemas.openxmlformats.org/officeDocument/2006/math','http://purl.oclc.org/ooxml/officeDocument/math']);
 const DX_REL=['http://schemas.openxmlformats.org/officeDocument/2006/relationships','http://purl.oclc.org/ooxml/officeDocument/relationships'];
 const DX_TRACKED=new Set(['ins','del','moveFrom','moveTo','rPrChange','pPrChange','tblPrChange','trPrChange','tcPrChange','sectPrChange','cellIns','cellDel']);
 const DX_WRAP=new Set(['sdt','smartTag','customXml','ins','moveTo','dir','bdo','fldSimple']); // only their content is shown; del and moveFrom are never entered
-const DX_MAXDEPTH=12,DX_MAXEL=50000,DX_MAXMS=1500,DX_OLTYPE=Object.assign(Object.create(null),{lowerLetter:'a',upperLetter:'A',lowerRoman:'i',upperRoman:'I'});
+const DX_MAXDEPTH=12,DX_MAXEL=50000,DX_MAXMS=1500,DX_MAXIMG=100,DX_OLTYPE=Object.assign(Object.create(null),{lowerLetter:'a',upperLetter:'A',lowerRoman:'i',upperRoman:'I'});
 /* texts of ours inside the document (it is data-noi18n, so they are translated here, again on a language switch) */
 function dxRelabel(root){for(const e of root.querySelectorAll('[data-dx]'))e.textContent=tr(e.dataset.dx);
-  for(const e of root.querySelectorAll('[data-dx-label]'))e.setAttribute('aria-label',tr(e.dataset.dxLabel)+' '+e.textContent)}
+  for(const e of root.querySelectorAll('[data-dx-label]'))e.setAttribute('aria-label',tr(e.dataset.dxLabel)+' '+e.textContent);
+  for(const e of root.querySelectorAll('[data-dx-alt]'))e.alt=tr(e.dataset.dxAlt)}
+function dxImages(m,root){const list=m.images||[],urls=m.urls=[];m.images=null;
+  for(const e of root.querySelectorAll('img[data-dx-img]')){const i=+e.dataset.dxImg;if(!urls[i])urls[i]=URL.createObjectURL(new Blob([list[i].data],{type:list[i].type}));e.src=urls[i]}}
 function dxXml(text,root){if(typeof text!=='string'||/<!DOCTYPE|<!ENTITY/i.test(text))return null;let d;try{d=new DOMParser().parseFromString(text,'application/xml')}catch(e){return null}
   if(d.getElementsByTagNameNS('http://www.w3.org/1999/xhtml','parsererror').length)return null;const e=d.documentElement;return e&&e.localName===root?e:null}
 function dxKid(e,name){if(e)for(let c=e.firstElementChild;c;c=c.nextElementSibling)if(c.localName===name&&DX_W.has(c.namespaceURI))return c;return null}
@@ -2710,7 +2716,7 @@ function dxNumbering(root){const abs=new Map(),nums=new Map();if(root)for(let c=
 // one pass over a part, stops at the first tracked element
 function dxTracked(root){if(!root)return false;const w=root.ownerDocument.createTreeWalker(root,NodeFilter.SHOW_ELEMENT);
   for(let e=w.currentNode;e;e=w.nextNode())if(DX_TRACKED.has(e.localName)&&e.namespaceURI===root.namespaceURI)return true;return false}
-function docxRender(parts){
+function docxRender(parts,images){
   const doc=parts&&dxXml(parts['word/document.xml'],'document');if(!doc||!DX_W.has(doc.namespaceURI))return null;
   const aux=(name,root)=>{const t=parts['word/'+name];if(t===undefined)return undefined;return dxXml(t,root)};
   const stylesXml=aux('styles.xml','styles'),numXml=aux('numbering.xml','numbering');if(stylesXml===null||numXml===null)return null;
@@ -2731,6 +2737,21 @@ function docxRender(parts){
   const add=(parent,text)=>{made++;parent.appendChild(document.createTextNode(text))};
   const holder=(key,tag)=>{const e=el(tag||'span','md-img');e.dataset.dx=key;e.textContent=tr(key);return e};   // placeholder for what is not shown
   const object=()=>holder('[Objekt nicht angezeigt]'),picture=()=>holder('[Bild nicht angezeigt]');
+  const pics=new Map();(images||[]).forEach((x,i)=>x.ids.forEach(id=>pics.set(id,i)));
+  let shown=0;
+  function drawing(d){
+    const blips=d.getElementsByTagNameNS('*','blip');if(!blips.length)return[object()];
+    const got=[],extent=blips.length===1&&d.getElementsByTagNameNS('*','extent')[0],width=extent?Math.round(extent.getAttribute('cx')/9525):0;   // EMU to CSS pixels
+    const pr=d.getElementsByTagNameNS('*','docPr')[0],alt=pr&&(pr.getAttribute('descr')||pr.getAttribute('title'));
+    let missing=false;
+    for(const b of blips){
+      const i=inNote?undefined:pics.get(DX_REL.map(ns=>b.getAttributeNS(ns,'embed')).find(x=>x));   // ids in notes belong to their own .rels part
+      if(i===undefined||shown>=DX_MAXIMG){missing=true;continue}
+      shown++;const e=el('img','dx-img');e.dataset.dxImg=i;e.draggable=false;if(width>0)e.width=Math.min(width,2000);
+      if(alt)e.alt=alt.slice(0,1000);else{e.dataset.dxAlt='Bild';e.alt=tr('Bild')}
+      got.push(e)}
+    if(missing)got.push(picture());
+    return got}
   function noteRef(kind,id){
     if(inNote||!kind.all.has(id))return null;
     let no=kind.used.get(id);if(no===undefined)kind.used.set(id,no=kind.used.size+1);
@@ -2754,7 +2775,7 @@ function docxRender(parts){
       switch(c.localName){
         case 'footnoteReference':case 'endnoteReference':{const e=noteRef(kinds[c.localName],dxAttr(c,'id'));if(e)got.push(e);break}
         case 'object':got.push(object());break;
-        case 'drawing':got.push(c.getElementsByTagNameNS('*','blip').length?picture():object());break;
+        case 'drawing':got.push(...drawing(c));break;
         case 'pict':if(c.getElementsByTagNameNS('*','imagedata').length)got.push(picture());
           else if([...c.getElementsByTagNameNS('*','rect')].some(x=>[...x.attributes].some(a=>a.localName==='hr'&&a.value==='t')))got.push(el('hr'));else got.push(object());break;
         case 't':if(c.textContent)got.push(c.textContent);break;
@@ -2778,7 +2799,7 @@ function docxRender(parts){
       // internal anchors and anything but https/http/mailto stay plain text
       const rid=DX_REL.map(ns=>c.getAttributeNS(ns,'id')).find(x=>x),url=inLink||inNote?null:mdSafeUrl(links.get(rid));   // ids in notes belong to their own .rels part, which is not read: no link there
       if(!url){inline(c,out,depth+1,chain,inLink);continue}
-      const a=el('a','md-link');inline(c,a,depth+1,chain,true);if(!a.textContent)continue;
+      const a=el('a','md-link');inline(c,a,depth+1,chain,true);if(!a.textContent&&!a.querySelector('img'))continue;
       a.setAttribute('data-md-url',url);a.setAttribute('role','link');a.setAttribute('tabindex','0');a.title=url;out.appendChild(a)}}}
   function para(p,parent,depth,lists){
     const ppr=dxKid(p,'pPr'),chain=dxChain(styles,dxVal(ppr,'pStyle')),h=dxHeading(ppr,chain);
@@ -2837,7 +2858,7 @@ function docxRender(parts){
   const notes=[];
   if([doc,footXml,endXml].some(dxTracked))notes.push('Änderungsverfolgung: Angezeigt wird die Fassung mit allen angenommenen Änderungen.');
   if(cut)notes.push('Das Dokument ist sehr groß oder tief verschachtelt und wird gekürzt angezeigt.');
-  return{frag,notes}}
+  return{frag,notes,images}}
 /* Ausblenden mit kurzer Schließen-Animation; ohne Bewegung sofort */
 function motionOff(){return document.documentElement.dataset.motion==='off'||matchMedia('(prefers-reduced-motion: reduce)').matches}
 /* Offene Fenster (Dialoge, Studio, Menü): solange eins offen ist, ist die App inert; Fokus kehrt zum Auslöser zurück */
@@ -8355,7 +8376,7 @@ function mdBuild(t){const m=t.md,pane=document.createElement('div');pane.classNa
   const rd=document.createElement('div');rd.className='md-read';rd.tabIndex=0;rd.setAttribute('data-noi18n','');rd.setAttribute('role','region');rd.setAttribute('aria-label',m.name);   // the document is user content: never translated
   const doc=document.createElement('div');doc.className=m.ro?'md-doc dx-doc':'md-doc';rd.appendChild(doc);
   let ta=null;if(!m.ro){ta=document.createElement('textarea');ta.className='md-ta';ta.hidden=true;ta.spellcheck=false;ta.setAttribute('autocomplete','off');ta.setAttribute('autocapitalize','off');ta.setAttribute('aria-label','Markdown-Text bearbeiten');ta.value=m.base}
-  else{doc.appendChild(m.frag);m.frag=null;dxRegion(rd,m)}
+  else{doc.appendChild(m.frag);m.frag=null;dxImages(m,doc);dxRegion(rd,m)}
   pane.append(rd);if(ta){pane.append(ta);ta.addEventListener('input',()=>mdDirtyCheck(t))}$('#mdStack').appendChild(pane);Object.assign(m,{pane,rd,doc,ta});
   doc.addEventListener('click',mdLinkClick);doc.addEventListener('auxclick',mdLinkAux);doc.addEventListener('keydown',mdLinkKey)}
 // Large text of the same length as the saved one is compared debounced (150 ms), not on every input; now=true forces the exact answer (save, tab state, quit)
@@ -8367,9 +8388,11 @@ function mdDirtyCheck(t,now){const m=t&&t.md;if(!m||!m.ta)return;clearTimeout(m.
 // dx = the result of docxRender: a read-only Word tab (ro) without a text field
 function mdEnterNew(id,r,dx){const from=TAB;mdLeavePdf();
   const t={id,kind:'md',snap:null,md:{name:String(r.name||'').slice(0,255),base:String(r.text),bom:!!r.bom,eol:r.eol==='crlf'?'crlf':'lf',mixed:!!r.mixed,view:'read',dirty:false,rtext:null,sRead:0,sEdit:0,warned:false,busy:false}};
-  if(dx)Object.assign(t.md,{ro:true,fmt:'docx',base:'',frag:dx.frag,notes:dx.notes});
+  if(dx)Object.assign(t.md,{ro:true,fmt:'docx',base:'',frag:dx.frag,notes:dx.notes,images:dx.images});
   TABS.splice(from?TABS.indexOf(from)+1:TABS.length,0,t);TAB=t;mdBuild(t);mdShow(t);return t}
-function mdDrop(t){const m=t.md;if(!m)return;clearTimeout(m.dT);m.dT=0;try{m.pane&&m.pane.remove()}catch(e){}m.pane=m.rd=m.doc=m.ta=null}
+function mdDrop(t){const m=t.md;if(!m)return;clearTimeout(m.dT);m.dT=0;try{m.pane&&m.pane.remove()}catch(e){}
+  if(m.urls){for(const u of m.urls)u&&URL.revokeObjectURL(u);m.urls=null}
+  m.pane=m.rd=m.doc=m.ta=null}
 // the main process must forget a PDF tab it still holds as its active one (a Markdown tab is in front): hand over to another PDF tab, or reset
 async function tabMainDrop(t){const y=TABS.find(x=>x!==t&&x.kind!=='md');
   if(y){await tabMain(y.id);LASTPDF=y}else{LASTPDF=null;try{window.werkbank&&werkbank.newDoc&&werkbank.newDoc()}catch(e){}}
@@ -8428,7 +8451,7 @@ async function mdOpenFile(f,kind){
     let dx=null;
     if(r.ok&&r.fmt==='docx'){const from=TAB;toast('Word-Datei wird gelesen…');await mdFrame();   // the parser blocks the page: show the hint first
       if(TAB!==from){tabMainClose(id);return false}   // tab actions are refused inside tabGate; never register the file behind another tab
-      try{dx=docxRender(r.parts)}catch(e){console.error(e)}r.parts=null;   // the raw XML is not kept
+      try{dx=docxRender(r.parts,r.images)}catch(e){console.error(e)}r.parts=r.images=null;   // the raw XML is not kept
       if(!dx){tabMainClose(id);toast(mdErrText('docx-bad'),1);return false}}
     else if(!r.ok||typeof r.text!=='string'){tabMainClose(id);toast(mdErrText('read'),1);return false}   // not taken over: the main process must forget the tab
     await tabQuiet();   // Ctrl+S while the file was read: that save ends before the tabs are switched
