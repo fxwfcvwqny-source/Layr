@@ -4865,6 +4865,17 @@ else {
     await setInput('#fxIn', D + 'bad.pdf');
     const a2 = await ev(`(async()=>{await werkbank.setFile($('#fxIn').files[0]);return werkbank.autoSave('fx-fresh.pdf',await __fx.pdf('fresh'),true)})()`);
     ok('Main process: autosave of a new document never targets the current file', rd('bad.pdf') === 'this is not a pdf' && /^fx-fresh.*\.pdf$/.test(String(a2)), { a2, bad: (rd('bad.pdf') || '').slice(0, 20) });
+    // a tab switch must not happen while a save is running, and no write may land in another tab's file
+    const b1 = await ev(`(async()=>{await __fx.reset();for(const n of['fx-b1.pdf','fx-b2.pdf'])await tabGate(()=>tabOpenWith(async()=>{werkbank.newDoc();return tabLoad(await __fx.pdf(n),n)}));
+      const cur=TAB,other=TABS.find(t=>t!==TAB);window.TAB_WAIT=8;saveHold++;const r=await tabSwitch(other);const same=TAB===cur;saveHold--;window.TAB_WAIT=2400;return{r,same}})()`, 90000);
+    ok('Tab switch is refused while a save is still running', !!b1 && b1.r === false && b1.same === true, b1);
+    fs.writeFileSync(D + 'tgt.pdf', 'target-original');
+    await setInput('#fxIn', D + 'tgt.pdf');
+    const b2 = await ev(`(async()=>{await werkbank.setFile($('#fxIn').files[0]);return werkbank.autoSave('x.pdf',await __fx.pdf('wrongtab'),false,'zzzz')})()`);
+    ok('Main process refuses a write that belongs to another tab', b2 === null && rd('tgt.pdf') === 'target-original', b2);
+    fs.writeFileSync(D + 'tgt.pdf', 'target-original');
+    const b3 = await ev(`(async()=>{S.dirty=true;const t=TAB,p=autoSaveNow();TAB={id:'fxother'};const r=await p;TAB=t;return r})()`);
+    ok('A save whose tab changed while it was built writes nothing', b3 === false && rd('tgt.pdf') === 'target-original', b3);
     // end of review-fix checks
     await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
   }

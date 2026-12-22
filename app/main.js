@@ -249,8 +249,10 @@ handle('tab-claim', (_e, t) => {
   const dup = dupOf(p); if (dup) { addRecent(p); return { dup }; }
   savedPath = null; currentFile = p; lastDir = path.dirname(p); addRecent(p); return { ok: true };
 });
-handle('save', async (_e, name, data, saveAs) => {
-  if (!isPdfBytes(data)) return null;
+// the page says which tab the bytes belong to; a write for any other tab than the active one is refused
+const otherTab = tab => typeof tab === 'string' && tab !== '' && activeTab !== null && tab !== activeTab;
+handle('save', async (_e, name, data, saveAs, tab) => {
+  if (!isPdfBytes(data) || otherTab(tab)) return null;
   const known = savedPath || currentFile, base = safeBase(name);
   if (!saveAs && known) {
     if (isReadOnly(known)) return { ro: path.basename(known) };   // the page shows a hint; "Speichern unter" still overwrites on purpose
@@ -267,6 +269,7 @@ handle('save', async (_e, name, data, saveAs) => {
     // the system dialog only asks for the name as typed, so confirm an overwrite of the appended .pdf here
     if (fs.existsSync(target) && (await dialog.showMessageBox(win, { type: 'warning', buttons: [T('Überschreiben'), T('Abbrechen')], defaultId: 1, cancelId: 1, message: T('Die Datei existiert bereits. Überschreiben?') })).response !== 0) return null;
   }
+  if (otherTab(tab)) return null;   // the tab changed while a dialog was open
   writeSafe(target, data); lastDir = path.dirname(target); savedPath = target; addRecent(savedPath);
   return path.basename(target);
 });
@@ -461,8 +464,8 @@ function writeSafe(t, data, noReplace) {
 // Fehlersuche-Protokoll nur mit LAYR_DEBUG=1 und nur im privaten Programmordner (es enthält gedrückte Tasten)
 listen('log', (_e, t) => { if (process.env.LAYR_DEBUG !== '1') return; try { fs.writeFileSync(path.join(app.getPath('userData'), 'debug-log.txt'), `${app.getVersion()}\n${t}`); } catch (e) {} });
 listen('new-doc', () => { savedPath = null; currentFile = null; });
-handle('autosave', (_e, name, data, fresh) => {
-  if (!isPdfBytes(data)) return null;
+handle('autosave', (_e, name, data, fresh, tab) => {
+  if (!isPdfBytes(data) || otherTab(tab)) return null;
   const known = savedPath || (fresh ? null : currentFile);   // a new document never takes over the file that was last opened
   if (known) { if (isReadOnly(known)) return { ro: path.basename(known) }; writeSafe(known, data); savedPath = known; addRecent(known); return path.basename(known); }
   // neues Blatt: im zuletzt benutzten Ordner unter einem freien Namen anlegen, nie eine vorhandene Datei ersetzen

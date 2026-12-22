@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-348L7MX3hkaNT//WHvo2fx+0jdw6hOBSurjnNWKSdo4=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-pItwQiDzH5GMEFHKlvA0OtyrUL/prTAFqa6b/2EPHv4=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -3112,7 +3112,7 @@ const I18N_EN={'12,5':'12.5','Passt nicht auf die Seite':'Does not fit on the pa
 'Aus dieser Datei entfernen':'Remove from this file','In neuem Tab öffnen':'Open in new tab','Als ZIP speichern':'Save as ZIP','Herauslösen':'Extract','Auswahl als neue PDF':'Selection as a new PDF',
 'Bereiche mit Semikolon trennen, z. B. 1-3; 4-10; 11-':'Separate ranges with semicolons, e.g. 1-3; 4-10; 11-','Bitte Seiten angeben, z. B. 1-3, 5':'Please enter pages, e.g. 1-3, 5',
 ' Seite wird zu einer neuen PDF.':' page becomes a new PDF.',' Seiten werden zu einer neuen PDF.':' pages become a new PDF.','Eine Datei.':'One file.',' Dateien, zusammen in einer ZIP-Datei.':' files, together in one ZIP file.',
-'Mindestens eine Seite muss in der Datei bleiben.':'At least one page must stay in the file.','Teile':'Parts','Achtung: „Öffnen, Beschriftungen entfernen“ entfernt die Beschriftungen dieser Seiten aus dieser Datei; in der neuen PDF fehlen sie ebenfalls. „Speichern“ lässt diese Datei unverändert.':'Warning: “Open, remove annotations” removes the annotations of these pages from this file; they are missing in the new PDF as well. “Save” leaves this file unchanged.','Öffnen, Beschriftungen entfernen':'Open, remove annotations','“ ist herausgelöst und in einem neuen Tab offen. Die Beschriftungen dieser Seiten wurden aus der Datei entfernt. In der Datei rückgängig mit Strg+Z.':'” was split out and opened in a new tab. The annotations of these pages were removed from the file. Undo in the file with Ctrl+Z.','Erst Seiten auswählen.':'Select pages first.','Die Seiten werden noch umgebaut. Bitte noch einmal versuchen.':'The pages are still being rebuilt. Please try again.','Das Dokument wurde währenddessen geändert. Die Änderung wurde nicht angewendet.':'The document changed in the meantime. The change was not applied.','Die Seiten konnten nicht neu aufgebaut werden.':'The pages could not be rebuilt.','Bitte kurz warten, es läuft noch eine Seitenänderung.':'Please wait a moment, a page change is still running.',
+'Mindestens eine Seite muss in der Datei bleiben.':'At least one page must stay in the file.','Es wird noch gespeichert. Bitte gleich noch einmal versuchen.':'Still saving. Please try again in a moment.','Teile':'Parts','Achtung: „Öffnen, Beschriftungen entfernen“ entfernt die Beschriftungen dieser Seiten aus dieser Datei; in der neuen PDF fehlen sie ebenfalls. „Speichern“ lässt diese Datei unverändert.':'Warning: “Open, remove annotations” removes the annotations of these pages from this file; they are missing in the new PDF as well. “Save” leaves this file unchanged.','Öffnen, Beschriftungen entfernen':'Open, remove annotations','“ ist herausgelöst und in einem neuen Tab offen. Die Beschriftungen dieser Seiten wurden aus der Datei entfernt. In der Datei rückgängig mit Strg+Z.':'” was split out and opened in a new tab. The annotations of these pages were removed from the file. Undo in the file with Ctrl+Z.','Erst Seiten auswählen.':'Select pages first.','Die Seiten werden noch umgebaut. Bitte noch einmal versuchen.':'The pages are still being rebuilt. Please try again.','Das Dokument wurde währenddessen geändert. Die Änderung wurde nicht angewendet.':'The document changed in the meantime. The change was not applied.','Die Seiten konnten nicht neu aufgebaut werden.':'The pages could not be rebuilt.','Bitte kurz warten, es läuft noch eine Seitenänderung.':'Please wait a moment, a page change is still running.',
 '“ ist herausgelöst und in einem neuen Tab offen. In der Datei rückgängig mit Strg+Z.':'” is extracted and open in a new tab. Undo in the file with Ctrl+Z.','“ ist in einem neuen Tab offen.':'” is open in a new tab.','“ ist in einem neuen Tab offen. Aus der Originaldatei wurde nichts entfernt.':'” is open in a new tab. Nothing was removed from the original file.',
 'Herauslösen hat nicht geklappt: ':'Extracting failed: ',
 'Bilder zu PDF':'Images to PDF','Fotos von Blättern als PDF, gerade und klar':'Photos of sheets as a PDF, straight and clear','Scan verbessern':'Improve scan',
@@ -6018,16 +6018,18 @@ async function buildOutput(){
 /* gibt true zurück, wenn gespeichert wurde */
 async function save(saveAs){const r=await save0(saveAs);drawErrNotify();if(r)btnPulse($('#bSave'));return r}
 async function save0(saveAs){
+  const tab=TAB;
   await thFlush();if(!S.bytes)return false;closeEditor();clearTimeout(autoT);
   try{
     const rev=S.rev,cr=S.crypt,out=await crSeal(await buildOutput(),cr),name=outName();
+    if(TAB!==tab)return false;   // the tab changed while the file was built: these bytes belong to the other one
     const clean=()=>{if(S.rev===rev)S.dirty=false;setSaveState();rdPurge()};
     const dl=window.claude&&window.claude.use?await window.claude.use('downloads').catch(()=>null):null;
     if(dl){
       try{await dl.save({filename:name,data:new Blob([out],{type:'application/pdf'})});clean();toast(`„${name}“ gespeichert. Das Original ist unverändert.`);return true}
       catch(e){if(e&&e.code!=='declined')toast('Speichern ging hier nicht. Öffne die HTML-Datei direkt im Browser, dort klappt es immer.',1);return false}
     }
-    if(window.werkbank){const r=await werkbank.save(name,out,saveAs||(S.isNew&&!S.savedName));if(r&&r.ro){toast(`„${r.ro}“ ist schreibgeschützt und wurde nicht überschrieben. Mit „Speichern unter“ sicherst du eine Kopie.`,1);return false}if(r){clean();recSaved(rev,r);S.savedName=r;setSaveState();toast(`Gespeichert in „${r}“.`)}return!!r}
+    if(window.werkbank){const r=await werkbank.save(name,out,saveAs||(S.isNew&&!S.savedName),tab&&tab.id);if(r&&r.ro){toast(`„${r.ro}“ ist schreibgeschützt und wurde nicht überschrieben. Mit „Speichern unter“ sicherst du eine Kopie.`,1);return false}if(r){if(TAB===tab){clean();recSaved(rev,r);S.savedName=r;setSaveState()}toast(`Gespeichert in „${r}“.`)}return!!r}
     if(window.showSaveFilePicker&&window.self===window.top){
       try{const h=await showSaveFilePicker({suggestedName:name,types:[{description:'PDF',accept:{'application/pdf':['.pdf']}}]});const w=await h.createWritable();await w.write(out);await w.close();clean();toast(`Gespeichert als „${h.name}“. Das Original ist unverändert.`);return true}
       catch(e){if(e.name==='AbortError')return false}
@@ -6065,7 +6067,7 @@ async function autoSaveNow(){
   if(!window.werkbank||!S.bytes||S.sample)return false;if(!S.dirty)return true;
   if(editorEl||autoBusy||ovBusyPtr()||DRAG){scheduleAutoSave();return false}
   autoBusy=true;setSaveState('Speichert …');
-  try{const rev=S.rev,cr=S.crypt,out=await crSeal(await buildOutput(),cr);drawErrNotify();const r=await werkbank.autoSave(outName(),out,S.isNew);
+  try{const tab=TAB,rev=S.rev,cr=S.crypt,out=await crSeal(await buildOutput(),cr);drawErrNotify();if(TAB!==tab)return false;const r=await werkbank.autoSave(outName(),out,S.isNew,tab&&tab.id);if(TAB!==tab)return!!r;
     if(r&&r.ro){if(!S.roTold){S.roTold=1;toast(`„${r.ro}“ ist schreibgeschützt und wurde nicht überschrieben. Mit „Speichern unter“ sicherst du eine Kopie.`,1)}setSaveState();return false}
     if(r){S.savedName=r;recSaved(rev);if(S.rev===rev)S.dirty=false;rdPurge()}setSaveState();return!!r}
   catch(e){console.error(e);setSaveState('Automatisches Speichern fehlgeschlagen.');return false}
@@ -8068,9 +8070,11 @@ const tabPristine=()=>!!S.isNew&&!S.dirty&&!S.savedName&&S.pages.every(P=>!P.obj
 async function tabMain(id){if(window.werkbank&&werkbank.tabActivate){try{await werkbank.tabActivate(id)}catch(e){}}}
 const tabMainClose=id=>{try{window.werkbank&&werkbank.tabClose&&werkbank.tabClose(id)}catch(e){}};
 // Vor einem Wechsel: Eingabe übernehmen, laufendes Speichern abwarten (sonst landet es im falschen Tab), offenes Auto-Speichern erledigen
-async function tabQuiet(){closeEditor();tkFlush();saveFlush();for(let n=0;(autoBusy||saveHold)&&n<2400;n++)await tabSleep(25);await flushAuto();clearTimeout(autoT)}
+var TAB_WAIT=2400; // x 25 ms = 60 s
+// false: a save is still running after the wait, so the tab must not change (the save would land in the other tab's file)
+async function tabQuiet(){closeEditor();tkFlush();saveFlush();for(let n=0;(autoBusy||saveHold)&&n<TAB_WAIT;n++)await tabSleep(25);if(autoBusy||saveHold)return false;await flushAuto();clearTimeout(autoT);return true}
 // Nur eine Tab-Aktion gleichzeitig
-async function tabGate(fn){if(tabBusy||rbBusy){toast(tr('Bitte kurz warten, es läuft noch eine Seitenänderung.'));return false}tabBusy=true;try{await tabQuiet();return await fn()}finally{tabBusy=false;tabRender()}}
+async function tabGate(fn){if(tabBusy||rbBusy){toast(tr('Bitte kurz warten, es läuft noch eine Seitenänderung.'));return false}tabBusy=true;try{if(!await tabQuiet()){toast(tr('Es wird noch gespeichert. Bitte gleich noch einmal versuchen.'));return false}return await fn()}finally{tabBusy=false;tabRender()}}
 // Neuen Tab beginnen; S bleibt dabei unverändert (der alte Tab ist so per tabBack sofort wieder da)
 async function tabOpen_(noReuse){armOff();lnPreOff();
   if(tabSame){tabSame=false;return{t:TAB,reused:true}}
