@@ -133,7 +133,6 @@
     },
     "appImage": {
       "executableArgs": [
-        "--no-sandbox",
         "--ozone-platform=x11"
       ]
     },
