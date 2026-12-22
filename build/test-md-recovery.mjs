@@ -176,6 +176,11 @@ try {
     ok('PDF: no autosave inside the "click again" window of the tab', during && unchanged('y.pdf'), [during, unchanged('y.pdf')]);
   }, D('y.pdf'));
 
+  await part('Undo keys in the reading view', async () => {
+    await fresh('uz.md'); const r = await run(`const t=md('uz.md');const press=(el,key)=>{const e=new KeyboardEvent('keydown',{key,ctrlKey:true,bubbles:true,cancelable:true});el.dispatchEvent(e);return e.defaultPrevented};
+      mdView(t,'read',true);const read=[press(t.md.rd,'z'),press(t.md.rd,'y'),press(document.body,'z')];mdView(t,'edit',true);return{read,edit:[press(t.md.ta,'z'),press(t.md.ta,'y')]}`);
+    ok('Reading view: Ctrl+Z / Ctrl+Y are held back, the text field keeps them', String(r.read) === 'true,true,true' && String(r.edit) === 'false,false', r);
+  });
   await part('PDF autosave after a tab action', async () => {
     await run('flip(false)'); await fresh('zb.md');
     await run('await tabSwitch(TABS.find(t=>t.kind!=="md"));markDirty();await tabClose(TAB);flip(true);await tabClose(md("zb.md"));await w(9000)');

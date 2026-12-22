@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-na+k1/+khZmuuL9Pu1PVofkTARevekf2CxMYX/xhZ1o=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-3ps9T/HUAN43UyXo7g3VjWItH9pQHQBy9GIOkIYXxM8=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -8669,6 +8669,7 @@ async function mdAutoSave(t){const m=t.md,W=window.werkbank,text=m.ta.value;
 // Keys while a Markdown tab is shown (also called from the global handler when focus is outside the area). Returns true when handled.
 // Everything else (Delete, tool letters, Ctrl+F, Ctrl+Z outside the text field ...) never reaches the PDF handler.
 function mdKey(e){if(e.isComposing)return false;const mod=e.ctrlKey||e.metaKey;if(!mod||e.altKey)return false;const k=String(latKey(e)).toLowerCase();
+  if((k==='z'||k==='y')&&!kbTyping(e.target)){e.preventDefault();return true}   // outside a text field the browser would undo in the hidden Markdown text
   if(k==='s'){e.preventDefault();mdSaveCur(e.shiftKey);return true}
   if(k==='w'&&!e.shiftKey){e.preventDefault();tabClose(TAB);return true}
   if(k==='tab'){e.preventDefault();tabStep(e.shiftKey?-1:1);return true}
