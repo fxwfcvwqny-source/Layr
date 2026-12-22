@@ -166,14 +166,41 @@ try {
   m2 = await attach();
   await m2.ev('window.__mark=2');
   const u = await m1.ev(`Promise.all([werkbank.updInstall(false),werkbank.updTerminal(),werkbank.updInstall(true)])`);
-  await m1.ev(`LANG==='de'&&updInstall()`);
-  const told = await m1.run(`await w(300);return (document.querySelector('.toast')||{}).textContent||''`);
-  ok('Windows: installing an update is refused with a message while another window is open', u[0]?.error === 'windows' && u[1]?.error === 'windows' && u[2]?.error === 'nopending' && /andere/.test(told), [u, told]);
+  const told = await m1.run(`const o=toast,seen=[];toast=(t,...a)=>{seen.push(t);return o(t,...a)};await updInstall();toast=o;return seen.join(' ')`);
+  ok('Windows: installing an update is refused with a message while another window is open', u[0]?.error === 'windows' && u[1]?.error === 'windows' && u[2]?.error === 'nopending' && /alle anderen Layr-Fenster|all other Layr windows/.test(told), [u, told]);
   m2.send('Page.crash', {});
   await sleep(3000); known.delete(m2.id);
   const again = await attach();
   const back = await again.ev('[window.__mark||0,S.name]');
   ok('Windows: a crash reloads only the window it happened in, with its own file', again.id === m2.id && J(back) === J([0, 'b.pdf']) && (await m1.ev('window.__mark')) === 1, back);
+
+  // "open in new window"
+  await kill();
+  for (const n of ['a.pdf', 'b.pdf']) fs.writeFileSync(D(n), orig);
+  fs.rmSync(D('close.txt'), { force: true }); fs.rmSync(draftDir, { recursive: true, force: true });
+  const t1 = await start(D('a.pdf'));
+  const menu = name => t1.run(`const t=TABS.find(t=>(t===TAB?S.name:t.snap&&t.snap.name)===${J(name)});document.querySelector('.tab[data-id="'+t.id+'"]').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));await w(200);const b=[...document.querySelectorAll('.hm-i')].map(b=>b.querySelector('.hm-l').textContent);closeMenu();await w(400);return b`);
+  const has = l => l.some(x => /In neuem Fenster öffnen|Open in new window/.test(x));
+  await t1.run('flip(false)');
+  await second(D('b.pdf'));
+  await t1.run('await w(1500)');
+  const l1 = await menu('b.pdf');
+  await t1.run('markDirty();await w(300)');
+  const l2 = await menu('b.pdf'), l3 = await menu('a.pdf');
+  ok('Move: the menu item shows only for saved, unchanged PDF tabs', has(l1) && !has(l2) && has(l3), [l1, l2, l3]);
+  await t1.run('await tabMove(TAB);await w(500)');
+  ok('Move: a changed tab is refused with "save first" and stays', (await count(1)) === 1 && J(await t1.run(names)) === J(['a.pdf', 'b.pdf']) && /zuerst speichern|save first/.test(await t1.ev(`(document.querySelector('.toast')||{}).textContent||''`)));
+  await t1.run(`await tabMove(TABS.find(t=>t!==TAB));await w(500)`);
+  const t2 = await attach();
+  const moved = [await t1.run(names), await t2.run(names)];
+  ok('Move: the tab leaves the first window and opens in a new one', (await count(2)) === 2 && J(moved) === J([['b.pdf'], ['a.pdf']]), moved);
+  ok('Move: the file now belongs to the new window only', !!(await t1.ev(`werkbank.recentOpen(${J(D('a.pdf'))})`))?.dup && (await t2.ev(`werkbank.autoSave('a',new Uint8Array(${J(bytes)}),false,TAB.id)`)) === 'a.pdf');
+  ok('Move: a ticket is only valid once', (await t1.ev(`werkbank.tabWindow('0123456789abcdef01')`)) === false);
+  await t2.run('flip(true);await w(500)');
+  const on = await t1.run(`return [S.autoSave,document.getElementById('autoSave').checked]`);
+  await t2.run('flip(false);await w(500)');
+  const off = await t1.run(`return [S.autoSave,document.getElementById('autoSave').checked]`);
+  ok('Windows: the autosave switch follows a change in another window', J(on) === J([true, true]) && J(off) === J([false, false]), [on, off]);
 } catch (e) { ok('test run', false, String(e && e.stack || e)); }
 finally {
   await kill();

@@ -33,6 +33,7 @@ function newContext(win, file) {
     docxBusy: false, mdLinkBusy: false,   // one Word document / one link question at a time per window
     allowClose: false, closing: false,
     closeAsk: false,                // the "save changes?" question is open: autosave must not decide for the user
+    move: null,                     // a tab on its way into its own window: { t: ticket, p: path, saved }
     lastCrash: 0 };
   // a second start hands its file over here; the ticket is made at delivery, after a page load has cleared the old ones
   ctx.opens = openQueue(({ file, data }) => {
@@ -228,7 +229,7 @@ else {
 }
 
 // every window gets the same security options and navigation locks
-function createWindow(file) {
+function createWindow(file, saved = false) {
   const win = new BrowserWindow({
     width: 1400, height: 900, minWidth: 420, minHeight: 400,
     title: 'Layr', backgroundColor: '#e6eaee',
@@ -238,6 +239,7 @@ function createWindow(file) {
       additionalArguments: [...(MD_LINK_TEST ? ['--layr-md-link-test'] : []), ...(WIN_TEST ? ['--layr-windows-test'] : [])] },   // lets the preload expose the test hooks only in test runs
   });
   const ctx = newContext(win, file);
+  ctx.initialSaved = saved;
   const wc = win.webContents;
   CTX.set(wc, ctx); frontCtx = ctx;
   // a closed window holds no file any more
@@ -313,6 +315,19 @@ handle('tab-claim', (ctx, t) => {
   const p = typeof t === 'string' ? ctx.TICKETS.get(t) : null; if (!p) return null; ctx.TICKETS.delete(t);
   const dup = dupOf(ctx, p); if (dup) { showHolder(ctx, p); addRecent(p); return { dup }; }
   ctx.savedPath = null; ctx.currentFile = p; ctx.lastDir = path.dirname(p); addRecent(p); return { ok: true };
+});
+// Move a saved tab into its own window: the page asks for a ticket, closes the tab, then trades the ticket for the window. No path ever reaches the page.
+handle('tab-ticket', (ctx, id) => {
+  if (typeof id !== 'string' || !TAB_RX.test(id)) return null;
+  const d = id === ctx.activeTab ? { c: ctx.currentFile, s: ctx.savedPath } : ctx.DOCS.get(id), p = d && (d.s || d.c);
+  if (!isPdfPath(p)) return null;
+  ctx.move = { t: crypto.randomBytes(9).toString('hex'), p, saved: !!d.s };
+  return ctx.move.t;
+});
+handle('tab-window', (ctx, t) => {
+  const m = ctx.move; if (!m || t !== m.t) return false; ctx.move = null;
+  if (dupOf(null, m.p)) return false;   // the tab still holds the file, or another window took it meanwhile
+  createWindow(m.p, m.saved); return true;
 });
 // the page says which tab the bytes belong to; a write for any other tab than the active one is refused
 const otherTab = (ctx, tab) => typeof tab === 'string' && tab !== '' && ctx.activeTab !== null && tab !== ctx.activeTab;

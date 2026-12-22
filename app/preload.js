@@ -3,6 +3,8 @@ contextBridge.exposeInMainWorld('werkbank', {
   setFile: f => { try { if (f instanceof File) return ipcRenderer.invoke('set-file', webUtils.getPathForFile(f)); } catch (e) {} return Promise.resolve(null); },
   tabActivate: id => ipcRenderer.invoke('tab-activate', String(id || '')),
   tabClose: id => ipcRenderer.send('tab-close', String(id || '')),
+  tabTicket: id => ipcRenderer.invoke('tab-ticket', String(id || '')),
+  tabWindow: t => ipcRenderer.invoke('tab-window', String(t || '')),
   tabClaim: t => ipcRenderer.invoke('tab-claim', String(t || '')),
   save: (name, data, saveAs, tab) => ipcRenderer.invoke('save', String(name || ''), data instanceof Uint8Array ? data : null, !!saveAs, String(tab || '')),
   exportFile: (name, data) => ipcRenderer.invoke('export', String(name || ''), data instanceof Uint8Array ? data : null),

@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Oi1LlfFiLGlBpRd/CUY10QYu3+bpPnOL0G+/Ml0YOkI=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-r++My2VKsDc0FITVpNwLP7Z0GYvKOWUDUG6o+gVWSkI=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -3148,6 +3148,7 @@ const I18N_EN={'12,5':'12.5','Passt nicht auf die Seite':'Does not fit on the pa
 // 3.2
 'Geöffnete Dateien':'Open files','Nicht gespeichert':'Not saved','Tab schließen (Strg+W)':'Close tab (Ctrl+W)','PDF in neuem Tab öffnen (Strg+O)':'Open PDF in a new tab (Ctrl+O)',
 'Diese Datei ist schon geöffnet.':'This file is already open.',
+'In neuem Fenster öffnen':'Open in new window','Bitte zuerst speichern.':'Please save first.',
 'Bitte zuerst alle anderen Layr-Fenster schließen, dann installieren.':'Please close all other Layr windows first, then install.',
 'Nicht gespeichert. Zum Schließen ohne Speichern noch einmal auf × klicken.':'Not saved. Click × again to close without saving.',
 'Sonderzeichen':'Special characters','Sonderzeichen (Strg+Umschalt+K)':'Special characters (Ctrl+Shift+K)','Seitenwahl':'Page selector','Position der Seitenwahl':'Page selector position','Gilt nur für „Unten schwebend“. Die Seitenwahl bleibt in jedem Werkzeug bedienbar.':'Only applies to “Floating at the bottom”. The page selector stays usable in every tool.','Unten schwebend':'Floating at the bottom','In der Seitenvorschau':'In the page preview','Vorherige Seite':'Previous page','Nächste Seite':'Next page','Seitenzahl, Zahl eingeben und Enter drücken':'Page number, type a number and press Enter','Zu Seite springen (Strg+Alt+G)':'Jump to page (Ctrl+Alt+G)','Zu Seite springen (Seitenwahl)':'Jump to page (page selector)',
@@ -8419,11 +8420,22 @@ function tabClose(t){if(!t)return;return tabGate(async()=>{armOff();lnPreOff();
   const disc=t===TAB&&t.kind!=='md'&&tabDirty(t);tabArm=null;const k=TABS.indexOf(t);if(k<0)return;
   if(disc&&S.bytes){clearTimeout(saveT);saveT=0;recForget();recDrop(S.recOld||[])}   // discarded on purpose: no recovery snapshot of this tab stays behind
   if(t.kind==='md')return mdClose(t,k);
+  return tabRemove_(t,k)})}
+// remove the PDF tab at index k (inside a tabGate)
+async function tabRemove_(t,k){
   if(TABS.length===1){tabSame=true;try{await openBlank()}finally{tabSame=false}return}
   if(t!==TAB){if(TAB&&TAB.kind==='md'&&t===LASTPDF)await tabMainDrop(t);TABS.splice(k,1);tabMainClose(t.id);return}
   const n=TABS[k+1]||TABS[k-1],sn=n.snap;TABS.splice(k,1);TAB=n;
   if(n.kind==='md'){await tabMainDrop(t);mdParkS();mdShow(n);return}   // the closed PDF tab is gone: the Markdown neighbour becomes active, S is parked
-  await tabMain(n.id);tabMainClose(t.id);await tabRestore(sn);n.snap=null})}
+  await tabMain(n.id);tabMainClose(t.id);await tabRestore(sn);n.snap=null}
+// only a saved, unchanged PDF tab can move into its own window: the new window reads the file again
+const tabSaved=t=>{const s=t===TAB?S:t.snap;return t.kind!=='md'&&!!s&&!s.sample&&(!s.isNew||!!s.savedName)&&!tabDirty(t)};
+function tabMove(t){return tabGate(async()=>{armOff();lnPreOff();
+  const k=TABS.indexOf(t);if(k<0||TABS.length<2)return;
+  const ticket=tabSaved(t)?await werkbank.tabTicket(t.id):null;   // checked again: the menu may be older than the tab
+  if(!ticket){toast(tr('Bitte zuerst speichern.'));return}
+  await tabRemove_(t,k);
+  if(!await werkbank.tabWindow(ticket))toast(tr('Diese Datei lässt sich nicht öffnen.'))})}
 function tabRender(force){const bar=document.getElementById('tabBar');if(!bar)return;
   const info=TABS.map(t=>[t.id,t.kind==='md'?(t.md&&t.md.name)||'':(t===TAB?S.name:t.snap&&t.snap.name)||'',tabDirty(t),t===TAB,t.kind==='md',!!(t.md&&t.md.ro)]);const sig=JSON.stringify(info);if(!force&&sig===tabSig)return;tabSig=sig;
   bar.hidden=TABS.length<2&&!TABS.some(t=>t.kind==='md');bar.textContent='';
@@ -8670,6 +8682,8 @@ async function mdAutoSave(t){const m=t.md,W=window.werkbank,text=m.ta.value;
   else if(!m.draftTold){m.draftTold=true;toast(`Der Entwurf von „${m.name}“ konnte nicht gesichert werden. Bitte die Datei bald selbst speichern.`,1)}}
 // switching "Automatisch speichern" on plans the open unsaved tabs
 {const c=$('#autoSave'),ch=c.onchange;c.onchange=e=>{ch(e);if(S.autoSave)for(const t of TABS)if(t.md&&t.md.ta){mdDirtyCheck(t,true);if(t.md.dirty)mdPlan(t)}}}
+// all windows share the autosave setting: follow a change made in another one
+addEventListener('storage',e=>{if(e.key!=='pdfwerkbank:autosave')return;const c=$('#autoSave'),on=e.newValue!=='0';if(c.checked!==on){c.checked=on;c.onchange({target:c})}});
 // Keys while a Markdown tab is shown (also called from the global handler when focus is outside the area). Returns true when handled.
 // Everything else (Delete, tool letters, Ctrl+F, Ctrl+Z outside the text field ...) never reaches the PDF handler.
 function mdKey(e){if(e.isComposing)return false;const mod=e.ctrlKey||e.metaKey;if(!mod||e.altKey)return false;const k=String(latKey(e)).toLowerCase();
@@ -11541,6 +11555,7 @@ $('#bSplit').onclick=e=>spvMenu(e.currentTarget);
     hmOpen(el,[t!==TAB?{ic:'open',t:'Hier bearbeiten',d:'Zu diesem Tab wechseln',run:()=>tabSwitch(t)}:null,
       t.kind==='md'||MDON()?null:shown?{ic:'splitv',t:'Rechte Spalte schließen',run:()=>spvOpen(false)}:{ic:'splitv',t:'Rechts daneben anzeigen',d:t===TAB?'Links kommt der Tab daneben':'Zum Ansehen und Vergleichen',run:()=>spvSnapRight(t)},
       shown&&!MDON()?{ic:'swap',t:'Tauschen',d:'Die rechte Datei links bearbeiten',run:()=>spvSwap()}:null,
+      window.werkbank&&werkbank.tabTicket&&TABS.length>1&&tabSaved(t)?{ic:'open',t:'In neuem Fenster öffnen',run:()=>tabMove(t)}:null,
       {sep:true},{ic:'close',t:'Tab schließen',k:kbOf('tabClose'),run:()=>tabClose(t)}].filter(Boolean))})}
 /* ---------- 3.7: Formularfelder bleiben bearbeitbar ----------
    Mit dem Werkzeug „Formularfeld“ wählt ein Klick auf ein eigenes Feld es aus (verschieben, Größe, Entf löscht).
