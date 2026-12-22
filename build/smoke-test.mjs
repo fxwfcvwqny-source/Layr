@@ -5020,6 +5020,9 @@ else {
     const t2 = await ev(`(async()=>{const look=()=>{const d=document.createElement('div');d.appendChild(mdRender('![x](y.png)\\n\\n- [x] a\\n- [ ] b'));return[d.querySelector('.md-img').textContent,...[...d.querySelectorAll('input')].map(i=>i.getAttribute('aria-label'))].join('|')};
       setLang('en');const en=look();setLang('de');return[en,look()]})()`);
     ok('Markdown reader words are translated', String(t2) === '[Image: x]|done|open,[Bild: x]|erledigt|offen', t2);
+    // marking table rows is announced like marking columns
+    const t3 = await ev(`(async()=>{await __fx.reset();const t=newTable(20,20,3,3);t.w=200;t.h=90;t.oid='fxr3';S.pages[0].objs.push(t);setSel({p:0,o:t});tblMark(t,0,0);const a=$('#selLive').textContent;tblMark(t,0,1);const r=[a,$('#selLive').textContent];setSel(null);S.pages[0].objs=[];S.dirty=false;return r})()`);
+    ok('Marked table rows are announced', String(t3) === 'Zeile 1 markiert,Zeilen 1 bis 2 markiert', t3);
     // end of review-fix checks
     await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
   }

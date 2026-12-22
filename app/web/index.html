@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-KdkwrKDktTcbkwIL1j0OWhNrYGmrTI3KhwBGDF5bYQY=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-YWbrWLxp5Wn9RKHT2glOk4EmmCq+O4seImPHK6V5y0A=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -8014,7 +8014,7 @@ function tblDelete(o,dim,at){const R=dim==='r',n=R?o.rows:o.cols;if(n<=1)return;
   const f=fr.filter((_,k)=>k!==at).map(v=>v/(1-g));if(R){delete o.__rh0;o.rh=f;o.h=nl;o.rows--;o.cells.splice(at,1)}else{o.cw=f;o.w=nl;o.cols--;o.cells.forEach(r=>r.splice(at,1))}}
 // marked table rows: Entf/Backspace deletes them (one undo step); Netzplan/Gantt tables (gid/np/gt) and locked tables are never marked
 function tblMarkOk(o){return !!o&&o.type==='table'&&!o.gid&&!o.np&&!o.gt&&!o.locked}
-function tblMark(o,a,b){if(!tblMarkOk(o)||!S.sel||S.sel.o!==o)return false;a=clamp(a,0,o.rows-1);b=clamp(b,0,o.rows-1);S.tcol=null;S.trow={o,a,b};redraw(S.sel.p);return true}
+function tblMark(o,a,b){if(!tblMarkOk(o)||!S.sel||S.sel.o!==o)return false;a=clamp(a,0,o.rows-1);b=clamp(b,0,o.rows-1);S.tcol=null;S.trow={o,a,b};redraw(S.sel.p);const lo=Math.min(a,b)+1,hi=Math.max(a,b)+1,en=LANG==='en';$('#selLive').textContent=lo===hi?(en?`Row ${lo} marked`:`Zeile ${lo} markiert`):(en?`Rows ${lo} to ${hi} marked`:`Zeilen ${lo} bis ${hi} markiert`);return true}
 function tblRowKey(e){const o=S.sel.o,up=e.key==='ArrowUp',dn=e.key==='ArrowDown';if(!(up||dn)||!tblMarkOk(o)||editorEl)return false;
   const t=S.trow&&S.trow.o===o?S.trow:null;if(!t){if(!e.altKey)return false;tblMark(o,dn?0:o.rows-1,dn?0:o.rows-1);return true}
   const d=dn?1:-1;if(e.shiftKey)tblMark(o,t.a,t.b+d);else{const n=clamp(t.b+d,0,o.rows-1);tblMark(o,n,n)}return true}
