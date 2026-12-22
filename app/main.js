@@ -82,7 +82,8 @@ let uiLang = null;
 const langFile = () => path.join(app.getPath('userData'), 'lang.txt');
 const getLang = () => { if (uiLang) return uiLang; try { const v = fs.readFileSync(langFile(), 'utf8').trim(); if (v === 'en' || v === 'de') return (uiLang = v); } catch (e) {} return (uiLang = installLang() || 'de'); };
 const T = s => (getLang() === 'en' && DLG_EN[s]) || s;
-const pdfArg = argv => argv.slice(1).find(a => !a.startsWith('-') && isPdfPath(path.resolve(a)));
+// relative paths belong to the folder the (second) start was made in
+const pdfArg = (argv, cwd = process.cwd()) => argv.slice(1).filter(a => !a.startsWith('-')).map(a => path.resolve(cwd, a)).find(isPdfPath);
 // Tabs: Speicherort je Tab (Schlüssel = zufällige Tab-Kennung aus der Oberfläche). Die Oberfläche bekommt nie Pfade.
 const DOCS = new Map(); let activeTab = null; const TICKETS = new Map();
 const MDS = new Map();   // Markdown tabs: tab id -> { p: path, bom, eol }; separate from DOCS/currentFile/savedPath (see the md handlers below)
@@ -108,8 +109,8 @@ function recentLoad() {
 function recentSave() { try { fs.writeFileSync(recentFile(), JSON.stringify(recent)); } catch (e) {} }
 function addRecent(p) {
   const r = recentLoad(); if (!r.on || !p || !/\.pdf$/i.test(p)) return; p = path.resolve(p);
-  if (r.items[0] && r.items[0].p === p && Date.now() - r.items[0].t < 60000) return;
-  r.items = [{ p, t: Date.now() }, ...r.items.filter(x => x.p !== p)].slice(0, RECENT_MAX); recentSave();
+  if (r.items[0] && samePath(r.items[0].p, p) && Date.now() - r.items[0].t < 60000) return;
+  r.items = [{ p, t: Date.now() }, ...r.items.filter(x => !samePath(x.p, p))].slice(0, RECENT_MAX); recentSave();
   try { app.addRecentDocument(p); } catch (e) {}
 }
 
@@ -160,9 +161,9 @@ else {
     crashLog(`Prozess beendet: ${d.type} (${d.reason}, Code ${d.exitCode})`);
     if (d.type === 'GPU' && d.reason !== 'clean-exit') { try { fs.writeFileSync(noGpuFlag(), 'GPU abgestürzt\n'); } catch (e) {} }
   });
-  app.on('second-instance', (_e, argv) => {
-    const f = pdfArg(argv);
-    if (f) { try { if (fs.statSync(f).size > 2e9) throw new Error('size'); opens.push({ file: path.resolve(f), data: fs.readFileSync(f) }); } catch (e) {} }
+  app.on('second-instance', (_e, argv, cwd) => {
+    const f = pdfArg(argv, cwd || undefined);
+    if (f) { try { if (fs.statSync(f).size > 2e9) throw new Error('size'); opens.push({ file: f, data: fs.readFileSync(f) }); } catch (e) {} }
     if (win) {
       if (win.isMinimized()) win.restore();
       win.focus();
@@ -453,7 +454,7 @@ function isReadOnly(p) {
 }
 function writeSafe(t, data, noReplace) {
   if (!noReplace) { try { t = fs.realpathSync(t); } catch (e) {} }   // save through a symlink: replace the target, keep the link
-  const dir = path.dirname(t), tmp = path.join(dir, `.${path.basename(t)}.${crypto.randomBytes(8).toString('hex')}.layr-tmp`);
+  const dir = path.dirname(t), tmp = path.join(dir, `.${path.basename(t).slice(0, 40)}.${crypto.randomBytes(8).toString('hex')}.layr-tmp`);   // a long name plus the suffix would pass the 255 limit
   const fd = fs.openSync(tmp, 'wx', 0o600);
   try { let off = 0; while (off < data.length) off += fs.writeSync(fd, data, off, data.length - off); fs.fsyncSync(fd); }
   catch (e) { try { fs.closeSync(fd); } catch (x) {} try { fs.unlinkSync(tmp); } catch (x) {} throw e; }
@@ -462,7 +463,9 @@ function writeSafe(t, data, noReplace) {
     let mode = 0o666 & ~process.umask(); try { mode = fs.statSync(t).mode & 0o777; } catch (e) {}
     try { fs.chmodSync(tmp, mode); } catch (e) {}
     if (noReplace) {
-      try { fs.linkSync(tmp, t); fs.unlinkSync(tmp); return; } catch (e) { if (e.code === 'EEXIST') throw e; }
+      let linked = false;
+      try { fs.linkSync(tmp, t); linked = true; } catch (e) { if (e.code === 'EEXIST') throw e; }
+      if (linked) { try { fs.unlinkSync(tmp); } catch (e) {} return; }   // the file is in place; a left-over temp file is no failure
       if (fs.existsSync(t)) { const er = new Error('exists'); er.code = 'EEXIST'; throw er; }
     }
     replaceFile(tmp, t);
@@ -561,7 +564,7 @@ handle('rename-file', (_e, base) => {
   } catch (e) { return { error: 'fs', msg: String(e && e.code || e) }; }
   if (savedPath && path.resolve(savedPath) === path.resolve(src)) savedPath = target;
   if (currentFile && path.resolve(currentFile) === path.resolve(src)) currentFile = target;
-  const r = recentLoad(); r.items = r.items.filter(x => x.p !== target).map(x => x.p === path.resolve(src) ? { p: target, t: Date.now() } : x); recentSave();
+  const r = recentLoad(), from = path.resolve(src); r.items = r.items.filter(x => x.p === from || !samePath(x.p, target)).map(x => x.p === from ? { p: target, t: Date.now() } : x); recentSave();
   return { ok: true, disk: true, name: path.basename(target) };
 });
 

@@ -5029,6 +5029,14 @@ else {
     // wording: paste button and name column in English, singular row message
     const t5 = await ev(`(async()=>{setLang('en');try{npdOpen();npdTake('A;x;1');const r=[$('#npPaste').textContent,$('#npDlg th:nth-child(2)').textContent,$('#npBody input[data-k="name"]').getAttribute('aria-label'),document.querySelector('.toast').textContent];npdClose();await __fx.wait(400);return r}finally{setLang('de')}})()`);
     ok('Network plan wording in English (Paste, Name, 1 row)', !!t5 && t5[0] === 'Paste' && t5[1] === 'Name' && t5[2] === 'Name 1' && /1 row inserted/.test(t5[3]), t5);
+    // a second start with a relative path opens the file from its own folder
+    if (process.platform === 'linux') {
+      await ev('__fx.reset()'); fs.writeFileSync(D + 'fx-rel.pdf', Buffer.from(await ev(`(async()=>{const b=await __fx.pdf('rel');return btoa(String.fromCharCode(...b))})()`), 'base64'));
+      const second = spawn(exe, [...args, 'fx-rel.pdf'], { env, cwd: D, stdio: 'ignore' });
+      let opened = false; for (let i = 0; i < 60 && !opened; i++) { await sleep(500); opened = await ev("S.name==='fx-rel.pdf'") === true; }
+      try { second.kill('SIGKILL'); } catch (e) {}
+      ok('Second start with a relative path opens the file', opened);
+    }
     // end of review-fix checks
     await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
   }
