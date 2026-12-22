@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-ZLi51gR6QcXeu5gTajwYFT6w8qndbKgRE1kaW8a6nc8=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-KdkwrKDktTcbkwIL1j0OWhNrYGmrTI3KhwBGDF5bYQY=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -2509,7 +2509,7 @@ function mdInline(src,parent){
       popTo(k+1);frames.pop();cnt[f.c]--;
       if(res){
         const url=mdSafeUrl(res.url);
-        if(f.c==='!'){const alt=src.slice(f.at,p).replace(/\\(.)/g,'$1').replace(/\s+/g,' ').trim().slice(0,200),e=mdEl('span','md-img');e.textContent=alt?'[Bild: '+alt+']':'[Bild]';mdPush(tgt(),e)}
+        if(f.c==='!'){const alt=src.slice(f.at,p).replace(/\\(.)/g,'$1').replace(/\s+/g,' ').trim().slice(0,200),e=mdEl('span','md-img');e.textContent=(LANG==='en'?'[Image':'[Bild')+(alt?': '+alt:'')+']';mdPush(tgt(),e)}
         else if(url&&f.l.d<MD_MAXINL){for(const x of frames)if(x.c==='[')x.dead=true;const e=mdEl('a','md-link');e.setAttribute('data-md-url',url);e.setAttribute('role','link');e.setAttribute('tabindex','0');const dd=f.l.d+1;mdToDom(f.l,e);mdPush(tgt(),e,dd)}
         else mdCat(tgt(),f.l); // unsafe or unknown scheme or too deep: label only, as plain text
         i=last=res.end}
@@ -2637,7 +2637,7 @@ function mdBlocks(lines,parent,depth,tight){
       for(const it of items){
         const li=mdEl('li'),b=it.body;
         if(b.length&&/^\[[ xX]\]([ \t]|$)/.test(b[0].slice(0,5))){
-          const cb=mdEl('input');cb.type='checkbox';cb.disabled=true;cb.checked=b[0][1]!==' ';cb.setAttribute('aria-label',cb.checked?'erledigt':'offen');
+          const cb=mdEl('input');cb.type='checkbox';cb.disabled=true;cb.checked=b[0][1]!==' ';cb.setAttribute('aria-label',cb.checked?(LANG==='en'?'done':'erledigt'):(LANG==='en'?'open':'offen'));
           li.className='md-task';li.appendChild(cb);b[0]=b[0].slice(3).trimStart()}
         mdBlocks(b,li,depth+1,!loose);list.appendChild(li)}
       parent.appendChild(list);i=j;continue}
@@ -3287,7 +3287,8 @@ function setLang(l){LANG=l==='en'?'en':'de';try{localStorage.setItem('pdfwerkban
   try{if(S.isNew&&!S.dirty&&!MDON()&&(S.name==='Neues Blatt.pdf'||S.name==='New sheet.pdf')){S.name=docBase()+'.pdf';const f=document.getElementById('fname');if(f){f.textContent=S.name;f.title=S.name}}}catch(e){}
   try{document.querySelectorAll('#dLang button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===LANG))}catch(e){}
   try{if(window.werkbank&&werkbank.setLang)werkbank.setLang(LANG)}catch(e){}
-  try{if(S.pages&&S.pages.length)redrawAll()}catch(e){}}
+  try{if(S.pages&&S.pages.length)redrawAll()}catch(e){}
+  try{for(const t of TABS)if(t.kind==='md'&&t.md){t.md.rtext=null;if(t===TAB&&t.md.view==='read')mdRenderRead(t)}}catch(e){}} // the reader writes some words itself: render again
 let FONT='"IBM Plex Sans", Arial, sans-serif'; // kann nach dem Schrifttest auf eine Ersatzschrift wechseln
 const PT_CM=2.54/72, CM_PT=72/2.54;
 const DPR=()=>Math.min(window.devicePixelRatio||1,2.5);

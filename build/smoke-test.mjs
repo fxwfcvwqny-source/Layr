@@ -5016,6 +5016,10 @@ else {
     // the network plan note for an edited plan with missing activities is English in English
     const t1 = await ev(`(async()=>{await __fx.reset();setLang('en');try{npdOpen({rows:[{n:'A',name:'a',d:'1',p:''}],lost:true});const r=$('#npNote').textContent;npdClose();await __fx.wait(400);return r}finally{setLang('de')}})()`);
     ok('Network plan: the note about missing activities is translated', /^Applying .* Some activities were deleted/.test(String(t1)), t1);
+    // Markdown reader: its own words follow the language, also when it is switched
+    const t2 = await ev(`(async()=>{const look=()=>{const d=document.createElement('div');d.appendChild(mdRender('![x](y.png)\\n\\n- [x] a\\n- [ ] b'));return[d.querySelector('.md-img').textContent,...[...d.querySelectorAll('input')].map(i=>i.getAttribute('aria-label'))].join('|')};
+      setLang('en');const en=look();setLang('de');return[en,look()]})()`);
+    ok('Markdown reader words are translated', String(t2) === '[Image: x]|done|open,[Bild: x]|erledigt|offen', t2);
     // end of review-fix checks
     await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
   }
