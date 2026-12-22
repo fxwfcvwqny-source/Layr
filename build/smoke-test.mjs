@@ -4937,6 +4937,11 @@ else {
       await __fx.open(await d.save(),'fx-share.pdf');const before=S.bytes.length;await rebuildPages(idx(20).map(i=>({i,rot:i===0?90:0})));const o=await D.load(S.bytes.slice()),f=o.getForm().getFields();
       S.dirty=false;return{before,after:S.bytes.length,pages:o.getPageCount(),fields:f.length,widgets:f[0]&&f[0].acroField.getWidgets().length}})()`);
     ok('Rotating a page keeps shared images stored once and a field that spans pages whole', !!p1 && p1.pages === 20 && p1.after < p1.before * 1.5 && p1.fields === 1 && p1.widgets === 2, p1);
+    // with the viewer hidden behind a Markdown tab, pages must not all become live
+    const f1 = await ev(`(async()=>{await __fx.reset();await __fx.open(await __fx.pdf('fxmany',60),'fx-many.pdf');await __fx.wait(800);const big=()=>S.pages.filter(P=>P.live||P.ink.width>1).length,before=big();
+      document.body.classList.add('md-on');await __fx.wait(800);layout();await __fx.wait(300);const hidden=big();document.body.classList.remove('md-on');await __fx.wait(800);
+      const r={before,hidden,after:big(),shown:S.pages[0].live};S.dirty=false;return r})()`);
+    ok('Hidden viewer (Markdown tab) does not turn every page live', !!f1 && f1.before < 20 && f1.hidden < 20 && f1.after < 20 && f1.shown === true, f1);
     // end of review-fix checks
     await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
   }
