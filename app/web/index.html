@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-BVm8dSwqZ/EWYMe2xZoKf/NTMLjVEIv/JJ/ydDKYoE8=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-JAOUucfy6g8ZCy2VG9OlG3ZuGLPER/qwAdvUdEJIpFY=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -8652,15 +8652,16 @@ async function mdAuto(t){const m=t.md;clearTimeout(m.aT);m.aT=0;if(!m.ta)return;
   m.saving=mdAutoSave(t);try{await m.saving}finally{m.saving=null}}
 async function mdAutoSave(t){const m=t.md,W=window.werkbank,text=m.ta.value;
   if(!W||!W.mdSave)return;
-  if(S.autoSave&&!m.paused){let why='empty';
+  if(S.autoSave&&!m.paused){let why='empty',later=false;
     if(text!==''||m.base===''){let r=null;try{r=await W.mdSave(t.id,text,false,true)}catch(e){r=null}
       if(!m.ta)return;
-      if(r&&r.later){mdPlan(t);return}
-      if(r&&r.ok){m.base=text;m.told=null;m.hasDraft=false;mdDirtyCheck(t,true);tabRender();mdBar(t);return}
-      why=r&&r.ro?'ro':r&&r.changed?'changed':r&&r.mixed?'mixed':'fail'}
-    mdTell(t,why)}
+      if(r&&r.later){mdPlan(t);later=true}   /* the main process is busy (close question): try again, keep a draft meanwhile */
+      else if(r&&r.ok){m.base=text;m.told=null;m.hasDraft=false;mdDirtyCheck(t,true);tabRender();mdBar(t);return}
+      else why=r&&r.ro?'ro':r&&r.changed?'changed':r&&r.mixed?'mixed':'fail'}
+    if(!later)mdTell(t,why)}
   // off, or not written: keep the text as a draft
-  m.hasDraft=true;let d=null;try{d=await W.mdDraft(t.id,text)}catch(e){}
+  mdDirtyCheck(t,true);if(!m.dirty)return;   // undone while the save ran: nothing to keep
+  m.hasDraft=true;let d=null;try{d=await W.mdDraft(t.id,m.ta.value)}catch(e){}
   if(d&&(d.ok||d.error==='closed'||d.error==='tab'))m.draftTold=false;
   else if(!m.draftTold){m.draftTold=true;toast(`Der Entwurf von „${m.name}“ konnte nicht gesichert werden. Bitte die Datei bald selbst speichern.`,1)}}
 // switching "Automatisch speichern" on plans the open unsaved tabs

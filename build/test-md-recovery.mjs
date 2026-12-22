@@ -142,7 +142,8 @@ try {
   await part('Close: cancel', async () => {
     await fresh('q2.md'); fs.writeFileSync(D('close.txt'), '2 5000');
     await run(`type(md('q2.md'),'typed\\n')`); await closeWin(); await sleep(4200);
-    const during = rd('q2.md'); await sleep(5000);
+    const during = rd('q2.md'), kept = draftOf('q2.md')?.text; await sleep(5000);
+    ok('Close: the text is kept as a draft while autosave has to wait', kept === 'typed\n' && !draftOf('q2.md'), [kept, !!draftOf('q2.md')]);
     ok('Close: autosave waits for the answer and goes on after "Cancel"', during === 'q2.md original\n' && rd('q2.md') === 'typed\n', [during, rd('q2.md')]);
   });
   await part('Tab close', async () => {
@@ -194,6 +195,11 @@ try {
     fs.writeFileSync(D('z.md'), 'z\n'); craft(D('z.md'));
     const n = await run(`const k=TAB_WAIT;TAB_WAIT=4;saveHold=1;const p=mdRestoreDrafts();await w(400);saveHold=0;TAB_WAIT=k;await p;await w(1000);return TABS.filter(t=>t.md).length`);
     ok('Restore: a busy app is asked again instead of giving up', n === 1, n);
+  });
+  await part('Undone while saving', async () => {
+    await fresh('un.md'); fs.writeFileSync(D('un.md'), 'other\n');
+    await run(`flip(true);const t=md('un.md');type(t,'typed\\n');const p=mdAuto(t);t.md.ta.value=t.md.base;await p`);
+    ok('Autosave: no draft when the text is clean again after a failed save', !draftOf('un.md') && rd('un.md') === 'other\n', [!!draftOf('un.md'), rd('un.md')]);
   });
   await part('Race', async () => {
     await fresh('ra.md'); fs.writeFileSync(D('race'), ''); await run(`flip(true);type(md('ra.md'),'typed\\n');await w(3500)`);

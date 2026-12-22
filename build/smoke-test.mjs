@@ -5507,6 +5507,8 @@ else {
     await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
   }
   await cdp('Emulation.clearDeviceMetricsOverride', {});
+  // small312 begin
+  // small312 end
   // last check: crashes the page on purpose (fresh debugger connection afterwards). The saved copy, not the original, must come back.
   if (process.platform === 'linux') {
     const D = fs.mkdtempSync(os.tmpdir() + '/layr-smoke-crash-') + '/', rd = n => { try { return fs.readFileSync(D + n, 'latin1'); } catch (e) { return null; } };
