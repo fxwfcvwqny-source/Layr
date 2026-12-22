@@ -4972,6 +4972,12 @@ else {
       try{const a=dictStart();await __fx.wait(100);dictStop();const b=dictStart();await __fx.wait(100);starts.forEach(f=>f({ok:true}));await a;await b;r={mics,on:DICT.on,starts:starts.length};
         dictStop();await __fx.wait(100)}finally{ASR=real;md.getUserMedia=gum;ac.close();notesOpen(false)}return r})()`);
     ok('Dictation: start and stop while loading opens the microphone only once', !!n2 && n2.mics === 1 && n2.on === true && n2.starts === 2, n2);
+    // dictation ends with a message when the speech helper has died
+    const n5 = await ev(`(async()=>{await __fx.reset();notesOpen(true);const real=ASR,md=navigator.mediaDevices,gum=md.getUserMedia.bind(md),ac=new AudioContext();
+      ASR={asrState:async()=>({installed:true}),asrStart:async()=>({ok:true}),asrStop:()=>{},asrDecode:async()=>({error:'exit'})};md.getUserMedia=async()=>ac.createMediaStreamDestination().stream;let r;
+      try{await dictStart();DICT.seg=[new Float32Array(1600),new Float32Array(1600),new Float32Array(1600)];DICT.voiced=3;dictFlush();await DICT.q;await __fx.wait(100);r={on:DICT.on}}
+      finally{dictStop();ASR=real;md.getUserMedia=gum;ac.close();notesOpen(false)}return r})()`);
+    ok('Dictation stops when the speech helper is gone', !!n5 && n5.on === false, n5);
     // end of review-fix checks
     await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
   }
