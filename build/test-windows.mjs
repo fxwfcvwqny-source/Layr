@@ -39,13 +39,16 @@ const attach = async () => {
   for (let i = 0; i < 60; i++) { if (await ev('typeof S==="object"&&!!S.bytes&&!tabBusy&&typeof mdAuto==="function"').catch(() => false)) break; await sleep(500); }
   await sleep(1500);
   const run = c => ev(`(async()=>{${HELP}${c}})()`);
-  return { ev, run, open: async n => { pick(n); return await run('return await mdOpenFile(null)'); } };
+  return { id: t.id, ev, run, send: (method, params) => ws.send(J({ id: ++seq, method, params })), open: async n => { pick(n); return await run('return await mdOpenFile(null)'); } };
 };
 const start = async (...files) => {
   if (await pages()) throw new Error(`port ${PORT} is already in use`);
   proc = spawn(exe, [`--remote-debugging-port=${PORT}`, '--remote-debugging-address=127.0.0.1', '--no-sandbox', ...files], { env, stdio: 'ignore' });
   return attach();
 };
+// a second start of the program hands its file to the running one and ends
+const second = file => new Promise(res => { const p = spawn(exe, ['--no-sandbox', file], { env, stdio: 'ignore' }); const t = setTimeout(() => { try { p.kill('SIGKILL'); } catch (e) {} }, 20000); p.on('exit', () => { clearTimeout(t); setTimeout(res, 3000); }); });
+const names = 'return TABS.filter(t=>!t.md).map(t=>t===TAB?S.name:t.snap&&t.snap.name)';
 const count = async n => { let c = 0; for (let i = 0; i < 50; i++) { c = ((await pages()) || []).length; if (c === n) break; await sleep(200); } return c; };
 const draftDir = path.join(profile, 'PDF-Werkbank', 'md-drafts');
 const drafts = () => { try { return fs.readdirSync(draftDir).filter(n => n.endsWith('.json')).map(n => JSON.parse(fs.readFileSync(path.join(draftDir, n), 'utf8'))); } catch (e) { return []; } };
@@ -133,6 +136,40 @@ try {
   fs.writeFileSync(D('close.txt'), '1');
   await w2.ev(`werkbank.winTest('closeAll')`);
   ok('Windows: closing all with "Don\'t save" closes every window and drops the draft', (await count(0)) === 0 && !drafts().some(d => d.p === D('draft.md')));
+
+  // per window: close, crash, second start
+  await kill();
+  for (const n of ['a.pdf', 'b.pdf', 'c.pdf', 'd.pdf']) fs.writeFileSync(D(n), orig);
+  fs.rmSync(D('close.txt')); fs.rmSync(draftDir, { recursive: true, force: true });
+  const m1 = await start(D('a.pdf'));
+  await m1.run('flip(false)');
+  await m1.ev(`window.__mark=1;werkbank.winTest('open',${J(D('b.pdf'))})`);
+  let m2 = await attach();
+  await second(D('a.pdf'));
+  const s1 = await m1.run(names), s2 = await m2.run(names);
+  ok('Windows: a second start with a file that is open goes to the window that has it', (await m1.ev(`werkbank.winTest('front')`)) === true && J(s1) === J(['a.pdf']) && J(s2) === J(['b.pdf']), [s1, s2]);
+  await second(D('c.pdf'));
+  const n1 = await m1.run(names), n2 = await m2.run(names);
+  ok('Windows: a second start with a new file goes to the window used last', J(n1) === J(['a.pdf', 'c.pdf']) && J(n2) === J(['b.pdf']), [n1, n2]);
+
+  await m2.open('two.md');
+  await m2.run(`type(md('two.md'),'typed\\n')`);
+  fs.writeFileSync(D('close.txt'), '2');
+  await m2.ev(`werkbank.winTest('close')`); await sleep(2000);
+  const kept = await count(2);
+  fs.writeFileSync(D('close.txt'), '1');
+  await m2.ev(`werkbank.winTest('close')`);
+  ok('Windows: each window asks and closes on its own', kept === 2 && (await count(1)) === 1 && (await m1.ev('window.__mark')) === 1 && fs.readFileSync(D('two.md'), 'utf8') === 'two.md original\n', [kept]);
+  fs.rmSync(D('close.txt'));
+
+  await m1.ev(`werkbank.winTest('open',${J(D('b.pdf'))})`);
+  m2 = await attach();
+  await m2.ev('window.__mark=2');
+  m2.send('Page.crash', {});
+  await sleep(3000); known.delete(m2.id);
+  const again = await attach();
+  const back = await again.ev('[window.__mark||0,S.name]');
+  ok('Windows: a crash reloads only the window it happened in, with its own file', again.id === m2.id && J(back) === J([0, 'b.pdf']) && (await m1.ev('window.__mark')) === 1, back);
 } catch (e) { ok('test run', false, String(e && e.stack || e)); }
 finally {
   await kill();

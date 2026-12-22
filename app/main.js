@@ -197,11 +197,9 @@ else {
   });
   app.on('second-instance', (_e, argv, cwd) => {
     const f = pdfArg(argv, cwd || undefined);
-    if (f) { try { if (fs.statSync(f).size > 2e9) throw new Error('size'); const x = { file: f, data: fs.readFileSync(f) }; if (frontCtx) frontCtx.opens.push(x); else earlyOpens.push(x); } catch (e) {} }
-    if (frontCtx) { const { win } = frontCtx;
-      if (win.isMinimized()) win.restore();
-      win.focus();
-    }
+    const target = (f && holderOf(null, f)) || frontCtx;   // the window that has the file open, else the one used last
+    if (f) { try { if (fs.statSync(f).size > 2e9) throw new Error('size'); const x = { file: f, data: fs.readFileSync(f) }; if (target) target.opens.push(x); else earlyOpens.push(x); } catch (e) {} }
+    if (target) focusWin(target);
   });
 
   app.on('web-contents-created', (_e, wc) => {
