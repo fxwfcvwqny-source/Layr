@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-fz9Dqitcc4A7xmkDUInciKV/9fR9roz8hdP78sgpTvQ=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-7IA/IE0K2vfiscdPMqpztOfztrJKpQt+63BkFhrBq2o=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -3417,6 +3417,11 @@ const I18N_RX=[
   [/^Beschriftungen auf Seite (\d+) entfernt\. Rückgängig mit Strg\+Z\.$/,'Annotations on page $1 removed. Undo with Ctrl+Z.'],
   [/^„(.+)“ ist angelegt\. Gespeichert wird unter diesem Namen\.$/,'“$1” has been created and will be saved under this name.'],
   [/^„(.+)“ lässt sich nicht lesen und wurde übersprungen\.$/,'“$1” can’t be read and was skipped.'],
+  [/^„(.+)“ wurde außerhalb von Layr geändert oder entfernt und wird nicht automatisch gespeichert\. Zum Überschreiben bitte manuell speichern\.$/,'“$1” was changed or removed outside Layr and is not saved automatically. Save manually to overwrite it.'],
+  [/^„(.+)“ hat gemischte Zeilenenden und wird nicht automatisch gespeichert\. Bitte einmal manuell speichern\.$/,'“$1” has mixed line endings and is not saved automatically. Please save it manually once.'],
+  [/^„(.+)“ ist schreibgeschützt und wird nicht automatisch gespeichert\. Mit „Speichern unter“ sicherst du eine Kopie\.$/,'“$1” is read-only and is not saved automatically. Use “Save as” to keep a copy.'],
+  [/^„(.+)“ ist jetzt leer\. Einen leeren Text speichert Layr nicht automatisch\.$/,'“$1” is now empty. Layr does not save an empty text automatically.'],
+  [/^„(.+)“ konnte nicht automatisch gespeichert werden\.$/,'“$1” could not be saved automatically.'],
   [/^„(.+)“ ist schreibgeschützt und wurde nicht überschrieben\. Mit „Speichern unter“ sicherst du eine Kopie\.$/,'“$1” is read-only and was not overwritten. Use “Save as” to keep a copy.'],
   [/^„(.+)“ ist passwortgeschützt und kann nicht zusammengeführt werden\. Öffne sie einzeln und speichere sie ohne Schutz\.$/,'“$1” is password-protected and cannot be merged. Open it on its own and save it without protection.'],
   [/^(.+): Ausgefüllte Formularwerte bleiben erhalten, Beschriftungen dieser Datei sind flach in die Seiten eingebettet\. Lernkarten werden nicht übernommen\.$/,'$1: filled form values are kept, annotations of this file are embedded flat in the pages. Flashcards are not merged.'],
@@ -8399,6 +8404,7 @@ const tabDirty=t=>t.kind==='md'?!!(t.md&&(t.md.dT&&mdDirtyCheck(t,true),t.md.dir
 function tabSwitch(t){return tabGate(()=>tabSwitch_(t))}
 function tabStep(d){if(TABS.length<2)return;const k=TABS.indexOf(TAB);tabSwitch(TABS[(k+d+TABS.length)%TABS.length])}
 function tabClose(t){if(!t)return;return tabGate(async()=>{armOff();lnPreOff();
+  if(t.md&&t.md.saving)await t.md.saving;   // a running Markdown autosave ends first, then the tab may be clean
   if(tabDirty(t)&&tabArm!==t){tabArm=t;setTimeout(()=>{if(tabArm===t)tabArm=null},4000);toast(tr('Nicht gespeichert. Zum Schließen ohne Speichern noch einmal auf × klicken.'));return}
   const disc=t===TAB&&t.kind!=='md'&&tabDirty(t);tabArm=null;const k=TABS.indexOf(t);if(k<0)return;
   if(disc&&S.bytes){clearTimeout(saveT);saveT=0;recForget();recDrop(S.recOld||[])}   // discarded on purpose: no recovery snapshot of this tab stays behind
@@ -8437,7 +8443,8 @@ try{new ResizeObserver(()=>tabInd()).observe(document.getElementById('tabBar'))}
 {const ss=setSaveState;setSaveState=function(...a){ss(...a);tabRender()}}
 try{new MutationObserver(()=>tabRender()).observe($('#fname'),{childList:true,characterData:true,subtree:true})}catch(e){}
 // Schließen der App: alle Tabs berücksichtigen
-window.__wbState=()=>(ntFlush(),{dirty:TABS.some(tabDirty)||!!(S.dirty&&!S.sample&&S.bytes),auto:!!S.autoSave});
+window.__wbState=()=>{const st=()=>(ntFlush(),{dirty:TABS.some(tabDirty)||!!(S.dirty&&!S.sample&&S.bytes),auto:!!S.autoSave});
+  const run=TABS.map(t=>t.md&&t.md.saving).filter(Boolean);return run.length?Promise.all(run).then(st):st()};   // wait for a running Markdown autosave
 window.__wbSaveForClose=async()=>{closeEditor();ntFlush();
   const saveCur=async()=>{if(!(S.dirty&&!S.sample&&S.bytes))return true;if(S.autoSave){if(await autoSaveNow())return true}return save()};
   for(const t of TABS.slice()){if(t.kind==='md'&&tabDirty(t)&&!await mdSaveTab(t,false,true))return false}   // Markdown tabs are saved in place (md-save), no tab switch needed
@@ -8484,7 +8491,7 @@ function mdTaskSet(m,cb){const ta=m.ta,v=ta&&ta.value;if(m.ro||m.locked||!ta||v!
   ta.setSelectionRange(ss,se);ta.hidden=true;m.rtext=ta.value;return true}   // the view already shows the new state: no render, scroll position stays
 function mdTaskClick(t,e){const cb=e.target;if(!cb||!cb.matches||!cb.matches('input[data-md-line]'))return;
   if(!mdTaskSet(t.md,cb)){e.preventDefault();return}
-  cb.focus({preventScroll:true,focusVisible:e.detail===0});mdDirtyCheck(t)}
+  cb.focus({preventScroll:true,focusVisible:e.detail===0});mdDirtyCheck(t);mdPlan(t)}
 function mdView(t,v,focus,fresh){const m=t.md;if(!m||!m.rd)return;if(m.ro)v='read';if(!fresh)mdLeave(t);   // fresh: the pane was just unhidden, its scrollTop reads 0 and must not overwrite the remembered position
   if(v==='read')mdRenderRead(t);m.view=v;m.rd.hidden=v!=='read';if(m.ta)m.ta.hidden=v==='read';
   const sc=v==='read'?m.rd:m.ta;sc.scrollTop=v==='read'?m.sRead:m.sEdit;if(focus)sc.focus({preventScroll:true});mdBar(t)}
@@ -8494,7 +8501,7 @@ function mdBuild(t){const m=t.md,pane=document.createElement('div');pane.classNa
   const doc=document.createElement('div');doc.className=m.ro?'md-doc dx-doc':'md-doc';rd.appendChild(doc);
   let ta=null;if(!m.ro){ta=document.createElement('textarea');ta.className='md-ta';ta.hidden=true;ta.spellcheck=false;ta.setAttribute('autocomplete','off');ta.setAttribute('autocapitalize','off');ta.setAttribute('aria-label','Markdown-Text bearbeiten');ta.value=m.base}
   else{doc.appendChild(m.frag);m.frag=null;dxImages(m,doc);dxRegion(rd,m)}
-  pane.append(rd);if(ta){pane.append(ta);ta.addEventListener('input',()=>mdDirtyCheck(t))}$('#mdStack').appendChild(pane);Object.assign(m,{pane,rd,doc,ta});
+  pane.append(rd);if(ta){pane.append(ta);ta.addEventListener('input',()=>{mdDirtyCheck(t);mdPlan(t)})}$('#mdStack').appendChild(pane);Object.assign(m,{pane,rd,doc,ta});
   doc.addEventListener('click',mdLinkClick);doc.addEventListener('auxclick',mdLinkAux);doc.addEventListener('keydown',mdLinkKey);
   if(ta)doc.addEventListener('click',e=>mdTaskClick(t,e))}
 // Large text of the same length as the saved one is compared debounced (150 ms), not on every input; now=true forces the exact answer (save, tab state, quit)
@@ -8508,7 +8515,7 @@ function mdEnterNew(id,r,dx){const from=TAB;mdLeavePdf();
   const t={id,kind:'md',snap:null,md:{name:String(r.name||'').slice(0,255),base:String(r.text),bom:!!r.bom,eol:r.eol==='crlf'?'crlf':'lf',mixed:!!r.mixed,locked:!!r.readOnly,view:'read',dirty:false,rtext:null,sRead:0,sEdit:0,warned:false,busy:false}};
   if(dx)Object.assign(t.md,{ro:true,fmt:'docx',base:'',frag:dx.frag,notes:dx.notes,images:dx.images});
   TABS.splice(from?TABS.indexOf(from)+1:TABS.length,0,t);TAB=t;mdBuild(t);mdShow(t);return t}
-function mdDrop(t){const m=t.md;if(!m)return;clearTimeout(m.dT);m.dT=0;try{m.pane&&m.pane.remove()}catch(e){}
+function mdDrop(t){const m=t.md;if(!m)return;clearTimeout(m.dT);m.dT=0;clearTimeout(m.aT);m.aT=0;try{m.pane&&m.pane.remove()}catch(e){}
   if(m.urls){for(const u of m.urls)u&&URL.revokeObjectURL(u);m.urls=null}
   m.pane=m.rd=m.doc=m.ta=null}
 // the main process must forget a PDF tab it still holds as its active one (a Markdown tab is in front): hand over to another PDF tab, or reset
@@ -8595,7 +8602,7 @@ function mdLinkAux(e){const a=e.target&&e.target.closest?e.target.closest('a[dat
 function mdLinkKey(e){const a=e.target;if((e.key==='Enter'||e.key===' ')&&a&&a.matches&&a.matches('a[data-md-url]'))mdLinkGo(e,a)}
 // Saving: a document that was not changed is never written back (Save as still allows a copy). Mixed line endings are announced once before the first save.
 // quiet = called while closing the app (no hints, no second click)
-async function mdSaveTab(t,saveAs,quiet){const m=t&&t.md,W=window.werkbank;if(m&&m.ro){if(!quiet)toast('Word-Dateien werden nur gelesen.');return false}if(!m||!m.ta||!W||!W.mdSave||m.busy)return false;
+async function mdSaveTab(t,saveAs,quiet){const m=t&&t.md,W=window.werkbank;if(m&&m.saving)await m.saving;if(m&&m.ro){if(!quiet)toast('Word-Dateien werden nur gelesen.');return false}if(!m||!m.ta||!W||!W.mdSave||m.busy)return false;
   mdDirtyCheck(t,true);
   if(!saveAs&&!m.dirty){if(!quiet)toast('Keine Änderungen zu speichern.');return true}
   if(!quiet&&m.mixed&&!m.warned){m.warned=true;toast('Diese Datei hat gemischte Zeilenenden. Beim Speichern werden sie vereinheitlicht. Zum Speichern noch einmal auf Speichern klicken.');return false}
@@ -8605,11 +8612,34 @@ async function mdSaveTab(t,saveAs,quiet){const m=t&&t.md,W=window.werkbank;if(m&
   if(!m.ta)return !!r.ok;                              // tab was closed meanwhile
   if(r.ro){toast(`„${r.ro}“ ist schreibgeschützt und wurde nicht überschrieben. Mit „Speichern unter“ sicherst du eine Kopie.`,1);return false}
   if(r.error||!r.ok){toast(mdErrText(r.error,true),1);return false}
-  m.base=text;if(r.name)m.name=r.name;if(r.normalized)m.mixed=false;
+  m.base=text;if(r.name)m.name=r.name;if(r.normalized)m.mixed=false;m.told=null;
   if(m.locked){m.locked=false;m.rtext=null;if(m.view==='read')mdRenderRead(t)}   // Save as made a writable copy
   mdDirtyCheck(t,true);tabRender();mdBar(t);
   toast(r.normalized?`Gespeichert in „${m.name}“. Die Zeilenenden wurden vereinheitlicht.`:`Gespeichert in „${m.name}“.`);return !m.dirty}
 function mdSaveCur(saveAs){return TAB&&TAB.kind==='md'?mdSaveTab(TAB,!!saveAs):false}
+// Autosave: 2.5 s after the last input, at the latest 10 s after the first unsaved one; each tab has its own timer (background tabs too).
+// It writes straight into the .md file while "Automatisch speichern" is on. No success message; a refusal is told once and the tab stays unsaved.
+const MD_IDLE=2500,MD_CAP=10000;
+function mdPlan(t){const m=t&&t.md;if(!m||!m.ta)return;const now=Date.now();if(!m.aStart)m.aStart=now;clearTimeout(m.aT);m.aT=setTimeout(()=>mdAuto(t),Math.max(0,Math.min(MD_IDLE,m.aStart+MD_CAP-now)))}
+function mdTell(t,why){const m=t.md;if(m.told===why)return;m.told=why;const n=`„${m.name}“`;
+  toast(why==='changed'?`${n} wurde außerhalb von Layr geändert oder entfernt und wird nicht automatisch gespeichert. Zum Überschreiben bitte manuell speichern.`
+    :why==='mixed'?`${n} hat gemischte Zeilenenden und wird nicht automatisch gespeichert. Bitte einmal manuell speichern.`
+    :why==='ro'?`${n} ist schreibgeschützt und wird nicht automatisch gespeichert. Mit „Speichern unter“ sicherst du eine Kopie.`
+    :why==='empty'?`${n} ist jetzt leer. Einen leeren Text speichert Layr nicht automatisch.`
+    :`${n} konnte nicht automatisch gespeichert werden.`,1)}
+async function mdAuto(t){const m=t.md;clearTimeout(m.aT);m.aT=0;if(!m.ta)return;
+  if(m.busy||m.saving){m.aT=setTimeout(()=>mdAuto(t),500);return}
+  m.aStart=0;mdDirtyCheck(t,true);if(!m.dirty)return;
+  m.saving=mdAutoSave(t);try{await m.saving}finally{m.saving=null}}
+async function mdAutoSave(t){const m=t.md,W=window.werkbank,text=m.ta.value;
+  if(!S.autoSave||!W||!W.mdSave)return;
+  if(text===''&&m.base!==''){mdTell(t,'empty');return}
+  let r=null;try{r=await W.mdSave(t.id,text,false,true)}catch(e){r=null}
+  if(!m.ta)return;
+  if(r&&r.ok){m.base=text;m.told=null;mdDirtyCheck(t,true);tabRender();mdBar(t);return}
+  mdTell(t,r&&r.ro?'ro':r&&r.changed?'changed':r&&r.mixed?'mixed':'fail')}
+// switching "Automatisch speichern" on plans the open unsaved tabs
+{const c=$('#autoSave'),ch=c.onchange;c.onchange=e=>{ch(e);if(S.autoSave)for(const t of TABS)if(t.md&&t.md.ta){mdDirtyCheck(t,true);if(t.md.dirty)mdPlan(t)}}}
 // Keys while a Markdown tab is shown (also called from the global handler when focus is outside the area). Returns true when handled.
 // Everything else (Delete, tool letters, Ctrl+F, Ctrl+Z outside the text field ...) never reaches the PDF handler.
 function mdKey(e){if(e.isComposing)return false;const mod=e.ctrlKey||e.metaKey;if(!mod||e.altKey)return false;const k=String(latKey(e)).toLowerCase();

@@ -4921,6 +4921,33 @@ else {
           for (const f of fs.readdirSync(mdDir)) { try { fs.rmSync(D + f, { recursive: true, force: true }); } catch (e) {} }
         }
       }
+      // Markdown autosave: timer per tab, straight into the file, refusals told once, empty text never written
+      { const AU = `const w=n=>new Promise(r=>setTimeout(r,n)),toast=()=>(document.querySelector('.toast')||{}).textContent||'',clr=()=>document.querySelectorAll('.toast').forEach(x=>{x.textContent=''});const type=(t,v)=>{t.md.ta.value=v;t.md.ta.dispatchEvent(new Event('input'))};const flip=v=>{const c=document.getElementById('autoSave');c.checked=v;c.onchange({target:c})};`;
+        const rdA = n => fs.readFileSync(D + n, 'utf8'), prev = await ev('S.autoSave');
+        try {
+          fs.writeFileSync(D + 'as1.md', 'eins\n'); fs.writeFileSync(D + 'as2.md', 'zwei\n');
+          pick('as1.md'); await ev(`(async()=>{${AU}flip(true);await mdOpenFile(null);window.__as1=TAB})()`, 60000);
+          pick('as2.md'); await ev('(async()=>{await mdOpenFile(null);window.__as2=TAB})()', 60000);
+          const a1 = await ev(`(async()=>{${AU}const a=window.__as1;clr();type(a,'neu\\n');await w(1500);const early=a.md.dirty;await w(2000);return{early,dirty:a.md.dirty,toast:toast(),bg:a!==TAB}})()`, 30000);
+          ok('Markdown-Autosave: ein Hintergrund-Tab wird 2,5 s nach der letzten Eingabe in die Datei geschrieben, ohne Meldung', a1.early === true && a1.dirty === false && a1.toast === '' && a1.bg === true && rdA('as1.md') === 'neu\n', [a1, rdA('as1.md')]);
+          const a2 = await ev(`(async()=>{${AU}const b=window.__as2,t0=Date.now();let saved=0;for(let i=0;i<13&&!saved;i++){type(b,'x'.repeat(i+1));await w(1000);if(b.md.base!=='zwei\\n')saved=Date.now()-t0}return{saved}})()`, 40000);
+          ok('Markdown-Autosave: bei Dauertippen spaetestens nach 10 s', a2.saved >= 9000 && a2.saved <= 12500, a2);
+          await ev('(async()=>{await new Promise(r=>setTimeout(r,3500))})()', 20000);
+          fs.writeFileSync(D + 'as1.md', 'fremd\n'); const fut = new Date(Date.now() + 5000); fs.utimesSync(D + 'as1.md', fut, fut);
+          const a3 = await ev(`(async()=>{${AU}const a=window.__as1;clr();type(a,'meins\\n');await w(3300);const first=toast();clr();type(a,'meins2\\n');await w(3300);return{first,second:toast(),dirty:a.md.dirty}})()`, 30000);
+          ok('Markdown-Autosave: extern geaenderte Datei bleibt, Meldung genau einmal, Tab bleibt nicht gespeichert', /außerhalb von Layr/.test(a3.first) && a3.second === '' && a3.dirty === true && rdA('as1.md') === 'fremd\n', [a3, rdA('as1.md')]);
+          const before = rdA('as2.md');
+          const a4 = await ev(`(async()=>{${AU}const b=window.__as2;clr();type(b,'');await w(3300);return{toast:toast(),dirty:b.md.dirty}})()`, 30000);
+          ok('Markdown-Autosave: komplett geleerter Text wird nicht automatisch geschrieben', /jetzt leer/.test(a4.toast) && a4.dirty === true && rdA('as2.md') === before, [a4, rdA('as2.md')]);
+          const a5 = await ev(`(async()=>{${AU}const b=window.__as2;flip(false);type(b,'aus\\n');await w(3300);const off=b.md.dirty;flip(true);await w(3300);return{off,on:b.md.dirty}})()`, 30000);
+          ok('Markdown-Autosave: aus schreibt nichts, Einschalten plant offene Tabs ein', a5.off === true && a5.on === false && rdA('as2.md') === 'aus\n', [a5, rdA('as2.md')]);
+          const a6 = await ev(`(async()=>{${AU}const b=window.__as2;type(b,'vor dem Speichern\\n');const p=mdAuto(b),n=TABS.length,st=window.__wbState(),pend=typeof st.then==='function';const manual=mdSaveTab(b,false,true);await tabClose(b);await p;return{pend,manual:await manual,closed:TABS.length===n-1}})()`, 30000);
+          ok('Markdown-Autosave: manuelles Speichern, Tab-Schliessen und App-Zustand warten auf ein laufendes Autosave', a6.pend === true && a6.manual === true && a6.closed === true && rdA('as2.md') === 'vor dem Speichern\n', [a6, rdA('as2.md')]);
+        } finally {
+          await ev(`(async()=>{for(let k=0;k<12;k++){const t=TABS.find(x=>x.kind==='md');if(!t)break;t.md.dirty=false;t.md.base=t.md.ta?t.md.ta.value:'';await tabClose(t)}delete window.__as1;delete window.__as2;const c=document.getElementById('autoSave');c.checked=${prev};c.onchange({target:c});document.querySelectorAll('.toast').forEach(x=>{x.textContent=''})})()`, 60000).catch(() => {});
+          for (const f of fs.readdirSync(mdDir)) { try { fs.rmSync(D + f, { recursive: true, force: true }); } catch (e) {} }
+        }
+      }
       // Word reader (3.12, renderer): read-only tab built from self-made .docx files (mdOpenFile answers from the test hook)
       { const DW = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
         const mkDocx = (body, extra = []) => zip([{ name: 'word/document.xml', data: `<w:document xmlns:w="${DW}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" xmlns:v="urn:schemas-microsoft-com:vml"><w:body>${body}</w:body></w:document>` }, ...extra]);
