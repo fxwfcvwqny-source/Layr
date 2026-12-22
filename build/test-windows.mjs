@@ -90,14 +90,14 @@ try {
   const w3 = await attach(); await w3.run('await w(1500)');
   const left = drafts().find(d => d.p === D('draft.md')), seen = await w3.run('return mds()');
   ok('Windows: a new window leaves the draft of a file open elsewhere alone (no tab, no try counted)', had && left?.tries === 0 && left.text === 'unsaved\n' && !seen.includes('draft.md'), [had, left?.tries, seen]);
-  await w3.ev(`werkbank.winTest('close')`);
+  await w3.ev(`setTimeout(()=>werkbank.winTest('close'),100)`);
   await count(2);
 
   await w2.ev(`werkbank.winTest('open',${J(D('a.pdf'))})`);
   const w4 = await attach();
   const name = await w4.ev('S.name');
   ok('Windows: a new window does not load a PDF that is already open', !/^a(\.pdf)?$/.test(name), name);
-  await w4.ev(`werkbank.winTest('close')`);
+  await w4.ev(`setTimeout(()=>werkbank.winTest('close'),100)`);
   await count(2);
 
   await w2.ev(`werkbank.winTest('open',${J(D('b.pdf'))})`);
@@ -106,7 +106,7 @@ try {
   await w5.open('other.md');
   pick('other.md');
   const heldMd = await w1.ev(`werkbank.mdOpen(tabNewId(),null)`);
-  await w5.ev(`werkbank.winTest('close')`);
+  await w5.ev(`setTimeout(()=>werkbank.winTest('close'),100)`);
   const n = await count(2);
   const freeMd = await w1.open('other.md'), free = await w1.ev(`werkbank.recentOpen(${J(D('b.pdf'))}).then(r=>r&&{dup:r.dup,name:r.name})`);
   ok('Windows: closing a window releases its files', !!held?.dup && !!heldMd?.dup && n === 2 && freeMd === true && free?.name === 'b.pdf' && !free.dup, [held?.dup, heldMd, n, freeMd, free]);
@@ -122,7 +122,7 @@ try {
   await w6.ev(`werkbank.newDoc()`);
   const auto = await w6.ev(`werkbank.autoSave('a',new Uint8Array(${J(bytes)}),true,TAB.id)`);
   ok('Windows: autosave of a new sheet skips that name too', auto === 'a (2).pdf' && !fs.existsSync(D('a.pdf')), auto);
-  await w6.ev(`werkbank.winTest('close')`);
+  await w6.ev(`setTimeout(()=>werkbank.winTest('close'),100)`);
   await count(2);
   fs.writeFileSync(D('a.pdf'), orig);
 
@@ -131,10 +131,10 @@ try {
   await w1.run(`flip(false)`);
   await w1.run(`type(md('draft.md'),'unsaved two\\n');await w(3300)`);
   fs.writeFileSync(D('close.txt'), '2');
-  await w2.ev(`werkbank.winTest('closeAll')`); await sleep(2000);
+  await w2.ev(`setTimeout(()=>werkbank.winTest('closeAll'),100)`); await sleep(2000);
   ok('Windows: closing all asks first; "Cancel" keeps every window and draft', (await count(2)) === 2 && drafts().some(d => d.p === D('draft.md')));
   fs.writeFileSync(D('close.txt'), '1');
-  await w2.ev(`werkbank.winTest('closeAll')`);
+  await w2.ev(`setTimeout(()=>werkbank.winTest('closeAll'),100)`);
   ok('Windows: closing all with "Don\'t save" closes every window and drops the draft', (await count(0)) === 0 && !drafts().some(d => d.p === D('draft.md')));
 
   // per window: close, crash, second start
@@ -155,10 +155,10 @@ try {
   await m2.open('two.md');
   await m2.run(`type(md('two.md'),'typed\\n')`);
   fs.writeFileSync(D('close.txt'), '2');
-  await m2.ev(`werkbank.winTest('close')`); await sleep(2000);
+  await m2.ev(`setTimeout(()=>werkbank.winTest('close'),100)`); await sleep(2000);
   const kept = await count(2);
   fs.writeFileSync(D('close.txt'), '1');
-  await m2.ev(`werkbank.winTest('close')`);
+  await m2.ev(`setTimeout(()=>werkbank.winTest('close'),100)`);
   ok('Windows: each window asks and closes on its own', kept === 2 && (await count(1)) === 1 && (await m1.ev('window.__mark')) === 1 && fs.readFileSync(D('two.md'), 'utf8') === 'two.md original\n', [kept]);
   fs.rmSync(D('close.txt'));
 
