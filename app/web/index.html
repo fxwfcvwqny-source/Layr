@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-eXA754to26xsp8ZyxCViAIcXlgY+yQ1j/Q2aIzHuMWk=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-k18+9ECS1Tz4cfEGQDgQe63O5Vy7vP8XrfIi4Azz/Jk=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -10184,14 +10184,14 @@ async function imPreview(){const g=++IM.gen,i=clamp(IM.pv|0,0,S.pages.length-1),
   const a=$('#imBefore'),b=$('#imAfter');a.width=c.width;a.height=c.height;a.getContext('2d').drawImage(c,0,0);
   const p=imProcess(c,0,imOpts(),1400);b.width=c.width;b.height=c.height;b.getContext('2d').drawImage(p,0,0,c.width,c.height);$('#imPvL').textContent=tr('Seite ')+(i+1);pv.classList.remove('sk')}
 function imPageDims(c){const a=c.width/c.height;if(IM.fmt==='img')return a>=1?[841.89,841.89/a]:[841.89*a,841.89];return a>1.05?[841.89,595.28]:[595.28,841.89]}
-async function imRun(){if(IM.busy)return;const go=$('#imGo');IM.busy=true;imUI();imSave();btnProg(go,tr('Bereitet vor'),null);const o=imOpts(),t0=TAB,b0=S.bytes;
+async function imRun(){if(IM.busy)return;const go=$('#imGo');IM.busy=true;imUI();imSave();btnProg(go,tr('Bereitet vor'),null);const o=imOpts(),t0=TAB,b0=S.bytes,dest=IM.dest; // the target as chosen at the click
   const work=async()=>{if(IM.mode==='pages'){await imPagesRun(o);return}
     const pdf=await PDFLib.PDFDocument.create(),mg={none:0,s:14,m:36}[IM.margin]||0;let k=0;
     for(const it of IM.items){btnProg(go,tr('Bereitet vor')+` ${++k}/${IM.items.length}`,(k)/IM.items.length);await new Promise(r=>setTimeout(r,0));
       const c=imProcess(it.bmp,it.rot,o,imMAX),im=await imEmbed(pdf,c,o.fx),[W,H]=imPageDims(c),pg=pdf.addPage([W,H]),s=Math.min((W-2*mg)/c.width,(H-2*mg)/c.height),w=c.width*s,h=c.height*s;
       pg.drawImage(im,{x:(W-w)/2,y:(H-h)/2,width:w,height:h})}
     const bytes=await pdf.save();
-    if(IM.dest==='append'&&S.bytes&&!S.sample){const src=await PDFLib.PDFDocument.load(S.bytes.slice(),{ignoreEncryption:true}),add=await PDFLib.PDFDocument.load(bytes),
+    if(dest==='append'&&S.bytes&&!S.sample){const src=await PDFLib.PDFDocument.load(S.bytes.slice(),{ignoreEncryption:true}),add=await PDFLib.PDFDocument.load(bytes),
         cp=await src.copyPages(add,add.getPageIndices()),n0=S.pages.length;cp.forEach(p=>src.addPage(p));const objs=S.pages.map(P=>JSON.parse(JSON.stringify(P.objs,(k,v)=>k==='_editing'?undefined:v)));cp.forEach(()=>objs.push([]));
       const merged=await src.save();if(TAB!==t0||S.bytes!==b0){toast(tr('Das Dokument wurde währenddessen geändert. Die Änderung wurde nicht angewendet.'));return}
       H.u.push(docSnap());capDocHist();H.r=[];IM.busy=false;imClose();await openPdf(merged,S.name,{isNew:S.isNew,bg:S.bg,paper:S.paper,sample:S.sample,objs,keepHist:true});updUndo();markDirty();scrollToPage(n0);
@@ -10200,7 +10200,7 @@ async function imRun(){if(IM.busy)return;const go=$('#imGo');IM.busy=true;imUI()
     IM.busy=false;imClose();
     if(await tabGate(()=>tabOpenWith(async()=>{window.werkbank&&werkbank.newDoc&&werkbank.newDoc();const r=await tabLoad(bytes,name,{isNew:true,objs:[]});if(r)markDirty();return r})))toast(tr('„')+name+tr('“ ist erstellt. Tipp: Mit „Text erkennen“ wird sie durchsuchbar.'))};
   // improving or appending changes the open document: no tab change meanwhile (a new scan opens its own tab at the end)
-  try{if(IM.mode==='pages'||(IM.dest==='append'&&S.bytes&&!S.sample))await tabGate(work);else await work()}
+  try{if(IM.mode==='pages'||(dest==='append'&&S.bytes&&!S.sample))await tabGate(work);else await work()}
   catch(e){console.error(e);toast(tr('Das hat nicht geklappt: ')+(e&&e.message||e))}
   finally{IM.busy=false;btnProgEnd(go);if(!$('#imDlg').hidden)imUI()}}
 async function imPagesRun(o){const list=prParse($('#imRange').value,S.pages.length);if(!list)return;const go=$('#imGo'),set=new Set(list),t0=TAB,b0=S.bytes;

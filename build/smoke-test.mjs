@@ -5141,6 +5141,10 @@ else {
       for(const set of[v=>tabBusy=v,v=>rbBusy=v]){set(true);undo();r.push(S.pages[0].objs.length);set(false)}undo();r.push(S.pages[0].objs.length);
       for(const set of[v=>tabBusy=v,v=>rbBusy=v]){set(true);redo();r.push(S.pages[0].objs.length);set(false)}redo();r.push(S.pages[0].objs.length);S.dirty=false;await __fx.reset();return r})()`);
     ok('Undo and redo do nothing while a tab action or page rebuild runs', String(s11) === '1,1,0,0,0,1', s11);
+    // the append target is the one chosen at the click, also if the dialog state changes while the images are prepared
+    const s12 = await ev(`(async()=>{await __fx.reset();await __fx.open(await __fx.pdf('dest'),'fx-dest.pdf');const ie=imEmbed;imEmbed=async(...a)=>{imEmbed=ie;IM.dest='new';return ie(...a)};
+      const cv=document.createElement('canvas');cv.width=cv.height=40;IM.mode='scan';IM.dest='append';IM.items=[{u:1,bmp:await createImageBitmap(cv),rot:0}];await imRun();await __fx.wait(500);const r={tabs:TABS.length,pages:S.pages.length,name:S.name};S.dirty=false;await __fx.reset();return r})()`, 60000);
+    ok('Appending keeps its target when the dialog state changes meanwhile', !!s12 && s12.tabs === 1 && s12.pages === 2 && s12.name === 'fx-dest.pdf', s12);
     // end of review-fix checks
     await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
   }
