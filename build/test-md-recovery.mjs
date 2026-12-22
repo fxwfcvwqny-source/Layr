@@ -31,9 +31,9 @@ const ev = async code => { const r = await cdp('Runtime.evaluate', { expression:
   if (r.result?.exceptionDetails) throw new Error(JSON.stringify(r.result.exceptionDetails).slice(0, 500)); return r.result?.result?.value; };
 const HELP = `const w=n=>new Promise(r=>setTimeout(r,n)),toast=()=>(document.querySelector('.toast')||{}).textContent||'';const type=(t,v)=>{t.md.ta.value=v;t.md.ta.dispatchEvent(new Event('input'))};const flip=v=>{const c=document.getElementById('autoSave');c.checked=v;c.onchange({target:c})};const md=n=>TABS.find(t=>t.md&&t.md.name===n);`;
 const run = code => ev(`(async()=>{${HELP}${code}})()`);
-const start = async () => {
+const start = async (...files) => {
   if (await pages()) throw new Error(`port ${PORT} is already in use`);
-  proc = spawn(exe, [`--remote-debugging-port=${PORT}`, '--remote-debugging-address=127.0.0.1', '--no-sandbox'], { env, stdio: 'ignore' });
+  proc = spawn(exe, [`--remote-debugging-port=${PORT}`, '--remote-debugging-address=127.0.0.1', '--no-sandbox', ...files], { env, stdio: 'ignore' });
   let t = null; for (let i = 0; i < 60 && !t; i++) { await sleep(500); t = ((await pages()) || []).find(x => /index\.html/.test(x.url)); }
   if (!t) throw new Error('app did not start');
   ws = new WebSocket(t.webSocketDebuggerUrl); waiting.clear();
@@ -116,6 +116,38 @@ try {
   await start();
   ok('Recovery: a restore that failed twice is not tried again; the draft stays', draftOf('bad.md')?.tries === 2, draftOf('bad.md')?.tries);
   await kill();
+  // nothing may decide for the user while a confirmation is open
+  const closeWin = async () => { const b = new WebSocket((await (await fetch(`http://127.0.0.1:${PORT}/json/version`)).json()).webSocketDebuggerUrl);
+    await new Promise((res, rej) => { b.onopen = res; b.onerror = rej; }); b.send(JSON.stringify({ id: 1, method: 'Browser.close' })); await sleep(300); try { b.close(); } catch (e) {} };
+  const gone = async () => { for (let i = 0; i < 100 && ((await pages()) || []).length; i++) await sleep(200); await kill(); };
+  const part = async (name, fn, ...files) => {
+    try { for (const n of ['close.txt', 'race']) fs.rmSync(D(n), { force: true }); fs.rmSync(draftDir0, { recursive: true, force: true }); await start(...files); await fn(); }
+    catch (e) { ok(name, false, String(e && e.stack || e).slice(0, 400)); }
+    await kill();
+  };
+  const fresh = async n => { fs.writeFileSync(D(n), n + ' original\n'); await open(n); }, same = n => rd(n) === n + ' original\n';
+  const craft = (p, extra) => { fs.mkdirSync(draftDir0, { recursive: true }); const f = path.join(draftDir0, crypto.createHash('sha256').update(p).digest('hex') + '.json');
+    fs.writeFileSync(f, JSON.stringify({ p, sig: null, bom: false, eol: 'lf', mixed: false, t: 1, text: 'crafted\n', tries: 0, ...extra })); return f; };
+  const draftDir0 = path.join(profile, 'PDF-Werkbank', 'md-drafts');
+
+  await part('Close: don\'t save', async () => {
+    await run('flip(true)'); await fresh('q.md'); fs.writeFileSync(D('close.txt'), '1 6000');
+    await run(`type(md('q.md'),'typed\\n')`); await closeWin(); await gone();
+    ok('Close: nothing is autosaved while the close question is open ("Don\'t save")', same('q.md') && !draftOf('q.md'), rd('q.md'));
+  });
+  await part('Close: cancel', async () => {
+    await fresh('q2.md'); fs.writeFileSync(D('close.txt'), '2 5000');
+    await run(`type(md('q2.md'),'typed\\n')`); await closeWin(); await sleep(4200);
+    const during = rd('q2.md'); await sleep(5000);
+    ok('Close: autosave waits for the answer and goes on after "Cancel"', during === 'q2.md original\n' && rd('q2.md') === 'typed\n', [during, rd('q2.md')]);
+  });
+  await part('Tab close', async () => {
+    await fresh('q3.md'); await run(`type(md('q3.md'),'typed\\n');await tabClose(md('q3.md'));await w(3300)`);
+    const during = rd('q3.md'); await run(`await tabClose(md('q3.md'));await w(3000)`);
+    ok('Tab close: no autosave inside the "click again" window, discarding leaves the file', during === 'q3.md original\n' && same('q3.md'), [during, rd('q3.md')]);
+    await fresh('q4.md'); await run(`type(md('q4.md'),'typed\\n');await tabClose(md('q4.md'));await w(6500)`);
+    ok('Tab close: autosave goes on when the window has passed', rd('q4.md') === 'typed\n', rd('q4.md'));
+  });
 } catch (e) { ok('test run', false, String(e && e.stack || e)); }
 finally {
   await kill();

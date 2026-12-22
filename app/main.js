@@ -25,6 +25,7 @@ let lastDir = app.getPath('documents');
 let initialFile = null, initialSaved = false;
 let savedPath = null;               // Zieldatei für Speichern/Autospeichern
 let allowClose = false, closing = false;
+let closeAsk = false;               // the "save changes?" question is open: autosave must not decide for the user
 
 // ---------- Sicherheit ----------
 // Alle Renderer laufen in der Sandbox (außer jemand startet Layr ausdrücklich mit --no-sandbox, z. B. als root in Tests).
@@ -496,6 +497,7 @@ handle('md-save', async (_e, id, text, saveAs, auto) => {
   }
   if (MDS.get(id) !== m) return { error: 'tab' };   // re-check right before writing: the overwrite dialog above was awaited (tab closed, or the path taken meanwhile)
   if (mdClash(target, id)) return { error: 'dup' };
+  if (auto && closeAsk) return { later: true };
   try { writeSafe(target, buf); } catch (e) { return { error: 'write' }; }
   draftDrop(m.p); draftDrop(target);
   if (MDS.get(id) === m) MDS.set(id, { ...m, p: target, mixed: false, sig: mdStatSig(target) });
@@ -599,17 +601,18 @@ async function handleClose() {
     const st = await askRenderer(CLOSE_HANG_TEST ? 'new Promise(() => {})' : '(window.__wbState ? window.__wbState() : { dirty: false })', CLOSE_HANG_TEST ? 300 : 1500);
     if (!st || st.dirty) {
       {
-        // test hook (unpackaged only): <LAYR_MD_TEST_DIR>/close.txt holds the answer of this dialog
-        let c = null; if (MD_TEST_DIR) { try { c = { response: +fs.readFileSync(path.join(MD_TEST_DIR, 'close.txt'), 'utf8') }; } catch (e) {} }
+        closeAsk = true;
+        // test hook (unpackaged only): <LAYR_MD_TEST_DIR>/close.txt holds the answer of this dialog, optionally followed by a delay in ms
+        let c = null; if (MD_TEST_DIR) { try { const [r, ms] = fs.readFileSync(path.join(MD_TEST_DIR, 'close.txt'), 'utf8').trim().split(' '); await new Promise(res => setTimeout(res, +ms || 0)); c = { response: +r }; } catch (e) {} }
         if (!c) c = await dialog.showMessageBox(win, { type: 'question', buttons: [T('Speichern'), T('Nicht speichern'), T('Abbrechen')], defaultId: 0, cancelId: 2,
           message: T('Änderungen speichern?'), detail: T('Es gibt ungespeicherte Änderungen.') });
         if (c.response === 2) return;
         if (c.response === 1) { draftsClosed = true; for (const m of MDS.values()) if (!m.ro) draftDrop(m.p); }
-        if (c.response === 0 && !(await askRenderer('window.__wbSaveForClose()', 120000))) return;
+        if (c.response === 0) { closeAsk = false; if (!(await askRenderer('window.__wbSaveForClose()', 120000))) return; }
       }
     }
     allowClose = true; win.close();
-  } finally { closing = false; }
+  } finally { closing = false; if (!allowClose) closeAsk = false; }
 }
 
 // Updates: fragt nur die öffentliche Release-Seite auf GitHub nach der neuesten Version. Es werden keine Daten gesendet.

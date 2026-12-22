@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-yzxyk7ncaxxbQ26+MoiWNM2QLfod2VmOTDwtYoise+w=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-zmXEEuDsjJUT5xXtm7968wwcYg7/SfxBIGW02w/t1BY=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -8641,7 +8641,7 @@ function mdTell(t,why){const m=t.md;if(m.told===why)return;m.told=why;const n=`â
     :why==='empty'?`${n} ist jetzt leer. Einen leeren Text speichert Layr nicht automatisch.`
     :`${n} konnte nicht automatisch gespeichert werden.`,1)}
 async function mdAuto(t){const m=t.md;clearTimeout(m.aT);m.aT=0;if(!m.ta)return;
-  if(m.busy||m.saving){m.aT=setTimeout(()=>mdAuto(t),500);return}
+  if(m.busy||m.saving||tabArm===t){m.aT=setTimeout(()=>mdAuto(t),500);return}
   m.aStart=0;mdDirtyCheck(t,true);
   if(!m.dirty){if(m.hasDraft){m.hasDraft=false;werkbank.mdDraftDrop(t.id)}return}   // back to the saved text: nothing to keep
   m.saving=mdAutoSave(t);try{await m.saving}finally{m.saving=null}}
@@ -8650,6 +8650,7 @@ async function mdAutoSave(t){const m=t.md,W=window.werkbank,text=m.ta.value;
   if(S.autoSave&&!m.paused){let why='empty';
     if(text!==''||m.base===''){let r=null;try{r=await W.mdSave(t.id,text,false,true)}catch(e){r=null}
       if(!m.ta)return;
+      if(r&&r.later){mdPlan(t);return}
       if(r&&r.ok){m.base=text;m.told=null;m.hasDraft=false;mdDirtyCheck(t,true);tabRender();mdBar(t);return}
       why=r&&r.ro?'ro':r&&r.changed?'changed':r&&r.mixed?'mixed':'fail'}
     mdTell(t,why)}
