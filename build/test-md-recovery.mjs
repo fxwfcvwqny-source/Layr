@@ -203,6 +203,9 @@ try {
     craft(D('k.md'), { tries: 2 }); fs.writeFileSync(D('ask.txt'), '1'); await kill(); await start(); await sleep(500);
     ok('Draft that failed twice: asked once, kept or deleted as chosen', kept === 3 && !draftOf('k.md'), [kept, !!draftOf('k.md')]);
     fs.rmSync(D('ask.txt'));
+    const there = rd('asked.txt'); craft(D('lost.md'), { tries: 2 }); await kill(); await start(); await sleep(500);
+    const lost = rd('asked.txt');
+    ok('Draft that failed twice: without the original the question names the draft folder', /beim Öffnen/.test(there) && !/beim Öffnen/.test(lost) && lost.includes(draftDir0), [there, lost]);
   });
   await part('Draft paths', async () => {
     fs.writeFileSync(D('n.md'), 'n\n');

@@ -76,6 +76,7 @@ const DLG_EN = { 'Ohne Speichern schließen': 'Close without saving', 'Abbrechen
   'Speichern unter': 'Save as', 'Speichern': 'Save', 'Nicht speichern': "Don't save", 'Änderungen speichern?': 'Save changes?',
   'Es gibt ungespeicherte Änderungen.': 'There are unsaved changes.',
   'Behalten': 'Keep', 'Löschen': 'Delete', 'Ein Markdown-Entwurf ließ sich zweimal nicht wiederherstellen.': 'A Markdown draft could not be restored twice.', 'Behalten: Er wird beim Öffnen der Datei wiederhergestellt.': 'Keep: it is restored when you open the file.',
+  'Die Originaldatei gibt es nicht mehr. Behalten: Der Entwurf bleibt in diesem Ordner liegen:': 'The original file no longer exists. Keep: the draft stays in this folder:',
   'Diese Datei ist in einem anderen Tab geöffnet. Bitte einen anderen Namen wählen.': 'This file is open in another tab. Please choose a different name.', 'Überschreiben': 'Overwrite', 'Die Datei existiert bereits. Überschreiben?': 'The file already exists. Overwrite it?',
   'Exportieren': 'Export', 'Modell aus Datei laden': 'Load model from file', 'Parakeet-Modellpaket': 'Parakeet model package', 'PNG-Bild': 'PNG image', 'JPEG-Bild': 'JPEG image', 'ZIP-Archiv': 'ZIP archive', 'CSV-Tabelle': 'CSV table', 'Markdown-Text': 'Markdown text', 'Word-Dokument': 'Word document',
   'Öffnen': 'Open', 'Diesen Link im Systembrowser öffnen?': 'Open this link in your system browser?', 'Die Datei ist in einem anderen Programm geöffnet.': 'The file is open in another program.', 'Die Datei ist gesperrt oder es fehlt der Zugriff.': 'The file is locked or access is missing.', 'Im E-Mail-Programm öffnen?': 'Open in your email program?', 'Adresse': 'Address', 'Host (ASCII/Punycode)': 'Host (ASCII/Punycode)',
@@ -370,10 +371,13 @@ let draftsSwept = false;   // temp files of a write cut off by a crash go at the
 // told once (tries goes past the limit): keep the draft (opening the file restores it) or delete it
 async function draftAsk(d) {
   try { draftWrite({ ...d, tries: DRAFT_TRIES + 1 }); } catch (e) { return; }
+  let gone = false; try { fs.statSync(d.p); } catch (e) { gone = e.code === 'ENOENT'; }
+  // without the original there is nothing to open: say where the kept draft lies
+  const detail = d.p + '\n\n' + (gone ? T('Die Originaldatei gibt es nicht mehr. Behalten: Der Entwurf bleibt in diesem Ordner liegen:') + '\n' + DRAFT_DIR() : T('Behalten: Er wird beim Öffnen der Datei wiederhergestellt.'));
   let r = { response: 0 };
-  if (MD_TEST_DIR) { try { r.response = +fs.readFileSync(path.join(MD_TEST_DIR, 'ask.txt'), 'utf8'); } catch (e) {} }   // test hook instead of the dialog
+  if (MD_TEST_DIR) { try { fs.writeFileSync(path.join(MD_TEST_DIR, 'asked.txt'), detail); r.response = +fs.readFileSync(path.join(MD_TEST_DIR, 'ask.txt'), 'utf8'); } catch (e) {} }   // test hook instead of the dialog
   else r = await dialog.showMessageBox(win, { type: 'warning', buttons: [T('Behalten'), T('Löschen')], defaultId: 0, cancelId: 0,
-    message: T('Ein Markdown-Entwurf ließ sich zweimal nicht wiederherstellen.'), detail: d.p + '\n\n' + T('Behalten: Er wird beim Öffnen der Datei wiederhergestellt.') });
+    message: T('Ein Markdown-Entwurf ließ sich zweimal nicht wiederherstellen.'), detail });
   if (r.response === 1 && draftLoad(draftFile(d.p))?.tries === DRAFT_TRIES + 1) draftDrop(d.p);   // not if it was opened or rewritten meanwhile
 }
 handle('md-restore', async (_e, id) => {
