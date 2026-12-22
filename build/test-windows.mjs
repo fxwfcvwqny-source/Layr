@@ -238,6 +238,9 @@ try {
   ok('Move: no new window while an update is being installed', inst.some(x => /Update/.test(x)) && J(await v1.run(names)) === J(['a.pdf', 'b.pdf']) && (await count(1)) === 1, inst);
   await v1.ev(`werkbank.winTest('installing','0')`);
 
+  const broken = await v1.run(`${toastSeen}const keep=tabRemove_;tabRemove_=async()=>{throw new Error('test')};await tabMove(TAB);tabRemove_=keep;await w(300);toast=o;return [seen,tabMoving,document.body.inert]`);
+  ok('Move: an error while removing the tab is reported and opens no window', broken[0].some(x => /nicht verschieben|could not be moved/.test(x)) && broken[1] === false && broken[2] === false && (await count(1)) === 1, broken);
+
   await v1.open('one.md');
   const real = await v1.run(`const id=${idOf('a.pdf')}.id;await tabMove(TABS.find(t=>t.id===id));await w(500);return [TABS.map(t=>t.kind==='md'?t.md.name:t.snap&&t.snap.name),TAB.kind]`);
   const v2 = await attach();

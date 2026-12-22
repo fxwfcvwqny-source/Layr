@@ -278,7 +278,9 @@ function createWindow(file, saved = false, data = null) {
     crashLog(`Seite abgestürzt: ${d.reason} (Code ${d.exitCode})`); ctx.opens.setReady(false); ctx.micArmed = false;
     setTimeout(copyLatestDump, 2500);
     if (Date.now() - ctx.lastCrash < 15000) { ctx.opens.close(); crashLog('zweiter Absturz kurz hintereinander, kein automatisches Neuladen'); ctx.dead = true; return; }
-    ctx.lastCrash = Date.now(); ctx.initialData = null; ctx.initialFile = ctx.savedPath || ctx.currentFile || null; ctx.initialSaved = !!ctx.savedPath;   // after "save as" the copy is the document, not the original
+    ctx.lastCrash = Date.now();
+    // a file the page has not asked for yet stays as it is; after "save as" the copy is the document, not the original
+    if (!ctx.initialFile) { ctx.initialData = null; ctx.initialFile = ctx.savedPath || ctx.currentFile || null; ctx.initialSaved = !!ctx.savedPath; }
     setTimeout(() => { try { win.webContents.reload(); } catch (e) {} }, 300);
   });
   win.webContents.on('unresponsive', () => crashLog('Seite reagiert nicht mehr'));
@@ -1047,7 +1049,7 @@ handle('upd-install', async (_e, auto) => {
       return { error: 'dpkg', code, msg: errText.slice(0, 300) };
     }
     keepLang(); try { fs.rmSync(UPD_DIR(), { recursive: true, force: true }); } catch (e) {} pending = null;
-    app.relaunch(); relaunchAfter = false; installOnQuit = false;
+    installStarted = true; app.relaunch(); relaunchAfter = false; installOnQuit = false;
     setImmediate(closeAll);
     return { ok: true };
   }
