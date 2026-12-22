@@ -5082,12 +5082,12 @@ else {
     ok('CSV with comma delimiter appends only known row numbers, none past the header, no duplicates', String(s6) === '1,1, 2,1,1,1, 2,1', s6);
     // a second start while the open document is being rewritten must neither receive the result nor change it
     const race = (setup, start) => ev(`(async()=>{const F=__fx;await F.reset();const two=async(t,n)=>{const d=await PDFLib.PDFDocument.create(),f=await d.embedFont(PDFLib.StandardFonts.Helvetica);for(let i=0;i<n;i++)d.addPage([300,300]).drawText(t+i,{x:20,y:260,size:12,font:f});return d.save()};
-      await F.open(await two('aaa',2),'fx-a.pdf');const b=await two('bbb',3);${setup}
+      await F.open(await two('aaa',2),'fx-a.pdf');const b=await two('bbb',2);${setup}
       const p=${start};const q=openSecond('fx-b.pdf',b);await p;await q;await F.wait(1500);const out=[];
       for(const t of TABS.slice()){if(t!==TAB)await tabSwitch(t);const tx=[];for(let i=1;i<=S.doc.numPages;i++)tx.push((await(await S.doc.getPage(i)).getTextContent()).items.map(x=>x.str).join(''));out.push(S.name+'='+tx.join('|'))}
       S.dirty=false;await F.reset();return out})()`, 90000);
     const slowEmbed = 'const ie=imEmbed;imEmbed=async(...a)=>{imEmbed=ie;await F.wait(1500);return ie(...a)};';
-    const Bt = ',fx-b.pdf=bbb0|bbb1|bbb2';
+    const Bt = ',fx-b.pdf=bbb0|bbb1';
     const h1 = await race(`const ck=copyKept;copyKept=async(...a)=>{copyKept=ck;const r=await ck(...a);await F.wait(1500);return r};S.pages[0].objs.push({type:'redact',x:0,y:0,w:300,h:300,oid:'fxh'});`, 'rdApply()');
     ok('A second start during a redaction does not receive the redacted document', String(h1) === 'fx-a.pdf=|aaa1' + Bt, h1);
     const h2 = await race(`${slowEmbed}const cv=document.createElement('canvas');cv.width=cv.height=40;IM.mode='scan';IM.dest='append';IM.items=[{u:1,bmp:await createImageBitmap(cv),rot:0}];`, 'imRun()');
@@ -5110,7 +5110,7 @@ else {
     const s8 = await ev(`(async()=>{await __fx.reset();const b=await __fx.pdf('requeue');window.TAB_WAIT=8;saveHold++;const q=openSecond('fx-requeue.pdf',b);await __fx.wait(1500);const early=S.name;saveHold--;window.TAB_WAIT=2400;await q;await __fx.wait(500);const r={early,name:S.name};await __fx.reset();return r})()`, 60000);
     ok('A second start refused by a running save opens afterwards', !!s8 && s8.early !== 'fx-requeue.pdf' && s8.name === 'fx-requeue.pdf', s8);
     // saving or discarding one tab leaves the recovery snapshot that another tab with the same file uses
-    const s9 = await ev(`(async()=>{const bytes=await __fx.pdf('same');const two=async()=>{await __fx.reset();await __fx.open(bytes.slice(),'fx-same.pdf');S.pages[0].objs.push(__fx.txt('FIRST','fx1'));markDirty();saveFlush();
+    const s9 = await ev(`(async()=>{S.autoSave=false;const bytes=await __fx.pdf('same');const two=async()=>{await __fx.reset();await __fx.open(bytes.slice(),'fx-same.pdf');S.pages[0].objs.push(__fx.txt('FIRST','fx1'));markDirty();saveFlush();
         await tabGate(()=>tabOpenWith(()=>{werkbank.newDoc();return tabLoad(bytes.slice(),'fx-same.pdf')},true));return storeKey()};
       let k=await two();S.pages[0].objs.push(__fx.txt('SECOND','fx2'));markDirty();await tabClose(TAB);await tabClose(TAB);const closed=TABS.length,disc=localStorage.getItem(k)!=null;
       k=await two();recSaved(S.rev);const saved=localStorage.getItem(k)!=null;localStorage.removeItem(k);await __fx.reset();return{closed,disc,saved}})()`, 90000);
