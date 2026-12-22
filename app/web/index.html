@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-NUdCK2gaFEQSXmbXRDJLvv1NzmiI7Fj6i+PAo4Jc5sA=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-11QpE5iclX5az8E/i1Oll/X6aXgmNScQhSw27GEU8T8=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -6406,7 +6406,7 @@ async function findIndex(){
       let page,tc;try{page=await doc.getPage(i+1);tc=await page.getTextContent()}catch(e){out.push({s:'',m:[],it:[]});continue}
       if(FD.idxDoc!==doc)return null;
       const vp=page.getViewport({scale:1}),it=[];let s='',m=[],prev=null;
-      const push=(ch,ref)=>{if(/\s/.test(ch)){if(!s.length||s[s.length-1]===' ')return;ch=' '}s+=ch;m.push(ref)};
+      const push=(ch,ref)=>{if(/\s/.test(ch)){if(!s.length||s[s.length-1]===' ')return;ch=' '}s+=ch;for(let u=0;u<ch.length;u++)m.push(ref)}; // one entry per UTF-16 unit: matches are found in units
       for(const t of tc.items){
         if(typeof t.str!=='string')continue;
         if(!t.str.length){if(t.hasEOL)push(' ',null);continue}
@@ -9640,8 +9640,11 @@ function lkLine(i,o,ans){const idx=FD.idx&&FD.idxDoc===S.doc?FD.idx:null,E=idx&&
   let line=items.map(r=>r.str).join(' ').replace(/\s+/g,' ').trim();if(!line)return'';const k=line.indexOf(ans);
   return k>=0?line.slice(0,k)+'_____'+line.slice(k+ans.length):''}
 async function lkCards(){try{await findIndex()}catch(e){}const D=lkData(),out=[];
+  const same=new Map(); // identical cards (same answer and line) are told apart by their order, not by their page
   S.pages.forEach((P,i)=>P.objs.forEach(o=>{if(o.type!=='hl')return;const a=hlText(i,o).trim();if(!a)return;const q=lkLine(i,o,a);
-    out.push({id:lkKey('h|'+a+'|'+i),q:q&&q.replace(/_+/g,'').trim()?q:tr('Markierung auf Seite ')+(i+1)+':',a,src:tr('Seite ')+(i+1),hl:true})}));
+    const base='h|'+a+'|'+(q||Math.round(o.x)+','+Math.round(o.y)),n=same.get(base)||0;same.set(base,n+1);const id=lkKey(base+'|'+n),old=lkKey('h|'+a+'|'+i);
+    for(const M of[D.st,D.box])if(M[old]!==undefined&&M[id]===undefined){M[id]=M[old];delete M[old]} // progress stored under the former page-based id
+    out.push({id,q:q&&q.replace(/_+/g,'').trim()?q:tr('Markierung auf Seite ')+(i+1)+':',a,src:tr('Seite ')+(i+1),hl:true})}));
   D.own.forEach((c,k)=>out.push({id:lkKey('o|'+c.q+'|'+c.a),q:c.q,a:c.a,src:tr('Eigene Karte'),own:k}));
   const seen=new Set();return out.filter(c=>!seen.has(c.id)&&seen.add(c.id))}
 /* Antwort vergleichen: Groß/klein, Umlaute, Satzzeichen am Rand und kleine Tippfehler sind egal */

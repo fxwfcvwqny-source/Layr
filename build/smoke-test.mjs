@@ -4990,6 +4990,16 @@ else {
       window.Tesseract={createWorker:async()=>({recognize:async()=>{P.save=function(...a){ocrClose();return save.apply(this,a)};return{data:{blocks:[]}}},terminate:async()=>{}})};
       try{OCR.worker=null;OCR.which='cur';await ocrRun();return{same:S.bytes===b0,undo:H.u.length}}finally{P.save=save;window.Tesseract=real;OCR.worker=null;S.dirty=false}})()`);
     ok('OCR: cancel while writing changes nothing', !!n4 && n4.same && n4.undo === 0, n4);
+    // flash-card progress survives reordering pages, and progress stored under the old page-based id is taken over
+    const n7 = await ev(`(async()=>{await __fx.reset();await __fx.open(await __fx.pdf('cardword',2),'fx-cards.pdf');await findIndex();const it=FD.idx[0].it[0];S.pages[0].objs.push({type:'hl',x:it.x-2,y:it.y-it.fh,w:it.w+4,h:it.fh*1.3,q:[[[0,0],[it.w+4,0],[it.w+4,it.fh*1.3],[0,it.fh*1.3]]],color:'#ffd60a',oid:'fxhl'});
+      const a=hlText(0,S.pages[0].objs[0]).trim(),D=lkData();D.st[lkKey('h|'+a+'|0')]={b:4,due:'2030-01-01',n:4,ok:4};const c1=(await lkCards())[0],s1=c1&&D.st[c1.id]&&D.st[c1.id].b;
+      await rebuildPages([{i:1},{i:0}]);const c2=(await lkCards())[0],D2=lkData(),s2=c2&&D2.st[c2.id]&&D2.st[c2.id].b;S.dirty=false;return{a,s1,s2,same:!!c1&&!!c2&&c1.id===c2.id}})()`);
+    ok('Flash cards keep their progress when pages are reordered', !!n7 && n7.s1 === 4 && n7.s2 === 4 && n7.same, n7);
+    // search index: one map entry per UTF-16 unit, so marks do not shift after characters outside the BMP
+    const n8 = await ev(`(async()=>{await __fx.reset();await __fx.open(await __fx.pdf('fxsur',1),'fx-sur.pdf');const pg=await S.doc.getPage(1),orig=pg.getTextContent;FD.idx=null;FD.busy=null;FD.idxDoc=null;
+      pg.getTextContent=async()=>({items:[{str:String.fromCodePoint(0x1d538,0x1d539)+' needle',transform:[10,0,0,10,20,200],width:90,height:10,hasEOL:false}]});
+      try{const E=(await findIndex())[0],at=E.s.indexOf('needle');return{len:E.s.length,m:E.m.length,first:E.m[at]&&E.m[at][1]}}finally{pg.getTextContent=orig;FD.idx=null;FD.busy=null;FD.idxDoc=null}})()`);
+    ok('Search map stays aligned after surrogate pairs', !!n8 && n8.len === n8.m && n8.first === 3, n8);
     // end of review-fix checks
     await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
   }
