@@ -11,9 +11,19 @@ if (!LAYR_UPDATE_KEY || !LAYR_UPDATE_KEY.includes('PRIVATE KEY')) fail('Secret L
 
 const version = JSON.parse(fs.readFileSync('package.json', 'utf8')).version;
 const tag = 'v' + version;
+// Feste Sollliste: genau diese Dateien müssen die Bau-Jobs liefern (Namen aus build.*.artifactName in package.json)
+const expected = [`Layr-Setup-${version}.exe`, `Layr-Setup-${version}.exe.blockmap`, 'latest.yml', `Layr-${version}-x86_64.AppImage`, `Layr-${version}-amd64.deb`, 'latest-linux.yml'];
 // sha512sum lines of the build jobs ("<hex> *<name>")
-const built = new Map([...(BUILD_SHA512 || '').matchAll(/^([0-9a-f]{128}) [ *](\S+)\r?$/gm)].map(x => [x[2], x[1]]));
-if (!['latest.yml', 'latest-linux.yml'].every(n => built.has(n))) fail('BUILD_SHA512 der Bau-Jobs fehlt oder ist unvollständig');
+const built = new Map();
+for (const line of (BUILD_SHA512 || '').split(/\r?\n/).filter(l => l.trim())) {
+  const x = /^([0-9a-f]{128}) [ *](\S+)$/.exec(line);
+  if (!x) fail('BUILD_SHA512 enthält eine unlesbare Zeile');
+  if (!expected.includes(x[2])) fail('BUILD_SHA512 nennt eine unerwartete Datei: ' + x[2]);
+  if (built.has(x[2])) fail('BUILD_SHA512 nennt eine Datei doppelt: ' + x[2]);
+  built.set(x[2], x[1]);
+}
+const missing = expected.filter(n => !built.has(n));
+if (missing.length) fail('BUILD_SHA512 der Bau-Jobs ist unvollständig, es fehlt: ' + missing.join(', '));
 
 // Schlüssel prüfen: Der öffentliche Teil muss genau der in der App eingebaute sein
 const priv = crypto.createPrivateKey(LAYR_UPDATE_KEY);
@@ -40,6 +50,9 @@ const full = drafts.filter(d => ['latest.yml', 'latest-linux.yml'].every(n => d.
 const rel = full.sort((a, b) => b.assets.length - a.assets.length || b.id - a.id)[0];
 if (!rel) fail(`kein vollständiger Release-Entwurf ${tag} gefunden`);
 if (drafts.length > 1) console.log(`::warning::Es gibt ${drafts.length} Entwürfe für ${tag}. Signiert wird Entwurf ${rel.id}; die anderen bitte löschen.`);
+
+const foreign = rel.assets.map(a => a.name).filter(n => !expected.includes(n) && !['latest.yml.sig', 'latest-linux.yml.sig'].includes(n));
+if (foreign.length) fail('fremde Dateien im Entwurf (bitte löschen): ' + foreign.join(', '));
 
 // Vor dem ersten Signieren: jede Datei der Bau-Jobs muss unverändert im Entwurf liegen
 const texts = new Map();
