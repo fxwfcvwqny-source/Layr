@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-9Y3lktPh5Z6mTvMM/8+xcb6M9wTaKhCm9/5d3W1aAFM=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-NUdCK2gaFEQSXmbXRDJLvv1NzmiI7Fj6i+PAo4Jc5sA=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -9463,6 +9463,7 @@ async function ocrRun(){if(OCR.busy)return;const n=S.pages.length;let P=OCR.whic
     for(const[i,ws]of res){const pg=pages[i];if(!pg||!ws.length)continue;const cb=pg.getCropBox(),rot=((pg.getRotation().angle%360)+360)%360,Wd=cb.width,Hh=cb.height,cx=cb.x,cy=cb.y;
       const pl=rot===90?{x:cx+Wd,y:cy}:rot===180?{x:cx+Wd,y:cy+Hh}:rot===270?{x:cx,y:cy+Hh}:{x:cx,y:cy};txtLayerPage(TL,pg,ws,{rot,x:pl.x,y:pl.y,h:S.pages[i].h})}
     txtLayerEnd(TL);const out=await src.save();
+    if(OCR.stop||OCR.tok!==tok||S.doc!==doc||S.bytes!==bytes)throw new Error('stop'); // cancelled while the file was being written
     const objs=S.pages.map(Pg=>JSON.parse(JSON.stringify(Pg.objs,(k,v)=>k==='_editing'?undefined:v)));
     H.u.push(docSnap());capDocHist();H.r=[];OCR.busy=false;animHide($('#ocrDlg'));
     await openPdf(out,S.name,{isNew:S.isNew,bg:S.bg,paper:S.paper,sample:S.sample,objs,keepHist:true});updUndo();markDirty();

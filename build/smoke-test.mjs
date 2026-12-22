@@ -4985,6 +4985,11 @@ else {
       try{OCR.which='all';OCR.empty=[0,1];await ocrRun();window.OCR_IDLE=200;OCR.which='cur';await ocrRun();await __fx.wait(600);return{texts,ended,gone:!OCR.worker}}
       finally{window.Tesseract=real;window.OCR_IDLE=120000;OCR.worker=null;S.dirty=false}})()`);
     ok('OCR: the progress text belongs to the current run and an idle worker is ended', !!n3 && n3.texts.length === 3 && n3.texts.every(t => !/NaN|undefined/.test(t)) && n3.ended === 1 && n3.gone, n3);
+    // cancelling OCR while the result is written leaves the document unchanged
+    const n4 = await ev(`(async()=>{await __fx.reset();await __fx.open(await __fx.pdf('fxocr2',1),'fx-ocr2.pdf');await spScript('ocr/tesseract.min.js');const real=window.Tesseract,P=PDFLib.PDFDocument.prototype,save=P.save,b0=S.bytes;
+      window.Tesseract={createWorker:async()=>({recognize:async()=>{P.save=function(...a){ocrClose();return save.apply(this,a)};return{data:{blocks:[]}}},terminate:async()=>{}})};
+      try{OCR.worker=null;OCR.which='cur';await ocrRun();return{same:S.bytes===b0,undo:H.u.length}}finally{P.save=save;window.Tesseract=real;OCR.worker=null;S.dirty=false}})()`);
+    ok('OCR: cancel while writing changes nothing', !!n4 && n4.same && n4.undo === 0, n4);
     // end of review-fix checks
     await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
   }
