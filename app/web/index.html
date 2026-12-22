@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-6jFeBXCvCKxMj4uZa8jisIGpiFwbwo7yGGwaebK3l7s=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-duHshMe65yhfSbzpXv9XDvwluiSr6EwiVsT+jduTNwo=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -8213,7 +8213,7 @@ function isMdName(n){return MD_NAME.test(String(n||''))}
 function mdErrText(code,saving){
   switch(code){
     case 'path':return 'Der Speicherort dieser Datei ist nicht bekannt (z. B. aus einem Archiv oder einer Vorschau). Bitte über „Datei › Markdown öffnen“ auswählen.';
-    case 'ext':return saving?'Markdown lässt sich nicht als PDF-Datei speichern. Bitte einen Namen mit .md wählen.':'Das ist keine Markdown-Datei (.md oder .markdown).';
+    case 'ext':return saving?'Markdown lässt sich nur als .md-Datei speichern. Bitte einen Namen mit .md wählen.':'Das ist keine Markdown-Datei (.md oder .markdown).';
     case 'size':return saving?'Der Text ist zu groß zum Speichern (höchstens 10 MB).':'Die Datei ist größer als 10 MB und wird nicht geöffnet.';
     case 'utf8':return saving?'Der Text enthält ungültige Zeichen und wurde nicht gespeichert.':'Die Datei ist kein gültiger UTF-8-Text und wird nicht geöffnet.';
     case 'nul':return saving?'Der Text enthält ein Nullzeichen und wurde nicht gespeichert.':'Die Datei enthält Binärdaten (Nullbytes) und wird nicht geöffnet.';
@@ -8233,7 +8233,7 @@ async function mdOpenFile(f){
     if(!r){if(f)toast(mdErrText('path'),1);return false}   // null without a file = dialog cancelled
     if(r.dup){const d=TABS.find(x=>x.id===r.dup);if(d&&d!==TAB)await tabSwitch_(d);toast('Diese Datei ist schon geöffnet.');return false}
     if(r.error){toast(mdErrText(r.error),1);return false}
-    if(!r.ok||typeof r.text!=='string'){toast(mdErrText('read'),1);return false}
+    if(!r.ok||typeof r.text!=='string'){tabMainClose(id);toast(mdErrText('read'),1);return false}   // not taken over: the main process must forget the tab
     const t=mdEnterNew(id,r);try{t.md.rd.focus({preventScroll:true})}catch(e){}return true})}
 // drop: one Markdown file opens it; Markdown together with other files gets a hint (no merge dialog); while a Markdown tab is shown only one PDF is accepted
 function mdDropFiles(fs){const md=fs.filter(f=>isMdName(f.name));
@@ -8284,7 +8284,7 @@ Object.assign(I18N_EN,{
   'Hier lassen sich nur eine PDF- oder eine Markdown-Datei öffnen.':'Only a single PDF or Markdown file can be opened here.',
   'Der Speicherort dieser Datei ist nicht bekannt (z. B. aus einem Archiv oder einer Vorschau). Bitte über „Datei › Markdown öffnen“ auswählen.':'The location of this file is unknown (for example from an archive or a preview). Please choose it via “File › Open Markdown”.',
   'Das ist keine Markdown-Datei (.md oder .markdown).':'This is not a Markdown file (.md or .markdown).',
-  'Markdown lässt sich nicht als PDF-Datei speichern. Bitte einen Namen mit .md wählen.':'Markdown cannot be saved as a PDF file. Please choose a name ending in .md.',
+  'Markdown lässt sich nur als .md-Datei speichern. Bitte einen Namen mit .md wählen.':'Markdown can only be saved as a .md file. Please choose a name ending in .md.',
   'Die Datei ist größer als 10 MB und wird nicht geöffnet.':'The file is larger than 10 MB and was not opened.',
   'Der Text ist zu groß zum Speichern (höchstens 10 MB).':'The text is too large to save (10 MB at most).',
   'Die Datei ist kein gültiger UTF-8-Text und wird nicht geöffnet.':'The file is not valid UTF-8 text and was not opened.',

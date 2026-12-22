@@ -2717,6 +2717,12 @@ else {
     const sv = await ev(`(async()=>{S.pages[0].objs.push(sanObj({type:'rect',x:50,y:50,w:40,h:40,color:'#000000',lw:1}));markDirty();return await save()})()`, 30000);
     const isLink = fs.lstatSync(dir + '/link.pdf').isSymbolicLink(), size1 = fs.statSync(dir + '/real/target.pdf').size;
     ok('T3-06: Speichern über einen Symlink behält den Link und schreibt das Ziel', opened && sv === true && isLink && size1 > size0, { opened, sv, isLink, size0, size1 });
+    // the same open tab, the link now leads to a Word document (upper case ending): nothing may be written into it
+    const word = Buffer.from('word document, must stay as it is');
+    fs.writeFileSync(dir + '/real/B.DOCX', word); fs.rmSync(dir + '/link.pdf'); fs.symlinkSync(dir + '/real/B.DOCX', dir + '/link.pdf');
+    const sd = await ev(`(async()=>{S.pages[0].objs.push(sanObj({type:'rect',x:90,y:90,w:40,h:40,color:'#000000',lw:1}));markDirty();return [await save(),(document.querySelector('.toast')||{}).textContent||'']})()`, 30000);
+    ok('Docx: PDF-Speichern über einen Link a.pdf -> B.DOCX wird abgelehnt, die Word-Datei bleibt byte-gleich, Hinweis erscheint', sd && sd[0] === false && /Word-Dateien|Word files/.test(sd[1]) && fs.readFileSync(dir + '/real/B.DOCX').equals(word), { sd });
+    await ev("clearTimeout(autoT);S.dirty=false;S.pages.forEach(P=>P.objs=[]);setSel(null)");
     fs.rmSync(dir, { recursive: true, force: true });
   }
   // Bug round 4 (T3-07): a read-only file is not overwritten silently
@@ -4596,9 +4602,39 @@ else {
           }
           const nd = []; for (const n of ['new.docx', ...(symOk ? ['lnk-docx.md'] : [])]) { pick(n); nd.push(await ev("werkbank.mdSave('mdtestg','md text',true)")); }
           ok('Docx: Speichern unter aus einem Markdown-Tab schreibt nie in eine .docx (auch nicht ueber einen .md-Link)', nd.every(r => r && r.error === 'ext') && !fs.existsSync(D + 'new.docx') && !fs.existsSync(D + 'new.docx.md') && rd('t.docx').equals(docx), nd);
+          // a Word document through the Markdown route is refused and leaves nothing registered
+          fs.writeFileSync(D + 'y.docx', docx);
+          const viaMd = await open('mdtestmd', 'y.docx'), after = await openW('mdtestmw', 'y.docx');
+          ok('Docx: md-open ohne kind lehnt .docx mit "ext" ab, danach ist die Datei nicht "schon geoeffnet"', viaMd && viaMd.error === 'ext' && after && after.ok === true, [viaMd, after && { ok: after.ok, dup: after.dup, error: after.error }]);
+          // saving over a link that was re-pointed after opening: only .md/.markdown targets are written
+          if (symOk) {
+            const rs2 = [];
+            for (const [i, other] of [['1', 'b.docx'], ['2', 'b.txt']]) {
+              const bytes = other === 'b.docx' ? docx : Buffer.from('other text\n');
+              fs.writeFileSync(D + 'r' + i + '.md', 'md\n'); fs.writeFileSync(D + other, bytes); fs.symlinkSync(D + 'r' + i + '.md', D + 'a' + i + '.md');
+              await open('mdtestr' + i, 'a' + i + '.md'); fs.rmSync(D + 'a' + i + '.md'); fs.symlinkSync(D + other, D + 'a' + i + '.md');
+              const r = await ev(`werkbank.mdSave('mdtestr${i}','changed',false)`);
+              rs2.push({ other, r, same: rd(other).equals(bytes) });
+            }
+            ok('Docx: md-save ueber einen auf .docx bzw. .txt umgehaengten .md-Link liefert "ext", das Ziel bleibt byte-gleich', rs2.every(x => x.r && x.r.error === 'ext' && x.same), rs2);
+          }
+          // only one Word document is opened at a time (the test hook waits while <dir>/hold exists)
+          fs.writeFileSync(D + 'h.docx', docx); fs.writeFileSync(D + 'hold', ''); pick('h.docx');
+          const first = ev("werkbank.mdOpen('mdtesth1',null,'docx')", 30000); await sleep0(300);
+          const second = ev("werkbank.mdOpen('mdtesth2',null,'docx')", 30000); await sleep0(300);
+          fs.rmSync(D + 'hold'); const busy = [await first, await second];
+          const free = await openW('mdtesth3', 'h.docx');
+          ok('Docx: ein zweites md-open waehrend eines laufenden Word-Oeffnens liefert "busy", danach ist wieder frei', busy[0] && busy[0].ok === true && busy[1] && busy[1].error === 'busy' && free && free.dup === 'mdtesth1', [busy.map(r => r && (r.ok || r.error || r.dup)), free && free.dup]);
+          // at most 20 Word tabs
+          for (const id of ['mdtestw', 'mdtestz', 'mdtestmw', 'mdtesth1', 'mdtesth2']) await ev(`werkbank.tabClose(${JSON.stringify(id)})`);
+          const lim = [];
+          for (let i = 0; i < 21; i++) { fs.writeFileSync(D + 'l' + i + '.docx', docx); const r = await openW('mdlim' + i, 'l' + i + '.docx'); lim.push(r && (r.ok ? 'ok' : r.error)); }
+          const ldup = await openW('mdlimx', 'l0.docx'); fs.writeFileSync(D + 'lm.md', 'm\n'); const lmd = await open('mdlimm', 'lm.md');
+          await ev("werkbank.tabClose('mdlim0')"); const lagain = await openW('mdlim20', 'l20.docx');
+          ok('Docx: hoechstens 20 offene Word-Tabs ("docx-limit"), Dublette und Markdown gehen weiter, nach dem Schliessen ist wieder Platz', lim.slice(0, 20).every(x => x === 'ok') && lim[20] === 'docx-limit' && ldup && ldup.dup === 'mdlim0' && lmd && lmd.ok === true && lagain && lagain.ok === true, [lim, ldup && ldup.dup, lmd && lmd.ok, lagain && lagain.ok]);
         }
       } finally {
-        for (const id of ['mdtesta', 'mdtestb', 'mdtestc', 'mdtestd', 'mdteste', 'mdtestf', 'mdtestg', 'mdtesth', 'mdtesti', 'mdtestj', 'mdtestl', 'mdtestw', 'mdtestx', 'mdtesty', 'mdtestz']) { try { await ev(`werkbank.tabClose(${JSON.stringify(id)})`); } catch (e) {} }
+        for (const id of ['mdtesta', 'mdtestb', 'mdtestc', 'mdtestd', 'mdteste', 'mdtestf', 'mdtestg', 'mdtesth', 'mdtesti', 'mdtestj', 'mdtestl', 'mdtestw', 'mdtestx', 'mdtesty', 'mdtestz', 'mdtestmd', 'mdtestmw', 'mdtestr1', 'mdtestr2', 'mdtesth1', 'mdtesth2', 'mdtesth3', 'mdlimm', 'mdlimx', ...Array.from({ length: 21 }, (_, i) => 'mdlim' + i)]) { try { await ev(`werkbank.tabClose(${JSON.stringify(id)})`); } catch (e) {} }
         try { fs.chmodSync(D + 'ro.md', 0o644); } catch (e) {}
         for (const f of fs.readdirSync(mdDir)) { try { fs.rmSync(D + f, { recursive: true, force: true }); } catch (e) {} }
       }

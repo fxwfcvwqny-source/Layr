@@ -1,6 +1,9 @@
 // Unit test for app/mdlink.js (Markdown link check of the main process). No Electron needed.  Usage: node build/test-md-link.mjs
 import { createRequire } from 'node:module';
-const { mdLinkOk, mdWinNameBad, mdHostLocal, mdWinPathBad } = createRequire(import.meta.url)('../app/mdlink.js');
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+const { mdLinkOk, mdWinNameBad, mdHostLocal, mdWinPathBad, mdFdMatches } = createRequire(import.meta.url)('../app/mdlink.js');
 let bad = 0;
 const t = (name, ok) => { console.log((ok ? 'OK   ' : 'FAIL ') + name); if (!ok) bad++; };
 for (const u of ['https://a.b', 'http://c.d/e?f=g#h', 'mailto:u@v.w', 'HTTPS://X.Y/Z', 'https://[::1]/x', 'http://127.0.0.1:8080/']) t('accepts ' + u, typeof mdLinkOk(u) === 'string');
@@ -20,5 +23,19 @@ const hostOf = u => new URL(u).hostname;
 for (const u of ['http://localhost/', 'http://LOCALHOST./', 'http://a.localhost/', 'http://printer.local/', 'http://127.0.0.1/', 'http://127.1/', 'http://0x7f.1/', 'http://2130706433/', 'http://10.1.2.3/', 'http://172.16.0.1/', 'http://172.31.255.255/', 'http://192.168.1.1/', 'http://169.254.169.254/', 'http://100.64.0.1/', 'http://0.0.0.0/', 'http://[::1]/', 'http://[::]/', 'http://[fe80::1]/', 'http://[fd12:3456::1]/', 'http://[fc00::1]/', 'http://[::ffff:127.0.0.1]/', 'http://[::ffff:192.168.0.1]/']) t('local host ' + u, mdHostLocal(hostOf(u)) === true);
 for (const u of ['https://example.org/', 'http://8.8.8.8/', 'http://172.15.0.1/', 'http://172.32.0.1/', 'http://192.169.0.1/', 'http://100.128.0.1/', 'http://[2001:db8::1]/', 'http://[::ffff:8.8.8.8]/', 'http://locale.example/', 'http://mylocal.com/', 'http://xn--bcher-kva.example/']) t('public host ' + u, mdHostLocal(hostOf(u)) === false);
 t('local host non-string', mdHostLocal(null) === false);
+if (process.platform !== 'win32') {   // the link is re-pointed between openSync and the check
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'layr-fd-')), at = n => path.join(dir, n);
+  for (const n of ['b.md', 'c.md', 'x.txt']) fs.writeFileSync(at(n), n);
+  fs.symlinkSync(at('b.md'), at('a.md'));
+  const fd = fs.openSync(at('a.md'), 'r'), st = fs.fstatSync(fd), ext = /\.md$/i;
+  const point = n => { fs.rmSync(at('a.md')); fs.symlinkSync(at(n), at('a.md')); };
+  t('descriptor matches its path', mdFdMatches(st, at('a.md'), ext, false) === true);
+  point('c.md');
+  t('link re-pointed to another file of the same kind is refused', mdFdMatches(st, at('a.md'), ext, false) === false);
+  t('on Windows only the ending is checked', mdFdMatches(st, at('a.md'), ext, true) === true);
+  point('x.txt');
+  t('link re-pointed to another kind is refused, also on Windows', mdFdMatches(st, at('a.md'), ext, false) === false && mdFdMatches(st, at('a.md'), ext, true) === false);
+  fs.closeSync(fd); fs.rmSync(dir, { recursive: true, force: true });
+}
 console.log(bad ? bad + ' failed' : 'All fine');
 process.exit(bad ? 1 : 0);

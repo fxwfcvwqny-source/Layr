@@ -1,4 +1,5 @@
 'use strict';
+const fs = require('fs');
 // Markdown link check for the main process (3.11, prepared: no IPC channel uses it yet).
 // Returns the normalized URL (host in Punycode as URL.hostname gives it) or null. Only https:, http: and mailto:, no user info, at most 2048 characters.
 const MD_LINK_MAX = 2048;
@@ -46,4 +47,12 @@ function mdWinPathBad(p) {
   const rest = /^[a-z]:/i.test(p) ? p.slice(2) : p;
   return rest.includes(':');
 }
-module.exports = { mdLinkOk, mdWinNameBad, mdHostLocal, mdWinPathBad };
+// After openSync: the path must still lead to a file of the expected kind and to the very file behind the descriptor (a link may have been re-pointed).
+function mdFdMatches(fdStat, p, ext, win) {
+  const real = fs.realpathSync(p);
+  if (!ext.test(real)) return false;
+  if (win) return true;   // on Windows ino can be 0 or inexact: only the ending is checked there
+  const st = fs.statSync(real);
+  return st.ino === fdStat.ino && st.dev === fdStat.dev;
+}
+module.exports = { mdLinkOk, mdWinNameBad, mdHostLocal, mdWinPathBad, mdFdMatches };

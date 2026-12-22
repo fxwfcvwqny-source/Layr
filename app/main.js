@@ -64,6 +64,7 @@ function idleGuard(ac) { let t = null, hit = false;
 // Sprache der Programm-Dialoge (Deutsch/English). Kommt aus der Oberfläche; beim allerersten Start aus dem Windows-Installer.
 const DLG_EN = { 'Ohne Speichern schließen': 'Close without saving', 'Abbrechen': 'Cancel', 'Es gibt ungespeicherte Beschriftungen.': 'There are unsaved annotations.',
   'Sie bleiben im Zwischenspeicher und kommen beim nächsten Öffnen derselben Datei wieder.': 'They stay in the cache and come back the next time you open the same file.',
+  'Word-Dateien werden nie überschrieben.': 'Word files are never overwritten.',
   'Speichern unter': 'Save as', 'Speichern': 'Save', 'Nicht speichern': "Don't save", 'Änderungen speichern?': 'Save changes?',
   'Es gibt ungespeicherte Änderungen.': 'There are unsaved changes.',
   'Diese Datei ist in einem anderen Tab geöffnet. Bitte einen anderen Namen wählen.': 'This file is open in another tab. Please choose a different name.', 'Überschreiben': 'Overwrite', 'Die Datei existiert bereits. Überschreiben?': 'The file already exists. Overwrite it?',
@@ -274,10 +275,11 @@ handle('save', async (_e, name, data, saveAs) => {
 // ---------- Markdown tabs (3.11) ----------
 // The page only ever sees names and text, never paths. Open: a File from the page (path via webUtils in the preload) or the system dialog.
 // Text files only: .md/.markdown, regular file, <= 10 MB, strict UTF-8 without NUL. BOM and line ending style are remembered per tab and restored on save.
-const { mdWinNameBad, mdLinkOk, mdHostLocal, mdWinPathBad } = require('./mdlink.js');
+const { mdWinNameBad, mdLinkOk, mdHostLocal, mdWinPathBad, mdFdMatches } = require('./mdlink.js');
 const { readDocx, DOCX_MAX_FILE } = require('./docx.js');
 const MD_MAX = 10 * 1024 * 1024, MD_SLACK = 1024 * 1024, MD_EXT = /\.(md|markdown)$/i, DOCX_EXT = /\.docx$/i;
-// test hook (unpackaged only): the "dialog" answer is the file name in <dir>/pick.txt (a name inside <dir>), no native dialog
+const DOCX_MAX_TABS = 20;
+// test hook (unpackaged only): the "dialog" answer is the file name in <dir>/pick.txt (a name inside <dir>), no native dialog; it waits while <dir>/hold exists
 const MD_TEST_DIR = !app.isPackaged && path.isAbsolute(process.env.LAYR_MD_TEST_DIR || '') ? path.resolve(process.env.LAYR_MD_TEST_DIR) : null;
 const mdTestPick = () => { try { const n = fs.readFileSync(path.join(MD_TEST_DIR, 'pick.txt'), 'utf8').trim(); return n ? path.join(MD_TEST_DIR, path.basename(n)) : null; } catch (e) { return null; } };
 // a path that a PDF tab or another Markdown tab already uses (never open it twice, never write over it)
@@ -330,29 +332,38 @@ let mdGen = 0;   // bumped by initial-file (page reload) and tab-close: an md-op
 const mdSig = st => ({ mt: st.mtimeMs, sz: st.size, ino: st.ino });
 const mdSigSame = (a, b) => !!a && !!b && a.mt === b.mt && a.sz === b.sz && a.ino === b.ino;
 const mdStatSig = f => { try { return mdSig(fs.statSync(f)); } catch (e) { return null; } };
-// Word documents (.docx) open as read-only tabs: same path checks, the parts come from docx.js; kind only picks the dialog filter, the file name decides.
+// Word documents (.docx) open as read-only tabs: same path checks, the parts come from docx.js. A .docx is accepted only with kind 'docx', and that kind only takes .docx.
+let docxBusy = false;   // readDocx blocks the main process: one Word document at a time
 handle('md-open', async (_e, id, p, kind) => {
+  if (kind !== 'docx') return mdOpen(id, p, kind);
+  if (docxBusy) return { error: 'busy' };
+  docxBusy = true;
+  try { return await mdOpen(id, p, kind); } finally { docxBusy = false; }
+});
+async function mdOpen(id, p, kind) {
   const gen = mdGen;
   if (typeof id !== 'string' || !TAB_RX.test(id) || id === activeTab || DOCS.has(id)) return { error: 'tab' };
   if (p !== null && p !== undefined && (typeof p !== 'string' || !path.isAbsolute(p))) return { error: 'path' };
   if (kind !== undefined && kind !== 'docx') return { error: 'arg' };
   if (!MDS.has(id) && MDS.size >= 200) return { error: 'tabs' };
   if (p === null || p === undefined) {
-    if (MD_TEST_DIR) p = mdTestPick();
+    if (MD_TEST_DIR) { while (fs.existsSync(path.join(MD_TEST_DIR, 'hold'))) await new Promise(r => setTimeout(r, 50)); p = mdTestPick(); }
     else { const r = await dialog.showOpenDialog(win, { defaultPath: lastDir, filters: [kind === 'docx' ? { name: T('Word-Dokument'), extensions: ['docx'] } : { name: T('Markdown-Text'), extensions: ['md', 'markdown'] }], properties: ['openFile'] }); p = r.canceled || !r.filePaths[0] ? null : r.filePaths[0]; }
     if (!p) return null;
   }
   if (process.platform === 'win32' && mdWinPathBad(p)) return { error: 'name' };   // UNC, \\?\ and alternate data streams: only plain local paths
   p = path.resolve(p);
-  const docx = DOCX_EXT.test(p), ext = docx ? DOCX_EXT : MD_EXT, max = docx ? DOCX_MAX_FILE : MD_MAX, tooBig = docx ? 'docx-limit' : 'size';
+  const docx = kind === 'docx', ext = docx ? DOCX_EXT : MD_EXT, max = docx ? DOCX_MAX_FILE : MD_MAX, tooBig = docx ? 'docx-limit' : 'size';
   if (!ext.test(p)) return { error: 'ext' };
   if (process.platform === 'win32' && (mdWinPathBad(p) || mdWinNameBad(path.basename(p)))) return { error: 'name' };
   try { if (fs.lstatSync(p).isSymbolicLink() && !ext.test(fs.realpathSync(p))) return { error: 'ext' }; } catch (e) { return { error: 'read' }; }   // a link must not lead to some other kind of file
   let buf;
   const dup = mdClash(p, id); if (dup) return { dup };
+  if (docx && !MDS.get(id)?.ro && [...MDS.values()].filter(m => m.ro).length >= DOCX_MAX_TABS) return { error: 'docx-limit' };
   let fd = -1, sig = null;   // one descriptor for check and read (no gap between stat and read); O_NONBLOCK so a FIFO cannot hang the open
   try { fd = fs.openSync(p, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
     const st = fs.fstatSync(fd); if (!st.isFile()) return { error: 'read' }; if (st.size > max) return { error: tooBig };
+    if (!mdFdMatches(st, p, ext, process.platform === 'win32')) return { error: 'path' };   // a link was re-pointed since the checks above
     sig = mdSig(st);
     const tmp = Buffer.allocUnsafe(max + 1); let got = 0;   // the file may have grown since fstat: read at most max + 1 bytes, more means too big
     while (got < tmp.length) { const n = fs.readSync(fd, tmp, got, tmp.length - got, null); if (n === 0) break; got += n; }
@@ -377,7 +388,7 @@ handle('md-open', async (_e, id, p, kind) => {
   if (stale()) return { error: 'tab' };
   MDS.set(id, { p, bom, eol, mixed, sig });
   return { ok: true, name: path.basename(p), text, bom, eol, mixed };
-});
+}
 // Line endings on save: the page only gets LF text, the per-line original endings of a file with mixed endings cannot be rebuilt.
 // So the whole file is written in the majority style recorded at open (eol) and the answer carries normalized:true when the file was mixed
 // (the page should not write back an unchanged document; that is the UI's job). After a successful save the file is uniform, so the tab is no longer mixed.
@@ -403,7 +414,7 @@ handle('md-save', async (_e, id, text, saveAs) => {
     if (process.platform === 'win32' && mdWinNameBad(path.basename(target))) return { error: 'name' };
     if (MDS.get(id) !== m) return { error: 'tab' };   // the tab was closed while the dialog was open
   }
-  if (DOCX_EXT.test(realOf(target) || target)) return { error: 'ext' };   // writeSafe follows a link: never write into a .docx
+  if (!MD_EXT.test(realOf(target) || target)) return { error: 'ext' };   // writeSafe follows a link: only ever write into a Markdown file
   if (mdClash(target, id)) return { error: 'dup' };
   if (isReadOnly(target)) return { ro: path.basename(target) };
   if (appended && !MD_TEST_DIR && fs.existsSync(target) && (await dialog.showMessageBox(win, { type: 'warning', buttons: [T('Überschreiben'), T('Abbrechen')], defaultId: 1, cancelId: 1, message: T('Die Datei existiert bereits. Überschreiben?') })).response !== 0) return null;
@@ -456,6 +467,7 @@ function isReadOnly(p) {
 }
 function writeSafe(t, data, noReplace) {
   if (!noReplace) { try { t = fs.realpathSync(t); } catch (e) {} }   // save through a symlink: replace the target, keep the link
+  if (DOCX_EXT.test(t)) throw new Error(T('Word-Dateien werden nie überschrieben.'));   // every save and export goes through here
   const dir = path.dirname(t), tmp = path.join(dir, `.${path.basename(t)}.${crypto.randomBytes(8).toString('hex')}.layr-tmp`);
   const fd = fs.openSync(tmp, 'wx', 0o600);
   try { let off = 0; while (off < data.length) off += fs.writeSync(fd, data, off, data.length - off); fs.fsyncSync(fd); }
