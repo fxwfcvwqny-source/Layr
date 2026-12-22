@@ -5547,6 +5547,8 @@ else {
   {
     const r = await ev(`(()=>{const had=KB_USER.fit;kbRec={id:'fit'};const press=alt=>kbRecKey(new KeyboardEvent('keydown',{key:'@',code:'KeyQ',modifierAltGraph:alt,ctrlKey:!alt}));
       press(true);const a=[!!kbRec,KB_USER.fit===had];press(false);const b=[!!kbRec,KB_USER.fit];delete KB_USER.fit;kbSave();kbRec=null;return{a,b}})()`);
+    const fx = await ev(`(()=>{kbRec={id:'fit'};kbRecKey(new KeyboardEvent('keydown',{key:'ArrowUp',altKey:true}));const out=[!!kbRec,KB_USER.fit===undefined];delete KB_USER.fit;kbSave();kbRec=null;return out})()`);
+    ok('Own shortcuts: a fixed key is refused', String(fx) === 'true,true', fx);
     ok('Own shortcuts: a combination with AltGr is refused', !!r && String(r.a) === 'true,true' && String(r.b) === 'false,Ctrl+@', r);
   }
   {
