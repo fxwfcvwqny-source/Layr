@@ -1,8 +1,10 @@
 'use strict';
 // Minimal ZIP reader for .docx in the main process (3.12, used by md-open). No Electron, nothing is written to disk.
-// readDocx(buffer) returns {ok:true, parts:{name: xmlText}} or {ok:false, error:'old'|'macro'|'bad'|'limit'} and never throws.
+// readDocx(buffer) returns {ok:true, parts:{name: xmlText}, images:[{ids, type, data}]} or {ok:false, error:'old'|'macro'|'bad'|'limit'} and never throws.
 // Only _rels/.rels and the XML parts in DOCX_PARTS are ever unpacked. The main document is the one _rels/.rels names; it is
 // always returned as word/document.xml (its relationships as word/_rels/document.xml.rels). parts has no prototype.
+// Besides these parts only pictures are unpacked: internal image relationships of the main document that lead to word/media/ and
+// are PNG, JPEG or GIF by signature, within the limits below. A picture that fails a check is left out, the document still opens.
 const zlib = require('zlib');
 
 const DOCX_PARTS = ['[Content_Types].xml', 'word/document.xml', 'word/styles.xml', 'word/numbering.xml', 'word/_rels/document.xml.rels', 'word/footnotes.xml', 'word/endnotes.xml'];
@@ -11,6 +13,9 @@ const MB = 1024 * 1024;
 // Part limits are low on purpose: everything is unpacked synchronously in the main process and blocks the whole app.
 const DOCX_MAX_FILE = 25 * MB, DOCX_MAX_ENTRIES = 2000, DOCX_MAX_PART = 8 * MB, DOCX_MAX_TOTAL = 16 * MB;
 const DOCX_RATIO_FROM = MB, DOCX_MAX_RATIO = 200;   // unpacked/packed, checked from 1 MB unpacked on
+const DOCX_MAX_IMAGE = 5 * MB, DOCX_MAX_IMAGE_TOTAL = 20 * MB, DOCX_MAX_IMAGES = 100;
+// The page decodes to 4 bytes per pixel: a few bytes of file must not ask for gigabytes of memory.
+const DOCX_MAX_PIXELS = 25e6, DOCX_MAX_PIXELS_TOTAL = 100e6, DOCX_MAX_GIF_FRAMES = 500;
 
 const fail = error => ({ ok: false, error });
 
@@ -104,20 +109,98 @@ function mainPart(xml) {
   return /^word\/[A-Za-z0-9_-]+\.xml$/.test(target) ? target : null;
 }
 
-// Unpacks one entry to text, or returns null. May throw.
-function unpack(buffer, e) {
+// Unpacks one entry to bytes, or returns null. May throw.
+function inflate(buffer, e) {
   let data = buffer.subarray(e.data, e.data + e.csize);
   if (e.method === 8) {
     const out = zlib.inflateRawSync(data, { maxOutputLength: Math.max(e.usize, 1), info: true });   // throws when the declared size was too small
     if (out.engine.bytesWritten !== e.csize) return null;   // bytes behind the end of the deflate stream
     data = out.buffer;
   }
-  if (data.length !== e.usize || zlib.crc32(data) !== e.crc) return null;
+  return data.length !== e.usize || zlib.crc32(data) !== e.crc ? null : data;
+}
+
+// Unpacks one entry to text, or returns null. May throw.
+function unpack(buffer, e) {
+  const data = inflate(buffer, e);
+  if (data === null) return null;
   const text = new TextDecoder('utf-8', { fatal: true }).decode(data);   // strips a BOM
   if (text.includes('\0') || /<!DOCTYPE|<!ENTITY/i.test(text)) return null;   // NUL: UTF-16 without BOM
   const declaration = /^\s*<\?xml\s[^>]*>/.exec(text), encoding = declaration && /\bencoding\s*=\s*(["'])(.*?)\1/.exec(declaration[0]);
   if (encoding && encoding[2].toLowerCase() !== 'utf-8') return null;
   return text;
+}
+
+// GIF: every frame must lie inside the logical screen. Returns false for a broken block structure too.
+function gifFramesOk(b, width, height) {
+  const table = flags => flags & 0x80 ? 3 << ((flags & 7) + 1) : 0;
+  let p = 13 + table(b[10]), frames = 0;
+  const skipBlocks = () => { while (p < b.length && b[p] !== 0) p += b[p] + 1; p++; };
+  while (p < b.length) {
+    const kind = b[p];
+    if (kind === 0x3b) return frames > 0;
+    if (kind === 0x21) { p += 2; skipBlocks(); continue; }
+    if (kind !== 0x2c || p + 10 > b.length || ++frames > DOCX_MAX_GIF_FRAMES) return false;
+    if (b.readUInt16LE(p + 1) + b.readUInt16LE(p + 5) > width || b.readUInt16LE(p + 3) + b.readUInt16LE(p + 7) > height) return false;
+    p += 11 + table(b[p + 9]);   // descriptor, local colour table, LZW code size
+    skipBlocks();
+  }
+  return false;
+}
+
+// Type and pixel size from the signature and header of a picture, or null. The file name plays no part.
+function imageInfo(b) {
+  if (b.length >= 24 && b.readUInt32BE(0) === 0x89504e47 && b.readUInt32BE(4) === 0x0d0a1a0a) {
+    if (b.readUInt32BE(8) !== 13 || b.toString('latin1', 12, 16) !== 'IHDR') return null;
+    return { type: 'image/png', width: b.readUInt32BE(16), height: b.readUInt32BE(20) };
+  }
+  if (b.length >= 14 && /^GIF8[79]a$/.test(b.toString('latin1', 0, 6))) {
+    const width = b.readUInt16LE(6), height = b.readUInt16LE(8);
+    return gifFramesOk(b, width, height) ? { type: 'image/gif', width, height } : null;
+  }
+  if (b.length >= 4 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) {
+    // Segment by segment up to the frame header; anything unexpected on the way is refused, so the decoder cannot find another one.
+    for (let p = 2; p + 4 <= b.length;) {
+      if (b[p] !== 0xff) return null;
+      const marker = b[p + 1];
+      if (marker === 0xff) { p++; continue; }   // fill byte
+      if (marker < 0xc0 || (marker >= 0xd0 && marker <= 0xda)) return null;
+      if (marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc)
+        return p + 9 <= b.length ? { type: 'image/jpeg', width: b.readUInt16BE(p + 7), height: b.readUInt16BE(p + 5) } : null;
+      p += 2 + Math.max(2, b.readUInt16BE(p + 2));
+    }
+  }
+  return null;
+}
+
+// Pictures of the main document as [{ids: relationship ids, type, data}]. External targets are never looked at.
+function pictures(buffer, entries, rels) {
+  const wanted = new Map();   // entry name -> relationship ids
+  const used = new Set();
+  for (const r of rels) {
+    if (!r.Id || used.has(r.Id) || r.TargetMode === 'External' || !(r.Type || '').endsWith('/image')) continue;
+    const target = r.Target || '', name = target.startsWith('/') ? target.slice(1) : 'word/' + target;
+    if (!/^word\/media\/[^/]+$/.test(name) || !entries.has(name)) continue;
+    used.add(r.Id);
+    if (wanted.has(name)) wanted.get(name).push(r.Id); else wanted.set(name, [r.Id]);
+  }
+  const images = [];
+  let tried = 0, bytes = 0, pixels = 0;
+  for (const [name, ids] of wanted) {
+    const e = entries.get(name);
+    if (e.usize > DOCX_MAX_IMAGE || (e.usize >= DOCX_RATIO_FROM && e.usize > e.csize * DOCX_MAX_RATIO) || bytes + e.usize > DOCX_MAX_IMAGE_TOTAL) continue;
+    if (++tried > DOCX_MAX_IMAGES) break;
+    bytes += e.usize;   // counted before unpacking: a broken picture costs time as well
+    try {
+      const data = inflate(buffer, e), info = data && imageInfo(data);
+      if (!info) continue;
+      const size = info.width * info.height;
+      if (!size || size > DOCX_MAX_PIXELS || pixels + size > DOCX_MAX_PIXELS_TOTAL) continue;
+      pixels += size;
+      images.push({ ids, type: info.type, data: new Uint8Array(data) });   // a copy: never a view into the whole file
+    } catch (x) {}
+  }
+  return images;
 }
 
 function readDocx(buffer) {
@@ -158,8 +241,9 @@ function readDocx(buffer) {
       parts[key] = text;
     }
     if (/macroEnabled|vbaProject/i.test(unref(parts['[Content_Types].xml'] || ''))) return fail('macro');
-    if (relationships(parts[DOCX_MAIN_RELS] || '').some(r => /vbaProject/i.test(r.Type || ''))) return fail('macro');
-    return { ok: true, parts };
+    const rels = relationships(parts[DOCX_MAIN_RELS] || '');
+    if (rels.some(r => /vbaProject/i.test(r.Type || ''))) return fail('macro');
+    return { ok: true, parts, images: pictures(buffer, entries, rels) };
   } catch (e) { return fail('bad'); }
 }
 module.exports = { readDocx, DOCX_MAX_FILE };

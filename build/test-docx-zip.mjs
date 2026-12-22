@@ -191,6 +191,38 @@ is('ratio over 200', std({ data: Buffer.alloc(2e6, 'a') }), 'limit');
 }
 is('2001 entries', zip([doc(), ...Array.from({ length: 2000 }, (_, i) => ({ name: 'x/' + i, method: 0 }))]), 'limit');
 
+{ // pictures: only internal image relationships into word/media/, PNG/JPEG/GIF by signature, within the limits
+  const png = (w, h, size = 40) => { const b = Buffer.alloc(size); b.write('89504e470d0a1a0a0000000d49484452', 'hex'); b.writeUInt32BE(w, 16); b.writeUInt32BE(h, 20); return b; };
+  const jpeg = (w, h, head = []) => Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 4, 1, 2, ...head, 0xff, 0xc0, 0, 11, 8, h >> 8, h & 255, w >> 8, w & 255, 1, 1, 0x11, 0]);
+  const gif = (w, h, frames = [[w, h]]) => Buffer.concat([Buffer.from('GIF89a'), Buffer.from([w & 255, w >> 8, h & 255, h >> 8, 0x80, 0, 0, 0, 0, 0, 255, 255, 255]),
+    ...frames.map(([fw, fh]) => Buffer.from([0x21, 0xf9, 4, 0, 0, 0, 0, 0, 0x2c, 0, 0, 0, 0, fw & 255, fw >> 8, fh & 255, fh >> 8, 0, 2, 1, 0x44, 0])), Buffer.from([0x3b])]);
+  const img = (id, target, more = '', type = 'image') => `<Relationship Id="${id}" Type="${OFFICE + type}" Target="${target}"${more}/>`;
+  const read = (list, media) => readDocx(zip([doc(), { name: 'word/_rels/document.xml.rels', data: rels(...list) }, ...media]));
+  const got = (list, media) => { const r = read(list, media); return r.ok === true ? r.images.map(i => i.ids.join('+') + ':' + i.type).join() : r.error; };
+  const one = (data, o = {}) => got([img('a', 'media/x')], [{ name: 'word/media/x', data, ...o }]);
+  t('pictures: none without relationships', readDocx(std()).images.length === 0);
+  t('pictures: PNG, JPEG, GIF by signature, not by name', got([img('a', 'media/1.bin'), img('b', '/word/media/2.png'), img('c', 'media/3')],
+    [{ name: 'word/media/1.bin', data: png(2, 3) }, { name: 'word/media/2.png', data: jpeg(4, 5) }, { name: 'word/media/3', data: gif(6, 7), method: 0 }]) === 'a:image/png,b:image/jpeg,c:image/gif');
+  { const data = png(1, 1), r = read([img('a', 'media/x'), img('b', 'media/x'), img('a', 'media/y')], [{ name: 'word/media/x', data, method: 0 }, { name: 'word/media/y', data }]);
+    t('pictures: one copy per entry with all ids, the first of a double id counts, own buffer', r.images.length === 1 && r.images[0].ids.join() === 'a,b' && data.equals(r.images[0].data) && r.images[0].data.buffer.byteLength === data.length); }
+  t('pictures: external, other type, outside word/media/, missing entry', got([img('a', 'media/x', ' TargetMode="External"'), img('b', 'media/x', '', 'oleObject'), img('c', '../word/media/x'), img('d', 'x.png'),
+    img('e', 'http://example.org/x.png'), img('f', 'media/no'), img('g', 'media/sub/x'), img('h', '/media/x')], [{ name: 'word/media/x', data: png(1, 1) }, { name: 'word/x.png', data: png(1, 1) }, { name: 'word/media/sub/x', data: png(1, 1) }]) === '');
+  t('pictures: SVG, BMP, EMF, text, empty, cut header are left out', ['<svg xmlns="http://www.w3.org/2000/svg"/>', 'BM123456789012345678901234', Buffer.from([1, 0, 0, 0, 108, 0, 0, 0]), 'hello', '', png(1, 1).subarray(0, 20), Buffer.from([0xff, 0xd8, 0xff])].every(d => one(d) === ''));
+  t('pictures: wrong CRC leaves out the picture, not the document', one(png(1, 1), { crc: 1 }) === '');
+  t('pictures: 5 MB per picture', one(png(1, 1, 5 * 1024 * 1024), { method: 0 }) === 'a:image/png' && one(png(1, 1, 5 * 1024 * 1024 + 1), { method: 0 }) === '');
+  t('pictures: compression ratio', one(png(1, 1, 2 * 1024 * 1024)) === '');
+  t('pictures: 20 MB together', (() => { const data = Buffer.concat([png(1, 1), crypto.randomBytes(64 * 1024), Buffer.alloc(5 * 1024 * 1024 - 40 - 64 * 1024)]), n = [0, 1, 2, 3, 4];
+    return read(n.map(i => img('i' + i, 'media/' + i)), n.map(i => ({ name: 'word/media/' + i, data }))).images.length === 4; })());
+  t('pictures: at most 100', (() => { const n = Array.from({ length: 105 }, (_, i) => i);
+    return read(n.map(i => img('i' + i, 'media/' + i)), n.map(i => ({ name: 'word/media/' + i, data: png(1, 1) }))).images.length === 100; })());
+  t('pictures: 25 megapixels per picture', one(png(5000, 5000)) === 'a:image/png' && [png(5001, 5000), png(0xffffffff, 0xffffffff), png(0, 5), jpeg(65535, 65535), gif(6000, 6000)].every(d => one(d) === ''));
+  t('pictures: 100 megapixels together', (() => { const n = [0, 1, 2, 3, 4];
+    return read(n.map(i => img('i' + i, 'media/' + i)), n.map(i => ({ name: 'word/media/' + i, data: png(5000, 5000) }))).images.length === 4; })());
+  t('pictures: GIF frames inside the screen, at most 500, complete', one(gif(10, 10, Array(500).fill([10, 10]))) === 'a:image/gif'
+    && [gif(10, 10, [[10, 10], [11, 10]]), gif(1, 1, [[60000, 60000]]), gif(1, 1, Array(501).fill([1, 1])), gif(1, 1, []), gif(1, 1).subarray(0, 25)].every(d => one(d) === ''));
+  t('pictures: JPEG fill bytes are fine, junk or a restart marker before the frame header is not', one(jpeg(2, 2, [0xff])) === 'a:image/jpeg' && one(jpeg(2, 2, [0])) === '' && one(jpeg(2, 2, [0xff, 0xd0])) === '' && one(jpeg(2, 2, [0xff, 0xda, 0, 2])) === '');
+}
+
 { // a Node without zlib.crc32 must not break the require of the app, readDocx refuses instead
   const real = zlib.crc32, path = require.resolve('../app/docx.js'), buf = std();
   let result = null;
