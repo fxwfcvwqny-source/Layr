@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-VkfkK5HkC6PjNzpob+ZE5TUnFxM9dswuF5G7rdJWfog=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-UHxl1FlSLOV3aAbujqRPdR6hmP8EDEoGh8qIflERiY4=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -6249,8 +6249,11 @@ function notesIsOpen(){const n=document.getElementById('notes');return!!n&&!n.hi
 function notesOpen(v){const n=$('#notes');if(v==null)v=!notesIsOpen();
   if(v){const h=document.querySelector('header');if(h&&innerWidth>860)n.style.top=(h.getBoundingClientRect().bottom+10)+'px';showEl(n);notesUpd();setTimeout(()=>{const t=$('#ntText');t.focus();t.setSelectionRange(t.value.length,t.value.length)},80)}
   else animHide(n);$('#bNotes').setAttribute('aria-pressed',v)}
-{const n=$('#notes'),t=$('#ntText');let nT=0;
-  const changed=()=>{S.notes=t.value;notesUpd();const ns=$('#ntState');ns.textContent='Wird mit dem PDF gespeichert …';ns.classList.add('dirty');clearTimeout(nT);nT=setTimeout(()=>{try{if(!S.sample&&!crNoStore())localStorage.setItem(storeKey()+':notes',S.notes)}catch(e){}markDirty()},450)};
+var ntT=0;
+function ntRun(){ntT=0;try{if(!S.sample&&!crNoStore())localStorage.setItem(storeKey()+':notes',S.notes)}catch(e){}markDirty()}
+function ntFlush(){if(ntT){clearTimeout(ntT);ntRun()}}   // apply a pending note change now (before S is parked or replaced)
+{const n=$('#notes'),t=$('#ntText');
+  const changed=()=>{S.notes=t.value;notesUpd();const ns=$('#ntState');ns.textContent='Wird mit dem PDF gespeichert …';ns.classList.add('dirty');clearTimeout(ntT);ntT=setTimeout(ntRun,450)};
   const ins=(txt,lineStart)=>{t.focus();let a=t.selectionStart,b=t.selectionEnd;if(lineStart){a=b=a?t.value.lastIndexOf('\n',a-1)+1:0;t.setRangeText(txt,a,a,'preserve')}else t.setRangeText(txt,a,b,'end');changed()};
   const swap=(ls,n,txt)=>{t.focus();t.setRangeText(txt,ls,ls+n,'preserve');changed()};const lsOf=()=>t.selectionStart?t.value.lastIndexOf('\n',t.selectionStart-1)+1:0;
   t.addEventListener('input',changed);
@@ -8100,7 +8103,7 @@ const tabMainClose=id=>{try{window.werkbank&&werkbank.tabClose&&werkbank.tabClos
 // Vor einem Wechsel: Eingabe übernehmen, laufendes Speichern abwarten (sonst landet es im falschen Tab), offenes Auto-Speichern erledigen
 var TAB_WAIT=2400; // x 25 ms = 60 s
 // false: a save is still running after the wait, so the tab must not change (the save would land in the other tab's file)
-async function tabQuiet(){closeEditor();tkFlush();saveFlush();for(let n=0;(autoBusy||saveHold)&&n<TAB_WAIT;n++)await tabSleep(25);if(autoBusy||saveHold)return false;await flushAuto();clearTimeout(autoT);return true}
+async function tabQuiet(){closeEditor();tkFlush();ntFlush();saveFlush();for(let n=0;(autoBusy||saveHold)&&n<TAB_WAIT;n++)await tabSleep(25);if(autoBusy||saveHold)return false;await flushAuto();clearTimeout(autoT);return true}
 // Nur eine Tab-Aktion gleichzeitig
 async function tabGate(fn){if(tabBusy||rbBusy){toast(tr('Bitte kurz warten, es läuft noch eine Seitenänderung.'));return false}tabBusy=true;try{if(!await tabQuiet()){toast(tr('Es wird noch gespeichert. Bitte gleich noch einmal versuchen.'));return false}return await fn()}finally{tabBusy=false;tabRender()}}
 // Neuen Tab beginnen; S bleibt dabei unverändert (der alte Tab ist so per tabBack sofort wieder da)
@@ -8178,8 +8181,8 @@ try{new ResizeObserver(()=>tabInd()).observe(document.getElementById('tabBar'))}
 {const ss=setSaveState;setSaveState=function(...a){ss(...a);tabRender()}}
 try{new MutationObserver(()=>tabRender()).observe($('#fname'),{childList:true,characterData:true,subtree:true})}catch(e){}
 // Schließen der App: alle Tabs berücksichtigen
-window.__wbState=()=>({dirty:TABS.some(tabDirty)||!!(S.dirty&&!S.sample&&S.bytes),auto:!!S.autoSave});
-window.__wbSaveForClose=async()=>{closeEditor();
+window.__wbState=()=>(ntFlush(),{dirty:TABS.some(tabDirty)||!!(S.dirty&&!S.sample&&S.bytes),auto:!!S.autoSave});
+window.__wbSaveForClose=async()=>{closeEditor();ntFlush();
   const saveCur=async()=>{if(!(S.dirty&&!S.sample&&S.bytes))return true;if(S.autoSave){if(await autoSaveNow())return true}return save()};
   for(const t of TABS.slice()){if(t.kind==='md'&&tabDirty(t)&&!await mdSaveTab(t,false,true))return false}   // Markdown tabs are saved in place (md-save), no tab switch needed
   for(const t of TABS.slice()){if(t===TAB||t.kind==='md'||!tabDirty(t))continue;await tabSwitch(t);if(TAB!==t)return false;if(!await saveCur())return false}
@@ -8191,7 +8194,7 @@ window.__wbSaveForClose=async()=>{closeEditor();
    snapshot (tabCapture) and comes back through tabRestore. The main process refuses tab-activate for md ids and keeps the last PDF tab as its active one (LASTPDF). */
 function MDON(){return document.body.classList.contains('md-on')}
 // stop everything that belongs to the PDF workspace (editor, crop, armed tools, find, notes, split view); safe to call repeatedly
-function mdQuietS(){obNav=-1;tkFlush();saveFlush();armOff();lnPreOff();try{if(CRP)cropEnd(false)}catch(e){}try{closeEditor()}catch(e){}clearTimeout(autoT);
+function mdQuietS(){obNav=-1;tkFlush();ntFlush();saveFlush();armOff();lnPreOff();try{if(CRP)cropEnd(false)}catch(e){}try{closeEditor()}catch(e){}clearTimeout(autoT);
   try{if(FD.open)closeFind()}catch(e){}try{if(notesIsOpen())notesOpen(false)}catch(e){}try{if(SPV.on)spvOpen(false)}catch(e){}
   try{prsExit()}catch(e){}try{cmpClose()}catch(e){}   // presentation and compare view do not stop Ctrl+Tab, so they can still be open here
   try{setSel(null)}catch(e){}try{tsHide()}catch(e){}}

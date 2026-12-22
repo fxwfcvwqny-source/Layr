@@ -4951,6 +4951,10 @@ else {
       pg.render=a=>{let no;const promise=new Promise((res,rej)=>{no=rej});return{promise,cancel:()=>{cancelled++;no(new Error('cancelled'))}}};
       const p=renderPage(0,renderGen);await __fx.wait(100);pgLive(0,false);const done=await Promise.race([p.then(()=>true),__fx.wait(2000).then(()=>false)]);pg.render=orig;pgLive(0,true);return{cancelled,done}})()`);
     ok('A page leaving the viewport cancels its running render task', !!f3 && f3.cancelled === 1 && f3.done === true, f3);
+    // a note typed right before a tab switch still marks that document as unsaved
+    const n1 = await ev(`(async()=>{await __fx.reset();for(const n of['fx-n1.pdf','fx-n2.pdf'])await __fx.open(await __fx.pdf(n),n);const cur=TAB,other=TABS.find(t=>t!==TAB);S.dirty=false;
+      const t=$('#ntText');t.value='typed just before the switch';t.dispatchEvent(new Event('input'));await tabSwitch(other);const r={dirty:!!(cur.snap&&cur.snap.dirty),notes:cur.snap&&cur.snap.notes};if(cur.snap)cur.snap.dirty=false;return r})()`);
+    ok('A note typed just before a tab switch keeps its tab unsaved', !!n1 && n1.dirty === true && n1.notes === 'typed just before the switch', n1);
     // end of review-fix checks
     await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
   }
