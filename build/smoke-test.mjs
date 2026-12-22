@@ -5000,6 +5000,11 @@ else {
       pg.getTextContent=async()=>({items:[{str:String.fromCodePoint(0x1d538,0x1d539)+' needle',transform:[10,0,0,10,20,200],width:90,height:10,hasEOL:false}]});
       try{const E=(await findIndex())[0],at=E.s.indexOf('needle');return{len:E.s.length,m:E.m.length,first:E.m[at]&&E.m[at][1]}}finally{pg.getTextContent=orig;FD.idx=null;FD.busy=null;FD.idxDoc=null}})()`);
     ok('Search map stays aligned after surrogate pairs', !!n8 && n8.len === n8.m && n8.first === 3, n8);
+    // annotations land where the screen shows them also when the CropBox is larger than the MediaBox
+    const p2 = await ev(`(async()=>{await __fx.reset();const D=PDFLib.PDFDocument,d=await D.create(),pg=d.addPage([300,300]);pg.setCropBox(-100,-100,500,500);await __fx.open(await d.save(),'fx-crop.pdf');
+      S.pages[0].objs.push({type:'rect',x:20,y:20,w:60,h:60,color:'#ff0000',lw:2,fill:'none',oid:'fxcb'});const out=await buildOutput(),doc=await pdfOpen(out.slice()),p=await doc.getPage(1),vp=p.getViewport({scale:1}),c=document.createElement('canvas');
+      c.width=vp.width;c.height=vp.height;const x=c.getContext('2d',{willReadFrequently:true});await p.render({canvasContext:x,viewport:vp}).promise;const r={size:[c.width,c.height],px:[...x.getImageData(20,50,1,1).data].slice(0,3)};pdfClose(doc);S.pages[0].objs=[];S.dirty=false;return r})()`);
+    ok('Annotations are placed by the box the screen shows (CropBox larger than MediaBox)', !!p2 && String(p2.size) === '300,300' && p2.px[0] > 200 && p2.px[1] < 80, p2);
     // end of review-fix checks
     await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
   }

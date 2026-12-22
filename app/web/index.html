@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-11QpE5iclX5az8E/i1Oll/X6aXgmNScQhSw27GEU8T8=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-NaR51js4jV1HzHeAXX7o8na0lqwH01hDdjOFtkyjov8=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -4485,7 +4485,7 @@ function ffRect(vp,o){const x=Math.min(o.x,o.x+o.w),y=Math.min(o.y,o.y+o.h),a=vp
 // Felder (Liste je Seite) als echte AcroForm-Felder in pdf (pdf-lib) anlegen; doc = pdf.js-Dokument mit gleicher Geometrie
 async function ffBuild(pdf,doc,lists){if(!lists.some(l=>l&&l.length))return 0;const{rgb,degrees,StandardFonts}=PDFLib,form=pdf.getForm(),pages=pdf.getPages(),font=await pdf.embedFont(StandardFonts.Helvetica);
   const used=new Set();try{for(const f of form.getFields())used.add(f.getName())}catch(e){}let n=0;
-  for(let i=0;i<lists.length;i++){const L=lists[i];if(!L||!L.length||!pages[i])continue;const vp=(await doc.getPage(i+1)).getViewport({scale:1}),rot=((pages[i].getRotation().angle%360)+360)%360;
+  for(let i=0;i<lists.length;i++){const L=lists[i];if(!L||!L.length||!pages[i])continue;const vp=(await doc.getPage(i+1)).getViewport({scale:1}),rot=vp.rotation;
     for(const o of L){let name=String(o.name||'').replace(/[.\x00-\x1f]/g,' ').trim()||tr('Feld');if(used.has(name)){let k=2;while(used.has(name+' '+k))k++;name=name+' '+k}used.add(name);
       const R=ffRect(vp,o),bw=1,l=bw/2,W=R.width,Hh=R.height;
       // pdf-lib dreht das Rechteck selbst mit; hier so vorgeben, dass das Ergebnis genau R ist
@@ -6005,13 +6005,15 @@ async function ovAttach(pdf,u8,name,opt,key){
   return pdf.attach(u8,name,opt)}
 const OV_OK=typeof CompressionStream==='function'&&!!(PDFLib.PDFRawStream&&PDFLib.drawObject&&PDFLib.rotateDegrees);
 function outName(){return S.name.replace(/\.pdf$/i,'')+'.pdf'}
+// visible box and rotation exactly as the screen shows them (pdf.js: CropBox within MediaBox, odd angles count as 0); pdf-lib reports the raw entries
+async function pageBox(doc,i){const v=await doc.getPage(i+1),[x1,y1,x2,y2]=v.view;return{x:x1,y:y1,width:x2-x1,height:y2-y1,rot:v.rotate}}
 async function buildOutput(){
   await document.fonts.ready;await imgsReady();const{PDFDocument,degrees}=PDFLib;
   const pdf=await PDFDocument.load(S.bytes.slice(),{ignoreEncryption:true});const pages=pdf.getPages();const TL=txtLayerBegin(pdf);
   for(let i=0;i<S.pages.length;i++){
     const P=S.pages[i];if(!P.objs.length||!pages[i])continue;
     if(OV_OK)await ovYield();
-    const pg=pages[i],cb=pg.getCropBox(),rot=((pg.getRotation().angle%360)+360)%360,W=cb.width,Hh=cb.height,cx=cb.x,cy=cb.y;
+    const pg=pages[i],{x:cx,y:cy,width:W,height:Hh,rot}=await pageBox(S.doc,i);
     const o={width:P.w,height:P.h};
     if(rot===90)Object.assign(o,{x:cx+W,y:cy,rotate:degrees(90)});
     else if(rot===180)Object.assign(o,{x:cx+W,y:cy+Hh,rotate:degrees(180)});
@@ -9460,7 +9462,7 @@ async function ocrRun(){if(OCR.busy)return;const n=S.pages.length;let P=OCR.whic
       const k=v1.width/cv.width,r=await wr(w.recognize(cv,{},{blocks:true,text:false}));cv.width=cv.height=0;const ws=ocrWords(r.data,k);res.set(i,ws);words+=ws.length}
     if(S.doc!==doc||S.bytes!==bytes)throw new Error('stop');set(1,tr('Text wird in die PDF geschrieben'));
     const src=await PDFLib.PDFDocument.load(bytes.slice(),{ignoreEncryption:true}),pages=src.getPages(),TL=txtLayerBegin(src,'LayrOCR');
-    for(const[i,ws]of res){const pg=pages[i];if(!pg||!ws.length)continue;const cb=pg.getCropBox(),rot=((pg.getRotation().angle%360)+360)%360,Wd=cb.width,Hh=cb.height,cx=cb.x,cy=cb.y;
+    for(const[i,ws]of res){const pg=pages[i];if(!pg||!ws.length)continue;const{x:cx,y:cy,width:Wd,height:Hh,rot}=await pageBox(doc,i);
       const pl=rot===90?{x:cx+Wd,y:cy}:rot===180?{x:cx+Wd,y:cy+Hh}:rot===270?{x:cx,y:cy+Hh}:{x:cx,y:cy};txtLayerPage(TL,pg,ws,{rot,x:pl.x,y:pl.y,h:S.pages[i].h})}
     txtLayerEnd(TL);const out=await src.save();
     if(OCR.stop||OCR.tok!==tok||S.doc!==doc||S.bytes!==bytes)throw new Error('stop'); // cancelled while the file was being written
