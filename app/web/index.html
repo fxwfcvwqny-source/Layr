@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-4xmz8vEKcjRlWISEhcsh0IAGiBTPHgc1P7iq7k+wmBg=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-MiV3E2uO6ABAexocr0SterHHgJ+hy7Ii+ECQF7r7Y98=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -8599,10 +8599,11 @@ async function mdOpenFile(f,kind){
 // after a start or reload: open a tab for every draft that was left behind (the main process picks them; the page sees names and text only)
 async function mdRestoreDrafts(){const W=window.werkbank;if(!W||!W.mdRestore)return;
   for(let n=0;n<200;n++){while(tabBusy||rbBusy||dsBusy)await tabSleep(25);
-    const more=await tabGate(async()=>{const id=tabNewId();let r=null;try{r=await W.mdRestore(id)}catch(e){}
+    let ran=false;const more=await tabGate(async()=>{ran=true;const id=tabNewId();let r=null;try{r=await W.mdRestore(id)}catch(e){}
       if(!r)return false;if(!r.ok)return true;const from=TAB;
       try{mdEnterNew(id,r)}catch(e){console.error(e);tabMainClose(id);const k=TABS.findIndex(x=>x.id===id);if(k>=0){mdDrop(TABS.splice(k,1)[0]);await tabSwitch_(from)}}
       return true});
+    if(!ran){await tabSleep(500);n--;continue}   // refused (busy, or a save that does not finish): ask again
     if(!more)return}}
 // drop: one Markdown file opens it; Markdown together with other files gets a hint (no merge dialog); while a Markdown tab is shown only one PDF is accepted
 function mdDropFiles(fs){const md=fs.filter(f=>isMdName(f.name)||isWordName(f.name));
