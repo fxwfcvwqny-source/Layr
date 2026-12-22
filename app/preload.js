@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld('werkbank', {
   mdState: () => ipcRenderer.invoke('md-state'),
   mdOpenLink: u => ipcRenderer.invoke('md-open-link', u),
   ...(process.argv.includes('--layr-md-link-test') ? { mdLinkTest: (c, v) => ipcRenderer.invoke('md-link-test', String(c), v) } : {}),   // test runs only (main passes the argument when LAYR_MD_TEST_LINKS=1, unpackaged)
+  ...(process.argv.includes('--layr-windows-test') ? { winTest: (c, f) => ipcRenderer.invoke('win-test', String(c), typeof f === 'string' ? f : null) } : {}),   // test runs only (main passes the argument when LAYR_TEST_WINDOWS=1, unpackaged)
   newDoc: () => ipcRenderer.send('new-doc'),
   log: t => ipcRenderer.send('log', String(t).slice(0, 60000)),
   initial: () => ipcRenderer.invoke('initial-file'),

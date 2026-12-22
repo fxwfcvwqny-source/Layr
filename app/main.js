@@ -109,7 +109,16 @@ const TAB_RX = /^[a-z0-9]{1,24}$/;
 const realOf = p => { try { return fs.realpathSync(p); } catch (e) { try { return path.join(fs.realpathSync(path.dirname(p)), path.basename(p)); } catch (e2) { return null; } } };
 const samePath = (a, b) => { if (!a || !b) return false; const win32 = process.platform === 'win32', eq = (x, y) => win32 ? x.toLowerCase() === y.toLowerCase() : x === y;
   const x = path.resolve(a), y = path.resolve(b); if (eq(x, y)) return true; const rx = realOf(x), ry = realOf(y); return !!rx && !!ry && eq(rx, ry); };
-function dupOf(ctx, p) { for (const [id, m] of ctx.MDS) if (samePath(m.p, p)) return id; for (const [id, d] of ctx.DOCS) if (id !== ctx.activeTab && (samePath(d.s, p) || (!d.s && samePath(d.c, p)))) return id; return null; }
+// every window counts; the active tab of another window too (the caller's own active tab does not)
+function dupOf(ctx, p) {
+  const holds = (s, c) => samePath(s, p) || (!s && samePath(c, p));
+  for (const x of CTX.values()) {
+    for (const [id, m] of x.MDS) if (samePath(m.p, p)) return id;
+    for (const [id, d] of x.DOCS) if (id !== x.activeTab && holds(d.s, d.c)) return id;
+    if (x !== ctx && holds(x.savedPath, x.currentFile)) return x.activeTab || 'pdf';
+  }
+  return null;
+}
 const readPdf = (ctx, f) => { if (fs.statSync(f).size > 2e9) throw new Error('size'); ctx.savedPath = null; ctx.currentFile = path.resolve(f); lastDir = path.dirname(ctx.currentFile); const data = fs.readFileSync(f); addRecent(ctx.currentFile); return { name: path.basename(f), data }; };
 
 // Zuletzt geöffnet: nur Dateipfade, nur auf diesem Rechner (recent.json im privaten Programmordner).
@@ -221,10 +230,13 @@ function createWindow(file) {
     icon: process.platform === 'win32' ? path.join(__dirname, 'icon-transparent.ico').replace('app.asar' + path.sep, 'app.asar.unpacked' + path.sep) : path.join(__dirname, 'icon-transparent.png'), // .ico lets Windows pick the hand-tuned 16/20/24 px entries; the native window icon loader cannot read inside app.asar, so only the (asarUnpack'd) .ico is redirected; the Linux PNG stays in app.asar
     webPreferences: { preload: path.join(__dirname, 'preload.js'), spellcheck: false, contextIsolation: true, nodeIntegration: false, sandbox: true,
       webSecurity: true, navigateOnDragDrop: false, safeDialogs: true, devTools: process.env.LAYR_DEBUG === '1',
-      additionalArguments: MD_LINK_TEST ? ['--layr-md-link-test'] : [] },   // lets the preload expose the Markdown link test hook only in test runs
+      additionalArguments: [...(MD_LINK_TEST ? ['--layr-md-link-test'] : []), ...(WIN_TEST ? ['--layr-windows-test'] : [])] },   // lets the preload expose the test hooks only in test runs
   });
   const ctx = newContext(win, file);
-  CTX.set(win.webContents, ctx); frontCtx = ctx;
+  const wc = win.webContents;
+  CTX.set(wc, ctx); frontCtx = ctx;
+  // a closed window holds no file any more
+  win.on('closed', () => { CTX.delete(wc); if (frontCtx === ctx) frontCtx = [...CTX.values()].pop() || null; });
   for (const x of earlyOpens.splice(0)) ctx.opens.push(x);
   win.on('focus', () => { frontCtx = ctx; });
   win.loadFile(path.join(__dirname, 'web', 'index.html'));
@@ -260,11 +272,20 @@ function createWindow(file) {
   return ctx;
 }
 
+// test hook (unpackaged only, LAYR_TEST_WINDOWS=1): opens another window (optionally with a PDF), closes the calling one, counts them
+const WIN_TEST = !app.isPackaged && process.env.LAYR_TEST_WINDOWS === '1';
+if (WIN_TEST) handle('win-test', (ctx, cmd, file) => {
+  if (cmd === 'open') { createWindow(isPdfPath(file) ? path.resolve(file) : null); return true; }
+  if (cmd === 'close') { setImmediate(() => ctx.win.close()); return true; }
+  return CTX.size;
+});
+
 handle('initial-file', ctx => {
   const { opens } = ctx;
   ctx.mdGen++; ctx.draftsSeen.clear(); ctx.DOCS.clear(); ctx.MDS.clear(); ctx.activeTab = null; ctx.TICKETS.clear();   // Seite neu geladen (Start oder nach Absturz): Tabs beginnen von vorn
   opens.setReady(false); setImmediate(() => opens.setReady(true));   // the page listens before it asks; deliver waiting files after this answer
   if (!ctx.initialFile) return null;
+  if (dupOf(ctx, ctx.initialFile)) { ctx.initialFile = null; ctx.initialSaved = false; return null; }   // already open in another window
   const r = readPdf(ctx, ctx.initialFile); if (ctx.initialSaved) ctx.savedPath = ctx.currentFile; ctx.initialFile = null; ctx.initialSaved = false; return r;
 });
 handle('set-file', (ctx, p) => { if (!isPdfPath(p)) return null; const dup = dupOf(ctx, p); if (dup) { addRecent(path.resolve(p)); return { dup }; }
@@ -306,7 +327,7 @@ handle('save', async (ctx, name, data, saveAs, tab) => {
     // the system dialog only asks for the name as typed, so confirm an overwrite of the appended .pdf here
     if (fs.existsSync(target) && (await dialog.showMessageBox(win, { type: 'warning', buttons: [T('Überschreiben'), T('Abbrechen')], defaultId: 1, cancelId: 1, message: T('Die Datei existiert bereits. Überschreiben?') })).response !== 0) return null;
   }
-  if (otherTab(ctx, tab)) return null;   // the tab changed while a dialog was open
+  if (otherTab(ctx, tab) || dupOf(ctx, target)) return null;   // the tab changed, or another window opened the target, while a dialog was open
   writeSafe(target, data); lastDir = path.dirname(target); ctx.savedPath = target; addRecent(target);
   return path.basename(target);
 });
@@ -323,9 +344,11 @@ const MD_TEST_DIR = !app.isPackaged && path.isAbsolute(process.env.LAYR_MD_TEST_
 const mdTestPick = () => { try { const n = fs.readFileSync(path.join(MD_TEST_DIR, 'pick.txt'), 'utf8').trim(); return n ? path.join(MD_TEST_DIR, path.basename(n)) : null; } catch (e) { return null; } };
 // a path that a PDF tab or another Markdown tab already uses (never open it twice, never write over it)
 function mdClash(ctx, p, id) {
-  for (const [k, m] of ctx.MDS) if (k !== id && samePath(m.p, p)) return k;
-  if (samePath(ctx.savedPath, p) || samePath(ctx.currentFile, p)) return ctx.activeTab || 'pdf';
-  for (const [k, d] of ctx.DOCS) if (samePath(d.s, p) || samePath(d.c, p)) return k;
+  for (const x of CTX.values()) {
+    for (const [k, m] of x.MDS) if ((x !== ctx || k !== id) && samePath(m.p, p)) return k;
+    if (samePath(x.savedPath, p) || samePath(x.currentFile, p)) return x.activeTab || 'pdf';
+    for (const [k, d] of x.DOCS) if (samePath(d.s, p) || samePath(d.c, p)) return k;
+  }
   return null;
 }
 handle('md-state', () => ({ testHook: !!MD_TEST_DIR }));
@@ -401,6 +424,7 @@ handle('md-restore', async (ctx, id) => {
   for (const n of names) {
     if (draftsSeen.has(n)) continue; draftsSeen.add(n);
     const d = draftLoad(path.join(DRAFT_DIR(), n)); if (!d || d.tries >= DRAFT_TRIES) continue;
+    if ([...CTX.values()].some(x => x !== ctx && [...x.MDS.values()].some(m => samePath(m.p, d.p)))) continue;   // open in another window: its draft, no try counted
     try { draftWrite({ ...d, tries: (d.tries | 0) + 1 }); } catch (e) { continue; }
     let gone = false; try { fs.statSync(d.p); } catch (e) { gone = e.code === 'ENOENT'; }
     let unreadable = false;
@@ -562,11 +586,11 @@ handle('export', async (ctx, name, data) => {
   const [label, ext] = EXPORT_KINDS[kind];
   let b = path.basename(String(name || '').replace(/\\/g, '/')).replace(/[\\/:*?"<>|\x00-\x1f]/g, '-').replace(/^[.\s]+/, '').trim().slice(0, 200);
   b = b.replace(/\.(pdf|png|jpe?g|zip|csv|md)$/i, ''); if (!b) b = 'Export';
-  const r = await dialog.showSaveDialog(win, { title: T('Exportieren'), defaultPath: path.join(lastDir, b + '.' + ext), filters: [{ name: T(label), extensions: [ext] }], properties: ['showOverwriteConfirmation', 'createDirectory'] });
+  const r = WIN_TEST && MD_TEST_DIR ? { filePath: mdTestPick() } : await dialog.showSaveDialog(win, { title: T('Exportieren'), defaultPath: path.join(lastDir, b + '.' + ext), filters: [{ name: T(label), extensions: [ext] }], properties: ['showOverwriteConfirmation', 'createDirectory'] });
   if (r.canceled || !r.filePath) return null;
   let target = path.resolve(r.filePath); if (path.extname(target).toLowerCase() !== '.' + ext && !(ext === 'jpg' && /\.jpe?g$/i.test(target))) target += '.' + ext;
   // nie eine geöffnete Datei überschreiben (auch nicht die eines anderen Tabs)
-  const open = [ctx.savedPath, ctx.currentFile, ...[...ctx.DOCS.values()].flatMap(d => [d.c, d.s]), ...[...ctx.MDS.values()].map(m => m.p)].filter(Boolean);
+  const open = [...CTX.values()].flatMap(x => [x.savedPath, x.currentFile, ...[...x.DOCS.values()].flatMap(d => [d.c, d.s]), ...[...x.MDS.values()].map(m => m.p)]).filter(Boolean);
   if (open.some(p => samePath(p, target))) return null;
   writeSafe(target, data); lastDir = path.dirname(target);
   return path.basename(target);
