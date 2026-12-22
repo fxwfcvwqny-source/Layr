@@ -4965,6 +4965,13 @@ else {
     // a page rebuild waits for a running autosave
     const eb = await ev(`(async()=>{await __fx.reset();autoBusy=true;const p=rebuildPages([{i:0},{i:0}]);await __fx.wait(600);const during=S.pages.length;autoBusy=false;const r=await p;S.dirty=false;return{during,after:S.pages.length,r}})()`);
     ok('Page rebuild waits for a running autosave', !!eb && eb.during === 1 && eb.after === 2 && eb.r === true, eb);
+    // dictation: start, stop, start while the model is still loading opens the microphone only once (fake speech helper and microphone)
+    const n2 = await ev(`(async()=>{await __fx.reset();notesOpen(true);const real=ASR,md=navigator.mediaDevices,gum=md.getUserMedia.bind(md),starts=[],ac=new AudioContext();let mics=0;
+      ASR={asrState:async()=>({installed:true}),asrStart:()=>new Promise(r=>starts.push(r)),asrStop:()=>{},asrDecode:async()=>({error:'exit'})};
+      md.getUserMedia=async()=>{mics++;return ac.createMediaStreamDestination().stream};let r;
+      try{const a=dictStart();await __fx.wait(100);dictStop();const b=dictStart();await __fx.wait(100);starts.forEach(f=>f({ok:true}));await a;await b;r={mics,on:DICT.on,starts:starts.length};
+        dictStop();await __fx.wait(100)}finally{ASR=real;md.getUserMedia=gum;ac.close();notesOpen(false)}return r})()`);
+    ok('Dictation: start and stop while loading opens the microphone only once', !!n2 && n2.mics === 1 && n2.on === true && n2.starts === 2, n2);
     // end of review-fix checks
     await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
   }
