@@ -4573,6 +4573,19 @@ else {
           await LT('reset'); await LT('set', 0);
           ok('Markdown: md-save ohne externe Aenderung fragt nicht (auch nach eigenem Speichern nicht)', e1 && e1.ok === true && e1d.dialogs.length === 0 && e1f === 'two\n' && e4 && e4.ok === true && e4d.dialogs.length === 0 && e4f === 'mine2\n', [e1, e1d.dialogs.length, e4, e4d.dialogs.length]);
           ok('Markdown: md-save nach externer Aenderung fragt (Abbrechen ist Standard); Abbrechen laesst die Datei unveraendert (null), Ueberschreiben schreibt', e2 === null && e2d.dialogs.length === 1 && e2d.dialogs[0].defaultId === 1 && e2d.dialogs[0].cancelId === 1 && /extern|externally/.test(e2d.dialogs[0].message) && e2f === 'external\n' && e3 && e3.ok === true && e3d.dialogs.length === 1 && e3f === 'mine\n', [e2, e2d.dialogs, e2f, e3, e3d.dialogs.length, e3f]); }
+        // autosave mode (fourth argument): no dialog, nothing written when the user would have to be asked
+        { const LT = (c, v) => ev(`werkbank.mdLinkTest(${JSON.stringify(c)},${JSON.stringify(v)})`);
+          for (const [n, t] of [['au.md', 'one\n'], ['aumix.md', 'a\r\nb\r\nc\n'], ['auro.md', 'ro\n'], ['augone.md', 'x\n']]) fs.writeFileSync(D + n, t);
+          await open('mdaut1', 'au.md'); await open('mdaut2', 'aumix.md'); fs.chmodSync(D + 'auro.md', 0o444); await open('mdaut3', 'auro.md'); await open('mdaut4', 'augone.md'); if (st.testHook) await LT('reset');
+          const sv = (i, t, as) => ev(`werkbank.mdSave('mdaut${i}',${JSON.stringify(t)},${!!as},true)`);
+          const a1 = await sv(1, 'two\n'), f1 = rd('au.md').toString(), a2 = await sv(1, 'x', true);
+          fs.writeFileSync(D + 'au.md', 'external\n'); const fut = new Date(Date.now() + 5000); fs.utimesSync(D + 'au.md', fut, fut);
+          const a3 = await sv(1, 'mine\n'), a4 = await sv(2, 'z\n'), a5 = await sv(3, 'z\n'); fs.rmSync(D + 'augone.md'); const a6 = await sv(4, 'z\n');
+          const dl = (await LT('get')).dialogs.length;
+          ok('Markdown: md-save im Auto-Modus schreibt ohne Dialog; extern geaendert/fehlt {changed}, gemischt {mixed}, schreibgeschuetzt {ro}, mit Speichern unter abgelehnt, dabei nichts geschrieben',
+            a1 && a1.ok === true && f1 === 'two\n' && a2 && a2.error === 'arg' && a3 && a3.changed === true && rd('au.md').toString() === 'external\n' && a4 && a4.mixed === true && rd('aumix.md').toString() === 'a\r\nb\r\nc\n' && a5 && a5.ro === 'auro.md' && rd('auro.md').toString() === 'ro\n' && a6 && a6.changed === true && !fs.existsSync(D + 'augone.md') && dl === 0,
+            [a1, a2, a3, a4, a5, a6, dl]);
+          fs.chmodSync(D + 'auro.md', 0o644); for (let i = 1; i <= 4; i++) await ev(`werkbank.tabClose('mdaut${i}')`); }
         await ev("werkbank.tabClose('mdtesta')"); await sleep0(300);
         const cl = await ev("werkbank.mdSave('mdtesta','x',false)");
         const re = await open('mdtestg', 'a.md');

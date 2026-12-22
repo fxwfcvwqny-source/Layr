@@ -403,10 +403,11 @@ async function mdOpen(id, p, kind) {
 // Line endings on save: the page only gets LF text, the per-line original endings of a file with mixed endings cannot be rebuilt.
 // So the whole file is written in the majority style recorded at open (eol) and the answer carries normalized:true when the file was mixed
 // (the page should not write back an unchanged document; that is the UI's job). After a successful save the file is uniform, so the tab is no longer mixed.
-handle('md-save', async (_e, id, text, saveAs) => {
+// auto = autosave: never a dialog; anything that would need one (or a question to the user) is answered instead and nothing is written.
+handle('md-save', async (_e, id, text, saveAs, auto) => {
   if (typeof id !== 'string' || !TAB_RX.test(id) || !MDS.has(id)) return { error: 'tab' };
   if (MDS.get(id).ro) return { error: 'ro' };   // Word documents are read only: no dialog, no write
-  if (typeof text !== 'string' || typeof saveAs !== 'boolean') return { error: 'arg' };
+  if (typeof text !== 'string' || typeof saveAs !== 'boolean' || (auto !== undefined && typeof auto !== 'boolean') || (auto && saveAs)) return { error: 'arg' };
   if (text.length > MD_MAX + MD_SLACK) return { error: 'size' };
   if (text.includes('\0')) return { error: 'nul' };
   if (typeof text.isWellFormed === 'function' && !text.isWellFormed()) return { error: 'utf8' };
@@ -428,6 +429,10 @@ handle('md-save', async (_e, id, text, saveAs) => {
   if (!MD_EXT.test(realOf(target) || target)) return { error: 'ext' };   // writeSafe follows a link: only ever write into a Markdown file
   if (mdClash(target, id)) return { error: 'dup' };
   if (isReadOnly(target)) return { ro: path.basename(target) };
+  if (auto) {
+    if (m.mixed) return { mixed: true };
+    if (!mdSigSame(m.sig, mdStatSig(target))) return { changed: true };   // changed by another program, or gone
+  }
   if (appended && !MD_TEST_DIR && fs.existsSync(target) && (await dialog.showMessageBox(win, { type: 'warning', buttons: [T('Überschreiben'), T('Abbrechen')], defaultId: 1, cancelId: 1, message: T('Die Datei existiert bereits. Überschreiben?') })).response !== 0) return null;
   if (samePath(target, m.p)) {
     const now = mdStatSig(target);
