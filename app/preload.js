@@ -7,7 +7,7 @@ contextBridge.exposeInMainWorld('werkbank', {
   save: (name, data, saveAs) => ipcRenderer.invoke('save', String(name || ''), data instanceof Uint8Array ? data : null, !!saveAs),
   exportFile: (name, data) => ipcRenderer.invoke('export', String(name || ''), data instanceof Uint8Array ? data : null),
   autoSave: (name, data, fresh) => ipcRenderer.invoke('autosave', String(name || ''), data instanceof Uint8Array ? data : null, !!fresh),
-  mdOpen: (id, f) => { try { return ipcRenderer.invoke('md-open', String(id || ''), f instanceof File ? webUtils.getPathForFile(f) : null); } catch (e) { return Promise.resolve(null); } },
+  mdOpen: (id, f, kind) => { try { return ipcRenderer.invoke('md-open', String(id || ''), f instanceof File ? webUtils.getPathForFile(f) : null, kind === 'docx' ? 'docx' : undefined); } catch (e) { return Promise.resolve(null); } },
   mdSave: (id, text, saveAs) => ipcRenderer.invoke('md-save', String(id || ''), typeof text === 'string' ? text : null, !!saveAs),
   mdState: () => ipcRenderer.invoke('md-state'),
   mdOpenLink: u => ipcRenderer.invoke('md-open-link', u),

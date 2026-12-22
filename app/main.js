@@ -67,7 +67,7 @@ const DLG_EN = { 'Ohne Speichern schließen': 'Close without saving', 'Abbrechen
   'Speichern unter': 'Save as', 'Speichern': 'Save', 'Nicht speichern': "Don't save", 'Änderungen speichern?': 'Save changes?',
   'Es gibt ungespeicherte Änderungen.': 'There are unsaved changes.',
   'Diese Datei ist in einem anderen Tab geöffnet. Bitte einen anderen Namen wählen.': 'This file is open in another tab. Please choose a different name.', 'Überschreiben': 'Overwrite', 'Die Datei existiert bereits. Überschreiben?': 'The file already exists. Overwrite it?',
-  'Exportieren': 'Export', 'Modell aus Datei laden': 'Load model from file', 'Parakeet-Modellpaket': 'Parakeet model package', 'PNG-Bild': 'PNG image', 'JPEG-Bild': 'JPEG image', 'ZIP-Archiv': 'ZIP archive', 'CSV-Tabelle': 'CSV table', 'Markdown-Text': 'Markdown text',
+  'Exportieren': 'Export', 'Modell aus Datei laden': 'Load model from file', 'Parakeet-Modellpaket': 'Parakeet model package', 'PNG-Bild': 'PNG image', 'JPEG-Bild': 'JPEG image', 'ZIP-Archiv': 'ZIP archive', 'CSV-Tabelle': 'CSV table', 'Markdown-Text': 'Markdown text', 'Word-Dokument': 'Word document',
   'Öffnen': 'Open', 'Diesen Link im Systembrowser öffnen?': 'Open this link in your system browser?', 'Adresse': 'Address', 'Host (ASCII/Punycode)': 'Host (ASCII/Punycode)',
   'Datei wurde extern geändert – überschreiben?': 'The file was changed externally – overwrite?', 'Link zu': 'Link to', 'E-Mail an': 'Email to', 'Achtung: Adresse im lokalen Netz oder auf diesem Rechner (Loopback)': 'Warning: address on the local network or on this computer (loopback)' };
 const installLang = () => { try { const v = fs.readFileSync(path.join(process.resourcesPath, 'install-language.txt'), 'utf8').replace(/\0/g, '').trim(); return v === '1031' ? 'de' : v === '1033' ? 'en' : null; } catch (e) { return null; } };
@@ -78,7 +78,7 @@ const T = s => (getLang() === 'en' && DLG_EN[s]) || s;
 const pdfArg = argv => argv.slice(1).find(a => !a.startsWith('-') && isPdfPath(path.resolve(a)));
 // Tabs: Speicherort je Tab (Schlüssel = zufällige Tab-Kennung aus der Oberfläche). Die Oberfläche bekommt nie Pfade.
 const DOCS = new Map(); let activeTab = null; const TICKETS = new Map();
-const MDS = new Map();   // Markdown tabs: tab id -> { p: path, bom, eol }; separate from DOCS/currentFile/savedPath (see the md handlers below)
+const MDS = new Map();   // Markdown tabs: tab id -> { p: path, bom, eol } or, for a Word document, { p, ro: true }; separate from DOCS/currentFile/savedPath (see the md handlers below)
 const TAB_RX = /^[a-z0-9]{1,24}$/;
 const realOf = p => { try { return fs.realpathSync(p); } catch (e) { try { return path.join(fs.realpathSync(path.dirname(p)), path.basename(p)); } catch (e2) { return null; } } };
 const samePath = (a, b) => { if (!a || !b) return false; const win32 = process.platform === 'win32', eq = (x, y) => win32 ? x.toLowerCase() === y.toLowerCase() : x === y;
@@ -275,7 +275,8 @@ handle('save', async (_e, name, data, saveAs) => {
 // The page only ever sees names and text, never paths. Open: a File from the page (path via webUtils in the preload) or the system dialog.
 // Text files only: .md/.markdown, regular file, <= 10 MB, strict UTF-8 without NUL. BOM and line ending style are remembered per tab and restored on save.
 const { mdWinNameBad, mdLinkOk, mdHostLocal, mdWinPathBad } = require('./mdlink.js');
-const MD_MAX = 10 * 1024 * 1024, MD_SLACK = 1024 * 1024, MD_EXT = /\.(md|markdown)$/i;
+const { readDocx, DOCX_MAX_FILE } = require('./docx.js');
+const MD_MAX = 10 * 1024 * 1024, MD_SLACK = 1024 * 1024, MD_EXT = /\.(md|markdown)$/i, DOCX_EXT = /\.docx$/i;
 // test hook (unpackaged only): the "dialog" answer is the file name in <dir>/pick.txt (a name inside <dir>), no native dialog
 const MD_TEST_DIR = !app.isPackaged && path.isAbsolute(process.env.LAYR_MD_TEST_DIR || '') ? path.resolve(process.env.LAYR_MD_TEST_DIR) : null;
 const mdTestPick = () => { try { const n = fs.readFileSync(path.join(MD_TEST_DIR, 'pick.txt'), 'utf8').trim(); return n ? path.join(MD_TEST_DIR, path.basename(n)) : null; } catch (e) { return null; } };
@@ -329,32 +330,42 @@ let mdGen = 0;   // bumped by initial-file (page reload) and tab-close: an md-op
 const mdSig = st => ({ mt: st.mtimeMs, sz: st.size, ino: st.ino });
 const mdSigSame = (a, b) => !!a && !!b && a.mt === b.mt && a.sz === b.sz && a.ino === b.ino;
 const mdStatSig = f => { try { return mdSig(fs.statSync(f)); } catch (e) { return null; } };
-handle('md-open', async (_e, id, p) => {
+// Word documents (.docx) open as read-only tabs: same path checks, the parts come from docx.js; kind only picks the dialog filter, the file name decides.
+handle('md-open', async (_e, id, p, kind) => {
   const gen = mdGen;
   if (typeof id !== 'string' || !TAB_RX.test(id) || id === activeTab || DOCS.has(id)) return { error: 'tab' };
   if (p !== null && p !== undefined && (typeof p !== 'string' || !path.isAbsolute(p))) return { error: 'path' };
+  if (kind !== undefined && kind !== 'docx') return { error: 'arg' };
   if (!MDS.has(id) && MDS.size >= 200) return { error: 'tabs' };
   if (p === null || p === undefined) {
     if (MD_TEST_DIR) p = mdTestPick();
-    else { const r = await dialog.showOpenDialog(win, { defaultPath: lastDir, filters: [{ name: T('Markdown-Text'), extensions: ['md', 'markdown'] }], properties: ['openFile'] }); p = r.canceled || !r.filePaths[0] ? null : r.filePaths[0]; }
+    else { const r = await dialog.showOpenDialog(win, { defaultPath: lastDir, filters: [kind === 'docx' ? { name: T('Word-Dokument'), extensions: ['docx'] } : { name: T('Markdown-Text'), extensions: ['md', 'markdown'] }], properties: ['openFile'] }); p = r.canceled || !r.filePaths[0] ? null : r.filePaths[0]; }
     if (!p) return null;
   }
   if (process.platform === 'win32' && mdWinPathBad(p)) return { error: 'name' };   // UNC, \\?\ and alternate data streams: only plain local paths
   p = path.resolve(p);
-  if (!MD_EXT.test(p)) return { error: 'ext' };
+  const docx = DOCX_EXT.test(p), ext = docx ? DOCX_EXT : MD_EXT, max = docx ? DOCX_MAX_FILE : MD_MAX, tooBig = docx ? 'docx-limit' : 'size';
+  if (!ext.test(p)) return { error: 'ext' };
   if (process.platform === 'win32' && (mdWinPathBad(p) || mdWinNameBad(path.basename(p)))) return { error: 'name' };
-  try { if (fs.lstatSync(p).isSymbolicLink() && !MD_EXT.test(fs.realpathSync(p))) return { error: 'ext' }; } catch (e) { return { error: 'read' }; }   // a link named .md must not lead to some other kind of file
+  try { if (fs.lstatSync(p).isSymbolicLink() && !ext.test(fs.realpathSync(p))) return { error: 'ext' }; } catch (e) { return { error: 'read' }; }   // a link must not lead to some other kind of file
   let buf;
   const dup = mdClash(p, id); if (dup) return { dup };
   let fd = -1, sig = null;   // one descriptor for check and read (no gap between stat and read); O_NONBLOCK so a FIFO cannot hang the open
   try { fd = fs.openSync(p, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
-    const st = fs.fstatSync(fd); if (!st.isFile()) return { error: 'read' }; if (st.size > MD_MAX) return { error: 'size' };
+    const st = fs.fstatSync(fd); if (!st.isFile()) return { error: 'read' }; if (st.size > max) return { error: tooBig };
     sig = mdSig(st);
-    const tmp = Buffer.allocUnsafe(MD_MAX + 1); let got = 0;   // the file may have grown since fstat: read at most MD_MAX + 1 bytes, more means too big
+    const tmp = Buffer.allocUnsafe(max + 1); let got = 0;   // the file may have grown since fstat: read at most max + 1 bytes, more means too big
     while (got < tmp.length) { const n = fs.readSync(fd, tmp, got, tmp.length - got, null); if (n === 0) break; got += n; }
-    if (got > MD_MAX) return { error: 'size' };
+    if (got > max) return { error: tooBig };
     buf = tmp.subarray(0, got); } catch (e) { return { error: 'read' }; }
   finally { if (fd >= 0) { try { fs.closeSync(fd); } catch (e) {} } }
+  const stale = () => gen !== mdGen || id === activeTab || DOCS.has(id) || mdClash(p, id);   // the page was reloaded / a tab closed while the dialog was open
+  if (docx) {
+    const r = readDocx(buf); if (!r.ok) return { error: 'docx-' + r.error };
+    if (stale()) return { error: 'tab' };
+    MDS.set(id, { p, ro: true, sig });
+    return { ok: true, name: path.basename(p), fmt: 'docx', parts: r.parts };
+  }
   if (buf.includes(0)) return { error: 'nul' };
   const bom = buf.length >= 3 && buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf;
   let text; try { text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bom ? buf.subarray(3) : buf); } catch (e) { return { error: 'utf8' }; }
@@ -363,7 +374,7 @@ handle('md-open', async (_e, id, p) => {
   if (crlf || cr) text = text.replace(/\r\n?/g, '\n');
   const eol = crlf > lf + cr ? 'crlf' : 'lf';
   const mixed = (crlf > 0) + (lf > 0) + (cr > 0) > 1;
-  if (gen !== mdGen || id === activeTab || DOCS.has(id) || mdClash(p, id)) return { error: 'tab' };   // the page was reloaded / a tab closed while the dialog was open
+  if (stale()) return { error: 'tab' };
   MDS.set(id, { p, bom, eol, mixed, sig });
   return { ok: true, name: path.basename(p), text, bom, eol, mixed };
 });
@@ -372,6 +383,7 @@ handle('md-open', async (_e, id, p) => {
 // (the page should not write back an unchanged document; that is the UI's job). After a successful save the file is uniform, so the tab is no longer mixed.
 handle('md-save', async (_e, id, text, saveAs) => {
   if (typeof id !== 'string' || !TAB_RX.test(id) || !MDS.has(id)) return { error: 'tab' };
+  if (MDS.get(id).ro) return { error: 'ro' };   // Word documents are read only: no dialog, no write
   if (typeof text !== 'string' || typeof saveAs !== 'boolean') return { error: 'arg' };
   if (text.length > MD_MAX + MD_SLACK) return { error: 'size' };
   if (text.includes('\0')) return { error: 'nul' };
@@ -386,11 +398,12 @@ handle('md-save', async (_e, id, text, saveAs) => {
     else { const r = await dialog.showSaveDialog(win, { title: T('Speichern unter'), defaultPath: m.p, filters: [{ name: T('Markdown-Text'), extensions: ['md', 'markdown'] }], properties: ['showOverwriteConfirmation', 'createDirectory'] }); target = r.canceled || !r.filePath ? null : r.filePath; }
     if (!target) return null;
     target = path.resolve(target);
-    if (/\.pdf$/i.test(target)) return { error: 'ext' };
+    if (/\.pdf$/i.test(target) || DOCX_EXT.test(target)) return { error: 'ext' };
     appended = !MD_EXT.test(target); if (appended) target += '.md';
     if (process.platform === 'win32' && mdWinNameBad(path.basename(target))) return { error: 'name' };
     if (MDS.get(id) !== m) return { error: 'tab' };   // the tab was closed while the dialog was open
   }
+  if (DOCX_EXT.test(realOf(target) || target)) return { error: 'ext' };   // writeSafe follows a link: never write into a .docx
   if (mdClash(target, id)) return { error: 'dup' };
   if (isReadOnly(target)) return { ro: path.basename(target) };
   if (appended && !MD_TEST_DIR && fs.existsSync(target) && (await dialog.showMessageBox(win, { type: 'warning', buttons: [T('Überschreiben'), T('Abbrechen')], defaultId: 1, cancelId: 1, message: T('Die Datei existiert bereits. Überschreiben?') })).response !== 0) return null;

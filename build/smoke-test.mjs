@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import zlib from 'node:zlib';
 import http from 'node:http';
+import { zip } from './docx-zip.mjs';
 
 const exe = process.argv[2];
 if (!exe || !fs.existsSync(exe)) { console.error('Programmdatei fehlt: ' + exe); process.exit(2); }
@@ -4569,8 +4570,35 @@ else {
         const cl = await ev("werkbank.mdSave('mdtesta','x',false)");
         const re = await open('mdtestg', 'a.md');
         ok('Markdown: tab-close raeumt auf (Tab unbekannt, Datei wieder frei)', cl && cl.error === 'tab' && re && re.ok === true, [cl, re && re.ok]);
+        // Word documents (.docx): md-open gives the XML parts, the tab is read only in the main process
+        { const xml = '<w:document><w:body>Hallo \u00e4</w:body></w:document>', docx = zip([{ name: 'word/document.xml', data: xml }]);
+          const openW = async (id, n) => { pick(n); return await ev(`werkbank.mdOpen(${JSON.stringify(id)},null,'docx')`, 60000); };
+          fs.writeFileSync(D + 'x.docx', docx); fs.writeFileSync(D + 't.docx', docx);
+          const wa = await openW('mdtestw', 'x.docx');
+          ok('Docx: md-open liefert name, fmt und parts (ohne Pfad und Text)', wa && wa.ok === true && wa.name === 'x.docx' && wa.fmt === 'docx' && wa.parts && wa.parts['word/document.xml'] === xml && !('p' in wa) && !('text' in wa) && JSON.stringify(wa).indexOf(mdDir) < 0, wa);
+          const wdup = await openW('mdtestx', 'x.docx');
+          ok('Docx: dieselbe Datei in einem zweiten Tab wird als Dublette abgelehnt', wdup && wdup.dup === 'mdtestw' && !wdup.ok, wdup);
+          const ro = [await ev("werkbank.mdSave('mdtestw','changed',false)")];
+          for (const n of ['w-out.md', 'x.docx']) { pick(n); ro.push(await ev("werkbank.mdSave('mdtestw','changed',true)")); }
+          ok('Docx: md-save und Speichern unter auf einem Word-Tab liefern "ro", die Datei bleibt byte-gleich, nichts wird angelegt', ro.every(r => r && r.error === 'ro') && rd('x.docx').equals(docx) && !fs.existsSync(D + 'w-out.md'), ro);
+          fs.writeFileSync(D + 'ole.docx', Buffer.concat([Buffer.from([0xd0, 0xcf, 0x11, 0xe0]), Buffer.alloc(600)])); fs.writeFileSync(D + 'bad.docx', 'not a zip');
+          fs.writeFileSync(D + 'mac.docx', zip([{ name: 'word/document.xml' }, { name: 'word/vbaProject.bin' }])); fs.writeFileSync(D + 'big.docx', Buffer.alloc(25 * 1024 * 1024 + 1));
+          for (const e of ['docm', 'doc', 'dotx', 'odt', 'rtf']) fs.writeFileSync(D + 'w.' + e, docx);
+          fs.mkdirSync(D + 'dir.docx'); const wfifo = process.platform !== 'win32' && spawnSync('mkfifo', [D + 'fifo.docx']).status === 0;
+          const we = [];
+          for (const [n, e] of [['ole.docx', 'docx-old'], ['bad.docx', 'docx-bad'], ['mac.docx', 'docx-macro'], ['big.docx', 'docx-limit'], ...['docm', 'doc', 'dotx', 'odt', 'rtf'].map(x => ['w.' + x, 'ext']), ['dir.docx', 'read'], ['missing.docx', 'read'], ...(wfifo ? [['fifo.docx', 'read']] : [])]) { const r = await openW('mdtesty', n); we.push(r && r.error === e ? 'ok' : n + ':' + JSON.stringify(r)); }
+          ok('Docx: md-open meldet OLE, kaputt, Makro, zu gross, falsche Endung (.docm/.doc/.dotx/.odt/.rtf), Ordner, FIFO und fehlende Datei mit dem richtigen Code', we.every(x => x === 'ok'), we);
+          if (symOk) {
+            fs.writeFileSync(D + 'tgt.docx', docx); fs.symlinkSync(D + 'x.txt', D + 'lnk-txt.docx'); fs.symlinkSync(D + 'b.md', D + 'lnk-md.docx'); fs.symlinkSync(D + 't.docx', D + 'lnk-docx.md'); fs.symlinkSync(D + 'tgt.docx', D + 'lnk-docx.docx');
+            const sy = []; for (const n of ['lnk-txt.docx', 'lnk-md.docx', 'lnk-docx.md']) { const r = await openW('mdtesty', n); sy.push(r && r.error === 'ext' ? 'ok' : n + ':' + JSON.stringify(r)); }
+            const syOk = await openW('mdtestz', 'lnk-docx.docx');
+            ok('Docx: md-open lehnt Symlinks zwischen den Dateiarten ab (.docx auf .txt/.md, .md auf .docx), .docx auf .docx oeffnet', sy.every(x => x === 'ok') && syOk && syOk.ok === true, [sy, syOk && syOk.ok]);
+          }
+          const nd = []; for (const n of ['new.docx', ...(symOk ? ['lnk-docx.md'] : [])]) { pick(n); nd.push(await ev("werkbank.mdSave('mdtestg','md text',true)")); }
+          ok('Docx: Speichern unter aus einem Markdown-Tab schreibt nie in eine .docx (auch nicht ueber einen .md-Link)', nd.every(r => r && r.error === 'ext') && !fs.existsSync(D + 'new.docx') && !fs.existsSync(D + 'new.docx.md') && rd('t.docx').equals(docx), nd);
+        }
       } finally {
-        for (const id of ['mdtesta', 'mdtestb', 'mdtestc', 'mdtestd', 'mdteste', 'mdtestf', 'mdtestg', 'mdtesth', 'mdtesti', 'mdtestj', 'mdtestl']) { try { await ev(`werkbank.tabClose(${JSON.stringify(id)})`); } catch (e) {} }
+        for (const id of ['mdtesta', 'mdtestb', 'mdtestc', 'mdtestd', 'mdteste', 'mdtestf', 'mdtestg', 'mdtesth', 'mdtesti', 'mdtestj', 'mdtestl', 'mdtestw', 'mdtestx', 'mdtesty', 'mdtestz']) { try { await ev(`werkbank.tabClose(${JSON.stringify(id)})`); } catch (e) {} }
         try { fs.chmodSync(D + 'ro.md', 0o644); } catch (e) {}
         for (const f of fs.readdirSync(mdDir)) { try { fs.rmSync(D + f, { recursive: true, force: true }); } catch (e) {} }
       }

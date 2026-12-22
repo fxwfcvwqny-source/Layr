@@ -1,5 +1,5 @@
 'use strict';
-// Minimal ZIP reader for .docx in the main process (3.12, prepared: nothing uses it yet). No Electron, nothing is written to disk.
+// Minimal ZIP reader for .docx in the main process (3.12, used by md-open). No Electron, nothing is written to disk.
 // readDocx(buffer) returns {ok:true, parts:{name: xmlText}} or {ok:false, error:'old'|'macro'|'bad'|'limit'} and never throws.
 // Only _rels/.rels and the XML parts in DOCX_PARTS are ever unpacked. The main document is the one _rels/.rels names; it is
 // always returned as word/document.xml (its relationships as word/_rels/document.xml.rels). parts has no prototype.
@@ -163,4 +163,4 @@ function readDocx(buffer) {
     return { ok: true, parts };
   } catch (e) { return fail('bad'); }
 }
-module.exports = { readDocx };
+module.exports = { readDocx, DOCX_MAX_FILE };
