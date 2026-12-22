@@ -4943,6 +4943,9 @@ else {
           ok('Markdown-Autosave: aus schreibt nichts, Einschalten plant offene Tabs ein', a5.off === true && a5.on === false && rdA('as2.md') === 'aus\n', [a5, rdA('as2.md')]);
           const a6 = await ev(`(async()=>{${AU}const b=window.__as2;type(b,'vor dem Speichern\\n');const p=mdAuto(b),n=TABS.length,st=window.__wbState(),pend=typeof st.then==='function';const manual=mdSaveTab(b,false,true);await tabClose(b);await p;return{pend,manual:await manual,closed:TABS.length===n-1}})()`, 30000);
           ok('Markdown-Autosave: manuelles Speichern, Tab-Schliessen und App-Zustand warten auf ein laufendes Autosave', a6.pend === true && a6.manual === true && a6.closed === true && rdA('as2.md') === 'vor dem Speichern\n', [a6, rdA('as2.md')]);
+          fs.writeFileSync(D + 'as3.md', '- [ ] a\n'); pick('as3.md');
+          const a7 = await ev(`(async()=>{${AU}await mdOpenFile(null);const t=TAB;t.md.doc.querySelector('input[data-md-line]').click();const d=t.md.dirty;await w(3300);return{d,after:t.md.dirty}})()`, 30000);
+          ok('Markdown-Autosave: ein Haken im Aufgabenkaestchen wird wie eine Eingabe gespeichert', a7.d === true && a7.after === false && rdA('as3.md') === '- [x] a\n', [a7, rdA('as3.md')]);
         } finally {
           await ev(`(async()=>{for(let k=0;k<12;k++){const t=TABS.find(x=>x.kind==='md');if(!t)break;t.md.dirty=false;t.md.base=t.md.ta?t.md.ta.value:'';await tabClose(t)}delete window.__as1;delete window.__as2;const c=document.getElementById('autoSave');c.checked=${prev};c.onchange({target:c});document.querySelectorAll('.toast').forEach(x=>{x.textContent=''})})()`, 60000).catch(() => {});
           for (const f of fs.readdirSync(mdDir)) { try { fs.rmSync(D + f, { recursive: true, force: true }); } catch (e) {} }
