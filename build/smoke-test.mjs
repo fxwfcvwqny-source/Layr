@@ -770,7 +770,7 @@ else {
     + "S.pages[0].objs.push({type:'text',x:60,y:60,text:'Adopt',fs:20,color:'#000000',lw:0,orient:'h'});markDirty();const A=await buildOutput(),ko=storeKeyOld();await w(600);mine().forEach(k=>LS.removeItem(k));"
     + "LS.setItem(ko,'[[]]');LS.setItem(ko+':notes','Alte Notiz');LS.setItem(ko+':tasks','[]');LS.setItem('pdfwerkbank:cardsdue',JSON.stringify({[ko]:{name:'adopt.pdf',n:1,due:1,next:'2000-01-01',day:'2000-01-01',t:1}}));"
     + "await openPdf(A,'adopt.pdf');await w(500);const I=JSON.parse(LS.getItem('pdfwerkbank:cardsdue')||'{}'),kn=storeKey();const adopted=ko!==kn&&LS.getItem(ko)==null&&LS.getItem(ko+':notes')==null&&LS.getItem(ko+':tasks')==null&&!(ko in I)&&LS.getItem(kn+':notes')==='Alte Notiz';"
-    + "LS.setItem(ko,'x');LS.setItem(ko+':notes','x');LS.setItem(ko+':tasks','x');LS.setItem(kn,'x');LS.setItem(kn+':notes','x');LS.setItem(kn+':tasks','x');LS.setItem('pdfwerkbank:cardsdue',JSON.stringify({[ko]:{n:1},[kn]:{n:1},other:{n:1}}));crForget();"
+    + "LS.setItem(ko,'[[]]');LS.setItem(ko+':notes','x');LS.setItem(ko+':tasks','x');LS.setItem(kn,'x');LS.setItem(kn+':notes','x');LS.setItem(kn+':tasks','x');LS.setItem('pdfwerkbank:cardsdue',JSON.stringify({[ko]:{n:1},[kn]:{n:1},other:{n:1}}));crForget();"
     + "const gone=mine().length===0&&Object.keys(JSON.parse(LS.getItem('pdfwerkbank:cardsdue'))).join()==='other';return JSON.stringify({adopted,gone,left:mine()})})()", 60000);
   const saj = JSON.parse(sa || '{}');
   ok('Layr-saved PDF adopts old recovery keys (cards index too) and crForget removes both key formats', saj.adopted === true && saj.gone === true, saj);
@@ -5061,6 +5061,16 @@ else {
     const s3 = await ev(`(async()=>{await __fx.reset();const a=await __fx.pdf('later1'),b=await __fx.pdf('later2');tabBusy=true;openSecond('fx-later1.pdf',a);openSecond('fx-later2.pdf',b);await __fx.wait(16500);const early=S.name;tabBusy=false;
       for(let i=0;i<100&&S.name!=='fx-later2.pdf';i++)await __fx.wait(100);const r={early,names:TABS.map(t=>t===TAB?S.name:t.snap&&t.snap.name)};await __fx.reset();return r})()`, 60000);
     ok('Files of a second start wait for a long load and all open', !!s3 && s3.early !== 'fx-later1.pdf' && s3.names.includes('fx-later1.pdf') && s3.names.includes('fx-later2.pdf'), s3);
+    // recovery keys: kept when the redacted file fails to load, kept for another tab with the same content and for a look-alike; card index follows
+    const s4 = await ev(`(async()=>{const red=async()=>{S.pages[0].objs.push({type:'redact',x:250,y:250,w:20,h:20,oid:'fxq'});await rdApply()},mark=async()=>{S.pages[0].objs.push(__fx.txt('REC','fxm'));markDirty();saveFlush();return storeKey()};
+      await __fx.reset();const bytes=await __fx.pdf('fxkeys');await __fx.open(bytes.slice(),'fx-keys.pdf');let k=await mark();const real=openPdf;openPdf=async()=>{};try{await red()}finally{openPdf=real}
+      const failed=localStorage.getItem(k)!=null;
+      await __fx.reset();await __fx.open(bytes.slice(),'fx-keys.pdf');k=await mark();await tabGate(()=>tabOpenWith(async()=>{werkbank.newDoc();return tabLoad(bytes.slice(),'fx-keys.pdf')},true));await red();const other=localStorage.getItem(k)!=null,tabs=TABS.length;
+      await __fx.reset();await __fx.open(await __fx.pdf('fxlook'),'fx-look.pdf');const bare=storeKeyOld();localStorage.setItem(bare,'[[],[],[]]');S.cards={own:[],box:{},st:{}};const u=lkIdxUpdate;let n=0;lkIdxUpdate=c=>{n++;u(c)};
+      try{await red()}finally{lkIdxUpdate=u}const idx=n;
+      await __fx.reset();await __fx.open(await __fx.pdf('fxlook2'),'fx-look2.pdf');const bare2=storeKeyOld();localStorage.setItem(bare2,'[[],[],[]]');crForget();const look2=localStorage.getItem(bare2)!=null;
+      localStorage.removeItem(bare);localStorage.removeItem(bare2);await __fx.reset();return{failed,other,tabs,look2,idx}})()`, 90000);
+    ok('Recovery keys: kept after a failed redaction, for another tab and a look-alike; card index updated', !!s4 && s4.failed && s4.other && s4.tabs === 2 && s4.look2 && s4.idx >= 1, s4);
     // end of review-fix checks
     await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
   }

@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-8D8/EVMftYWTVOmZgIyP1REDkoUyjcpp0QlfquFDboc=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-irDZFB2PAYO/clc4LxCh5NxKPA3lnyTQg698MGqhDh0=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -4364,11 +4364,14 @@ async function rdApply(){const rd=S.pages.map(P=>P.objs.filter(o=>o.type==='reda
       const kx=cv.width/P.w,ky=cv.height/P.h;c.fillStyle='#000';for(const r of R)c.fillRect(Math.floor(r.x*kx)-1,Math.floor(r.y*ky)-1,Math.ceil(r.w*kx)+2,Math.ceil(r.h*ky)+2);
       const bl=await new Promise(r=>cv.toBlob(r,'image/jpeg',.9));cv.width=cv.height=0;const img=await out.embedJpg(new Uint8Array(await bl.arrayBuffer()));
       const np=out.addPage([P.w,P.h]);np.drawImage(img,{x:0,y:0,width:P.w,height:P.h})}
-    fixAcroForm(src,out);pdfPrune(out);H.u.push(docSnap());capDocHist();H.r=[];S.rdPurge=true;
+    fixAcroForm(src,out);pdfPrune(out);const bytes=await out.save();H.u.push(docSnap());capDocHist();H.r=[];
     animHide($('#rdDlg'));
-    clearTimeout(saveT);saveT=0;recDrop([storeKey(),...(S.fpOld?[storeKeyOld()+':'+S.fpOld]:[]),...(S.recOld||[])]); // snapshots of the unredacted document still hold the removed annotations
-    await openPdf(await out.save(),S.name,{isNew:S.isNew,bg:S.bg,paper:S.paper,sample:S.sample,objs,keepHist:true});
-    S.recOld=[];if(!S.sample&&!crNoStore())try{if(S.notes)localStorage.setItem(storeKey()+':notes',S.notes);if((S.tasks||[]).length)localStorage.setItem(storeKey()+':tasks',JSON.stringify(S.tasks))}catch(e){} // notes and tasks are not redacted: keep them recoverable
+    saveFlush();const old=recKeys(),b0=S.bytes;
+    await openPdf(bytes,S.name,{isNew:S.isNew,bg:S.bg,paper:S.paper,sample:S.sample,objs,keepHist:true});
+    if(S.bytes===b0){H.u.pop();updUndo();throw new Error(tr('Diese Datei lässt sich nicht öffnen.'))} // the recovery snapshots stay: nothing changed
+    S.rdPurge=true;recDrop(old);S.recOld=[]; // snapshots of the unredacted document still hold the removed annotations
+    try{if(S.cards&&S.doc)lkIdxUpdate(await lkCards())}catch(e){console.error(e)}
+    if(!S.sample&&!crNoStore())try{if(S.notes)localStorage.setItem(storeKey()+':notes',S.notes);if((S.tasks||[]).length)localStorage.setItem(storeKey()+':tasks',JSON.stringify(S.tasks))}catch(e){} // notes and tasks are not redacted: keep them recoverable
     updUndo();markDirty();rdBar();imgLsSweep();
     toast(tr('Geschwärzt. Beim nächsten Speichern ist der Inhalt dauerhaft entfernt.')+(removed?' '+(removed===1?tr('1 Beschriftung, die den Bereich berührte, wurde mit entfernt.'):removed+tr(' Beschriftungen, die den Bereich berührten, wurden mit entfernt.')):''))}
   catch(e){console.error(e);toast(tr('Schwärzen hat nicht geklappt: ')+(e&&e.message||e))}
@@ -4869,7 +4872,11 @@ function recSaved(rev,name){if(name&&name!==S.name){const ok=storeKey();S.name=n
   if(S.rev!==rev)return;clearTimeout(saveT);saveT=0;try{localStorage.removeItem(storeKey())}catch(e){}
   if(S.recOld&&S.recOld.length){try{const I=lkIdxGet(),n=storeKey(),o=S.recOld.filter(k=>I[k]).pop();if(o&&!I[n]){I[n]=I[o];localStorage.setItem('pdfwerkbank:cardsdue',JSON.stringify(I))}}catch(e){}recDrop(S.recOld);S.recOld=[]}
   imgLsSweep()}
-function recDrop(keys){try{for(const k of keys)for(const suf of['',':notes',':tasks'])localStorage.removeItem(k+suf);
+// every recovery key of the open document; the bare name:length key is shared by look-alike files and only counts when its snapshot fits
+function recKeys(){return[storeKey(),...(S.fpOld?[storeKeyOld()+':'+S.fpOld]:[]),...(S.recOld||[]),...(S.fp&&snapFits(localStorage.getItem(storeKeyOld()))?[storeKeyOld()]:[])]}
+function recDrop(keys){try{const used=new Set(TABS.filter(t=>t!==TAB&&t.snap&&t.snap.bytes).map(t=>'pdfwerkbank:'+t.snap.name+':'+t.snap.bytes.length+(t.snap.fp?':'+t.snap.fp:'')));
+  keys=keys.filter(k=>!used.has(k)); // another open tab still needs its own
+  for(const k of keys)for(const suf of['',':notes',':tasks'])localStorage.removeItem(k+suf);
   const I=lkIdxGet();if(keys.some(k=>k in I)){keys.forEach(k=>delete I[k]);localStorage.setItem('pdfwerkbank:cardsdue',JSON.stringify(I))}}catch(e){}}
 /* ---------- Auswahl ---------- */
 let selAnim=null;
@@ -8108,7 +8115,7 @@ function objMenu(i,o,x,y){const P=S.pages[i];
 const TABS=[];let TAB=null,tabBusy=false,tabArm=null,tabSig='',tabSame=false,saveHold=0,LASTPDF=null; // LASTPDF: while a Markdown tab is active, the PDF tab the main process still treats as active
 const tabNewId=()=>{const a=new Uint8Array(10);crypto.getRandomValues(a);return[...a].map(b=>(b%36).toString(36)).join('')};
 const tabSleep=ms=>new Promise(r=>setTimeout(r,ms));
-function tabCapture(){return{bytes:S.bytes,name:S.name,isNew:S.isNew,bg:S.bg,paper:S.paper,sample:S.sample,objs:JSON.parse(snapshot()),notes:S.notes||'',
+function tabCapture(){return{bytes:S.bytes,fp:S.fp,name:S.name,isNew:S.isNew,bg:S.bg,paper:S.paper,sample:S.sample,objs:JSON.parse(snapshot()),notes:S.notes||'',
   tasks:JSON.parse(JSON.stringify(S.tasks||[])),form:S.form?Object.assign(Object.create(null),S.form):null,hu:H.u.slice(),hr:H.r.slice(),dirty:!!S.dirty,
   savedName:S.savedName||null,recOld:(S.recOld||[]).slice(),zoom:S.zoom,autoFit:S.autoFit,scroll:viewer.scrollTop,crypt:S.crypt||null,cards:S.cards?JSON.parse(JSON.stringify(S.cards)):null}}
 const tabPristine=()=>!!S.isNew&&!S.dirty&&!S.savedName&&S.pages.every(P=>!P.objs.length)&&!String(S.notes||'').trim()&&!(S.tasks&&S.tasks.length)&&!H.u.length;
@@ -9975,7 +9982,7 @@ async function pdfEncrypt(bytes,crypt){const{PDFDocument,PDFHexString,PDFString,
    Beschriftungen geschützter Dateien landen nicht im lokalen Zwischenspeicher der App. */
 const crNoStore=()=>!!(S.crypt&&S.crypt.pw);
 const crSeal=async(b,cr)=>cr?pdfEncrypt(b,cr):b;
-function crForget(){try{recDrop([storeKey(),storeKeyOld(),...(S.fpOld?[storeKeyOld()+':'+S.fpOld]:[]),...(S.recOld||[])]);S.recOld=[]}catch(e){}imgLsSweep(true)}
+function crForget(){try{recDrop(recKeys());S.recOld=[]}catch(e){}imgLsSweep(true)}
 function crBadge(){const b=$('#hdrLock');if(b)b.hidden=!crNoStore()}
 function pwAsk(name,wrong){return new Promise(res=>{const d=$('#pwDlg'),i=$('#pwIn');$('#pwFile').textContent=name;$('#pwErr').hidden=!wrong;i.value='';i.type='password';
   showEl(d);setTimeout(()=>i.focus(),30);
