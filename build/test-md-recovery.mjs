@@ -154,6 +154,7 @@ try {
     const during = await has(); await sleep(5000);
     const after = await has();
     ok('Close: a file from a second start waits for the answer and opens after "Cancel"', !during && after, [during, after]);
+    await run('flip(true)');   // the setting outlives the restart
   });
   await part('Tab close', async () => {
     await fresh('q3.md'); await run(`type(md('q3.md'),'typed\\n');await tabClose(md('q3.md'));await w(3300)`);
