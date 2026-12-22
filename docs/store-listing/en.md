@@ -83,7 +83,7 @@ Category: Productivity / Utilities. Expected rating: PEGI 3, USK 0.
 - Users can interact or exchange content with each other: no
 - Location is used: no
 - In-app purchases: no
-- Access to the open internet (browser, search): no. Layr has no browser. It only downloads two fixed files, and only after the user confirms.
+- Access to the open internet (browser, search): no. Layr has no browser. It only downloads two fixed files, and only after the user confirms. Links in Markdown files open in the system browser or mail program, only after the user confirms the full address.
 - Personal data is collected: no
 
 ## Notes for certification

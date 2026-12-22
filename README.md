@@ -64,6 +64,9 @@ No account. No telemetry. No uploads: what you say and your PDFs never leave you
 - **Split view and night mode** – show another part of the document, another tab or another file next to the one you're working on: drag a tab to the right half or use the split button at the top, resize the columns and swap sides; show pages dark at night without changing the file (*View*)
 - **Search (Ctrl+F)** – find words in the PDF text and in your own annotations – including headers, footers, page numbers, watermarks, form entries, code blocks and diagrams – with every match highlighted; the same box also finds Layr's features (menus, tools, shortcuts) and runs them – switch that off with one click
 - **Pages and documents** – rotate, sort, duplicate and delete pages in a page overview (drag to reorder), add blank, lined, grid or dotted pages, merge several PDFs, extract pages as a new PDF or split a file into parts (*File → Extract pages*), turn photos of sheets into a PDF that is straightened and cleaned up, and improve scanned pages (contrast, black and white)
+- **Markdown reader** – open `.md` files in their own tab, read them formatted or edit the source and save it
+- **Network plan** – enter activities with durations and predecessors; Layr calculates start and end times, float and the critical path and places the plan on the page
+- **Gantt chart** – turn tasks, or an existing network plan, into bars on a time axis
 - **Rename files** – click the file name at the top left (or press F2) to rename the PDF right where it is
 - **Recently opened** – reopen your last files with one click (desktop app; the list stays on your computer and can be turned off)
 - **Make it yours** – light and dark themes, accent colours, desk and sheet colours, toolbar styles, notification styles, animations on or off
@@ -89,7 +92,7 @@ A Flatpak recipe exists in the repository ([docs/FLATPAK.md](docs/FLATPAK.md)) b
 ## Privacy
 
 - Your PDFs, notes and settings stay on your computer. Layr has no account, no telemetry and no tracking.
-- Layr only goes online for updates and for two downloads you start yourself (the German dictionary and the dictation model, see below). For updates it asks the public GitHub API for the latest version number and downloads new versions from this repository's releases. Both can be turned off.
+- Layr only goes online for updates and for two downloads you start yourself (the German dictionary and the dictation model, see below). For updates it asks the public GitHub API for the latest version number and downloads new versions from this repository's releases. Both can be turned off. A link in a Markdown file is handed to your system browser or mail program only after you confirm it.
 - Spell checking runs completely offline. Electron's built-in spell checker, which would download dictionaries from a Google server, is switched off. Only if you click *Download German dictionary* does Layr fetch that one file from the public npm registry (see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).
 - Dictation runs completely offline. Only when you set up dictation and click *Download and install* does Layr download the speech model (about 490 MB) once from the sherpa-onnx project's releases on GitHub and check it against fixed checksums. What you say is never uploaded. The model can be removed again under *Settings → Writing & spelling → Dictation*.
 - Remembered signatures and your personal dictionary stay on your computer.
@@ -106,7 +109,7 @@ A Flatpak recipe exists in the repository ([docs/FLATPAK.md](docs/FLATPAK.md)) b
 - Exporting (images, ZIP, flashcards as CSV, notes as Markdown, extracted pages, a smaller copy) always asks the system's save dialog where to save, only writes these file types and never replaces the open file.
 - Password protection uses the PDF standard's AES-256 encryption (revision 6) with a fresh random key every time you save; it is computed on your device with the browser's WebCrypto. New passwords need at least 8 characters.
 - Redaction removes the marked content from the file itself: the affected pages are stored again as images, and the hidden original copy inside the PDF is replaced too. After saving, undo can't bring it back.
-- Links and navigation are locked: only https links to this repository are opened in your browser.
+- Links and navigation are locked: the app's own links only open https pages of this repository in your browser. Links in Markdown files (https, http, mailto) open in your default browser or mail program only after you confirm the full address.
 - Files are written through a temporary file that is created exclusively (no symlink tricks) and keeps the original file permissions; renaming never overwrites another file.
 - Data stored inside PDFs by Layr (annotations, form values) is checked and limited before it is used.
 - Electron [fuses](https://www.electronjs.org/docs/latest/tutorial/fuses) are set: Layr can't be started as a plain Node.js interpreter, ignores `NODE_OPTIONS` and debugging switches and only runs its own integrity-checked `app.asar`.
