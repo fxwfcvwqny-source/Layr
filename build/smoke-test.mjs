@@ -4935,6 +4935,38 @@ else {
           ok('Word-UI: Verschachtelung endet bei 12, sichtbarer Kuerzungs-Hinweis', lim[0] && lim[0].ok === true && lim[0].tables === 12 && lim[0].shown === true && /gekürzt/.test(lim[0].note), lim[0]);
           ok('Word-UI: hoechstens 200000 erzeugte Knoten (oder Zeitbudget), sichtbarer Kuerzungs-Hinweis', lim[1] && lim[1].ok === true && lim[1].p > 1000 && lim[1].p <= 100001 && lim[1].shown === true && /gekürzt/.test(lim[1].note), lim[1]);
           await closeDx();
+          // links, footnotes/endnotes, tracked changes, placeholders
+          const HL = (rid, t, extra = '') => `<w:hyperlink ${rid ? `r:id="${rid}"` : extra}><w:r><w:t>${t}</w:t></w:r></w:hyperlink>`;
+          const rel = (id, target, mode = 'External', type = 'hyperlink') => `<Relationship Id="${id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/${type}" Target="${target}"${mode ? ` TargetMode="${mode}"` : ''}/>`;
+          const rels = `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rel('a', 'https://example.org/dx')}${rel('b', 'javascript:alert(1)')}${rel('c', 'file:///etc/passwd')}${rel('d', 'https://example.org/internal', '')}${rel('e', 'https://example.org/t.dotx', 'External', 'attachedTemplate')}</Relationships>`;
+          const note = (tag, id, t, type = '') => `<w:${tag} w:id="${id}"${type ? ` w:type="${type}"` : ''}><w:p><w:r><w:${tag}Ref/></w:r><w:r><w:t>${t}</w:t></w:r></w:p></w:${tag}>`;
+          const notes = (tag, a) => `<w:${tag}s xmlns:w="${DW}">${note(tag, -1, 'SEP', 'separator')}${a}</w:${tag}s>`;
+          const R = t => `<w:r><w:t xml:space="preserve">${t}</w:t></w:r>`, fc = k => `<w:r><w:fldChar w:fldCharType="${k}"/></w:r>`;
+          const body5 = `<w:p>${HL('a', 'gut')}${HL('b', 'js')}${HL('c', 'datei')}${HL('d', 'intern-rel')}${HL('e', 'vorlage')}${HL('', 'anker', 'w:anchor="x"')}</w:p>`
+            + `<w:p>${R('Text')}<w:r><w:footnoteReference w:id="2"/></w:r><w:r><w:endnoteReference w:id="1"/></w:r><w:r><w:footnoteReference w:id="1"/></w:r><w:r><w:footnoteReference w:id="99"/></w:r></w:p>`
+            + `<w:p>${R('neu: ')}<w:ins w:id="1">${R('eingefuegt')}</w:ins><w:del w:id="2"><w:r><w:delText>geloescht</w:delText></w:r></w:del><w:moveFrom w:id="3">${R('weg')}</w:moveFrom></w:p>`
+            + `<w:tbl><w:tr><w:trPr><w:del w:id="4"/></w:trPr><w:tc><w:p>${R('Zeile weg')}</w:p></w:tc></w:tr><w:tr><w:tc><w:p>${R('Zeile da')}</w:p></w:tc></w:tr></w:tbl>`
+            + `<w:p>${R('Feld: ')}${fc('begin')}<w:r><w:instrText> PAGE </w:instrText></w:r>${R('NICHT')}${fc('separate')}${R('Ergebnis')}${fc('end')}</w:p>`
+            + `<w:p><w:r><w:object/></w:r><m:oMath><m:r><m:t>FORMEL</m:t></m:r></m:oMath><w:r><w:drawing><a:blip xmlns:a="urn:a"/></w:drawing></w:r><w:r><w:drawing/></w:r><w:r><w:pict><v:shape><v:textbox><w:txbxContent><w:p>${R('BOX')}</w:p></w:txbxContent></v:textbox></v:shape></w:pict></w:r></w:p>`;
+          fs.writeFileSync(D + 'l.docx', mkDocx(body5, [{ name: 'word/_rels/document.xml.rels', data: rels }, { name: 'word/footnotes.xml', data: notes('footnote', note('footnote', 1, 'Erste Fussnote') + note('footnote', 2, 'Zweite Fussnote')) }, { name: 'word/endnotes.xml', data: notes('endnote', note('endnote', 1, 'Am Ende')) }]));
+          const l0 = await openDx('l.docx');
+          const l1 = await ev(`(()=>{const d=TAB.md.doc,a=[...d.querySelectorAll('a')];return{a:a.map(x=>[x.textContent,x.getAttribute('data-md-url'),x.hasAttribute('href'),x.getAttribute('role'),x.tabIndex]),first:d.querySelector('p').textContent,
+            ref:[...d.querySelectorAll('sup.dx-ref')].map(e=>e.textContent+'/'+e.getAttribute('aria-label')),h2:[...d.querySelectorAll('.dx-notes h2')].map(e=>e.textContent),li:[...d.querySelectorAll('.dx-notes li')].map(e=>e.textContent),
+            text:d.textContent,ph:[...d.querySelectorAll('.md-img')].map(e=>e.textContent),rows:d.querySelectorAll('tr').length,note:document.getElementById('dxNote').textContent}})()`);
+          ok('Word-UI: nur der externe https-Link wird ein Link (data-md-url, kein href); javascript:, file:, interne und fremde Beziehungen bleiben Text', l0 && l0.ok === true && l1 && JSON.stringify(l1.a) === JSON.stringify([['gut', 'https://example.org/dx', false, 'link', 0]]) && l1.first === 'gutjsdateiintern-relvorlageanker', [l0, l1 && l1.a, l1 && l1.first]);
+          ok('Word-UI: Fuss- und Endnoten in Reihenfolge der Verweise, Trenner und unbekannte Verweise weggelassen', l1 && l1.ref.join() === '1/Fußnote 1,i/Endnote i,2/Fußnote 2' && l1.h2.join() === 'Fußnoten,Endnoten' && l1.li.join('|') === 'Zweite Fussnote|Erste Fussnote|Am Ende' && !l1.text.includes('SEP'), l1 && [l1.ref, l1.h2, l1.li]);
+          ok('Word-UI: Aenderungsverfolgung zeigt die angenommene Fassung mit Hinweis; Feldbefehl verborgen, Ergebnis sichtbar', l1 && l1.text.includes('neu: eingefuegt') && !/geloescht|weg|NICHT|PAGE/.test(l1.text) && l1.rows === 1 && l1.text.includes('Feld: Ergebnis') && /Änderungsverfolgung/.test(l1.note), l1 && [l1.text, l1.rows, l1.note]);
+          ok('Word-UI: Platzhalter fuer OLE, Formel, Bild, Zeichnung und Textfeld', l1 && l1.ph.join() === '[Objekt nicht angezeigt],[Objekt nicht angezeigt],[Bild nicht angezeigt],[Objekt nicht angezeigt],[Objekt nicht angezeigt]' && !/FORMEL|BOX/.test(l1.text), l1 && l1.ph);
+          await ev("werkbank.mdLinkTest('reset')"); await ev("werkbank.mdLinkTest('set',0)");
+          const lk = await ev(`(async()=>{const a=TAB.md.doc.querySelector('a[data-md-url]');const c=new MouseEvent('click',{bubbles:true,cancelable:true});a.dispatchEvent(c);await new Promise(q=>setTimeout(q,400));return{prev:c.defaultPrevented,r:await werkbank.mdLinkTest('get')}})()`);
+          ok('Word-UI: Klick auf den Link geht ueber md-open-link (Bestaetigungsdialog)', lk && lk.prev === true && lk.r.dialogs.length === 1 && lk.r.opened.join() === 'https://example.org/dx', lk);
+          await ev("werkbank.mdLinkTest('reset')");
+          await ev("setLang('en')"); await sleep(400);
+          const en = await ev(`(()=>{const d=TAB.md.doc;return{h2:[...d.querySelectorAll('.dx-notes h2')].map(e=>e.textContent),ph:d.querySelector('.md-img').textContent,ref:d.querySelector('sup.dx-ref').getAttribute('aria-label'),note:document.getElementById('dxNote').textContent,ro:document.getElementById('dxRo').textContent,first:d.querySelector('p').textContent}})()`);
+          await ev("setLang('de')"); await sleep(400);
+          const de = await ev("TAB.md.doc.querySelector('.md-img').textContent");
+          ok('Word-UI: Sprachwechsel uebersetzt Platzhalter, Notiz-Ueberschriften und Hinweise, den Dokumenttext nicht', en && en.h2.join() === 'Footnotes,Endnotes' && en.ph === '[Object not shown]' && en.ref === 'Footnote 1' && /Tracked changes/.test(en.note) && en.ro === 'Read only' && en.first === 'gutjsdateiintern-relvorlageanker' && de === '[Objekt nicht angezeigt]', [en, de]);
+          await closeDx();
         } finally {
           await closeDx().catch(() => {});
           for (const f of fs.readdirSync(mdDir)) { try { fs.rmSync(D + f, { recursive: true, force: true }); } catch (e) {} }
