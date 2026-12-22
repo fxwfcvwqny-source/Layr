@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-9TGqWhAkMDCK4YvNUYlK23JgeJu1m65/OVqeI2/BvbM=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-nCFHcMQbYp0/A3mn3QRX3fmxAXyPXZ86yakNW0HxP60=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -8684,7 +8684,7 @@ $('#mdBtnEdit').onclick=()=>{if(TAB&&TAB.kind==='md')mdView(TAB,'edit',true)};
 $('#mdSave').onclick=()=>mdSaveCur(false);$('#mdSaveAs').onclick=()=>mdSaveCur(true);
 {const sl=setLang;setLang=function(l){sl(l);for(const t of TABS)if(t.md&&t.md.ro&&t.md.doc){dxRelabel(t.md.doc);dxRegion(t.md.rd,t.md)}}}
 Object.assign(I18N_EN,{
-  'Auf Seite verschieben':'Move to page','Auf nächste Seite verschieben':'Move to next page','Auf vorherige Seite verschieben':'Move to previous page','Tabellenzeile markieren':'Mark table row','Tabellenspalte markieren':'Mark table column','Auswahl löschen':'Delete selection','Diese Taste ist fest vergeben.':'This key is fixed.',
+  'Auf Seite verschieben':'Move to page','Auf nächste Seite verschieben':'Move to next page','Auf vorherige Seite verschieben':'Move to previous page','Tabellenzeile markieren':'Mark table row','Tabellenspalte markieren':'Mark table column','Auswahl löschen':'Delete selection','Diese Taste ist fest vergeben.':'This key is fixed.','Tasten mit AltGr gehen nicht als Kürzel. Bitte eine andere wählen.':'Keys with AltGr cannot be used as shortcuts. Please choose another one.',
   'Word öffnen':'Open Word','Word-Dokument (.docx), nur lesen':'Word document (.docx), read only','Word-Dokument':'Word document','Nur lesen':'Read only','Word-Dokument, nur lesen':'Word document, read only',
   'Word-Dateien werden nur gelesen.':'Word files are read only.',
   'Nicht gespeicherte Änderungen wurden wiederhergestellt. Automatisches Speichern pausiert, bis du einmal selbst speicherst.':'Unsaved changes have been restored. Autosave is paused until you save once yourself.',
@@ -9511,6 +9511,7 @@ function kbRecKey(e){const R=kbRec;const k=e.key;
   if(k==='Escape'&&!e.ctrlKey&&!e.altKey&&!e.shiftKey){kbRec=null;kbRender();kbFocus(R.id);return}
   if((k==='Backspace'||k==='Delete')&&!e.ctrlKey&&!e.altKey&&!e.shiftKey){KB_USER[R.id]='';kbRec=null;kbSave();kbRender();kbFocus(R.id);return}
   const c=kbCombo(e);if(!c)return;
+  if(e.getModifierState('AltGraph')){toast(tr('Tasten mit AltGr gehen nicht als Kürzel. Bitte eine andere wählen.'));return}   // AltGr types characters
   if(KB_RESERVED.has(c)){toast(tr('Diese Taste ist fest vergeben. Bitte eine andere wählen.'));return}
   const other=KB_DEF.find(x=>x.id!==R.id&&kbGet(x)===c);
   if(other){KB_USER[other.id]='';toast(tr('War vorher für „')+tr(other.n)+tr('“ – dort entfernt.'))}

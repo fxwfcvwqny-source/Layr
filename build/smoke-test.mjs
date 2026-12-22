@@ -5539,6 +5539,11 @@ else {
       return{bad,c:I18N_EN['Mitte']}})()`);
     ok('English: British spelling, “curly” quotes', !!r && r.c === 'Centre' && r.bad.length === 0, r);
   }
+  {
+    const r = await ev(`(()=>{const had=KB_USER.fit;kbRec={id:'fit'};const press=alt=>kbRecKey(new KeyboardEvent('keydown',{key:'@',code:'KeyQ',modifierAltGraph:alt,ctrlKey:!alt}));
+      press(true);const a=[!!kbRec,KB_USER.fit===had];press(false);const b=[!!kbRec,KB_USER.fit];delete KB_USER.fit;kbSave();kbRec=null;return{a,b}})()`);
+    ok('Own shortcuts: a combination with AltGr is refused', !!r && String(r.a) === 'true,true' && String(r.b) === 'false,Ctrl+@', r);
+  }
   // small312 end
   // last check: crashes the page on purpose (fresh debugger connection afterwards). The saved copy, not the original, must come back.
   if (process.platform === 'linux') {
