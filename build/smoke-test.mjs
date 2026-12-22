@@ -5057,6 +5057,10 @@ else {
       await __fx.reset();await __fx.open(await d.save(),'fx-kind.pdf');S.pages[0].objs.push({type:'redact',x:250,y:250,w:20,h:20,oid:'fxk'});await rdApply();
       const s=(await D.load(S.bytes.slice())).context.enumerateIndirectObjects().map(x=>String(x[1])).join(' ');S.dirty=false;return['SECRET_FOO','SECRET_BARE','SECRET_BAR','KEPT_POPUP'].filter(w=>s.includes(w))})()`);
     ok('Redaction drops linked annotations of any kind and keeps the popup of a shown one', String(s2) === 'KEPT_POPUP', s2);
+    // a second start while a large file is still loading: the file waits, it is not dropped after 15 s
+    const s3 = await ev(`(async()=>{await __fx.reset();const a=await __fx.pdf('later1'),b=await __fx.pdf('later2');tabBusy=true;openSecond('fx-later1.pdf',a);openSecond('fx-later2.pdf',b);await __fx.wait(16500);const early=S.name;tabBusy=false;
+      for(let i=0;i<100&&S.name!=='fx-later2.pdf';i++)await __fx.wait(100);const r={early,names:TABS.map(t=>t===TAB?S.name:t.snap&&t.snap.name)};await __fx.reset();return r})()`, 60000);
+    ok('Files of a second start wait for a long load and all open', !!s3 && s3.early !== 'fx-later1.pdf' && s3.names.includes('fx-later1.pdf') && s3.names.includes('fx-later2.pdf'), s3);
     // end of review-fix checks
     await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
   }
