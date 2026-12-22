@@ -505,7 +505,10 @@ handle('md-save', async (_e, id, text, saveAs, auto) => {
   if (MDS.get(id) !== m) return { error: 'tab' };   // re-check right before writing: the overwrite dialog above was awaited (tab closed, or the path taken meanwhile)
   if (mdClash(target, id)) return { error: 'dup' };
   if (auto && closeAsk) return { later: true };
-  try { writeSafe(target, buf); } catch (e) { return { error: 'write' }; }
+  // autosave: the signature once more after the temp file is written (that takes a while for a large text)
+  const still = () => { if (MD_TEST_DIR && fs.existsSync(path.join(MD_TEST_DIR, 'race'))) fs.writeFileSync(target, 'raced\n');   // test hook: another program writes now
+    return mdSigSame(m.sig, mdStatSig(target)); };
+  try { writeSafe(target, buf, false, auto ? still : undefined); } catch (e) { return e.code === 'CHANGED' ? { changed: true } : { error: 'write' }; }
   draftDrop(m.p); draftDrop(target);
   if (MDS.get(id) === m) MDS.set(id, { ...m, p: target, mixed: false, sig: mdStatSig(target) });
   return m.mixed ? { ok: true, name: path.basename(target), normalized: true } : { ok: true, name: path.basename(target) };
@@ -547,7 +550,7 @@ function isReadOnly(p) {
   try { if (!(fs.statSync(p).mode & 0o200)) return true; fs.accessSync(p, fs.constants.W_OK); return false; }
   catch (e) { return e.code === 'EACCES' || e.code === 'EPERM' || e.code === 'EROFS'; }
 }
-function writeSafe(t, data, noReplace) {
+function writeSafe(t, data, noReplace, unchanged) {   // unchanged(): last check before the replace, false = leave the file
   if (!noReplace) { try { t = fs.realpathSync(t); } catch (e) {} }   // save through a symlink: replace the target, keep the link
   if (DOCX_EXT.test(t)) throw new Error(T('Word-Dateien werden nie überschrieben.'));   // every save and export goes through here
   const dir = path.dirname(t), tmp = path.join(dir, `.${path.basename(t).slice(0, 40)}.${crypto.randomBytes(8).toString('hex')}.layr-tmp`);   // a long name plus the suffix would pass the 255 limit
@@ -564,6 +567,7 @@ function writeSafe(t, data, noReplace) {
       if (linked) { try { fs.unlinkSync(tmp); } catch (e) {} return; }   // the file is in place; a left-over temp file is no failure
       if (fs.existsSync(t)) { const er = new Error('exists'); er.code = 'EEXIST'; throw er; }
     }
+    if (unchanged && !unchanged()) throw Object.assign(new Error('changed'), { code: 'CHANGED' });
     replaceFile(tmp, t);
   } catch (e) { try { fs.unlinkSync(tmp); } catch (x) {} if (e.code === 'LOCKED') throw new Error(T('Die Datei ist in einem anderen Programm geöffnet.')); if (e.code === 'DENIED') throw new Error(T('Die Datei ist gesperrt oder es fehlt der Zugriff.')); throw e; }
 }

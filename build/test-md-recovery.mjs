@@ -195,6 +195,10 @@ try {
     const n = await run(`const k=TAB_WAIT;TAB_WAIT=4;saveHold=1;const p=mdRestoreDrafts();await w(400);saveHold=0;TAB_WAIT=k;await p;await w(1000);return TABS.filter(t=>t.md).length`);
     ok('Restore: a busy app is asked again instead of giving up', n === 1, n);
   });
+  await part('Race', async () => {
+    await fresh('ra.md'); fs.writeFileSync(D('race'), ''); await run(`flip(true);type(md('ra.md'),'typed\\n');await w(3500)`);
+    ok('Autosave: a file changed between the check and the replace is kept', rd('ra.md') === 'raced\n' && !fs.readdirSync(dir).some(n => n.endsWith('.layr-tmp')), rd('ra.md'));
+  });
 } catch (e) { ok('test run', false, String(e && e.stack || e)); }
 finally {
   await kill();
