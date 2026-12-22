@@ -4980,10 +4980,11 @@ else {
           // a vertical merge ends in a row that does not occupy its column (short row or gridBefore)
           const VM = '<w:vMerge w:val="restart"/>', TR = (cells, pr = '') => `<w:tr><w:trPr>${pr}</w:trPr>${cells}</w:tr>`;
           fs.writeFileSync(D + 'vm.docx', mkDocx(`<w:tbl>${TR(TC('A', VM) + TC('B', VM))}${TR(TC('C'))}${TR(TC('D') + TC('E', '<w:vMerge/>'))}</w:tbl>`
-            + `<w:tbl>${TR(TC('F', VM) + TC('G'))}${TR(TC('H'), '<w:gridBefore w:val="1"/>')}${TR(TC('I', '<w:vMerge/>') + TC('J'))}</w:tbl>`));
+            + `<w:tbl>${TR(TC('F', VM) + TC('G'))}${TR(TC('H'), '<w:gridBefore w:val="1"/>')}${TR(TC('I', '<w:vMerge/>') + TC('J'))}</w:tbl>`
+            + `<w:tbl>${TR(TC('K', VM) + TC('L', VM))}${TR(TC('M', '<w:gridSpan w:val="2"/>'))}${TR(TC('N') + TC('O', '<w:vMerge/>'))}</w:tbl>`));
           await openDx('vm.docx');
           const vm = await ev("[...TAB.md.doc.querySelectorAll('tr')].map(tr=>[...tr.children].map(c=>c.textContent+':'+c.rowSpan).join(' '))");
-          ok('Word-UI: vMerge endet in einer Zeile, die die Spalte nicht belegt (kurze Zeile, gridBefore)', JSON.stringify(vm) === JSON.stringify(['A:1 B:1', 'C:1', 'D:1 E:1', 'F:1 G:1', ':1 H:1', 'I:1 J:1']), vm);
+          ok('Word-UI: vMerge endet in einer Zeile, die die Spalte nicht belegt (kurze Zeile, gridBefore, ueberspannte Spalte)', JSON.stringify(vm) === JSON.stringify(['A:1 B:1', 'C:1', 'D:1 E:1', 'F:1 G:1', ':1 H:1', 'I:1 J:1', 'K:1 L:1', 'M:1', 'N:1 O:1']), vm);
           await closeDx();
           // robustness: DOCTYPE/ENTITY refused in the page too, odd numFmt names, unfinished fields, a failing tab build
           const dt = await ev(`[['<!DOCTYPE a>',''],['','<!ENTITY x "y">']].map(([a,b])=>docxRender({'word/document.xml':a+'<w:document xmlns:w="${DW}"><w:body>'+(b?'<!--'+b+'-->':'')+'</w:body></w:document>'}))`);

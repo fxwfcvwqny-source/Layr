@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-tlA3Fv0YethMLLXsZk4hh4Vu2huaW8XccKioKgk4/ng=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Se/qonxCykiBVRDvN5AHamxXl/tdzP0GrJyj7zTflVw=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -2813,6 +2813,7 @@ function docxRender(parts){
         if(vm&&dxAttr(vm,'val')!=='restart'&&above&&above.group===group)above.cell.rowSpan++;
         else{const cell=el(isHead?'th':'td');if(isHead)cell.scope=span>1?'colgroup':'col';if(span>1)cell.colSpan=span;
           blocks(tc,cell,depth,[]);row.appendChild(cell);open[col]=vm?{cell,group}:null}
+        open.fill(null,col+1,col+span);   // nor in the columns this cell spans over
         col+=span}
       if(open.length>col)open.length=col;
       group.appendChild(row)}
