@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-0HYXs39sNTVhFi2BMYg9UuGWm1xehbULB7HAtFpQZH8=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-VDnYGJZ6rNQZjcrQGFgotOj6iulne0EqQBe8i42z++o=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -2743,14 +2743,17 @@ function docxRender(parts,images){
     const blips=d.getElementsByTagNameNS('*','blip');if(!blips.length)return[object()];
     const got=[],extent=blips.length===1&&d.getElementsByTagNameNS('*','extent')[0],width=extent?Math.round(extent.getAttribute('cx')/9525):0;   // EMU to CSS pixels
     const pr=d.getElementsByTagNameNS('*','docPr')[0],alt=pr&&(pr.getAttribute('descr')||pr.getAttribute('title'));
-    let missing=false;
+    let missing=false,cropped=false;
     for(const b of blips){
+      // a cropped picture still holds what was cut away: it is not shown at all
+      if([...b.parentElement.children].some(x=>x.localName==='srcRect'&&['l','t','r','b'].some(k=>+x.getAttribute(k)!==0))){cropped=true;continue}
       const i=inNote?undefined:pics.get(DX_REL.map(ns=>b.getAttributeNS(ns,'embed')).find(x=>x));   // ids in notes belong to their own .rels part
       if(i===undefined||shown>=DX_MAXIMG){missing=true;continue}
       shown++;const e=el('img','dx-img');e.dataset.dxImg=i;e.draggable=false;if(width>0)e.width=Math.min(width,2000);
       if(alt)e.alt=alt.slice(0,1000);else{e.dataset.dxAlt='Bild';e.alt=tr('Bild')}
       got.push(e)}
     if(missing)got.push(picture());
+    if(cropped)got.push(holder('[Zugeschnittenes Bild nicht angezeigt]'));
     return got}
   function noteRef(kind,id){
     if(inNote||!kind.all.has(id))return null;
@@ -3053,7 +3056,7 @@ const I18N_EN={'12,5':'12.5','Passt nicht auf die Seite':'Does not fit on the pa
 'Auch in Beschriftungen suchen (Texte, Symbole, Tabellen)':'Also search annotations (text, symbols, tables)',
 'PDF oder Bild hier ablegen':'Drop a PDF or image here',
 'Seiten ordnen: drehen, sortieren, löschen':'Organize pages: rotate, sort, delete','Zuletzt geöffnet (Strg+Umschalt+O)':'Recently opened (Ctrl+Shift+O)','Zuletzt geöffnet':'Recently opened',
-'Bild':'Image','Deckkraft':'Opacity','Seitenverhältnis zurücksetzen':'Reset aspect ratio','Ersetzen …':'Replace …',
+'[Zugeschnittenes Bild nicht angezeigt]':'[Cropped picture not shown]','Bild':'Image','Deckkraft':'Opacity','Seitenverhältnis zurücksetzen':'Reset aspect ratio','Ersetzen …':'Replace …',
 'Ecken ziehen ändert die Größe, das Seitenverhältnis bleibt. Mit Umschalt frei verzerren. Bilder gehen auch per Strg+V oder Hineinziehen.':'Drag the corners to resize, the aspect ratio stays. Hold Shift to stretch freely. You can also paste images with Ctrl+V or drag them in.',
 'Bild einfügen':'Insert image','Bild (PNG, JPG, WebP, GIF, SVG) aufs Blatt setzen. Geht auch mit Strg+V oder durch Hineinziehen.':'Put an image (PNG, JPG, WebP, GIF, SVG) on the sheet. Ctrl+V or dragging it in works too.',
 'Dieses Bild lässt sich nicht lesen.':'This image can’t be read.','Bild eingefügt. Ecken ziehen ändert die Größe, Umschalt verzerrt frei.':'Image inserted. Drag the corners to resize, Shift stretches freely.','Bild ersetzt.':'Image replaced.',

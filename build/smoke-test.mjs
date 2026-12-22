@@ -5079,6 +5079,12 @@ else {
           await closeDx();
           const freed = await ev("Promise.all(window.__dxUrls.map(u=>fetch(u).then(()=>'live',()=>'gone'))).then(x=>x.join())");
           ok('Word-UI: Schliessen des Tabs gibt die Bild-Adressen frei', i1?.live === 'true,true,true' && freed === 'gone,gone,gone', [i1?.live, freed]);
+          const crop = (id, at) => `<w:r><w:drawing><wp:inline xmlns:wp="urn:wp"><pic:blipFill xmlns:pic="urn:pic" xmlns:a="urn:a"><a:blip r:embed="${id}"/><a:srcRect ${at}/></pic:blipFill></wp:inline></w:drawing></w:r>`;
+          fs.writeFileSync(D + 'c.docx', mkDocx(`<w:p>${crop('p', 'l="25000"')}</w:p><w:p>${crop('p', 'b="-1000"')}</w:p><w:p>${crop('p', 'l="0" t="0"')}</w:p><w:p>${crop('p', '')}</w:p>`, [{ name: 'word/_rels/document.xml.rels', data: irels }, ...media]));
+          await openDx('c.docx');
+          const cr = await ev("({img:TAB.md.doc.querySelectorAll('img').length,ph:[...TAB.md.doc.querySelectorAll('.md-img')].map(e=>e.textContent),en:I18N_EN['[Zugeschnittenes Bild nicht angezeigt]']})");
+          ok('Word-UI: zugeschnittenes Bild (a:srcRect) bleibt ein Platzhalter mit Hinweis', cr?.img === 2 && cr?.ph?.join() === '[Zugeschnittenes Bild nicht angezeigt],[Zugeschnittenes Bild nicht angezeigt]' && cr?.en === '[Cropped picture not shown]', cr);
+          await closeDx();
           fs.writeFileSync(D + 'n.docx', mkDocx(`<w:p>${pic('p').repeat(105)}</w:p>`, [{ name: 'word/_rels/document.xml.rels', data: irels }, ...media]));
           await openDx('n.docx');
           const many = await ev("({img:TAB.md.doc.querySelectorAll('img').length,ph:TAB.md.doc.querySelectorAll('.md-img').length})");
