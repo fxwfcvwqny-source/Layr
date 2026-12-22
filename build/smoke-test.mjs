@@ -4876,6 +4876,12 @@ else {
     fs.writeFileSync(D + 'tgt.pdf', 'target-original');
     const b3 = await ev(`(async()=>{S.dirty=true;const t=TAB,p=autoSaveNow();TAB={id:'fxother'};const r=await p;TAB=t;return r})()`);
     ok('A save whose tab changed while it was built writes nothing', b3 === false && rd('tgt.pdf') === 'target-original', b3);
+    // merging keeps the password protection of the open document
+    const m = await ev(`(async()=>{const F=__fx;await F.open(await F.pdf('fxa'),'fx-merge.pdf');S.crypt={pw:'secretpass1',P:-4,owner:false};crBadge();S.pages[0].objs.push(F.txt('MERGESECRET','fxm'));
+      openMerge();await addMergeFiles([new File([await F.pdf('fxb')],'fx-other.pdf',{type:'application/pdf'})]);await $('#mOk').onclick();markDirty();saveFlush();await F.wait(600);
+      const out=await crSeal(await buildOutput(),S.crypt);let s='';for(let i=0;i<out.length;i+=8192)s+=String.fromCharCode(...out.subarray(i,i+8192));
+      return{pages:S.pages.length,enc:/\\/Encrypt/.test(s),crypt:!!S.crypt,leak:F.ls('MERGESECRET')}})()`);
+    ok('Merge with a password-protected document keeps the protection (output encrypted, no plaintext recovery snapshot)', m && m.pages === 2 && m.enc && m.crypt && m.leak.length === 0, m);
     // end of review-fix checks
     await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
   }

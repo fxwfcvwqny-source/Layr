@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-pItwQiDzH5GMEFHKlvA0OtyrUL/prTAFqa6b/2EPHv4=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-txpBBbxu5lXZKHvINfhEcBK2i1dUiTvoKRNLy2YmMVQ=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -8906,7 +8906,7 @@ async function addMergeFiles(files){
   renderMerge();
 }
 function openMerge(){
-  mItems=[];if(S.bytes&&!S.sample)mItems.push({name:S.name,bytes:S.bytes,pages:S.pages.length,current:true,objs:S.pages.map(p=>p.objs)});
+  mItems=[];if(S.bytes&&!S.sample)mItems.push({name:S.name,bytes:S.bytes,pages:S.pages.length,current:true,objs:S.pages.map(p=>p.objs),crypt:S.crypt||null});
   renderMerge();showEl($('#mergeDlg'));
 }
 const closeMerge=()=>animHide($('#mergeDlg'));
@@ -8928,6 +8928,8 @@ async function mergeLayrData(bytes){
 $('#mOk').onclick=async()=>{
   if(mItems.length<2){toast('Bitte mindestens zwei PDFs hinzufügen.');return}
   closeEditor();const out=await PDFLib.PDFDocument.create();const objs=[],notes=[],tasks=[],flat=[];
+  // added files are never protected (refused when added), so only the open document can bring protection: the merged file keeps it
+  const crypt=(mItems.find(it=>it.current)||{}).crypt||null;
   for(const it of mItems){let bytes=it.bytes,io=it.current?it.objs:null,inote='',itasks=[];
     if(it.current){inote=S.notes||'';itasks=S.tasks||[]}else{const L=await mergeLayrData(bytes);if(L&&L.flat)flat.push(it.name);else if(L){bytes=L.bytes;io=L.objs;inote=L.notes;itasks=L.tasks}}
     const src=await PDFLib.PDFDocument.load(bytes.slice(),{ignoreEncryption:true});if(it.current)await formFill(src); // typed form values live in S.form, not in the bytes
@@ -8938,7 +8940,7 @@ $('#mOk').onclick=async()=>{
     if(String(inote).trim())notes.push(inote);tasks.push(...itasks)}
   const name=($('#mName').value.trim()||'Zusammengeführt').replace(/[\\/:*?"<>|]/g,'-').replace(/\.pdf$/i,'')+'.pdf';
   if(tasks.length>5000)toast('Beim Zusammenführen wurden nur die ersten 5000 Aufgaben übernommen.');
-  closeMerge();const bytes=await out.save();const ok=await tabGate(()=>tabOpenWith(()=>{window.werkbank&&werkbank.newDoc&&werkbank.newDoc();return tabLoad(bytes,name,{isNew:true,objs,notes:notes.join('\n\n----------\n\n').slice(0,5e6),tasks:tasksCap(tasks)})},true));
+  closeMerge();const bytes=await out.save();const ok=await tabGate(()=>tabOpenWith(()=>{window.werkbank&&werkbank.newDoc&&werkbank.newDoc();return tabLoad(bytes,name,{isNew:true,objs,notes:notes.join('\n\n----------\n\n').slice(0,5e6),tasks:tasksCap(tasks),crypt})},true));
   if(!ok)return;markDirty();
   toast(`${mItems.length} Dateien mit zusammen ${S.pages.length} Seiten zusammengeführt. Mit „Speichern“ sicherst du „${name}“.`);
   if(flat.length)toast(`${flat.join(', ')}: Ausgefüllte Formularwerte bleiben erhalten, Beschriftungen dieser Datei sind flach in die Seiten eingebettet. Lernkarten werden nicht übernommen.`);
