@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-0uGkRt0w5/mbQxu6Oxc9uUijWUs4LBxPyYPVFkmw0dU=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-NIddRGXoWbjUrh1GgxQWseY5tZ44VTMsE1Uqs6A5wlg=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -4349,11 +4349,12 @@ async function rdApply(){const rd=S.pages.map(P=>P.objs.filter(o=>o.type==='reda
   let filled=null; // pdf.js document with the typed form values written in
   try{const src=await PDFLib.PDFDocument.load(S.bytes.slice(),{ignoreEncryption:true}),out=await PDFLib.PDFDocument.create(),objs=[];let removed=0;
     if(await formFill(src))filled=await pdfOpen((await pdfSave(src,true)).slice()); // typed form values live in S.form, not in the bytes: burn them into the images too
+    const rest=idx(S.pages.length).filter(i=>!rd[i].length),copies=await copyKept(out,src,rest);let nc=0; // redacted pages are never copied
     for(let i=0;i<S.pages.length;i++){const P=S.pages[i],R=rd[i].map(o=>({x:Math.min(o.x,o.x+o.w),y:Math.min(o.y,o.y+o.h),w:Math.abs(o.w),h:Math.abs(o.h)}));
       const keep=P.objs.filter(o=>{if(o.type==='redact')return false;if(!R.length||o.type==='deco')return true;let b;try{b=bbox(o)}catch(e){return true}
         const inside=R.some(r=>b.x<r.x+r.w+1&&b.y<r.y+r.h+1&&b.x+b.w>r.x-1&&b.y+b.h>r.y-1);if(inside)removed++;return!inside}); // S5-02: touching a box is enough, a partly covered annotation would draw over the black area again
       objs.push(JSON.parse(JSON.stringify(keep,(k,v)=>k==='_editing'?undefined:v)));
-      if(!R.length){const[cp]=await out.copyPages(src,[i]);out.addPage(cp);continue}
+      if(!R.length){out.addPage(copies[nc++]);continue}
       go.textContent=tr('Seite ')+(i+1);await ovYield();
       const pg=await(filled||S.doc).getPage(i+1),v1=pg.getViewport({scale:1}),sc=Math.min(200/72,7000/Math.max(v1.width,v1.height)),vp=pg.getViewport({scale:sc});
       const cv=document.createElement('canvas');cv.width=Math.ceil(vp.width);cv.height=Math.ceil(vp.height);const c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,cv.width,cv.height);
@@ -6982,6 +6983,11 @@ function fixAcroForm(src,out){try{const{PDFName,PDFDict,PDFRef}=PDFLib;const N=n
       if(ref instanceof PDFRef&&!seen.has(ref.toString())){seen.add(ref.toString());fields.push(ref)}}}
   if(!fields.length)return;const af=out.context.obj({});af.set(N('Fields'),out.context.obj(fields));const da=af0.get(N('DA'));if(da&&!(da instanceof PDFRef))af.set(N('DA'),da);
   out.catalog.set(N('AcroForm'),out.context.register(af))}catch(e){console.warn('Formular',e)}}
+// all kept pages in one copyPages call, so shared fonts/images are stored once and form fields stay whole; a page listed again
+// (duplicate) gets its own call, so the two copies do not share annotations
+async function copyKept(out,src,list){const res=Array(list.length),seen=new Set(),first=[];list.forEach((i,k)=>{if(!seen.has(i)){seen.add(i);first.push(k)}});
+  (await out.copyPages(src,first.map(k=>list[k]))).forEach((p,n)=>res[first[n]]=p);
+  for(let k=0;k<list.length;k++)if(!res[k])[res[k]]=await out.copyPages(src,[list[k]]);return res}
 /* S5-01: copyPages follows links (/Dest, GoTo, /P, beads) and drags pages that are not in the output into the file as orphans, with all their
    content. Cut every reference to a page outside the page list, then delete every object that is no longer reachable from the catalog/info.
    Call on the finished output document, before save(). Returns the number of deleted objects. */
@@ -8770,9 +8776,10 @@ async function rebuildPages(entries,msg,focus){
   const src=await PDFLib.PDFDocument.load(S.bytes.slice(),{ignoreEncryption:true}),out=await PDFLib.PDFDocument.create(),srcPages=src.getPages();
   // shortcut: outlines/bookmarks are dropped (pdf-lib has no API), keep until the rebuild is done in place
   try{for(const[g,s]of[['getTitle','setTitle'],['getAuthor','setAuthor'],['getSubject','setSubject'],['getCreator','setCreator']]){const v=src[g]();if(v)out[s](v)}const kw=src.getKeywords();if(kw)out.setKeywords([kw]);const cd=src.getCreationDate();if(cd)out.setCreationDate(cd)}catch(e){}
+  const copies=await copyKept(out,src,entries.filter(en=>!en.blank).map(en=>en.i));let nc=0;
   for(const en of entries){
     if(en.blank){const ref=srcPages[en.like];let dims=[595.28,841.89];if(en.fmt&&FMT[en.fmt])dims=FMT[en.fmt];else if(ref){const sz=ref.getSize(),r=((ref.getRotation().angle%360)+360)%360;dims=r%180?[sz.height,sz.width]:[sz.width,sz.height]}paintBg(out.addPage(dims),en.bg!=null?en.bg:(S.isNew?S.bg:'blank'),en.paper!=null?en.paper:(S.isNew?S.paper:'white'))}
-    else{const[cp]=await out.copyPages(src,[en.i]);if(en.rot)cp.setRotation(PDFLib.degrees((((cp.getRotation().angle+en.rot)%360)+360)%360));out.addPage(cp)}
+    else{const cp=copies[nc++];if(en.rot)cp.setRotation(PDFLib.degrees((((cp.getRotation().angle+en.rot)%360)+360)%360));out.addPage(cp)}
   }
   fixAcroForm(src,out);pdfPrune(out);
   const bytes=await out.save();
@@ -10111,7 +10118,8 @@ async function imRun(){if(IM.busy)return;const go=$('#imGo');IM.busy=true;imUI()
   finally{IM.busy=false;btnProgEnd(go);if(!$('#imDlg').hidden)imUI()}}
 async function imPagesRun(o){const list=prParse($('#imRange').value,S.pages.length);if(!list)return;const go=$('#imGo'),set=new Set(list);
   const src=await PDFLib.PDFDocument.load(S.bytes.slice(),{ignoreEncryption:true}),out=await PDFLib.PDFDocument.create();let k=0;
-  for(let i=0;i<S.pages.length;i++){if(!set.has(i)){const[cp]=await out.copyPages(src,[i]);out.addPage(cp);continue}
+  const copies=await copyKept(out,src,idx(S.pages.length).filter(i=>!set.has(i)));let nc=0;
+  for(let i=0;i<S.pages.length;i++){if(!set.has(i)){out.addPage(copies[nc++]);continue}
     btnProg(go,tr('Bereitet vor')+` ${++k}/${list.length}`,(k-1)/list.length);await new Promise(r=>setTimeout(r,0));const P=S.pages[i],c=imProcess(await imPage(i,2.5),0,o,imMAX),im=await imEmbed(out,c,o.fx),pg=out.addPage([P.w,P.h]);
     pg.drawImage(im,{x:0,y:0,width:P.w,height:P.h})}
   fixAcroForm(src,out);pdfPrune(out);const objs=S.pages.map(P=>JSON.parse(JSON.stringify(P.objs,(k,v)=>k==='_editing'?undefined:v)));

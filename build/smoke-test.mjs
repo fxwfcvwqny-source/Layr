@@ -4930,6 +4930,13 @@ else {
       const F=__fx,hint=async(mode,addr,n)=>{openIpDlg();document.querySelector('#ipMode [data-v="'+mode+'"]').click();$('#ipAddr').value=addr;$('#ipCount').value=n;ipCompute();return!!document.querySelector('#ipOut .hint')};
       const r={id,v4eq:await hint('split','10.0.0.0/8','256'),v4more:await hint('split','10.0.0.0/8','300'),v6eq:await hint('split','2001:db8::/32','256'),v6more:await hint('split','2001:db8::/32','300')};document.querySelector('#ipMode [data-v="info"]').click();closeIpDlg();await F.wait(300);return r})()`);
     ok('IPv6 interface ID is not written as IPv4-mapped; "first 256" hint only when more exist', v6 && v6.id === '::ffff:c0a8:101' && !v6.v4eq && v6.v4more && !v6.v6eq && v6.v6more, v6);
+    // rotating must not duplicate shared resources per page, nor split a form field that spans pages
+    const p1 = await ev(`(async()=>{await __fx.reset();const D=PDFLib.PDFDocument,d=await D.create(),c=document.createElement('canvas');c.width=c.height=200;const x=c.getContext('2d'),im=x.createImageData(200,200);
+      for(let i=0;i<im.data.length;i++)im.data[i]=i%4===3?255:Math.random()*256;x.putImageData(im,0,0);const png=await d.embedPng(c.toDataURL()),tf=d.getForm().createTextField('spans');
+      for(let i=0;i<20;i++){const p=d.addPage([300,300]);p.drawImage(png,{x:10,y:50,width:200,height:200});if(i<2)tf.addToPage(p,{x:20,y:10,width:80,height:20})}
+      await __fx.open(await d.save(),'fx-share.pdf');const before=S.bytes.length;await rebuildPages(idx(20).map(i=>({i,rot:i===0?90:0})));const o=await D.load(S.bytes.slice()),f=o.getForm().getFields();
+      S.dirty=false;return{before,after:S.bytes.length,pages:o.getPageCount(),fields:f.length,widgets:f[0]&&f[0].acroField.getWidgets().length}})()`);
+    ok('Rotating a page keeps shared images stored once and a field that spans pages whole', !!p1 && p1.pages === 20 && p1.after < p1.before * 1.5 && p1.fields === 1 && p1.widgets === 2, p1);
     // end of review-fix checks
     await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
   }
