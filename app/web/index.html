@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-nOmC5jb5B1H6vd+OgFlLXILVedBtEuQmZ3+OD8PRY9k=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-na+k1/+khZmuuL9Pu1PVofkTARevekf2CxMYX/xhZ1o=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -6120,7 +6120,7 @@ async function openPdf(bytes,name,opt={}){
   catch(e){dbg('Anhang nicht lesbar: '+e)}}
   const fp=await docFp(bytes),fpOld=await docFp(bytes,1);
   const prevKey=opt.keepHist&&!opt.restore&&S.bytes?storeKey():null; // same document with new bytes (pages, OCR, image, field, undo)
-  if(S.doc)pdfClose(S.doc);renderGen++;S.doc=doc;S.bytes=bytes;S.fp=fp;S.fpOld=fpOld;S.crypt=crypt;crBadge();if(opt.isNew&&/^(Neues Blatt|New sheet)\.pdf$/.test(name))name=docBase()+'.pdf';S.name=name;S.sample=!!opt.sample;S.isNew=!!opt.isNew;S.bg=opt.bg||'blank';S.paper=opt.paper||'white';S.sel=null;S.trow=S.tcol=null;S.draft=null;S.num=1;if(!opt.keepHist){H.u=[];H.r=[];S.savedName=null}S.roTold=0;updUndo();
+  if(S.doc)pdfClose(S.doc);renderGen++;S.doc=doc;S.bytes=bytes;S.fp=fp;S.fpOld=fpOld;S.crypt=crypt;crBadge();if(opt.isNew&&/^(Neues Blatt|New sheet)\.pdf$/.test(name))name=docBase()+'.pdf';S.name=name;S.sample=!!opt.sample;S.isNew=!!opt.isNew;S.bg=opt.bg||'blank';S.paper=opt.paper||'white';S.sel=null;S.trow=S.tcol=null;S.draft=null;S.num=1;if(!opt.keepHist){H.u=[];H.r=[];S.savedName=null;S.rdPurge=false}S.roTold=0;updUndo();
   // recovery keys of earlier bytes of this document: kept until the next save (the file on disk may still be that version), then removed
   S.recOld=!opt.keepHist?[]:opt.restore?opt.recOld||[]:[...new Set([...(S.recOld||[]),...(prevKey?[prevKey]:[])])].filter(k=>k!==storeKey());
   S.cards=opt.cards!==undefined?(opt.cards?lkSan(opt.cards):null):(opt.keepHist?S.cards:null);
@@ -8362,7 +8362,7 @@ const tabNewId=()=>{const a=new Uint8Array(10);crypto.getRandomValues(a);return[
 const tabSleep=ms=>new Promise(r=>setTimeout(r,ms));
 function tabCapture(){return{bytes:S.bytes,fp:S.fp,name:S.name,isNew:S.isNew,bg:S.bg,paper:S.paper,sample:S.sample,objs:JSON.parse(snapshot()),notes:S.notes||'',
   tasks:JSON.parse(JSON.stringify(S.tasks||[])),form:S.form?Object.assign(Object.create(null),S.form):null,hu:H.u.slice(),hr:H.r.slice(),dirty:!!S.dirty,
-  savedName:S.savedName||null,recOld:(S.recOld||[]).slice(),zoom:S.zoom,autoFit:S.autoFit,scroll:viewer.scrollTop,crypt:S.crypt||null,cards:S.cards?JSON.parse(JSON.stringify(S.cards)):null}}
+  savedName:S.savedName||null,recOld:(S.recOld||[]).slice(),rdPurge:!!S.rdPurge,zoom:S.zoom,autoFit:S.autoFit,scroll:viewer.scrollTop,crypt:S.crypt||null,cards:S.cards?JSON.parse(JSON.stringify(S.cards)):null}}
 const tabPristine=()=>!!S.isNew&&!S.dirty&&!S.savedName&&S.pages.every(P=>!P.objs.length)&&!String(S.notes||'').trim()&&!(S.tasks&&S.tasks.length)&&!H.u.length;
 async function tabMain(id){if(window.werkbank&&werkbank.tabActivate){try{await werkbank.tabActivate(id)}catch(e){}}}
 const tabMainClose=id=>{try{window.werkbank&&werkbank.tabClose&&werkbank.tabClose(id)}catch(e){}};
@@ -8390,7 +8390,7 @@ async function tabBack(h){
   await tabMain(h.prev.id);tabMainClose(h.t.id);h.prev.snap=null}
 async function tabRestore(sn){S.autoFit=sn.autoFit;S.zoom=sn.zoom;
   await openPdf(sn.bytes,sn.name,{isNew:sn.isNew,bg:sn.bg,paper:sn.paper,sample:sn.sample,objs:sn.objs,notes:sn.notes,tasks:sn.tasks,form:sn.form,crypt:sn.crypt||null,cards:sn.cards||null,keepHist:true,restore:true,recOld:sn.recOld});
-  if(sn.autoFit)fitZoom();H.u=sn.hu;H.r=sn.hr;updUndo();S.savedName=sn.savedName;S.dirty=sn.dirty;setSaveState();if(S.dirty)scheduleAutoSave();
+  if(sn.autoFit)fitZoom();H.u=sn.hu;H.r=sn.hr;S.rdPurge=!!sn.rdPurge;updUndo();S.savedName=sn.savedName;S.dirty=sn.dirty;setSaveState();if(S.dirty)scheduleAutoSave();
   viewer.scrollTop=sn.scroll;requestAnimationFrame(()=>{viewer.scrollTop=sn.scroll;try{updPg()}catch(e){}})}
 async function tabSwitch_(t){if(!t||t===TAB)return;if(t.kind==='md'){mdLeavePdf();TAB=t;mdShow(t);return}
   if(!t.snap)return;armOff();lnPreOff();const from=TAB,fromMd=!!from&&from.kind==='md';

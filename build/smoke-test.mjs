@@ -5508,6 +5508,11 @@ else {
   }
   await cdp('Emulation.clearDeviceMetricsOverride', {});
   // small312 begin
+  {
+    const r = await ev(`(async()=>{const F=__fx;await F.reset();await F.open(await F.pdf('rdA'),'fx-rdA.pdf');const a=TAB;S.pages[0].objs.push({type:'redact',x:0,y:0,w:300,h:300,oid:'fxp'});await rdApply();
+      await F.open(await F.pdf('rdB'),'fx-rdB.pdf');pushHist();rdPurge();const b=H.u.length;await tabSwitch(a);const before=H.u.length;rdPurge();const out={b,before,after:H.u.length};await F.reset();return out})()`, 60000);
+    ok('Redaction: saving another tab keeps the purge of this one, undo is gone after its own save', !!r && r.b === 1 && r.before > 0 && r.after === 0, r);
+  }
   // small312 end
   // last check: crashes the page on purpose (fresh debugger connection afterwards). The saved copy, not the original, must come back.
   if (process.platform === 'linux') {
