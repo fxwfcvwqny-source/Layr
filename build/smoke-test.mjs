@@ -4880,6 +4880,30 @@ else {
     await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
   }
   await cdp('Emulation.clearDeviceMetricsOverride', {});
+  // last check: crashes the page on purpose (fresh debugger connection afterwards). The saved copy, not the original, must come back.
+  if (process.platform === 'linux') {
+    const D = fs.mkdtempSync(os.tmpdir() + '/layr-smoke-crash-') + '/', rd = n => { try { return fs.readFileSync(D + n, 'latin1'); } catch (e) { return null; } };
+    const mk = "const d=await PDFLib.PDFDocument.create();d.addPage([300,300]);return d.save()";
+    fs.writeFileSync(D + 'orig.pdf', Buffer.from(await ev(`(async()=>{const b=await (async()=>{${mk}})();return btoa(String.fromCharCode(...b))})()`), 'base64')); const orig = rd('orig.pdf');
+    await ev(`(()=>{const i=document.createElement('input');i.type='file';i.id='fxCrash';i.hidden=true;document.body.appendChild(i)})()`);
+    await cdp('DOM.enable', {});
+    const o = await cdp('Runtime.evaluate', { expression: "document.getElementById('fxCrash')", returnByValue: false }); await cdp('DOM.setFileInputFiles', { files: [D + 'orig.pdf'], objectId: o.result.result.objectId });
+    const saved = await ev(`(async()=>{await werkbank.setFile($('#fxCrash').files[0]);return werkbank.autoSave('copy.pdf',await (async()=>{${mk}})(),true)})()`);
+    cdp('Page.crash', {}); await sleep(3000); ws.close(); pend.clear();
+    let after = null;
+    for (let i = 0; i < 30 && !after; i++) {
+      await sleep(1000);
+      try {
+        const t = (await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json()).find(x => x.type === 'page' && /index\.html/.test(x.url)); if (!t) continue;
+        const w = new WebSocket(t.webSocketDebuggerUrl); w.onmessage = ws.onmessage; await new Promise((res, rej) => { w.onopen = res; w.onerror = rej; setTimeout(rej, 3000); });
+        const run = expression => Promise.race([new Promise(r => { pend.set(++id, r); w.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } })); }), sleep(3000).then(() => null)]).then(j => j && j.result && j.result.result && j.result.result.value);
+        if (await run("typeof S==='object'&&S.pages.length>0&&!!TAB") === true) after = await run(`(async()=>{const name=S.name,r=await werkbank.autoSave('z.pdf',await (async()=>{${mk}})(),false,TAB.id);return{name,r}})()`);
+        w.close();
+      } catch (e) {}
+    }
+    ok('After a renderer crash the saved copy is reopened and saved to; the original stays untouched', saved === 'copy.pdf' && !!after && after.name === 'copy.pdf' && after.r === 'copy.pdf' && rd('orig.pdf') === orig, { saved, after, origKept: rd('orig.pdf') === orig });
+    try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
+  }
   ws.close();
   console.log(failed ?`${failed} Prüfung(en) fehlgeschlagen` : 'Alles in Ordnung');
   done(failed ? 1 : 0);

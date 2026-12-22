@@ -15,7 +15,7 @@ if (process.platform === 'linux') { try { app.setPath('userData', path.join(app.
 let win = null;
 let currentFile = null;              // Pfad der geöffneten Originaldatei
 let lastDir = app.getPath('documents');
-let initialFile = null;
+let initialFile = null, initialSaved = false;
 let savedPath = null;               // Zieldatei für Speichern/Autospeichern
 let allowClose = false, closing = false;
 
@@ -208,7 +208,7 @@ else {
       crashLog(`Seite abgestürzt: ${d.reason} (Code ${d.exitCode})`);
       setTimeout(copyLatestDump, 2500);
       if (Date.now() - lastCrash < 15000) { crashLog('zweiter Absturz kurz hintereinander, kein automatisches Neuladen'); return; }
-      lastCrash = Date.now(); initialFile = currentFile || null;
+      lastCrash = Date.now(); initialFile = savedPath || currentFile || null; initialSaved = !!savedPath;   // after "save as" the copy is the document, not the original
       setTimeout(() => { try { win.webContents.reload(); } catch (e) {} }, 300);
     });
     win.webContents.on('unresponsive', () => crashLog('Seite reagiert nicht mehr'));
@@ -229,7 +229,7 @@ else {
 handle('initial-file', () => {
   mdGen++; DOCS.clear(); MDS.clear(); activeTab = null; TICKETS.clear();   // Seite neu geladen (Start oder nach Absturz): Tabs beginnen von vorn
   if (!initialFile) return null;
-  const r = readPdf(initialFile); initialFile = null; return r;
+  const r = readPdf(initialFile); if (initialSaved) savedPath = currentFile; initialFile = null; initialSaved = false; return r;
 });
 handle('set-file', (_e, p) => { if (!isPdfPath(p)) return null; const dup = dupOf(p); if (dup) { addRecent(path.resolve(p)); return { dup }; }
   savedPath = null; currentFile = path.resolve(p); lastDir = path.dirname(currentFile); addRecent(currentFile); return { ok: true }; });
