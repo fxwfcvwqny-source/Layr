@@ -89,3 +89,15 @@ Kennzeichnung: **[auto]** lässt sich in der Cloud mit Electron, Xvfb und CDP pr
 
 ## 6. Abschlussbericht des Prüfers
 Pro Punkt: bestanden / nicht bestanden / nicht prüfbar (mit Grund). Zu jedem Fehlschlag: Schritte zum Nachstellen, Beleg (Screenshot-Pfad, Messwert), Vermutung zur Ursache. Am Ende: Liste "Muss vor der Einreichung behoben werden", "Kann danach", "Nur Eigentümer".
+
+## Anhang: Freigabe für den Signierschlüssel einrichten (nur Eigentümer, einmalig)
+Ohne GitHub-Environment kann jeder Workflow auf jedem Branch des Repos das Secret `LAYR_UPDATE_KEY` lesen. Mit Environment geht das nur von `main` und erst nach deinem Klick.
+
+1. GitHub → Repo → Settings → Environments → **New environment**, Name `release`.
+2. **Required reviewers** anhaken und dich selbst eintragen; "Prevent self-review" **nicht** anhaken (sonst kannst du deine eigenen Läufe nicht freigeben).
+3. **Deployment branches and tags** → "Selected branches and tags" → nur `main`.
+4. Unter **Environment secrets** `LAYR_UPDATE_KEY` anlegen (GitHub zeigt das alte Secret nicht an, du brauchst deine eigene sichere Kopie des Schlüssels).
+5. In `.github/workflows/release.yml` beim Job `sign` die Zeile `environment: release` ergänzen.
+6. Release-Lauf starten, Job `sign` freigeben (**Review deployments**). Erst wenn die `.sig`-Dateien im Entwurf liegen: das alte Secret unter Settings → Secrets and variables → Actions löschen.
+
+Hinweis: Bei privaten Repos verlangt "Required reviewers" einen kostenpflichtigen GitHub-Plan, bei öffentlichen Repos nicht.
