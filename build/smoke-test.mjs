@@ -5513,6 +5513,16 @@ else {
       await F.open(await F.pdf('rdB'),'fx-rdB.pdf');pushHist();rdPurge();const b=H.u.length;await tabSwitch(a);const before=H.u.length;rdPurge();const out={b,before,after:H.u.length};await F.reset();return out})()`, 60000);
     ok('Redaction: saving another tab keeps the purge of this one, undo is gone after its own save', !!r && r.b === 1 && r.before > 0 && r.after === 0, r);
   }
+  {
+    const r = await ev(`(async()=>{const{PDFDocument:D,PDFName,PDFString}=PDFLib,N=n=>PDFName.of(n),S_=PDFString;
+      const make=async()=>{const d=await D.create(),p=[0,1].map(()=>d.addPage([300,300])),cx=d.context,reg=o=>cx.register(cx.obj(o)),W=par=>reg({Type:'Annot',Subtype:'Widget',Rect:[0,0,50,10],Parent:par});
+        const r=reg({T:S_.of('r')}),a=reg({FT:'Tx',V:S_.of('SECRET_V'),Parent:r}),m=reg({Parent:a}),wa=W(m),l=W(a),b=reg({FT:'Tx',V:S_.of('KEPT_V'),Parent:r}),wb=W(b),set=(o,k,v)=>cx.lookup(o).set(N(k),cx.obj(v));
+        set(m,'Kids',[wa]);set(a,'Kids',[m,l]);set(b,'Kids',[wb]);set(r,'Kids',[a,b]);p[0].node.set(N('Annots'),cx.obj([wa]));p[1].node.set(N('Annots'),cx.obj([wb]));d.catalog.set(N('AcroForm'),cx.obj({Fields:[r]}));return D.load(await d.save())};
+      const run=async list=>{const src=await make(),out=await D.create(),g=fieldsGone(src,list);(await copyKept(out,src,list)).forEach(x=>out.addPage(x));fixAcroForm(src,out);pdfPrune(out,g);
+        const t=(await D.load(await out.save())).context.enumerateIndirectObjects().map(z=>String(z[1])).join(' ');return['SECRET_V','KEPT_V'].filter(w=>t.includes(w)).join()};
+      return{drop:await run([1]),sort:await run([1,0])}})()`);
+    ok('Form fields: a value two levels above the widget of a removed page goes, sorting keeps it', !!r && r.drop === 'KEPT_V' && r.sort === 'SECRET_V,KEPT_V', r);
+  }
   // small312 end
   // last check: crashes the page on purpose (fresh debugger connection afterwards). The saved copy, not the original, must come back.
   if (process.platform === 'linux') {
