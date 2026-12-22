@@ -5145,6 +5145,21 @@ else {
     const s12 = await ev(`(async()=>{await __fx.reset();await __fx.open(await __fx.pdf('dest'),'fx-dest.pdf');const ie=imEmbed;imEmbed=async(...a)=>{imEmbed=ie;IM.dest='new';return ie(...a)};
       const cv=document.createElement('canvas');cv.width=cv.height=40;IM.mode='scan';IM.dest='append';IM.items=[{u:1,bmp:await createImageBitmap(cv),rot:0}];await imRun();await __fx.wait(500);const r={tabs:TABS.length,pages:S.pages.length,name:S.name};S.dirty=false;await __fx.reset();return r})()`, 60000);
     ok('Appending keeps its target when the dialog state changes meanwhile', !!s12 && s12.tabs === 1 && s12.pages === 2 && s12.name === 'fx-dest.pdf', s12);
+    // autosave waits while the tab close confirmation or the "save changes?" question is open
+    const arm = async name => { await ev('__fx.reset()'); fs.writeFileSync(D + name, Buffer.from(await ev(`(async()=>{const b=await __fx.pdf('hold');return btoa(String.fromCharCode(...b))})()`), 'base64')); await setInput('#fxIn', D + name);
+      await ev(`(async()=>{await werkbank.setFile($('#fxIn').files[0]);S.autoSave=false;S.isNew=false;S.sample=false;S.name='${name}';markDirty()})()`); return fs.readFileSync(D + name); };
+    const same = (name, b) => fs.readFileSync(D + name).equals(b);
+    const o1 = await arm('fx-arm.pdf');
+    const k1 = await ev(`(async()=>{await tabClose(TAB);S.autoSave=true;return{r:await autoSaveNow(),armed:tabArm===TAB}})()`), k1same = same('fx-arm.pdf', o1);
+    const k2 = await ev(`(async()=>{await __fx.wait(4300);const r=await autoSaveNow();S.autoSave=false;return r})()`);
+    ok('Autosave writes nothing inside the "click again" window of the tab, and does afterwards', !!k1 && k1.armed && k1.r === false && k1same && k2 === true && !same('fx-arm.pdf', o1), { k1, k1same, k2 });
+    const o2 = await arm('fx-ask.pdf'); fs.writeFileSync(mdDir + '/close.txt', '2 3000');
+    { const b = new WebSocket((await (await fetch(`http://127.0.0.1:${PORT}/json/version`)).json()).webSocketDebuggerUrl);   // asks the window to close, like the close button
+      await new Promise((res, rej) => { b.onopen = res; b.onerror = rej; }); b.send(JSON.stringify({ id: 1, method: 'Browser.close' })); await sleep(500); try { b.close(); } catch (e) {} }
+    const q1 = await ev(`(async()=>{S.autoSave=true;return autoSaveNow()})()`), q1same = same('fx-ask.pdf', o2);
+    await sleep(3500); fs.rmSync(mdDir + '/close.txt', { force: true });
+    const q2 = await ev(`(async()=>{const r=await autoSaveNow();S.autoSave=false;return r})()`);
+    ok('Autosave writes nothing while the close question is open, and does after "Cancel"', q1 === false && q1same && q2 === true && !same('fx-ask.pdf', o2), { q1, q1same, q2 });
     // end of review-fix checks
     await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
   }

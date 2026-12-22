@@ -25,6 +25,7 @@ let lastDir = app.getPath('documents');
 let initialFile = null, initialSaved = false;
 let savedPath = null;               // Zieldatei für Speichern/Autospeichern
 let allowClose = false, closing = false;
+let closeAsk = false;               // the "save changes?" question is open: autosave must not decide for the user
 
 // ---------- Sicherheit ----------
 // Alle Renderer laufen in der Sandbox (außer jemand startet Layr ausdrücklich mit --no-sandbox, z. B. als root in Tests).
@@ -476,6 +477,7 @@ listen('log', (_e, t) => { if (process.env.LAYR_DEBUG !== '1') return; try { fs.
 listen('new-doc', () => { savedPath = null; currentFile = null; });
 handle('autosave', (_e, name, data, fresh, tab) => {
   if (!isPdfBytes(data) || otherTab(tab)) return null;
+  if (closeAsk) return { later: true };
   const known = savedPath || (fresh ? null : currentFile);   // a new document never takes over the file that was last opened
   if (known) { if (isReadOnly(known)) return { ro: path.basename(known) }; writeSafe(known, data); savedPath = known; addRecent(known); return path.basename(known); }
   // neues Blatt: im zuletzt benutzten Ordner unter einem freien Namen anlegen, nie eine vorhandene Datei ersetzen
@@ -512,14 +514,17 @@ async function handleClose() {
     const st = await askRenderer(CLOSE_HANG_TEST ? 'new Promise(() => {})' : '(window.__wbState ? window.__wbState() : { dirty: false })', CLOSE_HANG_TEST ? 300 : 1500);
     if (!st || st.dirty) {
       {
-        const c = await dialog.showMessageBox(win, { type: 'question', buttons: [T('Speichern'), T('Nicht speichern'), T('Abbrechen')], defaultId: 0, cancelId: 2,
+        closeAsk = true;
+        // test hook (unpackaged only): <LAYR_MD_TEST_DIR>/close.txt holds the answer of this dialog, optionally followed by a delay in ms
+        let c = null; if (MD_TEST_DIR) { try { const [r, ms] = fs.readFileSync(path.join(MD_TEST_DIR, 'close.txt'), 'utf8').trim().split(' '); await new Promise(res => setTimeout(res, +ms || 0)); c = { response: +r }; } catch (e) {} }
+        if (!c) c = await dialog.showMessageBox(win, { type: 'question', buttons: [T('Speichern'), T('Nicht speichern'), T('Abbrechen')], defaultId: 0, cancelId: 2,
           message: T('Änderungen speichern?'), detail: T('Es gibt ungespeicherte Änderungen.') });
         if (c.response === 2) return;
-        if (c.response === 0 && !(await askRenderer('window.__wbSaveForClose()', 120000))) return;
+        if (c.response === 0) { closeAsk = false; if (!(await askRenderer('window.__wbSaveForClose()', 120000))) return; }
       }
     }
     allowClose = true; win.close();
-  } finally { closing = false; }
+  } finally { closing = false; if (!allowClose) closeAsk = false; }
 }
 
 // Updates: fragt nur die öffentliche Release-Seite auf GitHub nach der neuesten Version. Es werden keine Daten gesendet.
