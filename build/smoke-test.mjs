@@ -5122,6 +5122,11 @@ else {
       S.dirty=false;await F.reset();return out})()`, 90000);
     const h5 = await race2(false, `const fb=ffBuild;ffBuild=async(...a)=>{ffBuild=fb;await F.wait(1500);return fb(...a)};S.pages[0].objs.push({type:'field',kind:'text',name:'own',x:20,y:100,w:100,h:20,color:'#3068d6',lw:0,v:'',opts:[],oid:'fxff'});`, 'ffFinalize()');
     ok('A second start while own form fields are built in waits', String(h5) === 'fx-a.pdf=aaa0|aaa1 f=1,fx-b.pdf=bbb0|bbb1 f=0', h5);
+    const ocrStub = ms => `const ow=ocrWorker;ocrWorker=async()=>{ocrWorker=ow;return{recognize:async()=>{await F.wait(${ms});return{data:{}}}}};OCR.which='cur';`;
+    const h6 = await race2(false, `${ocrStub(10)}const op=openPdf;openPdf=async(...a)=>{openPdf=op;q=openSecond('fx-b.pdf',b);await F.wait(1500);return op(...a)};`, 'ocrRun()');
+    ok('A second start while recognised text is written back waits', String(h6) === 'fx-a.pdf=aaa0|aaa1 f=0,fx-b.pdf=bbb0|bbb1 f=0', h6);
+    const h7 = await race2(false, ocrStub(1500), 'ocrRun()');
+    ok('A second start during text recognition switches at once and the recognition gives up', String(h7) === 'fx-a.pdf=aaa0|aaa1 f=0,fx-b.pdf=bbb0|bbb1 f=0', h7);
     // end of review-fix checks
     await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
   }

@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-lhN99bNNIV/wp+xDG6KvkBxIYzH3COi8T2QiVkRaFiA=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-sNauGrMvulPuOXWC8/uZPCCZcnpop9X0dReVil0Btj8=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -9513,11 +9513,16 @@ async function ocrRun(){if(OCR.busy)return;const n=S.pages.length;let P=OCR.whic
       const pl=rot===90?{x:cx+Wd,y:cy}:rot===180?{x:cx+Wd,y:cy+Hh}:rot===270?{x:cx,y:cy+Hh}:{x:cx,y:cy};txtLayerPage(TL,pg,ws,{rot,x:pl.x,y:pl.y,h:S.pages[i].h})}
     txtLayerEnd(TL);const out=await src.save();
     if(OCR.stop||OCR.tok!==tok||S.doc!==doc||S.bytes!==bytes)throw new Error('stop'); // cancelled while the file was being written
+    // recognition only checks and gives up (it can run very long, a locked tab bar would block every other file); the short write-back holds the gate
+    while(tabBusy||rbBusy||dsBusy)await tabSleep(25);
+    if(OCR.stop||OCR.tok!==tok||S.doc!==doc||S.bytes!==bytes)throw new Error('stop');
+    tabBusy=true;try{
     const objs=S.pages.map(Pg=>JSON.parse(JSON.stringify(Pg.objs,(k,v)=>k==='_editing'?undefined:v)));
     H.u.push(docSnap());capDocHist();H.r=[];OCR.busy=false;animHide($('#ocrDlg'));
     await openPdf(out,S.name,{isNew:S.isNew,bg:S.bg,paper:S.paper,sample:S.sample,objs,keepHist:true});updUndo();markDirty();
+    }finally{tabBusy=false;tabRender()}
     toast(words?(tr('Text erkannt: ')+words+tr(' Wörter auf ')+res.size+(res.size===1?tr(' Seite. Jetzt durchsuchbar.'):tr(' Seiten. Jetzt durchsuchbar.'))):tr('Auf diesen Seiten wurde kein Text gefunden.'))}
-  catch(e){if(String(e&&e.message)!=='stop'){console.error(e);toast(tr('Texterkennung hat nicht geklappt: ')+(e&&e.message||e))}else toast(tr('Texterkennung abgebrochen.'))}
+  catch(e){if(S.doc!==doc&&!OCR.stop)toast(tr('Das Dokument wurde währenddessen geändert. Die Änderung wurde nicht angewendet.'));else if(String(e&&e.message)!=='stop'){console.error(e);toast(tr('Texterkennung hat nicht geklappt: ')+(e&&e.message||e))}else toast(tr('Texterkennung abgebrochen.'))}
   finally{OCR.busy=false;OCR.cancel=null;OCR.prog=null;ocrIdle();ocrUI()}}
 {const d=$('#ocrDlg');$('#ocrX').onclick=()=>{if(OCR.busy)ocrClose();else animHide(d)};$('#ocrNo').onclick=ocrClose;$('#ocrGo').onclick=ocrRun;
   d.addEventListener('pointerdown',e=>{if(e.target===d&&!OCR.busy)animHide(d)});d.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();if(!OCR.busy)animHide(d)}});
