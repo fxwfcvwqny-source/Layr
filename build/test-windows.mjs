@@ -1,6 +1,7 @@
 // Several windows: a file open in one window is locked for the others, and closing a window releases it.
 // Usage: node build/test-windows.mjs <path to layr wrapper/exe>   (needs a display; unpackaged runs only, uses the window and md test hooks)
 import { spawn } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -272,6 +273,59 @@ try {
   await second(D('d.pdf'));
   const to = await v1.run(names);
   ok('Windows: a window that crashed twice gets no more files', to.includes('d.pdf'), to);
+
+  // second start and close all while a window asks "save changes?"
+  await kill();
+  for (const n of ['a.pdf', 'b.pdf', 'c.pdf', 'd.pdf']) fs.writeFileSync(D(n), orig);
+  for (const n of ['two.md', 'draft.md', 'other.md']) fs.writeFileSync(D(n), n + ' original\n');
+  fs.rmSync(draftDir, { recursive: true, force: true }); fs.rmSync(D('asked.txt'), { force: true });
+  const q1 = await start(D('a.pdf'));
+  await q1.run('flip(false)');
+  const dirtyWindow = async () => {   // a second window: b.pdf behind an unsaved Markdown tab
+    await q1.ev(`werkbank.winTest('open',${J(D('b.pdf'))})`);
+    const w = await attach(); await w.open('two.md'); await w.run(`type(md('two.md'),'typed\\n')`); return w;
+  };
+  const kind = w => w.ev(`TAB.kind==='md'?TAB.md.name:S.name`);
+  let q2 = await dirtyWindow();
+  fs.writeFileSync(D('close.txt'), '2 15000');
+  await q2.ev(`setTimeout(()=>werkbank.winTest('close'),100)`); await sleep(1500);
+  await second(D('b.pdf')); await second(D('c.pdf'));
+  const during = [await q1.run(names), await kind(q2), await q2.ev('closeAsked')];
+  ok('Ask: a new file goes to the other window, a file of the asking window waits', J(during) === J([['a.pdf', 'c.pdf'], 'two.md', true]), during);
+  await sleep(12000);
+  const keptAsk = [await count(2), await kind(q2), await q2.ev('closeAsked')];
+  ok('Ask: after "Cancel" the waiting file is delivered to its window', J(keptAsk) === J([2, 'b.pdf', false]), keptAsk);
+
+  await q2.run(`await tabSwitch(md('two.md'))`);
+  fs.writeFileSync(D('close.txt'), '2');
+  await q1.ev(`setTimeout(()=>werkbank.winTest('closeAll'),100)`); await sleep(2500);
+  await second(D('b.pdf'));
+  const backAsk = [await count(2), await kind(q2), await q2.ev('closeAsked')];
+  ok('Ask: "Cancel" at close all releases the waiting files and the autosave again', J(backAsk) === J([2, 'b.pdf', false]), backAsk);
+
+  await q2.run(`await tabSwitch(md('two.md'))`);
+  fs.writeFileSync(D('close.txt'), '1 9000');
+  await q2.ev(`setTimeout(()=>werkbank.winTest('close'),100)`); await sleep(1500);
+  await second(D('b.pdf'));
+  const before = await q1.run(names);
+  const leftAsk = await count(1); await sleep(10000); await count(1); await sleep(2000);
+  const got = await q1.run(names);
+  ok('Ask: after "Don\'t save" the waiting file moves to the other window', !before.includes('b.pdf') && got.includes('b.pdf') && (await count(1)) === 1, [before, leftAsk, got]);
+  fs.rmSync(D('close.txt'));
+
+  // a draft that failed twice, with two windows
+  const craft = n => { fs.mkdirSync(draftDir, { recursive: true }); fs.writeFileSync(path.join(draftDir, crypto.createHash('sha256').update(D(n)).digest('hex') + '.json'), J({ p: D(n), sig: null, bom: false, eol: 'lf', mixed: false, t: 1, text: 'crafted\n', tries: 2 })); };
+  const tries = n => drafts().find(d => d.p === D(n))?.tries;
+  fs.writeFileSync(D('ask.txt'), '0');
+  await q1.open('draft.md'); craft('draft.md');
+  await q1.ev(`werkbank.winTest('open')`);
+  const q3 = await attach(); await q3.run('await w(1500)');
+  ok('Draft asked: not about a file that is open in another window', !fs.existsSync(D('asked.txt')) && tries('draft.md') === 2, tries('draft.md'));
+  await q3.ev(`setTimeout(()=>werkbank.winTest('close'),100)`); await count(1);
+  craft('other.md');
+  await q1.ev(`werkbank.winTest('open')`);
+  const q4 = await attach(); await q4.run('await w(1500)');
+  ok('Draft asked: once, about a file that is open nowhere', fs.existsSync(D('asked.txt')) && fs.readFileSync(D('asked.txt'), 'utf8').startsWith(D('other.md')) && tries('other.md') === 3 && tries('draft.md') === 2, [tries('other.md'), tries('draft.md')]);
 } catch (e) { ok('test run', false, String(e && e.stack || e)); }
 finally {
   await kill();

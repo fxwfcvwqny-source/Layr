@@ -117,7 +117,7 @@ try {
   await kill();
   await start(); await kill();   // second failed try for link.md
   await start();
-  ok('Recovery: a restore that failed twice is not tried again; the draft stays', draftOf('link.md')?.tries === 2, draftOf('link.md')?.tries);
+  ok('Recovery: a restore that failed twice is not tried again; the draft stays', draftOf('link.md')?.tries === 3, draftOf('link.md')?.tries);
   await kill();
 
   // nothing may decide for the user while a confirmation is open
@@ -142,10 +142,30 @@ try {
   await part('Close: cancel', async () => {
     await fresh('q2.md'); fs.writeFileSync(D('close.txt'), '2 5000');
     await run(`type(md('q2.md'),'typed\\n')`); await closeWin(); await sleep(4200);
-    const during = rd('q2.md'); await sleep(5000);
+    const during = rd('q2.md'), kept = draftOf('q2.md')?.text; await sleep(5000);
+    ok('Close: the text is kept as a draft while autosave has to wait', kept === 'typed\n' && !draftOf('q2.md'), [kept, !!draftOf('q2.md')]);
     ok('Close: autosave waits for the answer and goes on after "Cancel"', during === 'q2.md original\n' && rd('q2.md') === 'typed\n', [during, rd('q2.md')]);
   });
+  await part('Second start during the close question', async () => {
+    await run('flip(false)'); await fresh('q5.md'); fs.writeFileSync(D('close.txt'), '2 5000'); fs.writeFileSync(D('late.pdf'), await ev('(async()=>{const d=await PDFLib.PDFDocument.create();d.addPage([300,300]);return Array.from(await d.save())})()').then(a => Buffer.from(a)));
+    await run(`type(md('q5.md'),'typed\\n')`); await closeWin(); await sleep(1000);
+    spawn(exe, ['--no-sandbox', D('late.pdf')], { env, stdio: 'ignore' }); await sleep(2500);
+    const has = () => run('return tabGate&&JSON.stringify([...document.querySelectorAll("#tabBar .tn")].map(x=>x.textContent))').then(s => /late/.test(s));
+    const during = await has(); await sleep(5000);
+    const after = await has();
+    ok('Close: a file from a second start waits for the answer and opens after "Cancel"', !during && after, [during, after]);
+  });
+  await part('Second start already waiting at the close question', async () => {
+    await run('flip(false)'); await fresh('q6.md'); fs.writeFileSync(D('close.txt'), '2 5000'); fs.writeFileSync(D('wait.pdf'), fs.readFileSync(D('late.pdf')));
+    const has = () => run('return [...document.querySelectorAll("#tabBar .tn")].some(x=>/wait/.test(x.textContent))');
+    await run(`type(md('q6.md'),'typed\\n');OCR.busy=true`);
+    spawn(exe, ['--no-sandbox', D('wait.pdf')], { env, stdio: 'ignore' }); await sleep(2500);
+    await closeWin(); await sleep(1000); await run('OCR.busy=false'); await sleep(1500);
+    const during = await has(); await sleep(5000); const after = await has();
+    ok('Close: a file the page already holds back also waits for the answer', !during && after, [during, after]);
+  });
   await part('Tab close', async () => {
+    await run('flip(true)');
     await fresh('q3.md'); await run(`type(md('q3.md'),'typed\\n');await tabClose(md('q3.md'));await w(3300)`);
     const during = rd('q3.md'); await run(`await tabClose(md('q3.md'));await w(3000)`);
     ok('Tab close: no autosave inside the "click again" window, discarding leaves the file', during === 'q3.md original\n' && same('q3.md'), [during, rd('q3.md')]);
@@ -155,7 +175,7 @@ try {
 
   await start(); const pdf = await ev('(async()=>{const d=await PDFLib.PDFDocument.create();d.addPage([300,300]);return Array.from(await d.save())})()'); await kill();
   const orig = Buffer.from(pdf), unchanged = n => fs.readFileSync(D(n)).equals(orig);
-  for (const n of ['x.pdf', 'y.pdf']) fs.writeFileSync(D(n), orig);
+  for (const n of ['x.pdf', 'y.pdf', 'z.pdf']) fs.writeFileSync(D(n), orig);
   await part('PDF close', async () => {
     fs.writeFileSync(D('close.txt'), '1 6000'); await run('flip(true);markDirty()'); await closeWin(); await gone();
     ok('PDF: nothing is autosaved while the close question is open', unchanged('x.pdf'));
@@ -166,6 +186,27 @@ try {
     ok('PDF: no autosave inside the "click again" window of the tab', during && unchanged('y.pdf'), [during, unchanged('y.pdf')]);
   }, D('y.pdf'));
 
+  await part('Undo keys in the reading view', async () => {
+    await fresh('uz.md'); const r = await run(`const t=md('uz.md');const press=(el,key)=>{const e=new KeyboardEvent('keydown',{key,ctrlKey:true,bubbles:true,cancelable:true});el.dispatchEvent(e);return e.defaultPrevented};
+      mdView(t,'read',true);const read=[press(t.md.rd,'z'),press(t.md.rd,'y'),press(document.body,'z')];mdView(t,'edit',true);return{read,edit:[press(t.md.ta,'z'),press(t.md.ta,'y')]}`);
+    ok('Reading view: Ctrl+Z / Ctrl+Y are held back, the text field keeps them', String(r.read) === 'true,true,true' && String(r.edit) === 'false,false', r);
+  });
+  await part('PDF autosave after a tab action', async () => {
+    await run('flip(false)'); await fresh('zb.md');
+    await run('await tabSwitch(TABS.find(t=>t.kind!=="md"));markDirty();await tabClose(TAB);flip(true);await tabClose(md("zb.md"));await w(9000)');
+    ok('PDF: autosave goes on after another tab was closed inside the "click again" window', !unchanged('z.pdf'), unchanged('z.pdf'));
+  }, D('z.pdf'));
+
+  await part('Draft that failed twice', async () => {
+    fs.writeFileSync(D('k.md'), 'k\n'); craft(D('k.md'), { tries: 2 }); await run('await mdRestoreDrafts()'); await sleep(300);
+    const kept = draftOf('k.md')?.tries;
+    craft(D('k.md'), { tries: 2 }); fs.writeFileSync(D('ask.txt'), '1'); await kill(); await start(); await sleep(500);
+    ok('Draft that failed twice: asked once, kept or deleted as chosen', kept === 3 && !draftOf('k.md'), [kept, !!draftOf('k.md')]);
+    fs.rmSync(D('ask.txt'));
+    const there = rd('asked.txt'); craft(D('lost.md'), { tries: 2 }); await kill(); await start(); await sleep(500);
+    const lost = rd('asked.txt');
+    ok('Draft that failed twice: without the original the question names the draft folder', /beim Öffnen/.test(there) && !/beim Öffnen/.test(lost) && lost.includes(draftDir0), [there, lost]);
+  });
   await part('Draft paths', async () => {
     fs.writeFileSync(D('n.md'), 'n\n');
     const bad = [craft(dir + '/./n.md'), craft(D('evil.txt'))];
@@ -194,6 +235,11 @@ try {
     fs.writeFileSync(D('z.md'), 'z\n'); craft(D('z.md'));
     const n = await run(`const k=TAB_WAIT;TAB_WAIT=4;saveHold=1;const p=mdRestoreDrafts();await w(400);saveHold=0;TAB_WAIT=k;await p;await w(1000);return TABS.filter(t=>t.md).length`);
     ok('Restore: a busy app is asked again instead of giving up', n === 1, n);
+  });
+  await part('Undone while saving', async () => {
+    await fresh('un.md'); fs.writeFileSync(D('un.md'), 'other\n');
+    await run(`flip(true);const t=md('un.md');type(t,'typed\\n');const p=mdAuto(t);t.md.ta.value=t.md.base;await p`);
+    ok('Autosave: no draft when the text is clean again after a failed save', !draftOf('un.md') && rd('un.md') === 'other\n', [!!draftOf('un.md'), rd('un.md')]);
   });
   await part('Race', async () => {
     await fresh('ra.md'); fs.writeFileSync(D('race'), ''); await run(`flip(true);type(md('ra.md'),'typed\\n');await w(3500)`);

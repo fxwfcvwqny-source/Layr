@@ -24,4 +24,8 @@ const run = (fsx, platform) => { const waits = []; try { u.replaceFile('t', 'x',
 { const f = busy(99, 'EACCES'), r = run(f, 'win32'); t('win32: EACCES is reported as missing access, not as open elsewhere', r.code === 'DENIED' && f.calls() === 6, r); }
 { const got = [], q = u.openQueue(x => got.push(x)); for (let i = 0; i < 25; i++) q.push(i); q.setReady(true); t('open queue: holds at most 10', String(got) === '15,16,17,18,19,20,21,22,23,24', got); }
 { const got = [], q = u.openQueue(x => got.push(x)); q.push(1); q.close?.(); q.push(2); q.setReady(true); t('open queue: a closed queue keeps and accepts nothing', got.length === 0, got); q.push(3); t('open queue: open again once a page is ready', String(got) === '3', got); }
+{ const got = [], q = u.openQueue(x => got.push(x)); q.setReady(true); q.hold(true); q.push(1); q.setReady(false); q.setReady(true); const early = got.length; q.hold(false);
+  t('open queue: held while the close question is open', early === 0 && String(got) === '1', [early, got]); }
+{ const got = [], q = u.openQueue(x => got.push(x)); q.setReady(true); q.hold(true); q.push(1); q.push(2); const taken = q.take(); q.hold(false);
+  t('open queue: take() hands over what waits and leaves nothing behind', String(taken) === '1,2' && got.length === 0, [taken, got]); }
 process.exit(bad ? 1 : 0);

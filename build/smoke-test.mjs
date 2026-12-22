@@ -5460,8 +5460,9 @@ else {
     const ocrStub = ms => `const ow=ocrWorker;ocrWorker=async()=>{ocrWorker=ow;return{recognize:async()=>{await F.wait(${ms});return{data:{}}}}};OCR.which='cur';`;
     const h6 = await race2(false, `${ocrStub(10)}const op=openPdf;own=true;openPdf=async(...a)=>{openPdf=op;q=openSecond('fx-b.pdf',b);await F.wait(1500);return op(...a)};`, 'ocrRun()');
     ok('A second start while recognised text is written back waits', String(h6) === 'fx-a.pdf=aaa0|aaa1 f=0,fx-b.pdf=bbb0|bbb1 f=0', h6);
-    const h7 = await race2(false, ocrStub(1500), 'ocrRun()');
-    ok('A second start during text recognition switches at once and the recognition gives up', String(h7) === 'fx-a.pdf=aaa0|aaa1 f=0,fx-b.pdf=bbb0|bbb1 f=0', h7);
+    const h7 = await race2(false, ocrStub(1500), `(async()=>{own=true;const p=ocrRun();q=openSecond('fx-b.pdf',b);await F.wait(800);window.__h7=[S.name,OCR.busy];await p;window.__h7.push(H.u.length)})()`);
+    const h7b = await ev('window.__h7');
+    ok('A second start during text recognition waits until it is done', String(h7) === 'fx-a.pdf=aaa0|aaa1 f=0,fx-b.pdf=bbb0|bbb1 f=0' && String(h7b) === 'fx-a.pdf,true,1', [h7, h7b]);
     const h8 = await race2(true, `const ld=PDFLib.PDFDocument.load;PDFLib.PDFDocument.load=async function(...a){PDFLib.PDFDocument.load=ld;await F.wait(1500);return ld.apply(this,a)};await F.wait(500);`, 'ffUnbake()');
     ok('A second start while file fields are turned into own fields waits', String(h8) === 'fx-a.pdf=aaa0|aaa1 f=0,fx-b.pdf=bbb0|bbb1 f=0', h8);
     // separate fields that share a name are judged node by node
@@ -5507,6 +5508,54 @@ else {
     await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
   }
   await cdp('Emulation.clearDeviceMetricsOverride', {});
+  // small312 begin
+  {
+    const r = await ev(`(async()=>{const F=__fx,au=S.autoSave;S.autoSave=false;await F.reset();await F.open(await F.pdf('rdA'),'fx-rdA.pdf');const a=TAB;S.pages[0].objs.push({type:'redact',x:0,y:0,w:300,h:300,oid:'fxp'});await rdApply();
+      await F.open(await F.pdf('rdB'),'fx-rdB.pdf');pushHist();rdPurge();const b=H.u.length;await tabSwitch(a);const before=H.u.length;rdPurge();const out={b,before,after:H.u.length};await F.reset();S.autoSave=au;return out})()`, 60000);
+    ok('Redaction: saving another tab keeps the purge of this one, undo is gone after its own save', !!r && r.b === 1 && r.before > 0 && r.after === 0, r);
+  }
+  {
+    const r = await ev(`(async()=>{const{PDFDocument:D,PDFName,PDFString}=PDFLib,N=n=>PDFName.of(n),S_=PDFString;
+      const make=async()=>{const d=await D.create(),p=[0,1].map(()=>d.addPage([300,300])),cx=d.context,reg=o=>cx.register(cx.obj(o)),W=par=>reg({Type:'Annot',Subtype:'Widget',Rect:[0,0,50,10],Parent:par});
+        const r=reg({T:S_.of('r')}),a=reg({FT:'Tx',V:S_.of('SECRET_V'),Parent:r}),m=reg({Parent:a}),wa=W(m),l=W(a),b=reg({FT:'Tx',V:S_.of('KEPT_V'),Parent:r}),wb=W(b),set=(o,k,v)=>cx.lookup(o).set(N(k),cx.obj(v));
+        set(m,'Kids',[wa]);set(a,'Kids',[m,l]);set(b,'Kids',[wb]);set(r,'Kids',[a,b]);p[0].node.set(N('Annots'),cx.obj([wa]));p[1].node.set(N('Annots'),cx.obj([wb]));d.catalog.set(N('AcroForm'),cx.obj({Fields:[r]}));return D.load(await d.save())};
+      const run=async list=>{const src=await make(),out=await D.create(),g=fieldsGone(src,list);(await copyKept(out,src,list)).forEach(x=>out.addPage(x));fixAcroForm(src,out);pdfPrune(out,g);
+        const t=(await D.load(await out.save())).context.enumerateIndirectObjects().map(z=>String(z[1])).join(' ');return['SECRET_V','KEPT_V'].filter(w=>t.includes(w)).join()};
+      const dv=async list=>{const src=await make();const w=src.getPages()[0].node.Annots().lookup(0),m=w.lookup(N('Parent')),a=m.lookup(N('Parent'));m.set(N('V'),S_.of('SECRET_MID'));a.delete(N('V'));a.set(N('DV'),S_.of('SECRET_DV'));
+        const out=await D.create(),g=fieldsGone(src,list);(await copyKept(out,src,list)).forEach(x=>out.addPage(x));fixAcroForm(src,out);pdfPrune(out,g);
+        const t=(await D.load(await out.save())).context.enumerateIndirectObjects().map(z=>String(z[1])).join(' ');return['SECRET_MID','SECRET_DV','KEPT_V'].filter(w=>t.includes(w)).join()};
+      return{drop:await run([1]),sort:await run([1,0]),dvDrop:await dv([1]),dvSort:await dv([1,0])}})()`);
+    ok('Form fields: a default value above the node with the value goes too', !!r && r.dvDrop === 'KEPT_V' && r.dvSort === 'SECRET_MID,SECRET_DV,KEPT_V', r);
+    ok('Form fields: a value two levels above the widget of a removed page goes, sorting keeps it', !!r && r.drop === 'KEPT_V' && r.sort === 'SECRET_V,KEPT_V', r);
+  }
+  {
+    const r = await ev(`(()=>{kbOpen(true);const t=id=>{const b=document.querySelector('#kbList .kb-k[data-id='+id+']');return b?b.textContent+(b.disabled?'!':''):null};
+      const out=['pageNext','pagePrev','tblRows','tblCols','del'].map(t);kbOpen(false);return out})()`);
+    ok('Shortcut list: page move, table marks and Del are listed', !!r && String(r) === 'Alt+Umschalt+Bild↓,Alt+Umschalt+Bild↑,Alt+↑ / Alt+↓!,Alt+← / Alt+→!,Entf!', r);
+  }
+  {
+    const r = await ev(`(async()=>{await __fx.reset();await __fx.open(await __fx.pdf('mv',3),'fx-mv.pdf');pageMovePick(0,10,10);const i=ctx.querySelector('input'),b=ctx.querySelector('button'),
+      tab=()=>{document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab',bubbles:true,cancelable:true}));return document.activeElement===b?'button':document.activeElement===i?'input':'out'};
+      const out=[ctx.getAttribute('role'),ctx.getAttribute('aria-label'),tab(),tab()];closeMenu();pageMenu(0,10,10);out.push(ctx.getAttribute('role'),ctx.getAttribute('aria-label'));closeMenu();await __fx.reset();return out})()`);
+    ok('Move to page: a labelled dialog that keeps Tab; menus stay menus', !!r && String(r) === 'dialog,Auf Seite verschieben,button,input,menu,', r);
+  }
+  {
+    const r = await ev(`(()=>{const v=Object.values(I18N_EN).filter(x=>typeof x==='string'),bad=v.filter(x=>/re-arrang|Take over the activities|^Center|"(Edit|Today)/.test(x));
+      return{bad,c:I18N_EN['Mitte']}})()`);
+    ok('English: British spelling, “curly” quotes', !!r && r.c === 'Centre' && r.bad.length === 0, r);
+  }
+  {
+    const r = await ev(`(()=>{const had=KB_USER.fit;kbRec={id:'fit'};const press=alt=>kbRecKey(new KeyboardEvent('keydown',{key:'@',code:'KeyQ',modifierAltGraph:alt,ctrlKey:!alt}));
+      press(true);const a=[!!kbRec,KB_USER.fit===had];press(false);const b=[!!kbRec,KB_USER.fit];delete KB_USER.fit;kbSave();kbRec=null;return{a,b}})()`);
+    const fx = await ev(`(()=>{kbRec={id:'fit'};kbRecKey(new KeyboardEvent('keydown',{key:'ArrowUp',altKey:true}));const out=[!!kbRec,KB_USER.fit===undefined];delete KB_USER.fit;kbSave();kbRec=null;return out})()`);
+    ok('Own shortcuts: a fixed key is refused', String(fx) === 'true,true', fx);
+    ok('Own shortcuts: a combination with AltGr is refused', !!r && String(r.a) === 'true,true' && String(r.b) === 'false,Ctrl+@', r);
+  }
+  {
+    const r = await ev(`[mdErrText('unc'),mdErrText('unc',false,true),mdErrText('name')]`);
+    ok('Markdown from a network folder has its own message', !!r && /Netzwerkordnern/.test(r[0]) && r[1] === r[0] && /Dateiname/.test(r[2]), r);
+  }
+  // small312 end
   // last check: crashes the page on purpose (fresh debugger connection afterwards). The saved copy, not the original, must come back.
   if (process.platform === 'linux') {
     const D = fs.mkdtempSync(os.tmpdir() + '/layr-smoke-crash-') + '/', rd = n => { try { return fs.readFileSync(D + n, 'latin1'); } catch (e) { return null; } };

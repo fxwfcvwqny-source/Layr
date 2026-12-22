@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-dhJH9PVn3YJ7si4L3Kj78ct/63t7pzpMNf8dGcikwxs=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-PqQ1+Dcjw5Te6g4OB0fZwTRWzlP4BAFpZqgr781IAaQ=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -3242,7 +3242,7 @@ const I18N_EN={'12,5':'12.5','Passt nicht auf die Seite':'Does not fit on the pa
 'Lupe für die Suche':'Magnifier for search','Schalter „Auto“ neben Speichern':'“Auto” switch next to Save','Mikrofon':'Microphone','Notizen und Aufgaben zum Dokument':'Notes and to-dos for the document',
 'Ort und Datum darunter':'Place and date below','Ort, z. B. Berlin':'Place, e.g. Berlin',
 'Seitenzahlen & Kopfzeile':'Page numbers & header','Auch Fußzeile und Wasserzeichen':'Also footer and watermark','Seitenzahlen':'Page numbers','Format':'Format','Beginnt bei':'Starts at',
-'Position':'Position','Oben':'Top','Unten':'Bottom','Links':'Left','Mitte':'Center','Rechts':'Right','Erste Seite ohne Zahl (Deckblatt)':'No number on the first page (cover)',
+'Position':'Position','Oben':'Top','Unten':'Bottom','Links':'Left','Mitte':'Centre','Rechts':'Right','Erste Seite ohne Zahl (Deckblatt)':'No number on the first page (cover)',
 'Kopfzeile':'Header','Fußzeile':'Footer','Wasserzeichen':'Watermark','z. B. Lernfeld 9 – Netzwerke':'e.g. Unit 9 – Networks','z. B. Max Mustermann, Klasse IT23':'e.g. Jane Doe, class IT23',
 'Dateiname':'File name','Datum':'Date','Seite':'Page','Größe':'Size','Klein':'Small','Mittel':'Medium','Groß':'Large','Grau':'Grey','Deckkraft':'Opacity','Schriftgröße':'Font size',
 'pt, für Zahlen, Kopf- und Fußzeile':'pt, for numbers, header and footer','Alles entfernen':'Remove all','Anwenden':'Apply','Beispiel: ':'Example: ','Seite 1':'Page 1','Seite 1 von 5':'Page 1 of 5',
@@ -3344,7 +3344,7 @@ const I18N_EN={'12,5':'12.5','Passt nicht auf die Seite':'Does not fit on the pa
 'Mit einer geöffneten Datei:':'With an open file:','Andere Fassung wählen':'Choose other version','Vergleich':'Comparison','Gleichzeitig scrollen':'Scroll together','Vorherige':'Previous','Nächste':'Next',
 'Vergleicht':'Comparing','Liest Text':'Reading text','Keine der beiden PDFs enthält Text (gescannt?). Erst „Text erkennen“ nutzen.':'Neither PDF contains text (scanned?). Use “Recognize text” first.',
 '1 Änderung':'1 change',' Änderungen':' changes','Kein Unterschied im Text.':'No difference in the text.','Vergleichen hat nicht geklappt: ':'Comparing failed: ',
-'Ausrichten':'Align','Links ausrichten':'Align left','Waagerecht zentrieren':'Center horizontally','Rechts ausrichten':'Align right','Oben ausrichten':'Align top','Senkrecht zentrieren':'Center vertically',
+'Ausrichten':'Align','Links ausrichten':'Align left','Waagerecht zentrieren':'Centre horizontally','Rechts ausrichten':'Align right','Oben ausrichten':'Align top','Senkrecht zentrieren':'Centre vertically',
 'Abstände gleich: ':'Equal gaps: ','Abstand (mm)':'Gap (mm)','Genauer Abstand zwischen den gewählten Objekten in Millimetern':'Exact gap between the selected objects in millimetres','Abstand waagerecht setzen':'Set horizontal gap','Abstand senkrecht setzen':'Set vertical gap','Unten ausrichten':'Align bottom','Waagerecht verteilen':'Distribute horizontally','Senkrecht verteilen':'Distribute vertically','Objekte auswählen (Umschalt-Klick oder Rahmen ziehen).':'Select objects (Shift-click or drag a frame).',
 'Ein Objekt: wird auf der Seite ausgerichtet.':'One object: aligned on the page.',' Objekte: an der Auswahl ausrichten.':' objects: aligned to the selection.',
 'Diagramm aus Text':'Diagram from text','Mindmap, Diagramm, Logik, Struktogramm':'Mind map, chart, logic, structogram',
@@ -6125,7 +6125,7 @@ async function openPdf(bytes,name,opt={}){
   catch(e){dbg('Anhang nicht lesbar: '+e)}}
   const fp=await docFp(bytes),fpOld=await docFp(bytes,1);
   const prevKey=opt.keepHist&&!opt.restore&&S.bytes?storeKey():null; // same document with new bytes (pages, OCR, image, field, undo)
-  if(S.doc)pdfClose(S.doc);renderGen++;S.doc=doc;S.bytes=bytes;S.fp=fp;S.fpOld=fpOld;S.crypt=crypt;crBadge();if(opt.isNew&&/^(Neues Blatt|New sheet)\.pdf$/.test(name))name=docBase()+'.pdf';S.name=name;S.sample=!!opt.sample;S.isNew=!!opt.isNew;S.bg=opt.bg||'blank';S.paper=opt.paper||'white';S.sel=null;S.trow=S.tcol=null;S.draft=null;S.num=1;if(!opt.keepHist){H.u=[];H.r=[];S.savedName=null}S.roTold=0;updUndo();
+  if(S.doc)pdfClose(S.doc);renderGen++;S.doc=doc;S.bytes=bytes;S.fp=fp;S.fpOld=fpOld;S.crypt=crypt;crBadge();if(opt.isNew&&/^(Neues Blatt|New sheet)\.pdf$/.test(name))name=docBase()+'.pdf';S.name=name;S.sample=!!opt.sample;S.isNew=!!opt.isNew;S.bg=opt.bg||'blank';S.paper=opt.paper||'white';S.sel=null;S.trow=S.tcol=null;S.draft=null;S.num=1;if(!opt.keepHist){H.u=[];H.r=[];S.savedName=null;S.rdPurge=false}S.roTold=0;updUndo();
   // recovery keys of earlier bytes of this document: kept until the next save (the file on disk may still be that version), then removed
   S.recOld=!opt.keepHist?[]:opt.restore?opt.recOld||[]:[...new Set([...(S.recOld||[]),...(prevKey?[prevKey]:[])])].filter(k=>k!==storeKey());
   S.cards=opt.cards!==undefined?(opt.cards?lkSan(opt.cards):null):(opt.keepHist?S.cards:null);
@@ -7242,7 +7242,7 @@ function fieldsGone(src,kept){const{PDFName,PDFDict,PDFArray}=PDFLib,N=n=>PDFNam
   const full=d=>{const t=[];for(const n of chain(d)){const v=n.lookup(N('T'));if(v&&v.decodeText)t.unshift(v.decodeText())}return t.length?t.join('.'):null};
   const take=(d,side)=>{let v=false;for(const n of chain(d)){nodes[side].add(n);const f=full(n);if(f==null)continue;names[side].add(f);if(!v&&n.has(N('V'))){v=true;shows[side].add(f)}}};
   const widget=d=>d instanceof PDFDict&&d.get(N('Subtype'))===N('Widget');
-  pages.forEach((pg,i)=>{const an=pg.node.lookup(N('Annots'));if(an instanceof PDFArray)for(let k=0;k<an.size();k++){const d=cx.lookup(an.get(k));if(widget(d)){listed.add(d);take(d,keep.has(i)?1:0);if(!keep.has(i))own.add(d.has(N('T'))?d:d.lookup(N('Parent')))}}});
+  pages.forEach((pg,i)=>{const an=pg.node.lookup(N('Annots'));if(an instanceof PDFArray)for(let k=0;k<an.size();k++){const d=cx.lookup(an.get(k));if(widget(d)){listed.add(d);take(d,keep.has(i)?1:0);if(!keep.has(i)){own.add(d.has(N('T'))?d:d.lookup(N('Parent')));const c=chain(d);c.slice(0,c.findLastIndex(n=>['V','DV','RV'].some(k=>n.has(N(k))))+1).forEach(n=>own.add(n))}}}}); // also up to the topmost node holding a value
   // a widget no page lists still belongs to the page its /P names
   const gonePages=new Set(pages.filter((p,i)=>!keep.has(i)).map(p=>String(p.ref)));
   const keptPages=new Set(pages.filter((p,i)=>keep.has(i)).map(p=>String(p.ref)));
@@ -7958,13 +7958,13 @@ const npDefUnit=()=>tr('Tage');
 const npUnit=()=>{const v=$('#npUnit').value.trim();return!v||v==='Tage'||v==='days'?npDefUnit():v};
 /* Fehlertexte aus npCalc: "Zeile N: " + Text, beides übersetzt */
 const npErrTr=e=>{const m=/^Zeile (\d+): (.*)$/.exec(e);return m?(LANG==='en'?'Row ':'Zeile ')+m[1]+': '+tr(m[2]):tr(e)};
-Object.assign(I18N_EN,{'Netzplan':'Network plan','Projektplan mit kritischem Pfad':'Project plan with critical path','Projekt-Netzplan nach IHK-Schreibweise: Vorgänge mit Dauer und Vorgängern eintragen, FAZ, FEZ, SAZ, SEZ, Puffer und kritischen Pfad berechnen und als Knoten aufs Blatt setzen. Danach über „Netzplan bearbeiten“ wieder änderbar.':'Project network plan in IHK notation: enter activities with duration and predecessors, calculate earliest/latest start and end, floats and the critical path, and place them as nodes on the sheet. Editable again via "Edit network plan".','Vorgänge mit Dauer und Vorgängern eintragen. Der Plan wird nach IHK-Schreibweise berechnet und als Knoten mit Pfeilen aufs Blatt gesetzt.':'Enter the activities with duration and predecessors. The plan is calculated in the IHK notation and placed on the sheet as nodes with arrows.',
+Object.assign(I18N_EN,{'Netzplan':'Network plan','Projektplan mit kritischem Pfad':'Project plan with critical path','Projekt-Netzplan nach IHK-Schreibweise: Vorgänge mit Dauer und Vorgängern eintragen, FAZ, FEZ, SAZ, SEZ, Puffer und kritischen Pfad berechnen und als Knoten aufs Blatt setzen. Danach über „Netzplan bearbeiten“ wieder änderbar.':'Project network plan in IHK notation: enter activities with duration and predecessors, calculate earliest/latest start and end, floats and the critical path, and place them as nodes on the sheet. Editable again via “Edit network plan”.','Vorgänge mit Dauer und Vorgängern eintragen. Der Plan wird nach IHK-Schreibweise berechnet und als Knoten mit Pfeilen aufs Blatt gesetzt.':'Enter the activities with duration and predecessors. The plan is calculated in the IHK notation and placed on the sheet as nodes with arrows.',
   'Zeile +':'Add row','Zeile −':'Remove row','Beispiel laden':'Load example','Zeiteinheit':'Time unit','Bezeichnung':'Name','Vorgänger':'Predecessors','Tage':'days','Projektdauer':'Project duration','Kritischer Pfad':'Critical path',
-  'Trage die Vorgänge mit Dauer und Vorgängern ein.':'Enter the activities with duration and predecessors.','Mehr als 25 Vorgänge: Der Plan wird auf dem Blatt sehr klein.':'More than 25 activities: the plan becomes very small on the sheet.','Netzplan eingefügt.':'Network plan inserted.','Netzplan aktualisiert.':'Network plan updated.','Zeilen eingefügt.':'rows inserted.','Einfügen':'Paste','Als CSV kopieren':'Copy as CSV','Tabelle aus der Zwischenablage einfügen (Strg+V in der Tabelle geht auch)':'Paste a table from the clipboard (Ctrl+V in the table works too)','Die Zwischenablage ist leer oder nicht lesbar. Mit Strg+V in die Tabelle einfügen.':'The clipboard is empty or not readable. Paste into the table with Ctrl+V.','Tabelle als CSV kopiert.':'Table copied as CSV.','Kopieren nicht möglich.':'Copying is not possible.','Jede Zeile braucht mindestens Nr, Bezeichnung und Dauer.':'Each row needs at least No., name and duration.','Netzplan bearbeiten':'Edit network plan','Der Netzplan ist gesperrt. Zuerst entsperren.':'The network plan is locked. Unlock it first.','Beim Übernehmen wird der Plan neu angeordnet: von Hand verschobene Knoten gehen dabei verloren.':'Applying re-arranges the plan: nodes you moved by hand are reset.',' Einzelne Vorgänge wurden gelöscht oder fehlen, angezeigt werden die vorhandenen.':' Some activities were deleted or are missing; the remaining ones are shown.',
+  'Trage die Vorgänge mit Dauer und Vorgängern ein.':'Enter the activities with duration and predecessors.','Mehr als 25 Vorgänge: Der Plan wird auf dem Blatt sehr klein.':'More than 25 activities: the plan becomes very small on the sheet.','Netzplan eingefügt.':'Network plan inserted.','Netzplan aktualisiert.':'Network plan updated.','Zeilen eingefügt.':'rows inserted.','Einfügen':'Paste','Als CSV kopieren':'Copy as CSV','Tabelle aus der Zwischenablage einfügen (Strg+V in der Tabelle geht auch)':'Paste a table from the clipboard (Ctrl+V in the table works too)','Die Zwischenablage ist leer oder nicht lesbar. Mit Strg+V in die Tabelle einfügen.':'The clipboard is empty or not readable. Paste into the table with Ctrl+V.','Tabelle als CSV kopiert.':'Table copied as CSV.','Kopieren nicht möglich.':'Copying is not possible.','Jede Zeile braucht mindestens Nr, Bezeichnung und Dauer.':'Each row needs at least No., name and duration.','Netzplan bearbeiten':'Edit network plan','Der Netzplan ist gesperrt. Zuerst entsperren.':'The network plan is locked. Unlock it first.','Beim Übernehmen wird der Plan neu angeordnet: von Hand verschobene Knoten gehen dabei verloren.':'Applying rearranges the plan: nodes you moved by hand are reset.',' Einzelne Vorgänge wurden gelöscht oder fehlen, angezeigt werden die vorhandenen.':' Some activities were deleted or are missing; the remaining ones are shown.',
   'Keine Vorgänge.':'No activities.','Nr fehlt.':'No. is missing.','Nr ist zu lang (höchstens 12 Zeichen).':'No. is too long (at most 12 characters).','Dauer ist keine Zahl.':'Duration is not a number.','Dauer ist negativ.':'Duration is negative.','Dauer ist zu groß.':'Duration is too large.','Zu viele Vorgänger.':'Too many predecessors.',
   'Anforderungen klären':'Clarify requirements','Konzept erstellen':'Create concept','Hardware bestellen':'Order hardware','Server einrichten':'Set up server','Netzwerk verkabeln':'Cable network','Lizenzen beschaffen':'Obtain licences','Systemtest':'System test','Übergabe':'Handover',...I18N_EN});
-I18N_RX.push([/^Höchstens (\d+) Vorgänge\.$/,'At most $1 activities.'],[/^Nr "(.+)" kommt doppelt vor\.$/,'No. "$1" appears twice.'],[/^Vorgänger "(.+)" gibt es nicht\.$/,'Predecessor "$1" does not exist.'],
-  [/^Vorgang "(.+)" kann nicht sein eigener Vorgänger sein\.$/,'Activity "$1" cannot be its own predecessor.'],[/^Zyklus zwischen den Vorgängen (.+)\.$/,'Cycle between the activities $1.']);
+I18N_RX.push([/^Höchstens (\d+) Vorgänge\.$/,'At most $1 activities.'],[/^Nr "(.+)" kommt doppelt vor\.$/,'No. “$1” appears twice.'],[/^Vorgänger "(.+)" gibt es nicht\.$/,'Predecessor “$1” does not exist.'],
+  [/^Vorgang "(.+)" kann nicht sein eigener Vorgänger sein\.$/,'Activity “$1” cannot be its own predecessor.'],[/^Zyklus zwischen den Vorgängen (.+)\.$/,'Cycle between the activities $1.']);
 const NP_EXAMPLE=[['A','Anforderungen klären',3,''],['B','Konzept erstellen',4,'A'],['C','Hardware bestellen',2,'A'],['D','Server einrichten',5,'B'],['E','Netzwerk verkabeln',3,'B, C'],['F','Lizenzen beschaffen',4,'C'],['G','Systemtest',2,'D, E'],['H','Übergabe',3,'F, G']];
 function npLoad(){let j=null;try{j=JSON.parse(localStorage.getItem(NP_KEY)||'null')}catch(e){}
   const rows=j&&Array.isArray(j.rows)?j.rows.slice(0,NP_MAX+1).filter(r=>r&&typeof r==='object').map(r=>({n:npS(r.n,12),name:npS(r.name,NP_NAME),d:npS(r.d,20),p:npS(r.p,120)})):[];
@@ -8157,12 +8157,12 @@ function ganttPlace(rows,opt){const res=ganttCalc(rows);if(res.err||!S.pages.len
 /* ---------- Gantt-Diagramm: Dialog ---------- */
 const GT_KEY='pdfwerkbank:gantt',GTD={rows:[],u:'d',sd:'',st:'',tt:'',o:{...GT_DEF},edit:null,res:null};
 Object.assign(I18N_EN,{'Erkenne …':'Recognizing …','Lädt …':'Downloading …','Installiert …':'Installing …','Entpackt …':'Unpacking …','Prüft …':'Checking …'});
-Object.assign(I18N_EN,{'Gantt-Diagramm':'Gantt chart','Balkenplan mit Zeitachse':'Bar plan with time axis','Balkenplan: Vorgänge mit Dauer, Vorgängern, Meilensteinen und Fortschritt eintragen, Zeitplan berechnen und als Balken auf einer Zeitachse aufs Blatt setzen. Danach über „Gantt bearbeiten“ wieder änderbar.':'Bar plan: enter tasks with duration, predecessors, milestones and progress, calculate the schedule and place it on the sheet as bars on a time axis. Editable again via "Edit Gantt chart".',
+Object.assign(I18N_EN,{'Gantt-Diagramm':'Gantt chart','Balkenplan mit Zeitachse':'Bar plan with time axis','Balkenplan: Vorgänge mit Dauer, Vorgängern, Meilensteinen und Fortschritt eintragen, Zeitplan berechnen und als Balken auf einer Zeitachse aufs Blatt setzen. Danach über „Gantt bearbeiten“ wieder änderbar.':'Bar plan: enter tasks with duration, predecessors, milestones and progress, calculate the schedule and place it on the sheet as bars on a time axis. Editable again via “Edit Gantt chart”.',
   'Vorgänge mit Dauer und Vorgängern eintragen. Der Zeitplan wird berechnet und als Balken auf einer Zeitachse aufs Blatt gesetzt.':'Enter the tasks with duration and predecessors. The schedule is calculated and placed on the sheet as bars on a time axis.',
   'Titel':'Title','Perioden':'Periods','Wochen':'Weeks','Monate':'Months','Startdatum':'Start date','Stichtag':'Cut-off date','Stichtag (Zeiteinheiten ab Start)':'Cut-off date (time units from start)','Anzeige':'Display','Dauer-Spalte':'Duration column','Pfeile':'Arrows','Kritischer Pfad rot':'Critical path in red','Freier Puffer':'Free float','Raster':'Grid','Legende':'Legend',
   'Start':'Start','nicht früher als':'not earlier than','Versatz':'Lag','Wartezeit (negativ: Überlappung) nach dem Vorgänger':'Wait after the predecessor (negative: overlap)','Start ist keine Zahl.':'Start is not a number.','Start ist zu groß.':'Start is too large.','Versatz ist keine Zahl.':'Lag is not a number.','Versatz ist zu groß.':'Lag is too large.','Fortschritt ist keine Zahl von 0 bis 100.':'Progress is not a number from 0 to 100.',
-  'Stichtag ist keine Zahl.':'Cut-off date is not a number.','Stichtag ist negativ oder zu groß.':'Cut-off date is negative or too large.','Für „Heute“ zuerst ein Startdatum eintragen.':'For "Today" enter a start date first.','Heute liegt vor dem Startdatum.':'Today is before the start date.','Heute liegt zu weit nach dem Startdatum.':'Today is too far after the start date.',
-  'Trage die Vorgänge ein.':'Enter the tasks.','Gantt-Diagramm eingefügt.':'Gantt chart inserted.','Gantt-Diagramm aktualisiert.':'Gantt chart updated.','Gantt bearbeiten':'Edit Gantt chart','Hochformat: Das Diagramm wird schmal. Querformat passt besser (Seite drehen).':'Portrait: the chart becomes narrow. Landscape fits better (rotate the page).','Als Gantt-Diagramm':'As Gantt chart','Aus Netzplan laden':'Load from network plan','Vorgänge, Dauern und Vorgänger eines Netzplans auf dieser Seite übernehmen':'Take over the activities, durations and predecessors of a network plan on this page','Auf dieser Seite gibt es keinen Netzplan.':'There is no network plan on this page.','Netzplan übernommen: Zeiten werden neu berechnet, der Netzplan bleibt unverändert.':'Network plan loaded: times are recalculated, the network plan stays unchanged.','Vorgänge':'activities','Das Gantt-Diagramm ist gesperrt. Zuerst entsperren.':'The Gantt chart is locked. Unlock it first.','Beim Übernehmen wird das Diagramm neu angeordnet: von Hand verschobene Balken und Objekte gehen dabei verloren.':'Applying re-arranges the chart: bars and objects you moved by hand are reset.','Mehr als 25 Vorgänge: Das Diagramm wird auf dem Blatt sehr klein.':'More than 25 tasks: the chart becomes very small on the sheet.','Das Diagramm wird auf dem Blatt sehr klein.':'The chart becomes very small on the sheet.',
+  'Stichtag ist keine Zahl.':'Cut-off date is not a number.','Stichtag ist negativ oder zu groß.':'Cut-off date is negative or too large.','Für „Heute“ zuerst ein Startdatum eintragen.':'For “Today” enter a start date first.','Heute liegt vor dem Startdatum.':'Today is before the start date.','Heute liegt zu weit nach dem Startdatum.':'Today is too far after the start date.',
+  'Trage die Vorgänge ein.':'Enter the tasks.','Gantt-Diagramm eingefügt.':'Gantt chart inserted.','Gantt-Diagramm aktualisiert.':'Gantt chart updated.','Gantt bearbeiten':'Edit Gantt chart','Hochformat: Das Diagramm wird schmal. Querformat passt besser (Seite drehen).':'Portrait: the chart becomes narrow. Landscape fits better (rotate the page).','Als Gantt-Diagramm':'As Gantt chart','Aus Netzplan laden':'Load from network plan','Vorgänge, Dauern und Vorgänger eines Netzplans auf dieser Seite übernehmen':'Import the activities, durations and predecessors of a network plan on this page','Auf dieser Seite gibt es keinen Netzplan.':'There is no network plan on this page.','Netzplan übernommen: Zeiten werden neu berechnet, der Netzplan bleibt unverändert.':'Network plan loaded: times are recalculated, the network plan stays unchanged.','Vorgänge':'activities','Das Gantt-Diagramm ist gesperrt. Zuerst entsperren.':'The Gantt chart is locked. Unlock it first.','Beim Übernehmen wird das Diagramm neu angeordnet: von Hand verschobene Balken und Objekte gehen dabei verloren.':'Applying rearranges the chart: bars and objects you moved by hand are reset.','Mehr als 25 Vorgänge: Das Diagramm wird auf dem Blatt sehr klein.':'More than 25 tasks: the chart becomes very small on the sheet.','Das Diagramm wird auf dem Blatt sehr klein.':'The chart becomes very small on the sheet.',
   'Gestrichelt: freier Puffer, so lange kann ein Vorgang später enden, ohne einen Nachfolger zu verschieben.':'Dashed: free float, how much later a task can end without delaying a successor.','Abnahme':'Acceptance','Dokumentation':'Documentation','Anna':'Anna','Serverumzug':'Server migration',...I18N_EN});
 I18N_RX.push([/^Mehr als (\d+) Vorgänge: Das Diagramm/,'More than $1 tasks: the chart']);
 const GT_UNIT_N={n:'Perioden',d:'Tage',w:'Wochen',m:'Monate'};
@@ -8345,7 +8345,9 @@ function pageMovePick(i,x,y){const n=S.pages.length;ctx.innerHTML='';
   const inp=document.createElement('input');inp.type='number';inp.min=1;inp.max=n;inp.value=Math.min(n,i+2);inp.style.width='64px';inp.setAttribute('aria-label',tr('Zielseite'));
   const ok=document.createElement('button');ok.type='button';ok.textContent=tr('Verschieben');
   const go=()=>{const j=Math.round(+inp.value)-1;if(!(j>=0&&j<n)||j===i){if(j===i)toast(tr('Die Auswahl ist schon auf dieser Seite.'));inp.focus();return}closeMenu();moveToPage(j)};
-  ok.onclick=go;inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();go()}};w.append(inp,ok);ctx.appendChild(w);ctxPlace(x,y);inp.focus();inp.select()}
+  ok.onclick=go;inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();go()}};w.append(inp,ok);ctx.appendChild(w);ctxPlace(x,y);
+  ctx.setAttribute('role','dialog');ctx.setAttribute('aria-label',tr('Auf Seite verschieben'));   // a field and a button, not a menu
+  w.onkeydown=e=>{if(e.key==='Tab'){e.preventDefault();e.stopPropagation();(document.activeElement===inp?ok:inp).focus()}};inp.focus();inp.select()}
 function objMenu(i,o,x,y){const P=S.pages[i];
   if(!S.sel||S.sel.p!==i||!selItems().includes(o)){selectItems(i,grpOf(P,o));if(!S.sel||!selItems().includes(o))setSel({p:i,o})}
   ctx.innerHTML='';const T=selItems().includes(o)?selItems():[o];
@@ -8371,7 +8373,7 @@ const tabNewId=()=>{const a=new Uint8Array(10);crypto.getRandomValues(a);return[
 const tabSleep=ms=>new Promise(r=>setTimeout(r,ms));
 function tabCapture(){return{bytes:S.bytes,fp:S.fp,name:S.name,isNew:S.isNew,bg:S.bg,paper:S.paper,sample:S.sample,objs:JSON.parse(snapshot()),notes:S.notes||'',
   tasks:JSON.parse(JSON.stringify(S.tasks||[])),form:S.form?Object.assign(Object.create(null),S.form):null,hu:H.u.slice(),hr:H.r.slice(),dirty:!!S.dirty,
-  savedName:S.savedName||null,recOld:(S.recOld||[]).slice(),zoom:S.zoom,autoFit:S.autoFit,scroll:viewer.scrollTop,crypt:S.crypt||null,cards:S.cards?JSON.parse(JSON.stringify(S.cards)):null}}
+  savedName:S.savedName||null,recOld:(S.recOld||[]).slice(),rdPurge:!!S.rdPurge,zoom:S.zoom,autoFit:S.autoFit,scroll:viewer.scrollTop,crypt:S.crypt||null,cards:S.cards?JSON.parse(JSON.stringify(S.cards)):null}}
 const tabPristine=()=>!!S.isNew&&!S.dirty&&!S.savedName&&S.pages.every(P=>!P.objs.length)&&!String(S.notes||'').trim()&&!(S.tasks&&S.tasks.length)&&!H.u.length;
 async function tabMain(id){if(window.werkbank&&werkbank.tabActivate){try{await werkbank.tabActivate(id)}catch(e){}}}
 const tabMainClose=id=>{try{window.werkbank&&werkbank.tabClose&&werkbank.tabClose(id)}catch(e){}};
@@ -8380,7 +8382,7 @@ var TAB_WAIT=2400; // x 25 ms = 60 s
 // false: a save is still running after the wait, so the tab must not change (the save would land in the other tab's file)
 async function tabQuiet(){closeEditor();tkFlush();ntFlush();saveFlush();for(let n=0;(autoBusy||saveHold)&&n<TAB_WAIT;n++)await tabSleep(25);if(autoBusy||saveHold)return false;await flushAuto();clearTimeout(autoT);return true}
 // Nur eine Tab-Aktion gleichzeitig
-async function tabGate(fn){if(tabBusy||rbBusy||dsBusy){toast(tr('Bitte kurz warten, es läuft noch eine Seitenänderung.'));return false}tabBusy=true;try{if(!await tabQuiet()){toast(tr('Es wird noch gespeichert. Bitte gleich noch einmal versuchen.'));return false}return await fn()}finally{tabBusy=false;tabRender()}}
+async function tabGate(fn){if(tabBusy||rbBusy||dsBusy){toast(tr('Bitte kurz warten, es läuft noch eine Seitenänderung.'));return false}tabBusy=true;try{if(!await tabQuiet()){toast(tr('Es wird noch gespeichert. Bitte gleich noch einmal versuchen.'));return false}return await fn()}finally{tabBusy=false;if(S.dirty)scheduleAutoSave();tabRender()}}   /* tabQuiet cleared the autosave timer */
 // Neuen Tab beginnen; S bleibt dabei unverändert (der alte Tab ist so per tabBack sofort wieder da)
 async function tabOpen_(noReuse){armOff();lnPreOff();
   if(tabSame){tabSame=false;return{t:TAB,reused:true}}
@@ -8399,7 +8401,7 @@ async function tabBack(h){
   await tabMain(h.prev.id);tabMainClose(h.t.id);h.prev.snap=null}
 async function tabRestore(sn){S.autoFit=sn.autoFit;S.zoom=sn.zoom;
   await openPdf(sn.bytes,sn.name,{isNew:sn.isNew,bg:sn.bg,paper:sn.paper,sample:sn.sample,objs:sn.objs,notes:sn.notes,tasks:sn.tasks,form:sn.form,crypt:sn.crypt||null,cards:sn.cards||null,keepHist:true,restore:true,recOld:sn.recOld});
-  if(sn.autoFit)fitZoom();H.u=sn.hu;H.r=sn.hr;updUndo();S.savedName=sn.savedName;S.dirty=sn.dirty;setSaveState();if(S.dirty)scheduleAutoSave();
+  if(sn.autoFit)fitZoom();H.u=sn.hu;H.r=sn.hr;S.rdPurge=!!sn.rdPurge;updUndo();S.savedName=sn.savedName;S.dirty=sn.dirty;setSaveState();if(S.dirty)scheduleAutoSave();
   viewer.scrollTop=sn.scroll;requestAnimationFrame(()=>{viewer.scrollTop=sn.scroll;try{updPg()}catch(e){}})}
 async function tabSwitch_(t){if(!t||t===TAB)return;if(t.kind==='md'){mdLeavePdf();TAB=t;mdShow(t);return}
   if(!t.snap)return;armOff();lnPreOff();const from=TAB,fromMd=!!from&&from.kind==='md';
@@ -8591,6 +8593,7 @@ function mdErrText(code,saving,word){
     case 'tab':return saving?'Dieser Tab ist nicht mehr bekannt. Bitte die Datei neu öffnen.':'Das Öffnen hat nicht geklappt, weil sich währenddessen etwas geändert hat. Bitte noch einmal versuchen.';
     case 'dup':return 'Diese Datei ist in einem anderen Tab geöffnet. Bitte einen anderen Namen wählen.';
     case 'name':return 'Dieser Dateiname ist unter Windows nicht erlaubt.';
+    case 'unc':return 'Dateien aus Netzwerkordnern öffnet Layr nicht. Bitte die Datei zuerst auf diesen Computer kopieren.';
     case 'write':return 'Speichern hat nicht geklappt. Bitte Ordner und Rechte prüfen.';
     default:return saving?'Speichern hat nicht geklappt.':'Die Datei konnte nicht geöffnet werden.'}}
 // lets the browser paint once; the timer covers a minimized window, which gets no frames
@@ -8676,15 +8679,16 @@ async function mdAuto(t){const m=t.md;clearTimeout(m.aT);m.aT=0;if(!m.ta)return;
   m.saving=mdAutoSave(t);try{await m.saving}finally{m.saving=null}}
 async function mdAutoSave(t){const m=t.md,W=window.werkbank,text=m.ta.value;
   if(!W||!W.mdSave)return;
-  if(S.autoSave&&!m.paused){let why='empty';
+  if(S.autoSave&&!m.paused){let why='empty',later=false;
     if(text!==''||m.base===''){let r=null;try{r=await W.mdSave(t.id,text,false,true)}catch(e){r=null}
       if(!m.ta)return;
-      if(r&&r.later){mdPlan(t);return}
-      if(r&&r.ok){m.base=text;m.told=null;m.hasDraft=false;mdDirtyCheck(t,true);tabRender();mdBar(t);return}
-      why=r&&r.ro?'ro':r&&r.changed?'changed':r&&r.mixed?'mixed':'fail'}
-    mdTell(t,why)}
+      if(r&&r.later){mdPlan(t);later=true}   /* the main process is busy (close question): try again, keep a draft meanwhile */
+      else if(r&&r.ok){m.base=text;m.told=null;m.hasDraft=false;mdDirtyCheck(t,true);tabRender();mdBar(t);return}
+      else why=r&&r.ro?'ro':r&&r.changed?'changed':r&&r.mixed?'mixed':'fail'}
+    if(!later)mdTell(t,why)}
   // off, or not written: keep the text as a draft
-  m.hasDraft=true;let d=null;try{d=await W.mdDraft(t.id,text)}catch(e){}
+  mdDirtyCheck(t,true);if(!m.dirty)return;   // undone while the save ran: nothing to keep
+  m.hasDraft=true;let d=null;try{d=await W.mdDraft(t.id,m.ta.value)}catch(e){}
   if(d&&(d.ok||d.error==='closed'||d.error==='tab'))m.draftTold=false;
   else if(!m.draftTold){m.draftTold=true;toast(`Der Entwurf von „${m.name}“ konnte nicht gesichert werden. Bitte die Datei bald selbst speichern.`,1)}}
 // switching "Automatisch speichern" on plans the open unsaved tabs
@@ -8694,6 +8698,7 @@ addEventListener('storage',e=>{if(e.key!=='pdfwerkbank:autosave')return;const c=
 // Keys while a Markdown tab is shown (also called from the global handler when focus is outside the area). Returns true when handled.
 // Everything else (Delete, tool letters, Ctrl+F, Ctrl+Z outside the text field ...) never reaches the PDF handler.
 function mdKey(e){if(e.isComposing)return false;const mod=e.ctrlKey||e.metaKey;if(!mod||e.altKey)return false;const k=String(latKey(e)).toLowerCase();
+  if((k==='z'||k==='y')&&!kbTyping(e.target)){e.preventDefault();return true}   // outside a text field the browser would undo in the hidden Markdown text
   if(k==='s'){e.preventDefault();mdSaveCur(e.shiftKey);return true}
   if(k==='w'&&!e.shiftKey){e.preventDefault();tabClose(TAB);return true}
   if(k==='tab'){e.preventDefault();tabStep(e.shiftKey?-1:1);return true}
@@ -8706,6 +8711,7 @@ $('#mdBtnEdit').onclick=()=>{if(TAB&&TAB.kind==='md')mdView(TAB,'edit',true)};
 $('#mdSave').onclick=()=>mdSaveCur(false);$('#mdSaveAs').onclick=()=>mdSaveCur(true);
 {const sl=setLang;setLang=function(l){sl(l);for(const t of TABS)if(t.md&&t.md.ro&&t.md.doc){dxRelabel(t.md.doc);dxRegion(t.md.rd,t.md)}}}
 Object.assign(I18N_EN,{
+  'Auf Seite verschieben':'Move to page','Auf nächste Seite verschieben':'Move to next page','Auf vorherige Seite verschieben':'Move to previous page','Tabellenzeile markieren':'Mark table row','Tabellenspalte markieren':'Mark table column','Auswahl löschen':'Delete selection','Diese Taste ist fest vergeben.':'This key is fixed.','Die Datei wird nach der Texterkennung geöffnet.':'The file opens after text recognition.','Dateien aus Netzwerkordnern öffnet Layr nicht. Bitte die Datei zuerst auf diesen Computer kopieren.':'Layr does not open files from network folders. Please copy the file to this computer first.','Tasten mit AltGr gehen nicht als Kürzel. Bitte eine andere wählen.':'Keys with AltGr cannot be used as shortcuts. Please choose another one.',
   'Word öffnen':'Open Word','Word-Dokument (.docx), nur lesen':'Word document (.docx), read only','Word-Dokument':'Word document','Nur lesen':'Read only','Word-Dokument, nur lesen':'Word document, read only',
   'Word-Dateien werden nur gelesen.':'Word files are read only.',
   'Nicht gespeicherte Änderungen wurden wiederhergestellt. Automatisches Speichern pausiert, bis du einmal selbst speicherst.':'Unsaved changes have been restored. Autosave is paused until you save once yourself.',
@@ -9325,6 +9331,7 @@ function ctxShow(items,x,y){
   ctxPlace(x,y);
 }
 function ctxPlace(x,y){
+  ctx.setAttribute('role','menu');ctx.removeAttribute('aria-label');
   ctx.classList.remove('pop-grow','hm');ctx._owner&&ctx._owner.setAttribute('aria-expanded','false');ctx._owner=null;showEl(ctx);
   ctx.style.left=Math.max(8,Math.min(x,innerWidth-ctx.offsetWidth-8))+'px';ctx.style.top=Math.max(8,Math.min(y,innerHeight-ctx.offsetHeight-8))+'px';
   popOrigin(ctx,x,y);ctx.classList.add('pop-grow');
@@ -9436,7 +9443,7 @@ function sampleObjs(){
 
 /* ---------- Start ---------- */
 /* ---------- 3.3.1: aufgeräumte Kopfleiste (Menüs), eigener Bereich „Schreiben & Rechtschreibung“, eigene Tastenkürzel ---------- */
-const KB_NAMES_DE={Ctrl:'Strg',Shift:'Umschalt',Space:'Leertaste',ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→',PageUp:'Bild↑',PageDown:'Bild↓',Insert:'Einfg',Home:'Pos1',End:'Ende'};
+const KB_NAMES_DE={Ctrl:'Strg',Shift:'Umschalt',Space:'Leertaste',ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→',PageUp:'Bild↑',PageDown:'Bild↓',Insert:'Einfg',Home:'Pos1',End:'Ende',Delete:'Entf'};
 const KB_NAMES_EN={Space:'Space',ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→'};
 // Tastendruck → feste Schreibweise, z. B. „Ctrl+Shift+D“, „F9“, „N“
 // Letter/digit of the key for shortcuts: on a non-Latin layout (Cyrillic, Greek, Arabic, Hebrew ...) e.key is a non-Latin character, so use the physical key (e.code). Latin keys (also Dvorak, AZERTY, accented letters) stay e.key.
@@ -9484,6 +9491,12 @@ const KB_DEF=[
   {id:'ordBack2',list:true,g:'Objekte',n:'Eine Ebene nach hinten (zweite Taste)',def:'Ctrl+Shift+ArrowDown',run:()=>orderStep(-1),when:()=>!!S.sel&&(S.tool==='select'||S.tool==='lasso')},
   {id:'ordFront2',list:true,g:'Objekte',n:'Ganz nach vorne (zweite Taste)',def:'Ctrl+Alt+Shift+ArrowUp',run:()=>orderSel(true),when:()=>!!S.sel&&(S.tool==='select'||S.tool==='lasso')},
   {id:'ordEnd2',list:true,g:'Objekte',n:'Ganz nach hinten (zweite Taste)',def:'Ctrl+Alt+Shift+ArrowDown',run:()=>orderSel(false),when:()=>!!S.sel&&(S.tool==='select'||S.tool==='lasso')},
+  {id:'pageNext',list:true,g:'Objekte',n:'Auf nächste Seite verschieben',def:'Alt+Shift+PageDown',run:()=>moveToPage(S.sel.p+1),native:true,when:()=>!!S.sel},
+  {id:'pagePrev',list:true,g:'Objekte',n:'Auf vorherige Seite verschieben',def:'Alt+Shift+PageUp',run:()=>moveToPage(S.sel.p-1),native:true,when:()=>!!S.sel},
+  // fix: listed only; these keys depend on what is selected and cannot be changed
+  {id:'tblRows',list:true,fix:['Alt+ArrowUp','Alt+ArrowDown'],g:'Objekte',n:'Tabellenzeile markieren',def:''},
+  {id:'tblCols',list:true,fix:['Alt+ArrowLeft','Alt+ArrowRight'],g:'Objekte',n:'Tabellenspalte markieren',def:''},
+  {id:'del',list:true,fix:['Delete'],g:'Objekte',n:'Auswahl löschen',def:''},
   {id:'bars',g:'Ansicht',n:'Leisten ein/aus',def:'Ctrl+.',run:()=>{const hide=!(bars.tools||bars.side)?false:true;setBars(!hide,!hide)}},
   ...TOOLS.filter(t=>t&&t!=='-'&&t.k).map(t=>({id:'tool:'+t.id,g:'Werkzeuge',n:t.n,def:t.k,run:()=>kbRunTool(t.id),native:t.bar!==false}))];
 let KB_USER={};try{const j=JSON.parse(localStorage.getItem('pdfwerkbank:keys')||'{}');for(const[a,c]of Object.entries(j))if(KB_DEF.some(x=>x.id===a)&&typeof c==='string'&&c.length<40)KB_USER[a]=c}catch(e){}
@@ -9525,17 +9538,18 @@ function kbRecKey(e){const R=kbRec;const k=e.key;
   if(k==='Escape'&&!e.ctrlKey&&!e.altKey&&!e.shiftKey){kbRec=null;kbRender();kbFocus(R.id);return}
   if((k==='Backspace'||k==='Delete')&&!e.ctrlKey&&!e.altKey&&!e.shiftKey){KB_USER[R.id]='';kbRec=null;kbSave();kbRender();kbFocus(R.id);return}
   const c=kbCombo(e);if(!c)return;
-  if(KB_RESERVED.has(c)){toast(tr('Diese Taste ist fest vergeben. Bitte eine andere wählen.'));return}
+  if(e.getModifierState('AltGraph')){toast(tr('Tasten mit AltGr gehen nicht als Kürzel. Bitte eine andere wählen.'));return}   // AltGr types characters
+  if(KB_RESERVED.has(c)||KB_DEF.some(x=>x.fix&&x.fix.includes(c))){toast(tr('Diese Taste ist fest vergeben. Bitte eine andere wählen.'));return}
   const other=KB_DEF.find(x=>x.id!==R.id&&kbGet(x)===c);
   if(other){KB_USER[other.id]='';toast(tr('War vorher für „')+tr(other.n)+tr('“ – dort entfernt.'))}
   KB_USER[R.id]=c;kbRec=null;kbSave();kbRender();kbFocus(R.id)}
 function kbFocus(id){const b=document.querySelector(`#kbList .kb-k[data-id="${CSS.escape(id)}"]`);if(b)b.focus()}
 function kbRender(){const L=document.getElementById('kbList');if(!L)return;const q=($('#kbQ').value||'').trim().toLowerCase();L.textContent='';let grp='';
-  for(const a of KB_DEF){if(a.when&&!a.list&&!a.when())continue;const name=tr(a.n);if(q&&!name.toLowerCase().includes(q)&&!kbShow(kbGet(a)).toLowerCase().includes(q))continue;
+  for(const a of KB_DEF){if(a.when&&!a.list&&!a.when())continue;const name=tr(a.n),keys=a.fix?a.fix.map(kbShow).join(' / '):kbShow(kbGet(a));if(q&&!name.toLowerCase().includes(q)&&!keys.toLowerCase().includes(q))continue;
     if(a.g!==grp){grp=a.g;const h=document.createElement('h3');h.textContent=tr(grp);L.appendChild(h)}
     const row=document.createElement('div');row.className='kb-r';const n=document.createElement('span');n.className='kb-n';n.textContent=name;row.appendChild(n);
     const b=document.createElement('button');b.type='button';b.className='kb-k'+(kbRec&&kbRec.id===a.id?' rec':'');b.dataset.id=a.id;
-    b.textContent=kbRec&&kbRec.id===a.id?tr('Taste drücken …'):kbShow(kbGet(a));b.title=tr('Klicken und neue Taste drücken');
+    b.textContent=kbRec&&kbRec.id===a.id?tr('Taste drücken …'):keys;b.disabled=!!a.fix;b.title=tr(a.fix?'Diese Taste ist fest vergeben.':'Klicken und neue Taste drücken');
     b.onclick=()=>{kbRec={id:a.id};kbRender();const nb=L.querySelector(`.kb-k[data-id="${CSS.escape(a.id)}"]`);nb&&nb.focus()};row.appendChild(b);
     const r=document.createElement('button');r.type='button';r.className='ib kb-x';r.title=tr('Standard')+(a.def?': '+kbShow(a.def):': –');r.setAttribute('aria-label',r.title);r.hidden=kbGet(a)===a.def;
     r.innerHTML='<svg class="ph" aria-hidden="true"><use href="#ph-arrow-counter-clockwise"/></svg>';
@@ -9608,7 +9622,7 @@ const HM_IC={
 const hmSvg=k=>HM_IC[k]?PH(HM_IC[k]):'';
 function hmKbd(c){const w=document.createElement('span');w.className='hm-k';for(const p of kbShow(c).split(/\+(?!$)/)){const k=document.createElement('kbd');k.textContent=p;w.appendChild(k)}return w}
 function hmOpen(btn,items,title){if(!ctx.hidden&&!ctx._ah&&ctx._owner===btn){closeMenu();return}if(ctx._owner===btn&&Date.now()-(ctx._closedAt||0)<350)return;
-  ctx._owner&&ctx._owner!==btn&&ctx._owner.setAttribute('aria-expanded','false');ctx.innerHTML='';ctx.classList.remove('closing');ctx.classList.add('hm');ctx._owner=btn;let n=0;
+  ctx._owner&&ctx._owner!==btn&&ctx._owner.setAttribute('aria-expanded','false');ctx.innerHTML='';ctx.setAttribute('role','menu');ctx.removeAttribute('aria-label');ctx.classList.remove('closing');ctx.classList.add('hm');ctx._owner=btn;let n=0;
   if(title){const h=document.createElement('div');h.className='hm-h';h.textContent=tr(title);ctx.appendChild(h)}
   for(const it of items){if(!it||it.hidden)continue;if(it.h){const h=document.createElement('div');h.className='hm-sh';h.setAttribute('role','presentation');h.textContent=tr(it.h);ctx.appendChild(h);continue}if(it.sep){const s=document.createElement('hr');s.style.setProperty('--i',n);ctx.appendChild(s);continue}
     const b=document.createElement('button');b.type='button';b.className='hm-i';b.style.setProperty('--i',n++);
@@ -11627,7 +11641,7 @@ function fnCollect(){const out=[],seen=new Set(),add=it=>{const key=fnNorm(it.t)
       if(got)for(const it of got.items)if(it&&!it.sep&&!it.hidden&&it.t)add({t:it.t,d:it.d||'',g:got.title||'',ic:it.ic,svg:it.svg,k:it.k,get:it.get,run:it.run})}}
   finally{hmOpen=real}
   for(const t of TOOLS)if(t&&t.id&&t.n)add({t:t.n,d:(typeof TB_DESC!=='undefined'&&TB_DESC[t.id])||t.h||'',g:'Werkzeuge',svg:t.i,k:typeof kbOf==='function'?kbOf('tool:'+t.id):t.k,run:()=>tbRunTool(t)});
-  for(const a of KB_DEF)if(a&&a.n&&!a.id.startsWith('tool:')&&(!a.when||a.when()))add({t:a.n,d:'',g:a.g||'',k:typeof kbOf==='function'?kbOf(a.id):'',run:a.run});
+  for(const a of KB_DEF)if(a&&a.n&&!a.fix&&!a.id.startsWith('tool:')&&(!a.when||a.when()))add({t:a.n,d:'',g:a.g||'',k:typeof kbOf==='function'?kbOf(a.id):'',run:a.run});
   return out}
 function fnFind(q){q=fnNorm(q).trim();if(!q)return[];const words=q.split(/\s+/);const L=FN.list||(FN.list=fnCollect()),res=[];
   for(const it of L){const T=fnNorm(it.t+' '+tr(it.t)),D=fnNorm(it.d+' '+tr(it.d||'')+' '+(FN_SYN[it.t]||'')),hay=T+' '+D;
@@ -11716,10 +11730,12 @@ addEventListener('afterprint',()=>{if(document.documentElement.classList.contain
   $('#prRange').addEventListener('input',prUI);$('#prMarks').onchange=e=>{PR.marks=e.target.checked;prSave()};$('#prNotes').onchange=e=>{PR.notes=e.target.checked;prSave();prUI()}}
 
 // files handed over by a second start open one after the other, however long a running load takes
-let openChain=Promise.resolve();
+let openChain=Promise.resolve(),closeAsked=false; // closeAsked: main shows the "save changes?" question
+if(window.werkbank&&werkbank.onCloseAsk)werkbank.onCloseAsk(v=>{closeAsked=v});
 function openSecond(name,bytes,ticket){return openChain=openChain.then(async()=>{
   // a refused gate (busy, or a save that does not finish) keeps the file in the queue
-  for(let ran=false;!ran;){while(tabBusy||rbBusy||dsBusy)await tabSleep(25);
+  for(let ran=false,told=false;!ran;){while(tabBusy||rbBusy||dsBusy||OCR.busy||closeAsked){   // text recognition would give up on a tab switch: wait for it
+    if(OCR.busy&&!told){told=true;toast('Die Datei wird nach der Texterkennung geöffnet.')}await tabSleep(25)}
   await tabGate(()=>{ran=true;return tabOpenWith(async()=>{if(ticket&&werkbank.tabClaim){const r=await werkbank.tabClaim(ticket);if(r&&r.dup)return r;if(!r){toast(tr('Diese Datei lässt sich nicht öffnen.'));return false}} // without a path on the main side a later save would go elsewhere
     return tabLoad(new Uint8Array(bytes),name)})});if(!ran)await tabSleep(500)}}).catch(e=>console.error(e))}
 if(window.werkbank)werkbank.onOpen(openSecond);

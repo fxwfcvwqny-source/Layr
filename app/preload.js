@@ -22,6 +22,7 @@ contextBridge.exposeInMainWorld('werkbank', {
   newDoc: () => ipcRenderer.send('new-doc'),
   log: t => ipcRenderer.send('log', String(t).slice(0, 60000)),
   initial: () => ipcRenderer.invoke('initial-file'),
+  onCloseAsk: cb => ipcRenderer.on('close-ask', (_e, on) => cb(on === true)),
   onOpen: cb => ipcRenderer.on('open-file', (_e, name, data, t) => cb(name, data, typeof t === 'string' ? t : null)),
   appInfo: () => ipcRenderer.invoke('app-info'),
   checkUpdate: () => ipcRenderer.invoke('check-update'),

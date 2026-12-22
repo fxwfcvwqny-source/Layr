@@ -36,6 +36,7 @@ function newContext(win, file) {
     move: null,                     // a tab on its way into its own window: { t: ticket, p: path, data: bytes, saved }
     initialData: null,              // bytes of initialFile when they were already read (moved tab)
     dead: false,                    // crashed twice: no automatic reload, never the target of a second start
+    held: false,                    // second-start files wait while the close question is open
     lastCrash: 0 };
   // a second start hands its file over here; the ticket is made at delivery, after a page load has cleared the old ones
   ctx.opens = openQueue(({ file, data }) => {
@@ -44,6 +45,14 @@ function newContext(win, file) {
     ctx.TICKETS.set(t, file); if (ctx.TICKETS.size > 20) ctx.TICKETS.delete(ctx.TICKETS.keys().next().value); win.webContents.send('open-file', path.basename(file), data, t);
   });
   return ctx;
+}
+// Files of a second start that a window had not opened yet when it closed: waiting in its queue, or announced to the page (ticket not claimed)
+function handOver(ctx) {
+  const target = targetFor(null), waiting = ctx.opens.take();
+  if (!target) return;
+  const unclaimed = [];
+  for (const file of ctx.TICKETS.values()) { try { if (fs.statSync(file).size <= 2e9) unclaimed.push({ file, data: fs.readFileSync(file) }); } catch (e) {} }
+  for (const x of [...unclaimed, ...waiting]) target.opens.push(x);
 }
 // for work that is global (updater, dictation) and reports to the page
 const sendAll = (ch, ...a) => { for (const { win } of CTX.values()) if (!win.isDestroyed()) win.webContents.send(ch, ...a); };
@@ -100,6 +109,8 @@ const DLG_EN = { 'Ohne Speichern schließen': 'Close without saving', 'Abbrechen
   'Word-Dateien werden nie überschrieben.': 'Word files are never overwritten.',
   'Speichern unter': 'Save as', 'Speichern': 'Save', 'Nicht speichern': "Don't save", 'Änderungen speichern?': 'Save changes?',
   'Es gibt ungespeicherte Änderungen.': 'There are unsaved changes.',
+  'Behalten': 'Keep', 'Löschen': 'Delete', 'Ein Markdown-Entwurf ließ sich zweimal nicht wiederherstellen.': 'A Markdown draft could not be restored twice.', 'Behalten: Er wird beim Öffnen der Datei wiederhergestellt.': 'Keep: it is restored when you open the file.',
+  'Die Originaldatei gibt es nicht mehr. Behalten: Der Entwurf bleibt in diesem Ordner liegen:': 'The original file no longer exists. Keep: the draft stays in this folder:',
   'Diese Datei ist in einem anderen Tab geöffnet. Bitte einen anderen Namen wählen.': 'This file is open in another tab. Please choose a different name.', 'Überschreiben': 'Overwrite', 'Die Datei existiert bereits. Überschreiben?': 'The file already exists. Overwrite it?',
   'Exportieren': 'Export', 'Modell aus Datei laden': 'Load model from file', 'Parakeet-Modellpaket': 'Parakeet model package', 'PNG-Bild': 'PNG image', 'JPEG-Bild': 'JPEG image', 'ZIP-Archiv': 'ZIP archive', 'CSV-Tabelle': 'CSV table', 'Markdown-Text': 'Markdown text', 'Word-Dokument': 'Word document',
   'Öffnen': 'Open', 'Diesen Link im Systembrowser öffnen?': 'Open this link in your system browser?', 'Die Datei ist in einem anderen Programm geöffnet.': 'The file is open in another program.', 'Die Datei ist gesperrt oder es fehlt der Zugriff.': 'The file is locked or access is missing.', 'Im E-Mail-Programm öffnen?': 'Open in your email program?', 'Adresse': 'Address', 'Host (ASCII/Punycode)': 'Host (ASCII/Punycode)',
@@ -119,7 +130,9 @@ const samePath = (a, b) => { if (!a || !b) return false; const win32 = process.p
 const holderOf = (ctx, p) => [...CTX.values()].find(x => x !== ctx && ([...x.MDS.values()].some(m => samePath(m.p, p)) ||
   [...x.DOCS.values(), { c: x.currentFile, s: x.savedPath }, { c: x.initialFile }].some(d => samePath(d.s, p) || (!d.s && samePath(d.c, p))))) || null;
 // for a second start: the window that has the file open, else the one used last; a crashed one only if there is nothing else
-const targetFor = f => { const h = f && holderOf(null, f); return (h && !h.dead && h) || [frontCtx, ...CTX.values()].find(x => x && !x.dead) || frontCtx; };
+// Without a holder, a window that is closing or asking about it is left alone if there is another one
+const targetFor = f => { const h = f && holderOf(null, f), list = [frontCtx, ...CTX.values()].filter(x => x && !x.dead);
+  return (h && !h.dead && h) || list.find(x => !x.closing && !x.closeAsk) || list[0] || frontCtx; };
 const showHolder = (ctx, p) => { const x = holderOf(ctx, p); if (x) focusWin(x); };
 // every window counts; the active tab of another window too (the caller's own active tab does not)
 function dupOf(ctx, p) {
@@ -246,8 +259,8 @@ function createWindow(file, saved = false, data = null) {
   ctx.initialSaved = saved; ctx.initialData = data;
   const wc = win.webContents;
   CTX.set(wc, ctx); frontCtx = ctx;
-  // a closed window holds no file any more
-  win.on('closed', () => { CTX.delete(wc); if (frontCtx === ctx) frontCtx = [...CTX.values()].pop() || null; if (asrJob && asrJob.owner === ctx) asrCancel(); });   // a model import ends with its window
+  // a closed window holds no file any more; a model import ends with it; files it had not opened yet go to another window
+  win.on('closed', () => { CTX.delete(wc); if (frontCtx === ctx) frontCtx = [...CTX.values()].pop() || null; if (asrJob && asrJob.owner === ctx) asrCancel(); handOver(ctx); });
   for (const x of earlyOpens.splice(0)) ctx.opens.push(x);
   win.on('focus', () => { frontCtx = ctx; });
   win.loadFile(path.join(__dirname, 'web', 'index.html'));
@@ -453,6 +466,19 @@ function draftLoad(f) {
 // (tries is counted up before and reset once the page shows the tab) is left alone; opening the file still restores it.
 const DRAFT_TRIES = 2;
 let draftsSwept = false;   // temp files of a write cut off by a crash go at the first restore
+// told once (tries goes past the limit): keep the draft (opening the file restores it) or delete it
+async function draftAsk({ win }, d) {
+  try { draftWrite({ ...d, tries: DRAFT_TRIES + 1 }); } catch (e) { return; }
+  let gone = false; try { fs.statSync(d.p); } catch (e) { gone = e.code === 'ENOENT'; }
+  // without the original there is nothing to open: say where the kept draft lies
+  const detail = d.p + '\n\n' + (gone ? T('Die Originaldatei gibt es nicht mehr. Behalten: Der Entwurf bleibt in diesem Ordner liegen:') + '\n' + DRAFT_DIR() : T('Behalten: Er wird beim Öffnen der Datei wiederhergestellt.'));
+  let r = { response: 0 };
+  if (win.isDestroyed()) return;
+  if (MD_TEST_DIR) { try { fs.writeFileSync(path.join(MD_TEST_DIR, 'asked.txt'), detail); r.response = +fs.readFileSync(path.join(MD_TEST_DIR, 'ask.txt'), 'utf8'); } catch (e) {} }   // test hook instead of the dialog
+  else r = await dialog.showMessageBox(win, { type: 'warning', buttons: [T('Behalten'), T('Löschen')], defaultId: 0, cancelId: 0,
+    message: T('Ein Markdown-Entwurf ließ sich zweimal nicht wiederherstellen.'), detail });
+  if (r.response === 1 && draftLoad(draftFile(d.p))?.tries === DRAFT_TRIES + 1) draftDrop(d.p);   // not if it was opened or rewritten meanwhile
+}
 handle('md-restore', async (ctx, id) => {
   const { DOCS, MDS, draftsSeen } = ctx;
   let names = []; try { names = fs.readdirSync(DRAFT_DIR()).sort(); } catch (e) {}
@@ -460,8 +486,9 @@ handle('md-restore', async (ctx, id) => {
   names = names.filter(n => n.endsWith('.json'));
   for (const n of names) {
     if (draftsSeen.has(n)) continue; draftsSeen.add(n);
-    const d = draftLoad(path.join(DRAFT_DIR(), n)); if (!d || d.tries >= DRAFT_TRIES) continue;
+    const d = draftLoad(path.join(DRAFT_DIR(), n)); if (!d) continue;
     if ([...CTX.values()].some(x => x !== ctx && [...x.MDS.values()].some(m => samePath(m.p, d.p)))) continue;   // open in another window: its draft, no try counted
+    if (d.tries >= DRAFT_TRIES) { if (d.tries === DRAFT_TRIES) draftAsk(ctx, d); continue; }
     try { draftWrite({ ...d, tries: (d.tries | 0) + 1 }); } catch (e) { continue; }
     let gone = false; try { fs.statSync(d.p); } catch (e) { gone = e.code === 'ENOENT'; }
     let unreadable = false;
@@ -510,7 +537,7 @@ async function mdOpen(ctx, id, p, kind) {
     else { const r = await dialog.showOpenDialog(win, { defaultPath: ctx.lastDir, filters: [kind === 'docx' ? { name: T('Word-Dokument'), extensions: ['docx'] } : { name: T('Markdown-Text'), extensions: ['md', 'markdown'] }], properties: ['openFile'] }); p = r.canceled || !r.filePaths[0] ? null : r.filePaths[0]; }
     if (!p) return null;
   }
-  if (process.platform === 'win32' && mdWinPathBad(p)) return { error: 'name' };   // UNC, \\?\ and alternate data streams: only plain local paths
+  if (process.platform === 'win32' && mdWinPathBad(p)) return { error: /^[\\/]{2}/.test(p) ? 'unc' : 'name' };   // UNC, \\?\ and alternate data streams: only plain local paths
   p = path.resolve(p);
   const docx = kind === 'docx', ext = docx ? DOCX_EXT : MD_EXT, max = docx ? DOCX_MAX_FILE : MD_MAX, tooBig = docx ? 'docx-limit' : 'size';
   if (!ext.test(p)) return { error: 'ext' };
@@ -694,6 +721,9 @@ function askRenderer({ win }, code, ms) {
   return Promise.race([win.webContents.executeJavaScript(code).catch(() => null), new Promise(r => setTimeout(() => r(null), ms))]);
 }
 const CLOSE_HANG_TEST = !app.isPackaged && process.env.LAYR_CLOSE_HANG_TEST === '1';
+function holdOpens(ctx, on) { const { win, opens } = ctx; ctx.held = on; opens.hold(on); if (!win.isDestroyed()) win.webContents.send('close-ask', on); }
+// the window stays open after all: autosave and waiting files go on
+function releaseClose(ctx) { if (!ctx.closeAsk && !ctx.held) return; ctx.closeAsk = false; holdOpens(ctx, false); }
 // asks the user if needed; null = keep the window open. Nothing is thrown away here, that happens in finishClose.
 async function confirmClose(ctx) {
   const { win } = ctx;
@@ -702,7 +732,7 @@ async function confirmClose(ctx) {
   const st = await askRenderer(ctx, CLOSE_HANG_TEST ? 'new Promise(() => {})' : '(window.__wbState ? window.__wbState() : { dirty: false })', CLOSE_HANG_TEST ? 300 : 1500);
   if (!st || st.dirty) {
     {
-      ctx.closeAsk = true;
+      ctx.closeAsk = true; holdOpens(ctx, true);   // a second start must not add a tab under the question
       // test hook (unpackaged only): <LAYR_MD_TEST_DIR>/close.txt holds the answer of this dialog, optionally followed by a delay in ms
       let c = null; if (MD_TEST_DIR) { try { const [r, ms] = fs.readFileSync(path.join(MD_TEST_DIR, 'close.txt'), 'utf8').trim().split(' '); await new Promise(res => setTimeout(res, +ms || 0)); c = { response: +r }; } catch (e) {} }
       if (!c) c = await dialog.showMessageBox(win, { type: 'question', buttons: [T('Speichern'), T('Nicht speichern'), T('Abbrechen')], defaultId: 0, cancelId: 2,
@@ -721,7 +751,7 @@ function finishClose(ctx, answer) {
 async function handleClose(ctx) {
   if (ctx.closing) return; ctx.closing = true;
   try { const a = await confirmClose(ctx); if (a) finishClose(ctx, a); }
-  finally { ctx.closing = false; if (!ctx.allowClose) ctx.closeAsk = false; }
+  finally { ctx.closing = false; if (!ctx.allowClose) releaseClose(ctx); }
 }
 // after an update install: ask every window first and close only if none of them cancels
 async function closeAll() {
@@ -733,7 +763,7 @@ async function closeAll() {
     const answers = [];
     for (const x of all) { focusWin(x); const a = await confirmClose(x); if (!a) return; answers.push(a); }
     all.forEach((x, i) => finishClose(x, answers[i]));
-  } finally { for (const x of all) { x.closing = false; if (!x.allowClose) x.closeAsk = false; } }
+  } finally { for (const x of all) { x.closing = false; if (!x.allowClose) releaseClose(x); } }
 }
 
 // Updates: fragt nur die öffentliche Release-Seite auf GitHub nach der neuesten Version. Es werden keine Daten gesendet.

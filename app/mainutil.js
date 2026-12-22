@@ -29,9 +29,12 @@ function replaceFile(tmp, target, { platform = process.platform, fsx = fs, wait 
 }
 // Files handed over by a second start wait here until the page listens (start, reload after a crash)
 function openQueue(deliver, max = 10) {
-  const q = []; let ready = false, closed = false;
-  return { push(x) { if (closed) return; if (ready) return deliver(x); q.push(x); if (q.length > max) q.shift(); },
-    setReady(on) { ready = on; if (on) closed = false; while (ready && q.length) deliver(q.shift()); },
+  const q = []; let ready = false, closed = false, held = false;
+  const flush = () => { while (ready && !held && q.length) deliver(q.shift()); };
+  return { push(x) { if (closed) return; if (ready && !held) return deliver(x); q.push(x); if (q.length > max) q.shift(); },
+    setReady(on) { ready = on; if (on) closed = false; flush(); },
+    hold(on) { held = on; flush(); },   // the close question is open
+    take() { return q.splice(0); },   // the window closes: what still waits goes elsewhere
     close() { ready = false; closed = true; q.length = 0; } };   // the page is gone for good: keep no file bytes around
 }
 module.exports = { moveNoReplace, replaceFile, openQueue };
