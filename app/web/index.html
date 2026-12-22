@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-z6aB+aucS8nCxzMBc1PUOIHPhwyXgiqr1r41Bm31SZE=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-4xmz8vEKcjRlWISEhcsh0IAGiBTPHgc1P7iq7k+wmBg=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -3424,6 +3424,7 @@ const I18N_RX=[
   [/^„(.+)“ hat gemischte Zeilenenden und wird nicht automatisch gespeichert\. Bitte einmal manuell speichern\.$/,'“$1” has mixed line endings and is not saved automatically. Please save it manually once.'],
   [/^„(.+)“ ist schreibgeschützt und wird nicht automatisch gespeichert\. Mit „Speichern unter“ sicherst du eine Kopie\.$/,'“$1” is read-only and is not saved automatically. Use “Save as” to keep a copy.'],
   [/^„(.+)“ ist jetzt leer\. Einen leeren Text speichert Layr nicht automatisch\.$/,'“$1” is now empty. Layr does not save an empty text automatically.'],
+  [/^Der Entwurf von „(.+)“ konnte nicht gesichert werden\. Bitte die Datei bald selbst speichern\.$/,'The draft of “$1” could not be kept. Please save the file yourself soon.'],
   [/^„(.+)“ konnte nicht automatisch gespeichert werden\.$/,'“$1” could not be saved automatically.'],
   [/^„(.+)“ ist schreibgeschützt und wurde nicht überschrieben\. Mit „Speichern unter“ sicherst du eine Kopie\.$/,'“$1” is read-only and was not overwritten. Use “Save as” to keep a copy.'],
   [/^„(.+)“ ist passwortgeschützt und kann nicht zusammengeführt werden\. Öffne sie einzeln und speichere sie ohne Schutz\.$/,'“$1” is password-protected and cannot be merged. Open it on its own and save it without protection.'],
@@ -8658,7 +8659,9 @@ async function mdAutoSave(t){const m=t.md,W=window.werkbank,text=m.ta.value;
       why=r&&r.ro?'ro':r&&r.changed?'changed':r&&r.mixed?'mixed':'fail'}
     mdTell(t,why)}
   // off, or not written: keep the text as a draft
-  m.hasDraft=true;try{await W.mdDraft(t.id,text)}catch(e){}}
+  m.hasDraft=true;let d=null;try{d=await W.mdDraft(t.id,text)}catch(e){}
+  if(d&&(d.ok||d.error==='closed'||d.error==='tab'))m.draftTold=false;
+  else if(!m.draftTold){m.draftTold=true;toast(`Der Entwurf von „${m.name}“ konnte nicht gesichert werden. Bitte die Datei bald selbst speichern.`,1)}}
 // switching "Automatisch speichern" on plans the open unsaved tabs
 {const c=$('#autoSave'),ch=c.onchange;c.onchange=e=>{ch(e);if(S.autoSave)for(const t of TABS)if(t.md&&t.md.ta){mdDirtyCheck(t,true);if(t.md.dirty)mdPlan(t)}}}
 // Keys while a Markdown tab is shown (also called from the global handler when focus is outside the area). Returns true when handled.

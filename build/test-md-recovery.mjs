@@ -184,6 +184,12 @@ try {
     const had = !!draftOf('cl.md'); await run(`type(md('cl.md'),'cl.md original\\n');await w(300)`);
     ok('Draft: dropped at once when the text is clean again (before the timer)', had && !draftOf('cl.md'), [had, !!draftOf('cl.md')]);
   });
+  await part('Draft error', async () => {
+    fs.writeFileSync(draftDir0, 'not a folder'); await fresh('e.md');
+    const t = await run(`flip(false);type(md('e.md'),'a\\n');await w(3300);const first=toast();document.querySelectorAll('.toast').forEach(x=>{x.textContent=''});type(md('e.md'),'b\\n');await w(3300);return{first,second:toast()}`);
+    ok('Draft: a failed write is told once', /Entwurf/.test(t.first) && t.second === '', t);
+    fs.rmSync(draftDir0);
+  });
 } catch (e) { ok('test run', false, String(e && e.stack || e)); }
 finally {
   await kill();
