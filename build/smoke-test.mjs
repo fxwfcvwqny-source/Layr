@@ -4942,6 +4942,10 @@ else {
       document.body.classList.add('md-on');await __fx.wait(800);layout();await __fx.wait(300);const hidden=big();document.body.classList.remove('md-on');await __fx.wait(800);
       const r={before,hidden,after:big(),shown:S.pages[0].live};S.dirty=false;return r})()`);
     ok('Hidden viewer (Markdown tab) does not turn every page live', !!f1 && f1.before < 20 && f1.hidden < 20 && f1.after < 20 && f1.shown === true, f1);
+    // page rebuild: canvases taken over for visible pages keep their picture, without a second fade-in
+    const f2 = await ev(`(async()=>{await __fx.reset();await __fx.open(await __fx.pdf('fxkeep',3),'fx-keep.pdf');await __fx.wait(1200);const w=S.pages[0].pdf.width,cv=S.pages[0].pdf;
+      const orig=renderAll;renderAll=async()=>{};let r;try{await rebuildPages([{i:0},{i:1},{i:2},{i:2}]);r={w,kept:S.pages[0].pdf===cv,now:S.pages[0].pdf.width,shown:S.pages[0].shown}}finally{renderAll=orig}S.dirty=false;renderAll();return r})()`);
+    ok('Page rebuild keeps the rendered canvas of visible pages (no blank flash, no second fade)', !!f2 && f2.w > 1 && f2.kept && f2.now === f2.w && f2.shown === 1, f2);
     // end of review-fix checks
     await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
   }

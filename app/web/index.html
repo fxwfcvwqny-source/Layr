@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-AlLpU/ErYET9ZEheFz26LPA9ZfOkNRAcbSvbo7j0BN0=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-h7bNjkU4NC81dnD/uwgcDnGH5r2YCXjWKEMujIm2aj4=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -4674,6 +4674,7 @@ function buildPages(){
     const no=document.createElement('span');no.className='pno';no.textContent=(i+1);
     el.append(pdf,ink,no);pagesEl.appendChild(el);
     ink.width=ink.height=1;if(!P.keep||!P.keep.pdf)pdf.width=pdf.height=1;
+    if(P.keep&&P.keep.pdf)P.shown=1; // a kept canvas is already on screen: no second fade-in
     Object.assign(P,{el,pdf,ink,tl:null,live:false,ictx:ink.getContext('2d',{willReadFrequently:true})});attachInk(P,i);
   });
   if(S.pages.length){const a=document.createElement('button');a.type='button';a.className='addpage';a.id='addPageCard';a.innerHTML='<svg class="ph" aria-hidden="true"><use href="#ph-plus"/></svg><span>Leere Seite hinzufügen</span>';a.onclick=()=>openAddDlg('end');pagesEl.appendChild(a)}
@@ -4699,7 +4700,7 @@ const liveSoon=()=>{if(liveT||Math.abs(viewer.scrollTop-liveY)<200)return;liveT=
 viewer.addEventListener('scroll',liveSoon,{passive:true});
 if(window.ResizeObserver)new ResizeObserver(()=>{liveY=-1e9;liveSoon()}).observe(viewer);
 function layout(){try{decoEnsure()}catch(e){}
-  S.pages.forEach(P=>{if(!P.el||!P.ink)return;const z=pgSize(P);P.el.style.width=(z.W0/z.k)+'px';P.el.style.height=(z.H0/z.k)+'px';P.el.style.setProperty('--scale-factor',S.zoom);if(P.live){P.ink.width=z.W;P.ink.height=z.H}else if(P.pdf&&P.pdf.width>1)P.pdf.width=P.pdf.height=1});
+  S.pages.forEach(P=>{if(!P.el||!P.ink)return;const z=pgSize(P);P.el.style.width=(z.W0/z.k)+'px';P.el.style.height=(z.H0/z.k)+'px';P.el.style.setProperty('--scale-factor',S.zoom);if(P.live){P.ink.width=z.W;P.ink.height=z.H}});
   if(liveHidden())liveY=-1e9;else{const vr=viewer.getBoundingClientRect(),lo=vr.top-LIVE_M,hi=vr.bottom+LIVE_M;liveY=viewer.scrollTop;
     S.pages.forEach((P,i)=>{if(!P.el||!P.ink)return;const r=P.el.getBoundingClientRect(),on=r.bottom>lo&&r.top<hi;if(on===!!P.live){if(on)redraw(i)}else pgLive(i,on,true);if(!on&&P.pdf&&P.pdf.width>1)P.pdf.width=P.pdf.height=1})}
   try{spvZoom()}catch(e){}
