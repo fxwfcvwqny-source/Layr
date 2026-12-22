@@ -278,6 +278,7 @@ handle('save', async (_e, name, data, saveAs, tab) => {
 // The page only ever sees names and text, never paths. Open: a File from the page (path via webUtils in the preload) or the system dialog.
 // Text files only: .md/.markdown, regular file, <= 10 MB, strict UTF-8 without NUL. BOM and line ending style are remembered per tab and restored on save.
 const { mdWinNameBad, mdLinkOk, mdHostLocal, mdWinPathBad } = require('./mdlink.js');
+const { moveNoReplace } = require('./mainutil.js');
 const MD_MAX = 10 * 1024 * 1024, MD_SLACK = 1024 * 1024, MD_EXT = /\.(md|markdown)$/i;
 // test hook (unpackaged only): the "dialog" answer is the file name in <dir>/pick.txt (a name inside <dir>), no native dialog
 const MD_TEST_DIR = !app.isPackaged && path.isAbsolute(process.env.LAYR_MD_TEST_DIR || '') ? path.resolve(process.env.LAYR_MD_TEST_DIR) : null;
@@ -550,10 +551,7 @@ handle('rename-file', (_e, base) => {
   if (ts && !same) return { error: 'exists' };
   try {
     if (same) fs.renameSync(src, target);
-    else {
-      try { fs.linkSync(src, target); fs.unlinkSync(src); }          // legt nur an, wenn das Ziel nicht existiert
-      catch (e) { if (e.code === 'EEXIST' || fs.existsSync(target)) return { error: 'exists' }; fs.renameSync(src, target); }
-    }
+    else { const m = moveNoReplace(src, target); if (m.error) return m; }   // legt nur an, wenn das Ziel nicht existiert
   } catch (e) { return { error: 'fs', msg: String(e && e.code || e) }; }
   if (savedPath && path.resolve(savedPath) === path.resolve(src)) savedPath = target;
   if (currentFile && path.resolve(currentFile) === path.resolve(src)) currentFile = target;
