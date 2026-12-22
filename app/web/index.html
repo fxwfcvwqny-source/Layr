@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-V5prQEHxv3Lf1T4Px/0+mJhcUoa0Iw9JEMTqENLA8Bk=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Iz1oGMFZO1rkbr06/ghbtRn9YO59DjJ0Pt1/Z5D5aXI=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -6082,7 +6082,7 @@ function setSaveState(text){{const ns=document.getElementById('ntState');if(ns){
 function scheduleAutoSave(){if(!window.werkbank||!S.autoSave||S.sample||!S.bytes)return;clearTimeout(autoT);autoT=setTimeout(autoSaveNow,2500)}
 async function autoSaveNow(){
   if(!window.werkbank||!S.bytes||S.sample)return false;if(!S.dirty)return true;
-  if(editorEl||autoBusy||ovBusyPtr()||DRAG){scheduleAutoSave();return false}
+  if(editorEl||autoBusy||rbBusy||ovBusyPtr()||DRAG){scheduleAutoSave();return false}
   autoBusy=true;setSaveState('Speichert …');
   try{const tab=TAB,rev=S.rev,cr=S.crypt,out=await crSeal(await buildOutput(),cr);drawErrNotify();if(TAB!==tab)return false;const r=await werkbank.autoSave(outName(),out,S.isNew,tab&&tab.id);if(TAB!==tab)return!!r;
     if(r&&r.ro){if(!S.roTold){S.roTold=1;toast(`„${r.ro}“ ist schreibgeschützt und wurde nicht überschrieben. Mit „Speichern unter“ sicherst du eine Kopie.`,1)}setSaveState();return false}
@@ -8780,6 +8780,8 @@ let rbBusy=false;
 function capDocHist(){const d=H.u.filter(e=>typeof e!=='string');if(d.length>10)H.u.splice(0,H.u.indexOf(d[d.length-11])+1)}
 async function rebuildPages(entries,msg,focus){
   if(!S.bytes)return false;if(rbBusy||tabBusy){toast(tr('Die Seiten werden noch umgebaut. Bitte noch einmal versuchen.'));return false}rbBusy=true;try{
+  for(let n=0;autoBusy&&n<TAB_WAIT;n++)await tabSleep(25); // a running autosave finishes with the pages it started with
+  if(autoBusy){toast(tr('Es wird noch gespeichert. Bitte gleich noch einmal versuchen.'));return false}
   closeEditor();
   const t0=TAB,b0=S.bytes;
   const src=await PDFLib.PDFDocument.load(S.bytes.slice(),{ignoreEncryption:true}),out=await PDFLib.PDFDocument.create(),srcPages=src.getPages();

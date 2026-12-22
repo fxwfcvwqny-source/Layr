@@ -4962,6 +4962,9 @@ else {
       editCell(0,t,1,1);editorTa.value='xx';tblDelete(t,'r',1);try{closeEditor()}catch(e){r.err.push(e.message)}
       await __fx.wait(100);removeEventListener('error',h);r.size=[t.rows,t.cols,t.cells.length];S.dirty=false;return r})()`);
     ok('Removing a table row or column closes the cell editor first', !!td && td.closedR && td.closedC && td.err.length === 0 && String(td.size) === '1,2,1', td);
+    // a page rebuild waits for a running autosave
+    const eb = await ev(`(async()=>{await __fx.reset();autoBusy=true;const p=rebuildPages([{i:0},{i:0}]);await __fx.wait(600);const during=S.pages.length;autoBusy=false;const r=await p;S.dirty=false;return{during,after:S.pages.length,r}})()`);
+    ok('Page rebuild waits for a running autosave', !!eb && eb.during === 1 && eb.after === 2 && eb.r === true, eb);
     // end of review-fix checks
     await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
   }
