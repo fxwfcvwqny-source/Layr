@@ -5136,6 +5136,11 @@ else {
       await __fx.reset();await __fx.open(await d.save(),'fx-twin.pdf');S.pages[0].objs.push({type:'redact',x:250,y:250,w:20,h:20,oid:'fxt'});await rdApply();
       const s=(await D.load(S.bytes.slice())).context.enumerateIndirectObjects().map(z=>String(z[1])).join(' ');S.dirty=false;return['SECRET_TWIN','KEPT_TWIN'].filter(w=>s.includes(w))})()`);
     ok('Separate fields of one name: the one on the redacted page goes with its value', String(s10) === 'KEPT_TWIN', s10);
+    // undo and redo stay away while a tab action or a page rebuild is running
+    const s11 = await ev(`(async()=>{await __fx.reset();S.pages[0].objs=[];pushHist();S.pages[0].objs.push(__fx.txt('U','fxu'));const r=[];
+      for(const set of[v=>tabBusy=v,v=>rbBusy=v]){set(true);undo();r.push(S.pages[0].objs.length);set(false)}undo();r.push(S.pages[0].objs.length);
+      for(const set of[v=>tabBusy=v,v=>rbBusy=v]){set(true);redo();r.push(S.pages[0].objs.length);set(false)}redo();r.push(S.pages[0].objs.length);S.dirty=false;await __fx.reset();return r})()`);
+    ok('Undo and redo do nothing while a tab action or page rebuild runs', String(s11) === '1,1,0,0,0,1', s11);
     // end of review-fix checks
     await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
   }
