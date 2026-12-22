@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-X4XqSyaqtDFuyDU4vPd+3qsSip1YI/WAVMg/WQow3OI=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-/SpFIwnSyVhdpbrhlsL/3is8y0Tmv8dwzaCWis9di40=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -8336,7 +8336,9 @@ function pageMovePick(i,x,y){const n=S.pages.length;ctx.innerHTML='';
   const inp=document.createElement('input');inp.type='number';inp.min=1;inp.max=n;inp.value=Math.min(n,i+2);inp.style.width='64px';inp.setAttribute('aria-label',tr('Zielseite'));
   const ok=document.createElement('button');ok.type='button';ok.textContent=tr('Verschieben');
   const go=()=>{const j=Math.round(+inp.value)-1;if(!(j>=0&&j<n)||j===i){if(j===i)toast(tr('Die Auswahl ist schon auf dieser Seite.'));inp.focus();return}closeMenu();moveToPage(j)};
-  ok.onclick=go;inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();go()}};w.append(inp,ok);ctx.appendChild(w);ctxPlace(x,y);inp.focus();inp.select()}
+  ok.onclick=go;inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();go()}};w.append(inp,ok);ctx.appendChild(w);ctxPlace(x,y);
+  ctx.setAttribute('role','dialog');ctx.setAttribute('aria-label',tr('Auf Seite verschieben'));   // a field and a button, not a menu
+  w.onkeydown=e=>{if(e.key==='Tab'){e.preventDefault();e.stopPropagation();(document.activeElement===inp?ok:inp).focus()}};inp.focus();inp.select()}
 function objMenu(i,o,x,y){const P=S.pages[i];
   if(!S.sel||S.sel.p!==i||!selItems().includes(o)){selectItems(i,grpOf(P,o));if(!S.sel||!selItems().includes(o))setSel({p:i,o})}
   ctx.innerHTML='';const T=selItems().includes(o)?selItems():[o];
@@ -8682,7 +8684,7 @@ $('#mdBtnEdit').onclick=()=>{if(TAB&&TAB.kind==='md')mdView(TAB,'edit',true)};
 $('#mdSave').onclick=()=>mdSaveCur(false);$('#mdSaveAs').onclick=()=>mdSaveCur(true);
 {const sl=setLang;setLang=function(l){sl(l);for(const t of TABS)if(t.md&&t.md.ro&&t.md.doc){dxRelabel(t.md.doc);dxRegion(t.md.rd,t.md)}}}
 Object.assign(I18N_EN,{
-  'Auf nächste Seite verschieben':'Move to next page','Auf vorherige Seite verschieben':'Move to previous page','Tabellenzeile markieren':'Mark table row','Tabellenspalte markieren':'Mark table column','Auswahl löschen':'Delete selection','Diese Taste ist fest vergeben.':'This key is fixed.',
+  'Auf Seite verschieben':'Move to page','Auf nächste Seite verschieben':'Move to next page','Auf vorherige Seite verschieben':'Move to previous page','Tabellenzeile markieren':'Mark table row','Tabellenspalte markieren':'Mark table column','Auswahl löschen':'Delete selection','Diese Taste ist fest vergeben.':'This key is fixed.',
   'Word öffnen':'Open Word','Word-Dokument (.docx), nur lesen':'Word document (.docx), read only','Word-Dokument':'Word document','Nur lesen':'Read only','Word-Dokument, nur lesen':'Word document, read only',
   'Word-Dateien werden nur gelesen.':'Word files are read only.',
   'Nicht gespeicherte Änderungen wurden wiederhergestellt. Automatisches Speichern pausiert, bis du einmal selbst speicherst.':'Unsaved changes have been restored. Autosave is paused until you save once yourself.',
@@ -9302,6 +9304,7 @@ function ctxShow(items,x,y){
   ctxPlace(x,y);
 }
 function ctxPlace(x,y){
+  ctx.setAttribute('role','menu');ctx.removeAttribute('aria-label');
   ctx.classList.remove('pop-grow','hm');ctx._owner&&ctx._owner.setAttribute('aria-expanded','false');ctx._owner=null;showEl(ctx);
   ctx.style.left=Math.max(8,Math.min(x,innerWidth-ctx.offsetWidth-8))+'px';ctx.style.top=Math.max(8,Math.min(y,innerHeight-ctx.offsetHeight-8))+'px';
   popOrigin(ctx,x,y);ctx.classList.add('pop-grow');
@@ -9591,7 +9594,7 @@ const HM_IC={
 const hmSvg=k=>HM_IC[k]?PH(HM_IC[k]):'';
 function hmKbd(c){const w=document.createElement('span');w.className='hm-k';for(const p of kbShow(c).split(/\+(?!$)/)){const k=document.createElement('kbd');k.textContent=p;w.appendChild(k)}return w}
 function hmOpen(btn,items,title){if(!ctx.hidden&&!ctx._ah&&ctx._owner===btn){closeMenu();return}if(ctx._owner===btn&&Date.now()-(ctx._closedAt||0)<350)return;
-  ctx._owner&&ctx._owner!==btn&&ctx._owner.setAttribute('aria-expanded','false');ctx.innerHTML='';ctx.classList.remove('closing');ctx.classList.add('hm');ctx._owner=btn;let n=0;
+  ctx._owner&&ctx._owner!==btn&&ctx._owner.setAttribute('aria-expanded','false');ctx.innerHTML='';ctx.setAttribute('role','menu');ctx.removeAttribute('aria-label');ctx.classList.remove('closing');ctx.classList.add('hm');ctx._owner=btn;let n=0;
   if(title){const h=document.createElement('div');h.className='hm-h';h.textContent=tr(title);ctx.appendChild(h)}
   for(const it of items){if(!it||it.hidden)continue;if(it.h){const h=document.createElement('div');h.className='hm-sh';h.setAttribute('role','presentation');h.textContent=tr(it.h);ctx.appendChild(h);continue}if(it.sep){const s=document.createElement('hr');s.style.setProperty('--i',n);ctx.appendChild(s);continue}
     const b=document.createElement('button');b.type='button';b.className='hm-i';b.style.setProperty('--i',n++);

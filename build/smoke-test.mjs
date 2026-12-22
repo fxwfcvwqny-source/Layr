@@ -5528,6 +5528,12 @@ else {
       const out=['pageNext','pagePrev','tblRows','tblCols','del'].map(t);kbOpen(false);return out})()`);
     ok('Shortcut list: page move, table marks and Del are listed', !!r && String(r) === 'Alt+Umschalt+Bild↓,Alt+Umschalt+Bild↑,Alt+↑ / Alt+↓!,Alt+← / Alt+→!,Entf!', r);
   }
+  {
+    const r = await ev(`(async()=>{await __fx.reset();await __fx.open(await __fx.pdf('mv',3),'fx-mv.pdf');pageMovePick(0,10,10);const i=ctx.querySelector('input'),b=ctx.querySelector('button'),
+      tab=()=>{document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab',bubbles:true,cancelable:true}));return document.activeElement===b?'button':document.activeElement===i?'input':'out'};
+      const out=[ctx.getAttribute('role'),ctx.getAttribute('aria-label'),tab(),tab()];closeMenu();pageMenu(0,10,10);out.push(ctx.getAttribute('role'),ctx.getAttribute('aria-label'));closeMenu();await __fx.reset();return out})()`);
+    ok('Move to page: a labelled dialog that keeps Tab; menus stay menus', !!r && String(r) === 'dialog,Auf Seite verschieben,button,input,menu,', r);
+  }
   // small312 end
   // last check: crashes the page on purpose (fresh debugger connection afterwards). The saved copy, not the original, must come back.
   if (process.platform === 'linux') {
