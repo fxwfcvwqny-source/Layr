@@ -356,7 +356,10 @@ function draftLoad(f) {
   try {
     if (fs.statSync(f).size > 6 * (MD_MAX + MD_SLACK) + 65536) return null;
     const d = JSON.parse(fs.readFileSync(f, 'utf8'));
-    return d && typeof d.p === 'string' && path.isAbsolute(d.p) && draftFile(d.p) === f && !mdTextError(d.text) ? d : null;
+    // the path is checked before anything touches it: only a normalised local Markdown path
+    const p = d && d.p;
+    if (typeof p !== 'string' || !path.isAbsolute(p) || path.resolve(p) !== p || !MD_EXT.test(p) || (process.platform === 'win32' && (mdWinPathBad(p) || mdWinNameBad(path.basename(p))))) return null;
+    return draftFile(p) === f && !mdTextError(d.text) ? d : null;
   } catch (e) { return null; }
 }
 // Recovery: after a start or reload the page asks for one draft after the other. A draft whose restore failed twice

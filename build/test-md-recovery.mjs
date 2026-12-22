@@ -166,6 +166,13 @@ try {
     ok('PDF: no autosave inside the "click again" window of the tab', during && unchanged('y.pdf'), [during, unchanged('y.pdf')]);
   }, D('y.pdf'));
 
+  await part('Draft paths', async () => {
+    fs.writeFileSync(D('n.md'), 'n\n');
+    const bad = [craft(dir + '/./n.md'), craft(D('evil.txt'))];
+    await run('await mdRestoreDrafts()');
+    const r = await run('return TABS.filter(t=>t.md).length');
+    ok('Draft file with a path that is not a normalised Markdown path is ignored', r === 0 && bad.every(f => JSON.parse(fs.readFileSync(f, 'utf8')).tries === 0), [r, bad.map(f => JSON.parse(fs.readFileSync(f, 'utf8')).tries)]);
+  });
 } catch (e) { ok('test run', false, String(e && e.stack || e)); }
 finally {
   await kill();
