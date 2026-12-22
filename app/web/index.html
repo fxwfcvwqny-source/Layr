@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-H+Zo2l+W8+nVFkUzLBsxmBO9POY8bLdSdIqvP+FLT28=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-rPoUVP5CTHdQDwEjurA3SVdoiAdJUZaBx9Z4PoMVcPA=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -4366,7 +4366,7 @@ async function rdApply_(){const t0=TAB,b0=S.bytes,rd=S.pages.map(P=>P.objs.filte
       const kx=cv.width/P.w,ky=cv.height/P.h;c.fillStyle='#000';for(const r of R)c.fillRect(Math.floor(r.x*kx)-1,Math.floor(r.y*ky)-1,Math.ceil(r.w*kx)+2,Math.ceil(r.h*ky)+2);
       const bl=await new Promise(r=>cv.toBlob(r,'image/jpeg',.9));cv.width=cv.height=0;const img=await out.embedJpg(new Uint8Array(await bl.arrayBuffer()));
       const np=out.addPage([P.w,P.h]);np.drawImage(img,{x:0,y:0,width:P.w,height:P.h})}
-    fixAcroForm(src,out);pdfPrune(out);const bytes=await out.save();
+    fixAcroForm(src,out);pdfPrune(out,fieldsGone(src,rest));const bytes=await out.save();
     if(TAB!==t0||S.bytes!==b0){toast(tr('Das Dokument wurde währenddessen geändert. Die Änderung wurde nicht angewendet.'));return}
     H.u.push(docSnap());capDocHist();H.r=[];
     animHide($('#rdDlg'));
@@ -7011,10 +7011,26 @@ function fixAcroForm(src,out){try{const{PDFName,PDFDict,PDFRef}=PDFLib;const N=n
 async function copyKept(out,src,list){const res=Array(list.length),seen=new Set(),first=[];list.forEach((i,k)=>{if(!seen.has(i)){seen.add(i);first.push(k)}});
   (await out.copyPages(src,first.map(k=>list[k]))).forEach((p,n)=>res[first[n]]=p);
   for(let k=0;k<list.length;k++)if(!res[k])[res[k]]=await out.copyPages(src,[list[k]]);return res}
+// Which form fields go with the pages that are not taken over. Decided in the SOURCE document, by full field name, because the copied
+// output no longer tells which page a field or a widget without page, /Kids or /Rect came from.
+// drop: names with a widget on a removed page and none on a kept one. strip: nodes whose value only removed pages showed. hit: all names on removed pages.
+function fieldsGone(src,kept){const{PDFName,PDFDict,PDFArray}=PDFLib,N=n=>PDFName.of(n),cx=src.context,keep=new Set(kept),pages=src.getPages();
+  const names=[new Set(),new Set()],shows=[new Set(),new Set()],listed=new Set(); // [removed, kept]
+  const chain=d=>{const c=[],seen=new Set();while(d instanceof PDFDict&&!seen.has(d)){seen.add(d);c.push(d);d=d.lookup(N('Parent'))}return c};
+  const full=d=>{const t=[];for(const n of chain(d)){const v=n.lookup(N('T'));if(v&&v.decodeText)t.unshift(v.decodeText())}return t.length?t.join('.'):null};
+  const take=(d,side)=>{let v=false;for(const n of chain(d)){const f=full(n);if(f==null)continue;names[side].add(f);if(!v&&n.has(N('V'))){v=true;shows[side].add(f)}}};
+  const widget=d=>d instanceof PDFDict&&d.get(N('Subtype'))===N('Widget');
+  pages.forEach((pg,i)=>{const an=pg.node.lookup(N('Annots'));if(an instanceof PDFArray)for(let k=0;k<an.size();k++){const d=cx.lookup(an.get(k));if(widget(d)){listed.add(d);take(d,keep.has(i)?1:0)}}});
+  // a widget no page lists still belongs to the page its /P names
+  const gonePages=new Set(pages.filter((p,i)=>!keep.has(i)).map(p=>String(p.ref)));
+  for(const[,d]of cx.enumerateIndirectObjects())if(widget(d)&&!listed.has(d)&&gonePages.has(String(d.get(N('P')))))take(d,0);
+  const only=(a,b)=>new Set([...a].filter(x=>!b.has(x))),drop=only(names[0],names[1]);
+  return{drop,strip:only(only(shows[0],shows[1]),drop),hit:names[0],full}}
+
 /* S5-01: copyPages follows links (/Dest, GoTo, /P, beads) and drags pages that are not in the output into the file as orphans, with all their
    content. Cut every reference to a page outside the page list, then delete every object that is no longer reachable from the catalog/info.
    Call on the finished output document, before save(). Returns the number of deleted objects. */
-function pdfPrune(doc){const{PDFName,PDFDict,PDFArray,PDFRef,PDFNull,PDFStream}=PDFLib,N=n=>PDFName.of(n),cx=doc.context,T=N('Type'),PG=N('Page'),pages=new Set(doc.getPages().map(p=>p.ref.toString()));
+function pdfPrune(doc,fields){const{PDFName,PDFDict,PDFArray,PDFRef,PDFNull,PDFStream}=PDFLib,N=n=>PDFName.of(n),cx=doc.context,T=N('Type'),PG=N('Page'),pages=new Set(doc.getPages().map(p=>p.ref.toString()));
   const stray=v=>{if(!(v instanceof PDFRef)||pages.has(v.toString()))return false;const t=cx.lookup(v);return t instanceof PDFDict&&t.get(T)===PG};
   const badDest=a=>a instanceof PDFArray&&a.size()>0&&stray(a.get(0));
   // annotations that no output page shows: a link to one (/IRT, /Popup, /Parent, /Kids …), e.g. to a redacted page, would keep its content in the file
@@ -7023,14 +7039,12 @@ function pdfPrune(doc){const{PDFName,PDFDict,PDFArray,PDFRef,PDFNull,PDFStream}=
   for(const pg of doc.getPages()){const an=pg.node.lookup(N('Annots'));if(an instanceof PDFArray)for(let k=0;k<an.size();k++){shown.add(String(an.get(k)));const d=cx.lookup(an.get(k)),pop=d instanceof PDFDict&&d.get(N('Popup')),q=pop&&cx.lookup(pop);
     // only a real popup of this very annotation: any other object named there, or one of another page, stays subject to the check
     if(q instanceof PDFDict&&q.get(N('Subtype'))===N('Popup')){const up=q.get(N('Parent')),on=q.get(N('P'));if((!up||String(up)===String(an.get(k)))&&(!on||pages.has(String(on))))shown.add(String(pop))}}}
-  // form fields: one whose widgets are all on pages that are gone goes with them, value included; a field without any widget stays
-  const up=new Map(),wid=[],link=(kid,par)=>{const k=String(kid);if(!up.has(k))up.set(k,[]);up.get(k).push(String(par))};
-  for(const[r,o]of cx.enumerateIndirectObjects()){if(!(o instanceof PDFDict)||o.get(T)===PG||o.get(T)===N('Pages'))continue;
-    const par=o.get(N('Parent'));if(par instanceof PDFRef)link(r,par);const kids=o.lookup(N('Kids'));if(kids instanceof PDFArray)for(const k of kids.asArray())if(k instanceof PDFRef)link(k,r);
-    if(o.get(N('Subtype'))===N('Widget'))wid.push(String(r))}
-  const above=list=>{const set=new Set(),q=[...list];while(q.length)for(const p of up.get(q.pop())||[])if(!set.has(p)){set.add(p);q.push(p)}return set};
-  const live=above(wid.filter(k=>shown.has(k))),gone=above(wid.filter(k=>!shown.has(k)));
-  const hidden=v=>{if(!(v instanceof PDFRef))return false;const k=v.toString();if(shown.has(k))return false;if(gone.has(k)&&!live.has(k))return true;const t=cx.lookup(v);return t instanceof PDFDict&&t.has(N('Rect'))&&(t.get(N('Subtype')) instanceof PDFName||t.get(T)===N('Annot'))};
+  // form fields (see fieldsGone): a dropped one goes with its value; one that was never on a removed page stays, also with a widget no page shows
+  const{drop,strip,hit,full}=fields,nameOf=t=>t instanceof PDFDict&&t.get(T)!==PG&&t.get(T)!==N('Pages')?full(t):null;
+  for(const[,o]of cx.enumerateIndirectObjects())if(o instanceof PDFDict&&strip.has(nameOf(o)))for(const k of['V','DV','RV'])o.delete(N(k));
+  const hidden=v=>{if(!(v instanceof PDFRef))return false;const k=v.toString();if(shown.has(k))return false;const t=cx.lookup(v),f=nameOf(t);if(f!=null&&drop.has(f))return true;
+    if(f!=null&&!hit.has(f)&&(t.has(N('FT'))||t.has(N('T'))||t.has(N('V'))))return false;
+    return t instanceof PDFDict&&t.has(N('Rect'))&&(t.get(N('Subtype')) instanceof PDFName||t.get(T)===N('Annot'))};
   for(const pg of doc.getPages()){const an=pg.node.lookup(N('Annots'));if(!(an instanceof PDFArray))continue;
     for(let k=0;k<an.size();k++){let d=cx.lookup(an.get(k));
       for(let n=0;n<16&&d instanceof PDFDict;n++){if(badDest(d.lookup(N('Dest'))))d.delete(N('Dest'));
@@ -8827,7 +8841,7 @@ async function rebuildPages(entries,msg,focus){
       paintBg(out.addPage(dims),en.bg!=null?en.bg:(S.isNew?S.bg:'blank'),en.paper!=null?en.paper:(S.isNew?S.paper:'white'))}
     else{const cp=copies[nc++];if(en.rot){const a=cp.getRotation().angle;cp.setRotation(PDFLib.degrees(((((a%90?0:a)+en.rot)%360)+360)%360))} /* like pdf.js: an odd angle counts as 0 */out.addPage(cp)}
   }
-  fixAcroForm(src,out);pdfPrune(out);
+  fixAcroForm(src,out);pdfPrune(out,fieldsGone(src,entries.filter(en=>!en.blank).map(en=>en.i)));
   const bytes=await out.save();
   if(TAB!==t0||S.bytes!==b0){toast(tr('Das Dokument wurde währenddessen geändert. Die Änderung wurde nicht angewendet.'));return false}
   // Striche erst nach dem Speichern aus dem Seitenstand holen, sonst gehen Striche verloren, die während des Speicherns gezeichnet wurden
@@ -10044,7 +10058,7 @@ function sxOpen(list){if(!S.doc||!S.pages.length){toast(tr('Erst eine PDF öffne
 function sxClose(){animHide($('#sxDlg'))}
 // Teil-PDF aus Bytes (Seitenliste 0-basiert)
 async function sxSubset(bytes,list){const src=await PDFLib.PDFDocument.load(bytes.slice(),{ignoreEncryption:true}),out=await PDFLib.PDFDocument.create();
-  const pages=await out.copyPages(src,list);pages.forEach(p=>out.addPage(p));fixAcroForm(src,out);pdfPrune(out);try{const t=src.getTitle();if(t)out.setTitle(t)}catch(e){}return out.save()}
+  const pages=await out.copyPages(src,list);pages.forEach(p=>out.addPage(p));fixAcroForm(src,out);pdfPrune(out,fieldsGone(src,list));try{const t=src.getTitle();if(t)out.setTitle(t)}catch(e){}return out.save()}
 const sxName=(l,k)=>`${exBase()} (${tr(l.length===1?'Seite':'Seiten')} ${sxLabel(l)}).pdf`;
 async function sxRun(asFile){const p=sxPlan();if(!p)return;const go=$('#sxGo'),sv=$('#sxSave');if(go.disabled)return;
   SX.n=clamp(parseInt($('#sxN').value)||1,1,999);try{localStorage.setItem('pdfwerkbank:split',JSON.stringify({mode:SX.mode,n:SX.n,marks:SX.marks}))}catch(e){}
@@ -10177,7 +10191,7 @@ async function imPagesRun(o){const list=prParse($('#imRange').value,S.pages.leng
   for(let i=0;i<S.pages.length;i++){if(!set.has(i)){out.addPage(copies[nc++]);continue}
     btnProg(go,tr('Bereitet vor')+` ${++k}/${list.length}`,(k-1)/list.length);await new Promise(r=>setTimeout(r,0));const P=S.pages[i],c=imProcess(await imPage(i,2.5),0,o,imMAX),im=await imEmbed(out,c,o.fx),pg=out.addPage([P.w,P.h]);
     pg.drawImage(im,{x:0,y:0,width:P.w,height:P.h})}
-  fixAcroForm(src,out);pdfPrune(out);const objs=S.pages.map(P=>JSON.parse(JSON.stringify(P.objs,(k,v)=>k==='_editing'?undefined:v)));
+  fixAcroForm(src,out);pdfPrune(out,fieldsGone(src,idx(S.pages.length).filter(i=>!set.has(i))));const objs=S.pages.map(P=>JSON.parse(JSON.stringify(P.objs,(k,v)=>k==='_editing'?undefined:v)));
   const bytes=await out.save();if(TAB!==t0||S.bytes!==b0){toast(tr('Das Dokument wurde währenddessen geändert. Die Änderung wurde nicht angewendet.'));return}
   H.u.push(docSnap());capDocHist();H.r=[];IM.busy=false;imClose();await openPdf(bytes,S.name,{isNew:S.isNew,bg:S.bg,paper:S.paper,sample:S.sample,objs,keepHist:true});updUndo();markDirty();
   toast(list.length+tr(list.length===1?' Seite verbessert. Rückgängig mit Strg+Z.':' Seiten verbessert. Rückgängig mit Strg+Z.'))}

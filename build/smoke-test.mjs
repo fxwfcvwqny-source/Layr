@@ -5096,6 +5096,16 @@ else {
     ok('A second start while pages are improved waits', String(h3) === 'fx-a.pdf=|aaa1' + Bt, h3);
     const h4 = await race(`await rebuildPages([{i:0}]);const op=openPdf;openPdf=async(...a)=>{openPdf=op;await F.wait(1500);return op(...a)};`, '(undo(),Promise.resolve())');
     ok('A second start during an undo of a page change waits', String(h4) === 'fx-a.pdf=aaa0|aaa1' + Bt, h4);
+    // form fields are judged by the pages of the source: orphan widgets survive a rotation, a redaction leaves no value of the page behind
+    const s7 = await ev(`(async()=>{const{PDFDocument:D,PDFName,PDFString}=PDFLib,N=n=>PDFName.of(n),S_=PDFString;
+      const make=async()=>{const d=await D.create(),p0=d.addPage([300,300]),p1=d.addPage([300,300]),cx=d.context,reg=o=>cx.register(cx.obj(o)),W=o=>({Type:'Annot',Subtype:'Widget',Rect:[0,0,50,10],...o});
+        const r=reg({T:S_.of('r'),V:S_.of('SECRET_PARENT')}),a=reg(W({T:S_.of('a'),FT:'Tx',Parent:r})),b=reg(W({T:S_.of('b'),FT:'Tx',V:S_.of('KEPT_B'),Parent:r})),o=reg(W({T:S_.of('o'),FT:'Tx',V:S_.of('KEPT_ORPHAN'),Parent:r})),
+          n=reg({T:S_.of('n'),FT:'Tx',V:S_.of('SECRET_NOKIDS'),Parent:r}),t=reg({Subtype:'Widget',T:S_.of('t'),FT:'Tx',V:S_.of('SECRET_NORECT'),Parent:r});
+        cx.lookup(r).set(N('Kids'),cx.obj([a,b,o,n,t]));p0.node.set(N('Annots'),cx.obj([a,reg(W({Parent:n})),t]));p1.node.set(N('Annots'),cx.obj([b]));d.catalog.set(N('AcroForm'),cx.obj({Fields:[r]}));return d.save()};
+      const has=async x=>{const s=(await D.load(x.slice())).context.enumerateIndirectObjects().map(y=>String(y[1])).join(' ');return['SECRET_PARENT','KEPT_B','KEPT_ORPHAN','SECRET_NOKIDS','SECRET_NORECT'].filter(w=>s.includes(w))};
+      await __fx.reset();await __fx.open(await make(),'fx-f1.pdf');await rebuildPages([{i:1},{i:0,rot:90}]);const rot=await has(S.bytes);
+      await __fx.reset();await __fx.open(await make(),'fx-f2.pdf');S.pages[0].objs.push({type:'redact',x:250,y:250,w:20,h:20,oid:'fxf'});await rdApply();const red=await has(S.bytes);S.dirty=false;return{rot,red}})()`);
+    ok('Form fields: rotating keeps every value, redacting leaves no value of the redacted page', !!s7 && String(s7.rot) === 'SECRET_PARENT,KEPT_B,KEPT_ORPHAN,SECRET_NOKIDS,SECRET_NORECT' && String(s7.red) === 'KEPT_B,KEPT_ORPHAN', s7);
     // end of review-fix checks
     await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
   }
