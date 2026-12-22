@@ -1,4 +1,6 @@
 # Baut Layr für Windows und Linux (von Hand gestartet) und legt die Dateien in einen Release-ENTWURF. Veröffentlicht wird erst per Klick auf GitHub.
+# Die Bau-Jobs haben nur Lesezugriff und reichen ihre Dateien samt SHA-512 weiter; nur der Job "sign" lädt in den Entwurf hoch.
+# Er signiert nur, wenn die Dateien im Entwurf zu den SHA-512-Werten der Bau-Jobs passen.
 # Zum Schluss werden latest.yml / latest-linux.yml signiert (Secret LAYR_UPDATE_KEY). Ohne gültige
 # Signatur installiert Layr Updates nicht selbst, sondern öffnet nur die Download-Seite.
 # Vor dem Hochladen startet ein Rauchtest das gebaute Programm und prüft die Kernfunktionen.
@@ -8,7 +10,7 @@ name: Release
 on:
   workflow_dispatch:
 
-# Grundsätzlich nur lesen; Schreibrechte bekommen nur die Schritte, die in den Entwurf hochladen
+# Grundsätzlich nur lesen; Schreibrechte bekommt nur der Job, der in den Entwurf hochlädt und signiert
 permissions:
   contents: read
 
@@ -32,8 +34,8 @@ jobs:
   windows:
     needs: pin-check
     runs-on: windows-latest
-    permissions:
-      contents: write
+    outputs:
+      sha512: ${{ steps.hashes.outputs.sha512 }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -48,20 +50,30 @@ jobs:
         run: |
           npx electron-builder --win --x64 --dir --publish never
           node build/smoke-test.mjs dist/win-unpacked/Layr.exe
-      - name: Release-Entwurf anlegen (verhindert doppelte Entwürfe)
-        run: node build/ensure-draft.mjs
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - name: Windows-Installer bauen und in den Entwurf laden
-        run: npx electron-builder --win --x64 --publish always
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Windows-Installer bauen
+        run: npx electron-builder --win --x64 --publish never
+      - name: SHA-512 der Dateien festhalten
+        id: hashes
+        shell: bash
+        run: |
+          cd dist
+          { echo 'sha512<<EOF'; sha512sum -b Layr-Setup-*.exe Layr-Setup-*.exe.blockmap latest.yml; echo EOF; } >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-windows
+          path: |
+            dist/Layr-Setup-*.exe
+            dist/Layr-Setup-*.exe.blockmap
+            dist/latest.yml
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
 
   linux:
     needs: windows
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
+    outputs:
+      sha512: ${{ steps.hashes.outputs.sha512 }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -77,10 +89,23 @@ jobs:
           command -v xvfb-run >/dev/null || (sudo apt-get update && sudo apt-get install -y xvfb)
           npx electron-builder --linux dir --x64 --publish never
           xvfb-run -a node build/smoke-test.mjs dist/linux-unpacked/layr
-      - name: AppImage und .deb bauen und in den Entwurf laden
-        run: npx electron-builder --linux AppImage deb --x64 --publish always
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: AppImage und .deb bauen
+        run: npx electron-builder --linux AppImage deb --x64 --publish never
+      - name: SHA-512 der Dateien festhalten
+        id: hashes
+        run: |
+          cd dist
+          { echo 'sha512<<EOF'; sha512sum -b Layr-*.AppImage Layr-*.deb latest-linux.yml; echo EOF; } >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-linux
+          path: |
+            dist/Layr-*.AppImage
+            dist/Layr-*.deb
+            dist/latest-linux.yml
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
 
   sign:
     needs: [windows, linux]
@@ -94,8 +119,24 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 22
-      - name: Update-Beschreibungen signieren
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: release-*
+          merge-multiple: true
+          path: release
+      - name: Release-Entwurf anlegen (verhindert doppelte Entwürfe)
+        run: node build/ensure-draft.mjs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Dateien in den Entwurf laden
+        run: gh release upload "v$(node -p "require('./package.json').version")" release/* --clobber
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Dateien im Entwurf gegen die Bau-Jobs prüfen und Update-Beschreibungen signieren
         run: node build/sign-update.mjs
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           LAYR_UPDATE_KEY: ${{ secrets.LAYR_UPDATE_KEY }}
+          BUILD_SHA512: |
+            ${{ needs.windows.outputs.sha512 }}
+            ${{ needs.linux.outputs.sha512 }}

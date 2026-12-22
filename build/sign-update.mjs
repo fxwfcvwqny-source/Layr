@@ -5,12 +5,15 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 
 const fail = m => { console.error('::error::' + m); process.exit(1); };
-const { GH_TOKEN, GITHUB_REPOSITORY, LAYR_UPDATE_KEY } = process.env;
+const { GH_TOKEN, GITHUB_REPOSITORY, LAYR_UPDATE_KEY, BUILD_SHA512 } = process.env;
 if (!GH_TOKEN || !GITHUB_REPOSITORY) fail('GH_TOKEN/GITHUB_REPOSITORY fehlen');
 if (!LAYR_UPDATE_KEY || !LAYR_UPDATE_KEY.includes('PRIVATE KEY')) fail('Secret LAYR_UPDATE_KEY fehlt (Settings → Secrets and variables → Actions)');
 
 const version = JSON.parse(fs.readFileSync('package.json', 'utf8')).version;
 const tag = 'v' + version;
+// sha512sum lines of the build jobs ("<hex> *<name>")
+const built = new Map([...(BUILD_SHA512 || '').matchAll(/^([0-9a-f]{128}) [ *](\S+)\r?$/gm)].map(x => [x[2], x[1]]));
+if (!['latest.yml', 'latest-linux.yml'].every(n => built.has(n))) fail('BUILD_SHA512 der Bau-Jobs fehlt oder ist unvollständig');
 
 // Schlüssel prüfen: Der öffentliche Teil muss genau der in der App eingebaute sein
 const priv = crypto.createPrivateKey(LAYR_UPDATE_KEY);
@@ -38,11 +41,21 @@ const rel = full.sort((a, b) => b.assets.length - a.assets.length || b.id - a.id
 if (!rel) fail(`kein vollständiger Release-Entwurf ${tag} gefunden`);
 if (drafts.length > 1) console.log(`::warning::Es gibt ${drafts.length} Entwürfe für ${tag}. Signiert wird Entwurf ${rel.id}; die anderen bitte löschen.`);
 
-for (const name of ['latest.yml', 'latest-linux.yml']) {
+// Vor dem ersten Signieren: jede Datei der Bau-Jobs muss unverändert im Entwurf liegen
+const texts = new Map();
+for (const [name, want] of built) {
   const a = rel.assets.find(x => x.name === name); if (!a) fail(name + ' fehlt im Entwurf');
   const r = await api(`/releases/assets/${a.id}`, { headers: { Accept: 'application/octet-stream' } });
   if (!r.ok) fail(name + ' nicht ladbar: ' + r.status);
-  const text = Buffer.from(await r.arrayBuffer()).toString('utf8');
+  const data = Buffer.from(await r.arrayBuffer());
+  if (crypto.createHash('sha512').update(data).digest('hex') !== want) fail(name + ' im Entwurf weicht vom Bau ab (SHA-512)');
+  if (!name.endsWith('.yml')) continue;
+  const text = data.toString('utf8'); texts.set(name, text);
+  for (const [, file] of text.matchAll(/^\s*(?:- url|path): (\S+)\s*$/gm)) if (!built.has(file)) fail(`${name} nennt ${file}, das kein Bau-Job geliefert hat`);
+}
+
+for (const name of ['latest.yml', 'latest-linux.yml']) {
+  const text = texts.get(name);
   if (!new RegExp(`^version: ${version.replace(/\./g, '\\.')}$`, 'm').test(text)) fail(name + ' hat nicht die Version ' + version);
   const sig = crypto.sign(null, Buffer.from(text, 'utf8'), priv);
   if (!crypto.verify(null, Buffer.from(text, 'utf8'), pub, sig)) fail('Signatur lässt sich nicht prüfen');
