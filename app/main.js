@@ -398,7 +398,7 @@ async function mdOpen(id, p, kind) {
   const mixed = (crlf > 0) + (lf > 0) + (cr > 0) > 1;
   if (stale()) return { error: 'tab' };
   MDS.set(id, { p, bom, eol, mixed, sig });
-  return { ok: true, name: path.basename(p), text, bom, eol, mixed };
+  return { ok: true, name: path.basename(p), text, bom, eol, mixed, readOnly: isReadOnly(p) };
 }
 // Line endings on save: the page only gets LF text, the per-line original endings of a file with mixed endings cannot be rebuilt.
 // So the whole file is written in the majority style recorded at open (eol) and the answer carries normalized:true when the file was mixed

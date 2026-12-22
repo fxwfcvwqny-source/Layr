@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-4tz3SXbiVNACulS64pEZuYIpFL5gztKVKeh8HBDQw+w=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-E1KBwJRkTz+PZozMh1dse0gWy7Y/jUntt7LNQdSkzVc=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -1744,6 +1744,7 @@ body.md-on :is(#bUndo,#bRedo,#bZoomOut,#bFit,#bZoomIn,#bFind,#bSplit,#bNew,#bMer
 .md-doc li{margin:.25em 0}.md-doc li>:is(ul,ol){margin:.25em 0}
 .md-doc li.md-task{list-style:none}
 .md-doc li.md-task>input{width:24px;height:24px;margin:0 8px 0 0;vertical-align:-6px;accent-color:var(--accent);opacity:1}
+.md-doc li.md-task>input:not(:disabled){cursor:pointer}
 .md-doc blockquote{margin:1em 0;padding:.2em 1em;border-left:4px solid var(--accent);background:color-mix(in srgb,var(--ink) 4%,transparent);color:var(--muted)}
 .md-doc blockquote>:first-child{margin-top:.4em}.md-doc blockquote>:last-child{margin-bottom:.4em}
 .md-doc hr{border:0;border-top:2px solid var(--line);margin:1.6em 0}
@@ -2563,6 +2564,9 @@ function mdDest(s,i,cc){ // cc: {v} caches the next ')' so a text full of unclos
   if(s.charCodeAt(p)!==41)return fin(null);
   return fin({url,end:p+1})}
 /* ---- blocks ---- */
+/* accessible name of a task box: the item's own text (up to the first nested block) */
+function mdTaskName(cb){let s='';for(let c=cb.nextSibling;c;c=c.nextSibling){if(/^(UL|OL|BLOCKQUOTE|PRE|DIV|HR|P|H[1-6])$/.test(c.nodeName)){if(!s.trim()&&/^(P|H[1-6])$/.test(c.nodeName))s=c.textContent;break}s+=c.textContent}
+  return s.replace(/\s+/g,' ').trim()||(LANG==='en'?'Task':'Aufgabe')}
 function mdIndent(l){let k=0;while(k<l.length&&l.charCodeAt(k)===32)k++;return k}
 const mdBlank=l=>{for(let k=0;k<l.length;k++){const c=l.charCodeAt(k);if(c!==32&&c!==9)return false}return true};
 function mdHr(l){const ind=mdIndent(l);if(ind>3)return false;const ch=l[ind];if(ch!=='-'&&ch!=='*'&&ch!=='_')return false;let n=0;for(let k=ind;k<l.length;k++){const c=l[k];if(c===ch)n++;else if(c!==' '&&c!=='\t')return false}return n>=3}
@@ -2594,7 +2598,7 @@ function mdIsStart(l,nest){ // can this line interrupt a paragraph? (quotes and 
   const ind=mdIndent(l);if(ind<=3&&l[ind]==='>')return true;
   const m=mdMarker(l);if(m&&!m.empty&&(!m.ord||m.start===1))return true;
   return false}
-function mdBlocks(lines,parent,depth,tight){
+function mdBlocks(lines,parent,depth,tight,off){ // off: source line of lines[0] (quote and list item bodies map 1:1 to source lines)
   const n=lines.length,nest=depth<MD_MAXDEPTH;let i=0;
   while(i<n){
     const l=lines[i];
@@ -2621,7 +2625,7 @@ function mdBlocks(lines,parent,depth,tight){
         if(xi<=3&&x[xi]==='>'){let k=xi+1;if(x[k]===' ')k++;const r=x.slice(k);body.push(r);prevText=!mdBlank(r)&&!mdFence(r)}
         else if(prevText&&!mdBlank(x)&&!mdIsStart(x,true)){body.push(x)}
         else break}
-      const q=mdEl('blockquote');mdBlocks(body,q,depth+1,false);parent.appendChild(q);i=j;continue}
+      const q=mdEl('blockquote');mdBlocks(body,q,depth+1,false,off+i);parent.appendChild(q);i=j;continue}
     const mk=nest?mdMarker(l):null;
     if(mk){ // list
       const list=mdEl(mk.ord?'ol':'ul');if(mk.ord&&mk.start!==1)list.setAttribute('start',String(mk.start));
@@ -2638,14 +2642,15 @@ function mdBlocks(lines,parent,depth,tight){
           break}
         let e=body.length;while(e>0&&body[e-1]==='')e--;
         const gap=body.length>e;body.length=e;if(body.indexOf('')>=0)loose=true;
-        items.push({body,gap,m});j=k;
+        items.push({body,gap,m,at:j});j=k;
         if(gap&&k<n&&mdMarker(lines[k])&&mdMarker(lines[k]).ord===mk.ord&&mdMarker(lines[k]).ch===mk.ch)loose=true}
       for(const it of items){
-        const li=mdEl('li'),b=it.body;
+        const li=mdEl('li'),b=it.body;let box=null;
         if(b.length&&/^\[[ xX]\]([ \t]|$)/.test(b[0].slice(0,5))){
-          const cb=mdEl('input');cb.type='checkbox';cb.disabled=true;cb.checked=b[0][1]!==' ';cb.setAttribute('aria-label',cb.checked?(LANG==='en'?'done':'erledigt'):(LANG==='en'?'open':'offen'));
+          const cb=box=mdEl('input');cb.type='checkbox';cb.disabled=true;cb.checked=b[0][1]!==' ';
+          cb.setAttribute('data-md-line',off+it.at);cb.setAttribute('data-md-tail',b[0].length); // where the box stands: source line, characters from "[" to the line end
           li.className='md-task';li.appendChild(cb);b[0]=b[0].slice(3).trimStart()}
-        mdBlocks(b,li,depth+1,!loose);list.appendChild(li)}
+        mdBlocks(b,li,depth+1,!loose,off+it.at);if(box)box.setAttribute('aria-label',mdTaskName(box));list.appendChild(li)}
       parent.appendChild(list);i=j;continue}
     // table: header row + delimiter row
     if(l.indexOf('|')>=0&&i+1<n){
@@ -2674,7 +2679,7 @@ function mdRender(text){
   if(typeof text!=='string')return frag;
   const lines=text.replace(/\r\n?/g,'\n').replace(/\u0000/g,'\ufffd').split('\n');
   for(let k=0;k<lines.length;k++){const l=lines[k],c0=l.charCodeAt(0);if(c0!==9&&c0!==32)continue;const w=/^[ \t]*/.exec(l)[0];if(w.indexOf('\t')<0)continue;let c=0;for(const ch of w)c=ch==='\t'?(c+4)-(c%4):c+1;lines[k]=' '.repeat(c)+l.slice(w.length)}
-  mdBlocks(lines,frag,0,false);return frag}
+  mdBlocks(lines,frag,0,false,0);return frag}
 /* Word documents (.docx, read only): docxRender(parts,images) turns the XML parts from md-open into a DocumentFragment built with createElement/textContent only
    (no innerHTML, no styles from the document). Returns {frag,notes} or null when a part cannot be parsed. Limits: nesting DX_MAXDEPTH (tables and wrappers),
    DX_MAXEL created nodes, DX_MAXMS of rendering time; what is over a limit is left out and announced in notes.
@@ -8462,7 +8467,20 @@ function mdShow(t){const on=!!t&&t.kind==='md';const wasHidden=on&&!!t.md.pane&&
   if(on){const f=$('#fname');f.textContent=t.md.name;f.title=t.md.name;mdView(t,t.md.view,false,wasHidden)}
   tabRender()}
 function mdRenderRead(t){const m=t.md;if(m.ro)return;const v=m.ta.value;if(m.rtext===v)return;m.rtext=v;m.doc.replaceChildren(mdRender(v));
-  for(const a of m.doc.querySelectorAll('a[data-md-url]'))a.title=a.getAttribute('data-md-url')}
+  for(const a of m.doc.querySelectorAll('a[data-md-url]'))a.title=a.getAttribute('data-md-url');
+  if(!m.locked)for(const c of m.doc.querySelectorAll('input[data-md-line]'))c.disabled=false}
+/* a task box clicked in the reading view: flip exactly the one character between the brackets in the text */
+function mdTaskSet(m,cb){const ta=m.ta,v=ta&&ta.value;if(m.ro||m.locked||!ta||v!==m.rtext)return false;
+  let s=0;for(let k=+cb.getAttribute('data-md-line');k>0;k--){s=v.indexOf('\n',s)+1;if(!s)return false}
+  let e=v.indexOf('\n',s);if(e<0)e=v.length;const p=e-+cb.getAttribute('data-md-tail');
+  if(p<s||!/^\[[ xX]\]([ \t]|$)/.test(v.slice(p,Math.min(e,p+4)))||(v[p+1]!==' ')===cb.checked)return false;   // not (or no longer) this box
+  const c=cb.checked?'x':' ',ss=ta.selectionStart,se=ta.selectionEnd;
+  ta.hidden=false;ta.focus({preventScroll:true});ta.setSelectionRange(p+1,p+2);document.execCommand('insertText',false,c);   // as an edit of the text field, so Ctrl+Z there takes it back
+  if(ta.value[p+1]!==c)ta.setRangeText(c,p+1,p+2);
+  ta.setSelectionRange(ss,se);ta.hidden=true;m.rtext=ta.value;return true}   // the view already shows the new state: no render, scroll position stays
+function mdTaskClick(t,e){const cb=e.target;if(!cb||!cb.matches||!cb.matches('input[data-md-line]'))return;
+  if(!mdTaskSet(t.md,cb)){e.preventDefault();return}
+  cb.focus({preventScroll:true,focusVisible:e.detail===0});mdDirtyCheck(t)}
 function mdView(t,v,focus,fresh){const m=t.md;if(!m||!m.rd)return;if(m.ro)v='read';if(!fresh)mdLeave(t);   // fresh: the pane was just unhidden, its scrollTop reads 0 and must not overwrite the remembered position
   if(v==='read')mdRenderRead(t);m.view=v;m.rd.hidden=v!=='read';if(m.ta)m.ta.hidden=v==='read';
   const sc=v==='read'?m.rd:m.ta;sc.scrollTop=v==='read'?m.sRead:m.sEdit;if(focus)sc.focus({preventScroll:true});mdBar(t)}
@@ -8473,7 +8491,8 @@ function mdBuild(t){const m=t.md,pane=document.createElement('div');pane.classNa
   let ta=null;if(!m.ro){ta=document.createElement('textarea');ta.className='md-ta';ta.hidden=true;ta.spellcheck=false;ta.setAttribute('autocomplete','off');ta.setAttribute('autocapitalize','off');ta.setAttribute('aria-label','Markdown-Text bearbeiten');ta.value=m.base}
   else{doc.appendChild(m.frag);m.frag=null;dxImages(m,doc);dxRegion(rd,m)}
   pane.append(rd);if(ta){pane.append(ta);ta.addEventListener('input',()=>mdDirtyCheck(t))}$('#mdStack').appendChild(pane);Object.assign(m,{pane,rd,doc,ta});
-  doc.addEventListener('click',mdLinkClick);doc.addEventListener('auxclick',mdLinkAux);doc.addEventListener('keydown',mdLinkKey)}
+  doc.addEventListener('click',mdLinkClick);doc.addEventListener('auxclick',mdLinkAux);doc.addEventListener('keydown',mdLinkKey);
+  if(ta)doc.addEventListener('click',e=>mdTaskClick(t,e))}
 // Large text of the same length as the saved one is compared debounced (150 ms), not on every input; now=true forces the exact answer (save, tab state, quit)
 const MD_BIG=20000;
 function mdDirtyCheck(t,now){const m=t&&t.md;if(!m||!m.ta)return;clearTimeout(m.dT);m.dT=0;const v=m.ta.value;
@@ -8482,7 +8501,7 @@ function mdDirtyCheck(t,now){const m=t&&t.md;if(!m||!m.ta)return;clearTimeout(m.
 // register a freshly opened file (answer of werkbank.mdOpen) as a new Markdown tab behind the current one; call inside tabGate
 // dx = the result of docxRender: a read-only Word tab (ro) without a text field
 function mdEnterNew(id,r,dx){const from=TAB;mdLeavePdf();
-  const t={id,kind:'md',snap:null,md:{name:String(r.name||'').slice(0,255),base:String(r.text),bom:!!r.bom,eol:r.eol==='crlf'?'crlf':'lf',mixed:!!r.mixed,view:'read',dirty:false,rtext:null,sRead:0,sEdit:0,warned:false,busy:false}};
+  const t={id,kind:'md',snap:null,md:{name:String(r.name||'').slice(0,255),base:String(r.text),bom:!!r.bom,eol:r.eol==='crlf'?'crlf':'lf',mixed:!!r.mixed,locked:!!r.readOnly,view:'read',dirty:false,rtext:null,sRead:0,sEdit:0,warned:false,busy:false}};
   if(dx)Object.assign(t.md,{ro:true,fmt:'docx',base:'',frag:dx.frag,notes:dx.notes,images:dx.images});
   TABS.splice(from?TABS.indexOf(from)+1:TABS.length,0,t);TAB=t;mdBuild(t);mdShow(t);return t}
 function mdDrop(t){const m=t.md;if(!m)return;clearTimeout(m.dT);m.dT=0;try{m.pane&&m.pane.remove()}catch(e){}
@@ -8583,6 +8602,7 @@ async function mdSaveTab(t,saveAs,quiet){const m=t&&t.md,W=window.werkbank;if(m&
   if(r.ro){toast(`„${r.ro}“ ist schreibgeschützt und wurde nicht überschrieben. Mit „Speichern unter“ sicherst du eine Kopie.`,1);return false}
   if(r.error||!r.ok){toast(mdErrText(r.error,true),1);return false}
   m.base=text;if(r.name)m.name=r.name;if(r.normalized)m.mixed=false;
+  if(m.locked){m.locked=false;m.rtext=null;if(m.view==='read')mdRenderRead(t)}   // Save as made a writable copy
   mdDirtyCheck(t,true);tabRender();mdBar(t);
   toast(r.normalized?`Gespeichert in „${m.name}“. Die Zeilenenden wurden vereinheitlicht.`:`Gespeichert in „${m.name}“.`);return !m.dirty}
 function mdSaveCur(saveAs){return TAB&&TAB.kind==='md'?mdSaveTab(TAB,!!saveAs):false}

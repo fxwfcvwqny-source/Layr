@@ -4443,7 +4443,7 @@ else {
   // Markdown reader (part 1): mdRender builds DOM with createElement/textContent only; calls run directly in the page and leave no state behind
   const mdr = await ev(`(()=>{const r={};try{
     const TAGS=new Set('H1 H2 H3 H4 H5 H6 P BR UL OL LI INPUT TABLE THEAD TBODY TR TH TD DIV PRE CODE BLOCKQUOTE HR EM STRONG DEL A SPAN'.split(' '));
-    const ATTR=new Set(['class','data-md-url','data-lang','role','tabindex','type','disabled','aria-label','start']);
+    const ATTR=new Set(['class','data-md-url','data-md-line','data-md-tail','data-lang','role','tabindex','type','disabled','aria-label','start']);
     const box=t=>{const d=document.createElement('div');d.appendChild(mdRender(t));return d};
     const all=d=>[...d.querySelectorAll('*')];
     const clean=d=>all(d).every(e=>TAGS.has(e.tagName)&&[...e.attributes].every(a=>ATTR.has(a.name)&&!/^on/i.test(a.name)));
@@ -5091,6 +5091,43 @@ else {
           const many = await ev("({img:TAB.md.doc.querySelectorAll('img').length,ph:TAB.md.doc.querySelectorAll('.md-img').length})");
           ok('Word-UI: hoechstens 100 angezeigte Bilder, der Rest Platzhalter', many?.img === 100 && many?.ph === 5, many);
           await closeDx();
+          // task boxes in the reading view: a click flips exactly the one character in the text
+          {
+            const fill = Array.from({ length: 60 }, (_, i) => 'filler ' + i + '\n').join('\n');
+            const lines = ['- [ ] same', '- [ ] same', '  - [x] nested', '> - [ ] quoted', '> > 1. [X] deep quoted', '1. [ ] numbered', '-\t[ ] no box', '',
+              '- [ ] parent', '\t- [ ] tab child', '', '~~~', '- [ ] in fence', '~~~', '', 'text', '', '    - [ ] indented code', '', '- item', '', '  ```', '  - [ ] fence in item', '  ```', '',
+              '- [ ] - [ ] twice', '- [ ] **bold** [link](https://x.y)', 'lazy tail', ''];
+            const head = fill.split('\n').length, src = fill + '\n' + lines.join('\n') + '\n' + fill;
+            const at = ['- [ ] same', '- [ ] same', '  - [x]', '> - [ ] quoted', '> > 1.', '1. [ ] numbered', '- [ ] parent', '\t- [ ] tab', '- [ ] - [ ] twice', '- [ ] - [ ] twice', '- [ ] **bold**'];
+            const want = [0, 1, 2, 3, 4, 5, 8, 9, 25, 25, 26].map(i => head + i);
+            fs.writeFileSync(D + 'tk.md', src); pick('tk.md');
+            const k1 = await ev(`(async()=>{await mdOpenFile(null);const t=TAB,m=t.md,boxes=()=>[...m.doc.querySelectorAll('input[type=checkbox]')],r={n:boxes().length,enabled:boxes().every(c=>!c.disabled),names:boxes().map(c=>c.getAttribute('aria-label')),hits:[],bad:[]};
+              window.__tk=t;const src=m.ta.value;
+              boxes().forEach((c,i)=>{const a=m.ta.value,was=c.checked;c.click();const b=m.ta.value,d=[];for(let k=0;k<Math.max(a.length,b.length);k++)if(a[k]!==b[k])d.push(k);
+                if(d.length!==1||a.length!==b.length||c.checked===was||b[d[0]]!==(was?' ':'x')||b[d[0]-1]!=='['||b[d[0]+1]!==']')r.bad.push([i,d]);r.hits.push(b.slice(0,d[0]).split(String.fromCharCode(10)).length-1);c.click();if(c.checked!==was)r.bad.push([i,'back'])});
+              r.same=m.ta.value===src.replace('[X]','[x]');r.dirty=m.dirty;return r})()`, 60000);
+            ok('Aufgaben: jedes Kaestchen (verschachtelt, Zitat, nummeriert, Tab, gleiche Texte, zwei in einer Zeile) aendert genau sein Zeichen; Codebloecke haben keine', k1 && k1.n === at.length && k1.enabled && k1.bad.length === 0 && k1.hits.join() === want.join() && k1.same && k1.dirty === true, [k1, want]);
+            ok('Aufgaben: Screenreader-Name ist der Aufgabentext', k1 && k1.names.join('|') === ['same', 'same', 'nested', 'quoted', 'deep quoted', 'numbered', 'parent', 'tab child', 'Aufgabe', 'twice', 'bold link lazy tail'].join('|'), k1 && k1.names);
+            const pos = await ev(`(async()=>{const m=__tk.md,c=m.doc.querySelectorAll('input[type=checkbox]')[1];m.base=m.ta.value;mdDirtyCheck(__tk,true);c.scrollIntoView({block:'center'});c.focus({preventScroll:true});await new Promise(r=>setTimeout(r,200));window.__tkS=m.rd.scrollTop;return{top:__tkS,dirty:m.dirty}})()`);
+            for (const type of ['keyDown', 'keyUp']) await cdp('Input.dispatchKeyEvent', { type, key: ' ', code: 'Space', windowsVirtualKeyCode: 32, ...(type === 'keyDown' ? { text: ' ' } : {}) });
+            await sleep0(300);
+            const k2 = await ev(`(()=>{const m=__tk.md,c=m.doc.querySelectorAll('input[type=checkbox]')[1];return{checked:c.checked,focus:document.activeElement===c,same:m.rd.scrollTop===__tkS,line:m.ta.value.split(String.fromCharCode(10))[${head + 1}],dirty:m.dirty,dot:!document.getElementById('mdDot').hidden,xy:(b=>[b.x+b.width/2,b.y+b.height/2])(c.getBoundingClientRect())}})()`);
+            ok('Aufgaben: Leertaste hakt ab, Fokus und Scrollposition bleiben, Tab ist ungespeichert', pos.top > 0 && pos.dirty === false && k2 && k2.checked && k2.focus && k2.same && k2.line === '- [x] same' && k2.dirty && k2.dot, [pos, k2]);
+            await pressAt(k2.xy[0], k2.xy[1]); await releaseAt(k2.xy[0], k2.xy[1]); await sleep0(300);
+            const k3 = await ev(`(()=>{const m=__tk.md;return{same:m.rd.scrollTop===__tkS,line:m.ta.value.split(String.fromCharCode(10))[${head + 1}],dirty:m.dirty,taHidden:m.ta.hidden}})()`);
+            ok('Aufgaben: Mausklick nimmt den Haken zurueck, der Text ist wieder unveraendert (nicht mehr dirty)', k3 && k3.same && k3.line === '- [ ] same' && k3.dirty === false && k3.taHidden === true, k3);
+            const k4 = await ev(`(async()=>{const m=__tk.md,w=()=>new Promise(r=>setTimeout(r,300)),r={},o=m.ta.value;
+              document.getElementById('mdBtnEdit').click();m.ta.setSelectionRange(0,0);document.execCommand('insertText',false,'typed ');await w();const typed=m.ta.value;
+              document.getElementById('mdBtnRead').click();await w();m.doc.querySelector('input[type=checkbox]').click();r.on=m.ta.value!==typed;
+              document.getElementById('mdBtnEdit').click();await w();document.execCommand('undo');await w();r.undo1=m.ta.value===typed;document.execCommand('undo');await w();r.undo2=m.ta.value===o;
+              document.getElementById('mdBtnRead').click();await w();r.view=!m.doc.querySelector('input[type=checkbox]').checked&&!m.dirty;
+              const c=m.doc.querySelector('input[type=checkbox]');m.ta.value='x'+m.ta.value;const v=m.ta.value;c.click();r.stale=m.ta.value===v&&!c.checked;m.ta.value=o;
+              c.click();r.saved=await mdSaveCur(false);return r})()`, 60000);
+            ok('Aufgaben: Strg+Z im Editor nimmt erst das Abhaken, dann das Getippte zurueck; veraltete Ansicht aendert nichts; Speichern schreibt genau den Haken', k4 && k4.on && k4.undo1 && k4.undo2 && k4.view && k4.stale && k4.saved === true && rd('tk.md').toString() === src.replace('[X]', '[x]').replace('- [ ] same', '- [x] same'), k4);
+            fs.writeFileSync(D + 'tkro.md', '- [ ] locked\n'); fs.chmodSync(D + 'tkro.md', 0o444); pick('tkro.md');
+            const k5 = await ev(`(async()=>{await tabClose(TAB);await mdOpenFile(null);const m=TAB.md,c=m.doc.querySelector('input[type=checkbox]'),o=m.ta.value;c.click();const r={locked:m.locked,dis:c.disabled,same:m.ta.value===o&&!c.checked&&!m.dirty};await tabClose(TAB);return r})()`, 60000);
+            ok('Aufgaben: schreibgeschuetzte .md: Kaestchen gesperrt, nichts aendert sich', k5 && k5.locked === true && k5.dis === true && k5.same === true, k5);
+          }
         } finally {
           await closeDx().catch(() => {});
           for (const f of fs.readdirSync(mdDir)) { try { fs.rmSync(D + f, { recursive: true, force: true }); } catch (e) {} }
@@ -5272,9 +5309,9 @@ else {
     const t1 = await ev(`(async()=>{await __fx.reset();setLang('en');try{npdOpen({rows:[{n:'A',name:'a',d:'1',p:''}],lost:true});const r=$('#npNote').textContent;npdClose();await __fx.wait(400);return r}finally{setLang('de')}})()`);
     ok('Network plan: the note about missing activities is translated', /^Applying .* Some activities were deleted/.test(String(t1)), t1);
     // Markdown reader: its own words follow the language, also when it is switched
-    const t2 = await ev(`(async()=>{const look=()=>{const d=document.createElement('div');d.appendChild(mdRender('![x](y.png)\\n\\n- [x] a\\n- [ ] b'));return[d.querySelector('.md-img').textContent,...[...d.querySelectorAll('input')].map(i=>i.getAttribute('aria-label'))].join('|')};
+    const t2 = await ev(`(async()=>{const look=()=>{const d=document.createElement('div');d.appendChild(mdRender('![x](y.png)\\n\\n- [x] a\\n- [ ]'));return[d.querySelector('.md-img').textContent,...[...d.querySelectorAll('input')].map(i=>i.getAttribute('aria-label'))].join('|')};
       setLang('en');const en=look();setLang('de');return[en,look()]})()`);
-    ok('Markdown reader words are translated', String(t2) === '[Image: x]|done|open,[Bild: x]|erledigt|offen', t2);
+    ok('Markdown reader words are translated', String(t2) === '[Image: x]|a|Task,[Bild: x]|a|Aufgabe', t2);
     // marking table rows is announced like marking columns
     const t3 = await ev(`(async()=>{await __fx.reset();const t=newTable(20,20,3,3);t.w=200;t.h=90;t.oid='fxr3';S.pages[0].objs.push(t);setSel({p:0,o:t});tblMark(t,0,0);const a=$('#selLive').textContent;tblMark(t,0,1);const r=[a,$('#selLive').textContent];setSel(null);S.pages[0].objs=[];S.dirty=false;return r})()`);
     ok('Marked table rows are announced', String(t3) === 'Zeile 1 markiert,Zeilen 1 bis 2 markiert', t3);
