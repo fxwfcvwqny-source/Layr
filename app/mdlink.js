@@ -13,7 +13,7 @@ function mdLinkOk(url) {
   if (u.protocol === 'mailto:') {
     if (u.pathname === '' || u.search !== '' || u.hash !== '' || /[?#]/.test(url)) return null;   // no query/fragment (?cc=, ?body=) in a mail link
     let d; try { d = decodeURIComponent(u.pathname); } catch (e) { return null; }   // the mail client decodes the path: %3F, %0D%0A, %26 must not smuggle in what the raw check refuses
-    if (/[?#&%\u0000-\u0020\u007f-\u009f\u2028\u2029]/.test(d)) return null;
+    if (/[?#&%\u0000-\u0020\u007f-\u009f\u00ad\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/.test(d)) return null;
   }
   else if (u.hostname === '') return null;
   if (u.href.length > MD_LINK_MAX) return null;

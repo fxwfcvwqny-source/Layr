@@ -11,6 +11,7 @@ for (const u of ['javascript:alert(1)', 'data:text/html,x', 'file:///etc/passwd'
   'https://user@x.y/', 'https://user:pw@x.y/', 'https://:pw@x.y/', 'https://x y', 'https://x\ty', 'https://x.y/\n', ' https://x.y', 'https://x.y\\z', 'https://\u200bx.y', 'https://x.y/<', '', 'x', 'https://x.y/' + 'a'.repeat(2048)]) t('rejects ' + JSON.stringify(u).slice(0, 40), mdLinkOk(u) === null);
 for (const u of ['mailto:u@v.w?cc=x@y.z', 'mailto:u@v.w?', 'mailto:u@v.w#f', 'mailto:u@v.w?subject=hi#x']) t('rejects ' + u, mdLinkOk(u) === null);
 for (const u of ['mailto:a@b.c%3Fbody%3Dx', 'mailto:a@b.c%0D%0ABcc:x@y.z', 'mailto:a@b.c&body=x', 'mailto:a@b.c%26body=x', 'mailto:a@b.c%23x', 'mailto:a@b.c%2525', 'mailto:a@b.c%20d@e.f', 'mailto:a@b.c%E0%A4%A', 'mailto:a@b.c%C2%85']) t('rejects ' + u, mdLinkOk(u) === null);
+for (const u of ['mailto:a@b.c%C2%AD', 'mailto:a@b.c%E2%80%8B', 'mailto:a@b.c%E2%80%8F', 'mailto:a@%E2%80%AEc.b', 'mailto:a@b.c%E2%80%AA', 'mailto:a@b.c%E2%81%A0', 'mailto:a@b.c%E2%81%AF', 'mailto:a@b.c%EF%BB%BF', 'mailto:a@b.c%E2%81%A6']) t('rejects invisible/bidi ' + u, mdLinkOk(u) === null);
 for (const u of ['mailto:a@b.c', 'mailto:a@b.c,d@e.f']) t('accepts ' + u, typeof mdLinkOk(u) === 'string');
 for (const v of [null, undefined, 5, {}, ['https://a.b']]) t('rejects non-string ' + String(v), mdLinkOk(v) === null);
 t('Punycode host', mdLinkOk('https://b\u00fccher.example/') === 'https://xn--bcher-kva.example/');
