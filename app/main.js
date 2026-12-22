@@ -957,6 +957,7 @@ function installNow(relaunch) {
 }
 handle('upd-install', async (_e, auto) => {
   if (dlBusy) return { error: 'busy' };
+  if (!auto && CTX.size > 1) return { error: 'windows' };   // installing restarts Layr: only with one window left
   if (!pending) pending = loadPending();
   if (!pending) return { error: 'nopending' };
   const chk = pendingChecked();
@@ -995,6 +996,7 @@ handle('upd-install', async (_e, auto) => {
 });
 handle('upd-terminal', async () => {
   if (dlBusy) return { error: 'busy' };
+  if (CTX.size > 1) return { error: 'windows' };
   if (!pending) pending = loadPending();
   if (!pending || pending.type !== 'deb') return { error: 'nopending' };
   const chk = pendingChecked(); if (!chk) return { error: 'hash' };

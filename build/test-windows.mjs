@@ -165,6 +165,10 @@ try {
   await m1.ev(`werkbank.winTest('open',${J(D('b.pdf'))})`);
   m2 = await attach();
   await m2.ev('window.__mark=2');
+  const u = await m1.ev(`Promise.all([werkbank.updInstall(false),werkbank.updTerminal(),werkbank.updInstall(true)])`);
+  await m1.ev(`LANG==='de'&&updInstall()`);
+  const told = await m1.run(`await w(300);return (document.querySelector('.toast')||{}).textContent||''`);
+  ok('Windows: installing an update is refused with a message while another window is open', u[0]?.error === 'windows' && u[1]?.error === 'windows' && u[2]?.error === 'nopending' && /andere/.test(told), [u, told]);
   m2.send('Page.crash', {});
   await sleep(3000); known.delete(m2.id);
   const again = await attach();

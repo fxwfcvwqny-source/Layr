@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-BVm8dSwqZ/EWYMe2xZoKf/NTMLjVEIv/JJ/ydDKYoE8=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Oi1LlfFiLGlBpRd/CUY10QYu3+bpPnOL0G+/Ml0YOkI=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -3148,6 +3148,7 @@ const I18N_EN={'12,5':'12.5','Passt nicht auf die Seite':'Does not fit on the pa
 // 3.2
 'Geöffnete Dateien':'Open files','Nicht gespeichert':'Not saved','Tab schließen (Strg+W)':'Close tab (Ctrl+W)','PDF in neuem Tab öffnen (Strg+O)':'Open PDF in a new tab (Ctrl+O)',
 'Diese Datei ist schon geöffnet.':'This file is already open.',
+'Bitte zuerst alle anderen Layr-Fenster schließen, dann installieren.':'Please close all other Layr windows first, then install.',
 'Nicht gespeichert. Zum Schließen ohne Speichern noch einmal auf × klicken.':'Not saved. Click × again to close without saving.',
 'Sonderzeichen':'Special characters','Sonderzeichen (Strg+Umschalt+K)':'Special characters (Ctrl+Shift+K)','Seitenwahl':'Page selector','Position der Seitenwahl':'Page selector position','Gilt nur für „Unten schwebend“. Die Seitenwahl bleibt in jedem Werkzeug bedienbar.':'Only applies to “Floating at the bottom”. The page selector stays usable in every tool.','Unten schwebend':'Floating at the bottom','In der Seitenvorschau':'In the page preview','Vorherige Seite':'Previous page','Nächste Seite':'Next page','Seitenzahl, Zahl eingeben und Enter drücken':'Page number, type a number and press Enter','Zu Seite springen (Strg+Alt+G)':'Jump to page (Ctrl+Alt+G)','Zu Seite springen (Seitenwahl)':'Jump to page (page selector)',
 'Feld „Seite 3 / 12“: Zahl eintippen und Enter springt zur Seite. Schwebend unten oder oben in der Seitenvorschau (ist die Vorschau zu, schwebt es). Bei „Aus“ bleibt nur die kleine Anzeige unten links.':'The “Page 3 / 12” field: type a number and press Enter to jump to that page. Floating at the bottom or at the top of the page preview (floats when the preview is closed). With “Off” only the small display at the bottom left stays.','Die Seitenwahl ist in den Design-Einstellungen ausgeschaltet.':'The page selector is switched off in the design settings.',
@@ -7472,6 +7473,7 @@ async function updDownload(show){const W=window.werkbank;if(!W||!W.updDownload)r
   if(show||skip!==UPD.r.version)updRender('ready')}
 async function updTerminal(){const W=window.werkbank;if(!W||!W.updTerminal)return;await flushAuto();let r=null;try{r=await W.updTerminal()}catch(e){}
   if(r&&r.error==='busy'){updRender('dl');return}
+  if(r&&r.error==='windows'){updWindows();return}
   if(r&&r.ok){toast(tr('Im Terminal dein Passwort eingeben. Layr startet danach neu.'));return}
   if(r&&r.cmd){UPD.cmd=r.cmd;updRender('term');toast(tr('Kein Terminal gefunden. Bitte den Befehl kopieren und im Terminal ausführen.'));return}
   toast(tr('Die Installation hat nicht geklappt.'))}
@@ -7479,10 +7481,13 @@ async function updInstall(){const W=window.werkbank;updRender('inst');await flus
   let r=null;try{r=await W.updInstall(false)}catch(e){}
   if(r&&r.ok)return;if(r&&r.error==='takeover')return;
   if(r&&r.error==='busy'){updRender('dl');return}
+  if(r&&r.error==='windows'){updWindows();return}
   if(r&&(r.error==='noauth'||r.error==='pkexec')&&r.cmd){UPD.cmd=r.cmd;updRender('term');return}
   animHide(updCard());
   toast(r&&r.error==='cancel'?tr('Installation abgebrochen. Du kannst es später noch einmal versuchen.'):r&&r.error==='pkexec'?tr('Zum Installieren fehlt pkexec. Bitte das .deb-Paket aus dem Browser installieren.'):tr('Die Installation hat nicht geklappt.'));
   setTimeout(()=>updRender('ready'),500)}
+// other Layr windows are open: nothing was installed, the card stays ready
+function updWindows(){toast(tr('Bitte zuerst alle anderen Layr-Fenster schließen, dann installieren.'));updRender('ready')}
 // ersetzt die bisherige Karte: wird von der Update-Suche aufgerufen
 function updShow(r,manual){if(r&&r.newer!==false)$('#bInfo').classList.add('has-upd');let skip='';try{skip=localStorage.getItem('pdfwerkbank:updSkip')||''}catch(e){}if(!manual&&skip===r.version)return;
   UPD.r=r;UPD.can=!!r.canInstall;
