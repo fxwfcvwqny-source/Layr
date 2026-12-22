@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-irDZFB2PAYO/clc4LxCh5NxKPA3lnyTQg698MGqhDh0=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-li7BtK/j7zW0Xc3ovSZqtPLxxf5QRWb2UHmW90A8aM8=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -6094,7 +6094,7 @@ async function autoSaveNow(){
   if(!window.werkbank||!S.bytes||S.sample)return false;if(!S.dirty)return true;
   if(editorEl||autoBusy||rbBusy||ovBusyPtr()||DRAG){scheduleAutoSave();return false}
   autoBusy=true;setSaveState('Speichert …');
-  try{const tab=TAB,rev=S.rev,cr=S.crypt,out=await crSeal(await buildOutput(),cr);drawErrNotify();if(TAB!==tab)return false;const r=await werkbank.autoSave(outName(),out,S.isNew,tab&&tab.id);if(TAB!==tab)return!!r;
+  try{const tab=TAB,rev=S.rev,cr=S.crypt,out=await crSeal(await buildOutput(),cr);drawErrNotify();if(TAB!==tab)return false;const r=await werkbank.autoSave(outName(),out,S.isNew,tab&&tab.id);if(TAB!==tab)return!!r&&!r.ro;
     if(r&&r.ro){if(!S.roTold){S.roTold=1;toast(`„${r.ro}“ ist schreibgeschützt und wurde nicht überschrieben. Mit „Speichern unter“ sicherst du eine Kopie.`,1)}setSaveState();return false}
     if(r){S.savedName=r;recSaved(rev);if(S.rev===rev)S.dirty=false;rdPurge()}setSaveState();return!!r}
   catch(e){console.error(e);setSaveState('Automatisches Speichern fehlgeschlagen.');return false}
@@ -7782,7 +7782,9 @@ function npParseTable(text){const lines=String(text==null?'':text).replace(/^﻿
   if(!rows.length)return{err:'Keine Vorgänge.'};
   if(rows.length>NP_MAX)return{err:'Höchstens '+NP_MAX+' Vorgänge.'};
   if(rows.some(r=>r.length<3))return{err:'Jede Zeile braucht mindestens Nr, Bezeichnung und Dauer.'};
-  return{rows:rows.map(r=>({n:npS(r[0],12),name:npS(r[1],NP_NAME),d:npS(r[2],20),p:npS((d===','?r.slice(3).filter(Boolean).join(', '):r[3]||'').replace(/\s*;\s*/g,', '),120)}))}} // with a comma delimiter a predecessor list "1,2" spills into further columns
+  // with a comma delimiter a predecessor list "1,2" spills into further columns; a column that does not look like one (a name, a note) is ignored
+  const ids=new Set(rows.map(r=>r[0].trim().toLowerCase())),like=c=>{const t=npParseP(c);return t.length>0&&t.every(x=>ids.has(x.toLowerCase())||/^(\d{1,3}|[A-Za-z]\d{0,3})$/.test(x))};
+  return{rows:rows.map(r=>({n:npS(r[0],12),name:npS(r[1],NP_NAME),d:npS(r[2],20),p:npS((d===','?[r[3]||'',...r.slice(4).filter(like)].filter(Boolean).join(', '):r[3]||'').replace(/\s*;\s*/g,', '),120)}))}}
 const npQuote=v=>/[;"\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;
 function npFormatCsv(rows){return['Nr;Bezeichnung;Dauer;Vorgänger',...rows.map(r=>[r.n,r.name,r.d,r.p].map(x=>npQuote(String(x==null?'':x))).join(';'))].join('\n')}
 function npdTake(text){const r=npParseTable(text);if(r.err){toast(npErrTr(r.err),true);return false}

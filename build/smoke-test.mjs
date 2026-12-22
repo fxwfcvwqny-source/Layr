@@ -5071,6 +5071,15 @@ else {
       await __fx.reset();await __fx.open(await __fx.pdf('fxlook2'),'fx-look2.pdf');const bare2=storeKeyOld();localStorage.setItem(bare2,'[[],[],[]]');crForget();const look2=localStorage.getItem(bare2)!=null;
       localStorage.removeItem(bare);localStorage.removeItem(bare2);await __fx.reset();return{failed,other,tabs,look2,idx}})()`, 90000);
     ok('Recovery keys: kept after a failed redaction, for another tab and a look-alike; card index updated', !!s4 && s4.failed && s4.other && s4.tabs === 2 && s4.look2 && s4.idx >= 1, s4);
+    // autosave: a read-only refusal is not a success, also when the tab changed meanwhile; CSV appends only what looks like a predecessor
+    await ev('__fx.reset()'); fs.writeFileSync(D + 'fx-ro.pdf', Buffer.from(await ev(`(async()=>{const b=await __fx.pdf('ro');return btoa(String.fromCharCode(...b))})()`), 'base64')); fs.chmodSync(D + 'fx-ro.pdf', 0o444);
+    await setInput('#fxIn', D + 'fx-ro.pdf');
+    const s5 = await ev(`(async()=>{await werkbank.setFile($('#fxIn').files[0]);S.isNew=false;S.sample=false;S.name='fx-ro.pdf';S.dirty=true;const t=TAB,d=drawErrNotify;drawErrNotify=()=>{queueMicrotask(()=>{TAB={id:t&&t.id}})};
+      try{return await autoSaveNow()}finally{drawErrNotify=d;TAB=t;S.dirty=false}})()`);
+    ok('Autosave reports failure for a read-only file even after a tab change', s5 === false, s5);
+    fs.chmodSync(D + 'fx-ro.pdf', 0o644);
+    const s6 = await ev(`(()=>{const p=t=>npParseTable('1,A,2\\n2,B,1\\n'+t).rows[2].p;return[p('3,C,1,1,Meier'),p('3,C,1,1,2,see note'),p('3,C,1,1,Q')]})()`);
+    ok('CSV with comma delimiter appends only predecessor-like columns', String(s6) === '1,1, 2,1, Q', s6);
     // end of review-fix checks
     await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
   }
