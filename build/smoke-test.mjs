@@ -5078,8 +5078,8 @@ else {
       try{return await autoSaveNow()}finally{drawErrNotify=d;TAB=t;S.dirty=false}})()`);
     ok('Autosave reports failure for a read-only file even after a tab change', s5 === false, s5);
     fs.chmodSync(D + 'fx-ro.pdf', 0o644);
-    const s6 = await ev(`(()=>{const p=t=>npParseTable('1,A,2\\n2,B,1\\n'+t).rows[2].p;return[p('3,C,1,1,Meier'),p('3,C,1,1,2,see note'),p('3,C,1,1,Q')]})()`);
-    ok('CSV with comma delimiter appends only predecessor-like columns', String(s6) === '1,1, 2,1, Q', s6);
+    const s6 = await ev(`(()=>{const p=t=>npParseTable('1,A,2\\n2,B,1\\n'+t).rows[2].p;const h=t=>npParseTable('Nr,Name,Dauer,Vorgänger\\n1,A,2\\n2,B,1\\n'+t).rows[2].p;return[p('3,C,1,1,Meier'),p('3,C,1,1,2,see note'),p('3,C,1,1,Q'),p('3,C,1,1,8'),p('3,C,1,1,1,2'),h('3,C,1,1,2')]})()`);
+    ok('CSV with comma delimiter appends only known row numbers, none past the header, no duplicates', String(s6) === '1,1, 2,1,1,1, 2,1', s6);
     // a second start while the open document is being rewritten must neither receive the result nor change it
     const race = (setup, start) => ev(`(async()=>{const F=__fx;await F.reset();const two=async(t,n)=>{const d=await PDFLib.PDFDocument.create(),f=await d.embedFont(PDFLib.StandardFonts.Helvetica);for(let i=0;i<n;i++)d.addPage([300,300]).drawText(t+i,{x:20,y:260,size:12,font:f});return d.save()};
       await F.open(await two('aaa',2),'fx-a.pdf');const b=await two('bbb',3);${setup}
