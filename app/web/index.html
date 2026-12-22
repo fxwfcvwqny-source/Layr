@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-ApUUavWZsBu5Q9w+qMT2K9EsQykIfI8np4TFB8Gwrfk=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-yzxyk7ncaxxbQ26+MoiWNM2QLfod2VmOTDwtYoise+w=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -8617,7 +8617,7 @@ function mdLinkKey(e){const a=e.target;if((e.key==='Enter'||e.key===' ')&&a&&a.m
 // quiet = called while closing the app (no hints, no second click)
 async function mdSaveTab(t,saveAs,quiet){const m=t&&t.md,W=window.werkbank;if(m&&m.saving)await m.saving;if(m&&m.ro){if(!quiet)toast('Word-Dateien werden nur gelesen.');return false}if(!m||!m.ta||!W||!W.mdSave||m.busy)return false;
   mdDirtyCheck(t,true);
-  if(!saveAs&&!m.dirty){if(!quiet)toast('Keine Änderungen zu speichern.');return true}
+  if(!saveAs&&!m.dirty){if(m.paused){m.paused=false;mdBar(t)}if(!quiet)toast('Keine Änderungen zu speichern.');return true}
   if(!quiet&&m.mixed&&!m.warned){m.warned=true;toast('Diese Datei hat gemischte Zeilenenden. Beim Speichern werden sie vereinheitlicht. Zum Speichern noch einmal auf Speichern klicken.');return false}
   const text=m.ta.value;m.busy=true;let r=null;
   try{r=await W.mdSave(t.id,text,!!saveAs)}catch(e){r=null}finally{m.busy=false}

@@ -104,6 +104,11 @@ try {
   const m = await run(`await mdSaveTab(md('r.md'),false,true);const note=!document.getElementById('mdRestored').hidden;type(md('r.md'),'r.md after\\n');await w(3500);return{note,dirty:md('r.md').md.dirty}`);
   ok('Recovery: the first manual save writes, removes the draft and autosave runs again', m.note === false && m.dirty === false && rd('r.md') === 'r.md after\n' && !draftOf('r.md'), [m, rd('r.md')]);
   await open('open.md');
+  const c = await run(`const t=md('open.md');type(t,'open.md original\\n');await mdSaveTab(t,false);const note=!document.getElementById('mdRestored').hidden;return{note,paused:t.md.paused}`);
+  ok('Recovery: saving after going back to the file text ends the pause too', c.note === false && c.paused === false && rd('open.md') === 'open.md original\n', c);
+  await run(`await tabClose(md('open.md'))`);
+  fs.writeFileSync(draftDir() + '/' + crypto.createHash('sha256').update(D('open.md')).digest('hex') + '.json', JSON.stringify({ ...skip, f: undefined, n: undefined, text: 'open.md draft\n' }));
+  await open('open.md');
   const o = await run(`const t=md('open.md');return t&&{v:t.md.ta.value,paused:t.md.paused,dirty:t.md.dirty}`);
   ok('Recovery: opening a file with a draft restores it', o?.v === 'open.md draft\n' && o.paused && o.dirty, o);
   await kill();
