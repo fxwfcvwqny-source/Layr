@@ -5400,6 +5400,21 @@ else {
     const s12 = await ev(`(async()=>{await __fx.reset();await __fx.open(await __fx.pdf('dest'),'fx-dest.pdf');const ie=imEmbed;imEmbed=async(...a)=>{imEmbed=ie;IM.dest='new';return ie(...a)};
       const cv=document.createElement('canvas');cv.width=cv.height=40;IM.mode='scan';IM.dest='append';IM.items=[{u:1,bmp:await createImageBitmap(cv),rot:0}];await imRun();await __fx.wait(500);const r={tabs:TABS.length,pages:S.pages.length,name:S.name};S.dirty=false;await __fx.reset();return r})()`, 60000);
     ok('Appending keeps its target when the dialog state changes meanwhile', !!s12 && s12.tabs === 1 && s12.pages === 2 && s12.name === 'fx-dest.pdf', s12);
+    // rule-breaking files: nodes without /T, a widget without page on the removed field, a comment without /Rect
+    const leak = build => ev(`(async()=>{const{PDFDocument:D,PDFName,PDFString}=PDFLib,N=n=>PDFName.of(n),S_=PDFString;
+      const make=async()=>{const d=await D.create(),p0=d.addPage([300,300]),p1=d.addPage([300,300]),cx=d.context,reg=o=>cx.register(cx.obj(o)),W=p=>reg({Type:'Annot',Subtype:'Widget',Rect:[0,0,50,10],Parent:p}),set=(o,k,a)=>cx.lookup(o).set(N(k),cx.obj(a));${build}return d.save()};
+      const has=async b=>{const s=(await D.load(b.slice())).context.enumerateIndirectObjects().map(z=>String(z[1])).join(' ');return['SECRET','KEPT'].filter(w=>s.includes(w))};
+      await __fx.reset();await __fx.open(await make(),'fx-leak.pdf');S.pages[0].objs.push({type:'redact',x:250,y:250,w:20,h:20,oid:'fxl'});await rdApply();const red=await has(S.bytes);
+      await __fx.reset();await __fx.open(await make(),'fx-leak2.pdf');await rebuildPages([{i:1},{i:0,rot:90}]);const rot=await has(S.bytes);S.dirty=false;return{red,rot}})()`);
+    const leakOk = r => !!r && String(r.red) === 'KEPT' && String(r.rot) === 'SECRET,KEPT';
+    const twins = (t, extra) => `const r=reg({T:S_.of('r')}),x=reg({${t}FT:'Tx',V:S_.of('SECRET'),Parent:r}),y=reg({${t}FT:'Tx',V:S_.of('KEPT'),Parent:r}),wx=W(x),wy=W(y);
+      set(x,'Kids',[wx${extra ? ',W(x)' : ''}]);set(y,'Kids',[wy]);set(r,'Kids',[x,y]);set(p0.ref,'Annots',[wx]);set(p1.ref,'Annots',[wy]);d.catalog.set(N('AcroForm'),cx.obj({Fields:[r]}));`;
+    const s13 = await leak(twins('', false));
+    ok('Field nodes without own name: the one on the redacted page goes with its value', leakOk(s13), s13);
+    const s14 = await leak(twins("T:S_.of('a'),", true));
+    ok('A widget without page does not keep the field of a redacted page', leakOk(s14), s14);
+    const s15 = await leak(`const c=reg({Type:'Annot',Subtype:'Text',T:S_.of('Max'),Contents:S_.of('SECRET')});set(p0.ref,'Annots',[c]);set(p1.ref,'Annots',[reg({Type:'Annot',Subtype:'Text',Rect:[0,0,9,9],IRT:c,Contents:S_.of('KEPT')})]);`);
+    ok('Redaction drops a linked comment without /Rect', leakOk(s15), s15);
     // end of review-fix checks
     await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
   }
