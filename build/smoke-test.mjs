@@ -4869,6 +4869,45 @@ else {
           for (const f of fs.readdirSync(mdDir)) { try { fs.rmSync(D + f, { recursive: true, force: true }); } catch (e) {} }
         }
       }
+      // Word reader (3.12, renderer): read-only tab built from self-made .docx files (mdOpenFile answers from the test hook)
+      { const DW = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+        const mkDocx = (body, extra = []) => zip([{ name: 'word/document.xml', data: `<w:document xmlns:w="${DW}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" xmlns:v="urn:schemas-microsoft-com:vml"><w:body>${body}</w:body></w:document>` }, ...extra]);
+        const P = (t, ppr = '', rpr = '') => `<w:p><w:pPr>${ppr}</w:pPr><w:r><w:rPr>${rpr}</w:rPr><w:t xml:space="preserve">${t}</w:t></w:r></w:p>`;
+        const toastTx = "(document.querySelector('.toast')||{}).textContent||''";
+        const openDx = async n => { pick(n); return await ev(`(async()=>{document.querySelectorAll('.toast').forEach(x=>{x.textContent=''});const ok=await mdOpenFile(null,'docx');return{ok,toast:${toastTx}}})()`, 60000); };
+        const closeDx = () => ev(`(async()=>{for(let k=0;k<12;k++){const t=TABS.find(x=>x.kind==='md');if(!t)break;if(t.md)t.md.dirty=false;await tabClose(t)}document.querySelectorAll('.toast').forEach(x=>{x.textContent=''})})()`, 60000);
+        try {
+          fs.writeFileSync(D + 'w1.docx', mkDocx(P('Hallo Word')));
+          const w1 = await openDx('w1.docx');
+          const w1s = await ev(`(async()=>{const t=TAB,m=t.md,r={};if(!m)return null;r.md={kind:t.kind,ro:m.ro,fmt:m.fmt,ta:!!m.ta,area:m.pane.querySelectorAll('textarea').length,parts:'parts'in m,text:m.doc.textContent,dirty:m.dirty};
+            r.bar=['mdBtnRead','mdBtnEdit','mdSave','mdSaveAs'].map(i=>document.getElementById(i).hidden);r.ro=!document.getElementById('dxRo').hidden;r.name=document.getElementById('mdName').textContent;
+            const k=new KeyboardEvent('keydown',{key:'s',ctrlKey:true,bubbles:true,cancelable:true});m.rd.dispatchEvent(k);await new Promise(q=>setTimeout(q,300));r.s={prevented:k.defaultPrevented,toast:${toastTx}};
+            r.quit={dirty:window.__wbState().dirty,save:await window.__wbSaveForClose()};
+            document.getElementById('bFileMenu').click();await new Promise(q=>setTimeout(q,300));r.menu=[...document.querySelectorAll('#ctx .hm-l')].map(e=>e.textContent);closeMenu();return r})()`, 60000);
+          ok('Word-UI: .docx oeffnet als schreibgeschuetzter Tab (ro, kein Textfeld, nur Name und "Nur lesen" in der Leiste, rohe parts nicht behalten)', w1 && w1.ok === true && w1s && w1s.md.kind === 'md' && w1s.md.ro === true && w1s.md.fmt === 'docx' && w1s.md.ta === false && w1s.md.area === 0 && w1s.md.parts === false && w1s.md.text === 'Hallo Word' && w1s.md.dirty === false && w1s.bar.every(x => x === true) && w1s.ro === true && w1s.name === 'w1.docx', [w1, w1s]);
+          ok('Word-UI: Strg+S meldet "nur gelesen", Beenden ohne Rueckfrage, Datei-Menue ohne Speichern, mit "Word oeffnen"', !!w1s && w1s.s.prevented === true && /nur gelesen|read only/.test(w1s.s.toast) && w1s.quit.dirty === false && w1s.quit.save === true && w1s.menu.includes('Word öffnen') && !w1s.menu.includes('Speichern') && !w1s.menu.includes('Speichern unter'), w1s && [w1s.s, w1s.quit, w1s.menu]);
+          await closeDx();
+          fs.writeFileSync(D + 'ole.docx', Buffer.concat([Buffer.from([0xd0, 0xcf, 0x11, 0xe0]), Buffer.alloc(600)])); fs.writeFileSync(D + 'bad.docx', 'not a zip');
+          fs.writeFileSync(D + 'mac.docx', zip([{ name: 'word/document.xml' }, { name: 'word/vbaProject.bin' }])); fs.writeFileSync(D + 'xml.docx', zip([{ name: 'word/document.xml', data: '<w:document><w:body>' }]));
+          fs.writeFileSync(D + 'big.docx', Buffer.alloc(25 * 1024 * 1024 + 1)); fs.writeFileSync(D + 'w.rtf', 'x');
+          const n0 = await ev('TABS.length'), we = [];
+          for (const [n, rx] of [['ole.docx', /alten Word-Format/], ['bad.docx', /beschädigt/], ['xml.docx', /beschädigt/], ['mac.docx', /Makros/], ['big.docx', /zu groß/], ['w.rtf', /nur im Format \.docx/]]) { const r = await openDx(n); we.push(r && r.ok === false && rx.test(r.toast) ? 'ok' : n + ':' + JSON.stringify(r)); }
+          ok('Word-UI: Meldungen fuer .doc/Kennwort, beschaedigt (auch ungueltiges XML), Makros, zu gross, .rtf; kein Tab entsteht', we.every(x => x === 'ok') && await ev('TABS.length') === n0, we);
+          // drop and the file input (Ctrl+O) go through loadFile
+          const drop = await ev(`(async()=>{document.querySelectorAll('.toast').forEach(x=>{x.textContent=''});const two=mdDropFiles([new File(['x'],'a.docx'),new File(['x'],'b.docx')]);await new Promise(q=>setTimeout(q,100));return{two,toast:${toastTx},acc:document.getElementById('fileIn').accept}})()`);
+          ok('Word-UI: mehrere Word-Dateien beim Ziehen geben einen Hinweis, der Datei-Dialog nimmt .docx an', !!drop && drop.two === true && /Word-Dateien bitte einzeln/.test(drop.toast) && drop.acc.includes('.docx'), drop);
+          await cdp('DOM.enable', {});
+          const fin = await cdp('Runtime.evaluate', { expression: "document.getElementById('fileIn')", returnByValue: false });
+          await cdp('DOM.setFileInputFiles', { files: [D + 'w1.docx'], objectId: fin.result.result.objectId });
+          const viaInput = await waitFor("!!(TAB&&TAB.md&&TAB.md.ro&&TAB.md.doc.textContent==='Hallo Word')", 15000);
+          await cdp('DOM.disable', {}).catch(() => {});
+          ok('Word-UI: Oeffnen ueber das Dateifeld (Strg+O, "+", Ablegen: loadFile)', viaInput === true, viaInput);
+          await closeDx();
+        } finally {
+          await closeDx().catch(() => {});
+          for (const f of fs.readdirSync(mdDir)) { try { fs.rmSync(D + f, { recursive: true, force: true }); } catch (e) {} }
+        }
+      }
     } else console.log('SKIP Markdown: md-open/md-save-Gutfaelle uebersprungen (Test-Hook LAYR_MD_TEST_DIR nicht aktiv)');
   }
   await cdp('Emulation.clearDeviceMetricsOverride', {});
