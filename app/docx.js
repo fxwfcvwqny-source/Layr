@@ -16,7 +16,7 @@ const DOCX_RATIO_FROM = MB, DOCX_MAX_RATIO = 200;   // unpacked/packed, checked 
 const DOCX_MAX_IMAGE = 5 * MB, DOCX_MAX_IMAGE_TOTAL = 20 * MB, DOCX_MAX_IMAGES = 100;
 // The page decodes to 4 bytes per pixel: a few bytes of file must not ask for gigabytes of memory.
 const DOCX_MAX_JPEG_SCANS = 100;   // a progressive JPEG with thousands of scans keeps the decoder busy for a minute
-const DOCX_MAX_PIXELS = 25e6, DOCX_MAX_PIXELS_TOTAL = 100e6, DOCX_MAX_GIF_FRAMES = 500;
+const DOCX_MAX_PIXELS = 25e6, DOCX_MAX_PIXELS_TOTAL = 100e6, DOCX_MAX_SIDE = 16384, DOCX_MAX_GIF_FRAMES = 500;
 const DOCX_MAX_ANIMATION_PIXELS = 200e6;   // width x height x frames of an animated GIF or PNG
 
 const fail = error => ({ ok: false, error });
@@ -229,7 +229,7 @@ function pictures(buffer, entries, rels) {
       const data = inflate(buffer, e), info = data && imageInfo(data);
       if (!info) continue;
       const size = info.width * info.height;
-      if (!size || size > DOCX_MAX_PIXELS || pixels + size > DOCX_MAX_PIXELS_TOTAL) continue;
+      if (!size || info.width > DOCX_MAX_SIDE || info.height > DOCX_MAX_SIDE || size > DOCX_MAX_PIXELS || pixels + size > DOCX_MAX_PIXELS_TOTAL) continue;
       pixels += size;
       images.push({ ids, type: info.type, data: new Uint8Array(data) });   // a copy: never a view into the whole file
     } catch (x) {}

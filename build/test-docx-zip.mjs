@@ -229,6 +229,7 @@ is('2001 entries', zip([doc(), ...Array.from({ length: 2000 }, (_, i) => ({ name
     const apng = (frames, fctl = 0) => Buffer.concat([png(1000, 1000, 33), chunk('acTL', 8, frames), ...Array(fctl).fill(chunk('fcTL', 26)), chunk('IEND', 0)]);
     t('pictures: GIF and APNG at most 200 megapixels over all frames', one(gif(1000, 1000, Array(200).fill([1, 1]))) === 'a:image/gif' && one(gif(1000, 1000, Array(201).fill([1, 1]))) === ''
       && one(apng(200, 200)) === 'a:image/png' && one(apng(201)) === '' && one(apng(1, 201)) === '' && one(apng(0xffffffff)) === ''); }
+  t('pictures: no side over 16384 pixels', one(png(16384, 1)) === 'a:image/png' && [png(16385, 1), png(1, 16385), jpeg(16385, 1), gif(1, 16385)].every(d => one(d) === ''));
   t('pictures: JPEG fill bytes are fine, junk or a restart marker before the frame header is not', one(jpeg(2, 2, [0xff])) === 'a:image/jpeg' && one(jpeg(2, 2, [0])) === '' && one(jpeg(2, 2, [0xff, 0xd0])) === '' && one(jpeg(2, 2, [0xff, 0xda, 0, 2])) === '');
 }
 
