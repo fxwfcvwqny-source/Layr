@@ -1,0 +1,37 @@
+'use strict';
+// File and startup helpers of the main process. No Electron here; platform, file system and waiting are parameters (build/test-mainutil.mjs).
+const fs = require('fs');
+
+// Rename without ever replacing an existing target. If the old name cannot be removed (file locked), the new one is taken back.
+function moveNoReplace(src, target, fsx = fs) {
+  try { fsx.linkSync(src, target); }
+  catch (e) {
+    if (e.code === 'EEXIST' || fsx.existsSync(target)) return { error: 'exists' };
+    try { fsx.renameSync(src, target); } catch (x) { return { error: 'fs', msg: String(x && x.code || x) }; }   // no hard links on this drive
+    return { ok: true };
+  }
+  try { fsx.unlinkSync(src); }
+  catch (e) { try { fsx.unlinkSync(target); } catch (x) {} return { error: 'fs', msg: String(e && e.code || e) }; }
+  return { ok: true };
+}
+// Windows: a virus scanner, sync client or viewer can hold the target for a moment. Retry with growing pauses, then say so.
+const sleepSync = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+function replaceFile(tmp, target, { platform = process.platform, fsx = fs, wait = sleepSync, delays = [50, 100, 200, 400, 800] } = {}) {
+  for (let i = 0; ; i++) {
+    try { fsx.renameSync(tmp, target); return; }
+    catch (e) {
+      if (platform !== 'win32' || !['EPERM', 'EBUSY', 'EACCES'].includes(e.code)) throw e;
+      // EACCES is a matter of rights as often as of an open file: do not claim another program holds it
+      if (i >= delays.length) throw Object.assign(new Error('locked'), { code: e.code === 'EACCES' ? 'DENIED' : 'LOCKED' });
+      wait(delays[i]);
+    }
+  }
+}
+// Files handed over by a second start wait here until the page listens (start, reload after a crash)
+function openQueue(deliver, max = 10) {
+  const q = []; let ready = false, closed = false;
+  return { push(x) { if (closed) return; if (ready) return deliver(x); q.push(x); if (q.length > max) q.shift(); },
+    setReady(on) { ready = on; if (on) closed = false; while (ready && q.length) deliver(q.shift()); },
+    close() { ready = false; closed = true; q.length = 0; } };   // the page is gone for good: keep no file bytes around
+}
+module.exports = { moveNoReplace, replaceFile, openQueue };

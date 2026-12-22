@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-VDnYGJZ6rNQZjcrQGFgotOj6iulne0EqQBe8i42z++o=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-4tz3SXbiVNACulS64pEZuYIpFL5gztKVKeh8HBDQw+w=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -2015,10 +2015,10 @@ body.md-on :is(#bUndo,#bRedo,#bZoomOut,#bFit,#bZoomIn,#bFind,#bSplit,#bNew,#bMer
     <div class="ip-h"><h2 id="npT">Netzplan</h2><button class="ib" id="npX" title="Schließen (Esc)"><svg class="ph" aria-hidden="true"><use href="#ph-x"/></svg></button></div>
     <p class="hint" id="npNote">Vorgänge mit Dauer und Vorgängern eintragen. Der Plan wird nach IHK-Schreibweise berechnet und als Knoten mit Pfeilen aufs Blatt gesetzt.</p>
     <div class="np-bar">
-      <button class="btn" id="npAdd" type="button">Zeile +</button><button class="btn" id="npDel" type="button">Zeile −</button><button class="btn" id="npEx" type="button">Beispiel laden</button><button class="btn" id="npPaste" type="button" title="Tabelle aus der Zwischenablage einfügen (Strg+V in der Tabelle geht auch)">Einfügen</button><button class="btn" id="npCsv" type="button">Als CSV kopieren</button>
+      <button class="btn" id="npAdd" type="button">Zeile +</button><button class="btn" id="npDel" type="button">Zeile −</button><button class="btn" id="npEx" type="button">Beispiel laden</button><button class="btn" id="npPaste" type="button" data-en="Paste" title="Tabelle aus der Zwischenablage einfügen (Strg+V in der Tabelle geht auch)">Einfügen</button><button class="btn" id="npCsv" type="button">Als CSV kopieren</button>
       <span></span><label class="np-u">Zeiteinheit<input id="npUnit" type="text" maxlength="20" spellcheck="false" autocomplete="off"></label>
     </div>
-    <div class="np-tw"><table class="np-t"><thead><tr><th>Nr.</th><th>Bezeichnung</th><th>Dauer</th><th>Vorgänger</th></tr></thead><tbody id="npBody"></tbody></table></div>
+    <div class="np-tw"><table class="np-t"><thead><tr><th>Nr.</th><th data-en="Name">Bezeichnung</th><th>Dauer</th><th>Vorgänger</th></tr></thead><tbody id="npBody"></tbody></table></div>
     <div class="np-res" id="npRes" role="status" aria-live="polite"></div>
     <p class="hint" id="npHint" hidden></p>
     <div class="ip-btns"><span></span><button class="btn" id="npNo" type="button">Abbrechen</button><button class="btn primary" id="npOk" type="button">Aufs Blatt</button></div>
@@ -2040,7 +2040,7 @@ body.md-on :is(#bUndo,#bRedo,#bZoomOut,#bFit,#bZoomIn,#bFind,#bSplit,#bNew,#bMer
     <div class="np-bar">
       <button class="btn" id="gtAdd" type="button">Zeile +</button><button class="btn" id="gtDel" type="button">Zeile −</button><button class="btn" id="gtEx" type="button">Beispiel laden</button><button class="btn" id="gtNp" type="button" title="Vorgänge, Dauern und Vorgänger eines Netzplans auf dieser Seite übernehmen">Aus Netzplan laden</button><span></span>
     </div>
-    <div class="np-tw"><table class="np-t gt-t"><thead><tr><th>Nr.</th><th>Vorgang</th><th title="nicht früher als">Start</th><th>Dauer</th><th>Vorgänger</th><th title="Wartezeit (negativ: Überlappung) nach dem Vorgänger">Versatz</th><th>Meilenstein</th><th>%</th><th>Verantwortlich</th></tr></thead><tbody id="gtBody"></tbody></table></div>
+    <div class="np-tw"><table class="np-t gt-t"><thead><tr><th>Nr.</th><th>Vorgang</th><th title="nicht früher als">Start</th><th>Dauer</th><th>Vorgänger</th><th title="Wartezeit (negativ: Überlappung) nach dem Vorgänger">Versatz</th><th>Meilenstein</th><th title="Fortschritt (%)" aria-label="Fortschritt (%)">%</th><th>Verantwortlich</th></tr></thead><tbody id="gtBody"></tbody></table></div>
     <div class="np-res" id="gtRes" role="status" aria-live="polite"></div>
     <p class="hint" id="gtHint" hidden></p>
     <div class="ip-btns"><span></span><button class="btn" id="gtNo" type="button">Abbrechen</button><button class="btn primary" id="gtOk" type="button">Aufs Blatt</button></div>
@@ -2134,8 +2134,8 @@ body.md-on :is(#bUndo,#bRedo,#bZoomOut,#bFit,#bZoomIn,#bFind,#bSplit,#bNew,#bMer
     <div class="ip-h"><h2 id="dcT">Seitenzahlen &amp; Kopfzeile</h2><button class="ib" id="dcX" title="Schließen (Esc)"><svg class="ph" aria-hidden="true"><use href="#ph-x"/></svg></button></div>
     <div class="dc-scroll">
     <section class="dc-box" id="dcNumBox"><label class="tgl"><input type="checkbox" id="dcNum" role="switch" aria-label="Seitenzahlen"><span class="knob"></span><span class="tl"><b>Seitenzahlen</b></span></label>
-      <div class="dc-body"><div class="dc-row"><span class="dc-l">Format</span><select id="dcFmt"><option value="n">1</option><option value="pn">Seite 1</option><option value="pnN">Seite 1 von 5</option><option value="nN">1 / 5</option><option value="dash">– 1 –</option></select>
-        <span class="dc-l dc-l2">Beginnt bei</span><input type="number" id="dcStart" min="0" max="99999" value="1"></div>
+      <div class="dc-body"><div class="dc-row"><span class="dc-l">Format</span><select id="dcFmt" aria-label="Format der Seitenzahl"><option value="n">1</option><option value="pn">Seite 1</option><option value="pnN">Seite 1 von 5</option><option value="nN">1 / 5</option><option value="dash">– 1 –</option></select>
+        <span class="dc-l dc-l2">Beginnt bei</span><input type="number" id="dcStart" aria-label="Erste Seitenzahl" min="0" max="99999" value="1"></div>
         <div class="dc-row"><span class="dc-l">Position</span><div class="seg" id="dcNumPos"><button type="button" data-v="t">Oben</button><button type="button" data-v="b">Unten</button></div><div class="seg dc-al" id="dcNumAl"><button type="button" data-v="l">Links</button><button type="button" data-v="c">Mitte</button><button type="button" data-v="r">Rechts</button></div></div>
         <label class="chk"><input type="checkbox" id="dcSkip"> Erste Seite ohne Zahl (Deckblatt)</label><p class="hint" id="dcPrev"></p></div></section>
     <section class="dc-box" id="dcHeadBox"><label class="tgl"><input type="checkbox" id="dcHead" role="switch" aria-label="Kopfzeile"><span class="knob"></span><span class="tl"><b>Kopfzeile</b></span></label>
@@ -2143,10 +2143,10 @@ body.md-on :is(#bUndo,#bRedo,#bZoomOut,#bFit,#bZoomIn,#bFind,#bSplit,#bNew,#bMer
     <section class="dc-box" id="dcFootBox"><label class="tgl"><input type="checkbox" id="dcFoot" role="switch" aria-label="Fußzeile"><span class="knob"></span><span class="tl"><b>Fußzeile</b></span></label>
       <div class="dc-body"><input type="text" id="dcFootT" maxlength="200" placeholder="z. B. Max Mustermann, Klasse IT23" autocomplete="off"><div class="dc-row"><div class="seg dc-al" id="dcFootAl"><button type="button" data-v="l">Links</button><button type="button" data-v="c">Mitte</button><button type="button" data-v="r">Rechts</button></div><span class="dc-phs"><button type="button" class="dc-ph" data-for="dcFootT" data-v="{datei}">Dateiname</button><button type="button" class="dc-ph" data-for="dcFootT" data-v="{datum}">Datum</button><button type="button" class="dc-ph" data-for="dcFootT" data-v="{n}">Seite</button></span></div></div></section>
     <section class="dc-box" id="dcWmBox"><label class="tgl"><input type="checkbox" id="dcWm" role="switch" aria-label="Wasserzeichen"><span class="knob"></span><span class="tl"><b>Wasserzeichen</b></span></label>
-      <div class="dc-body"><input type="text" id="dcWmT" maxlength="60" autocomplete="off">
+      <div class="dc-body"><input type="text" id="dcWmT" aria-label="Text des Wasserzeichens" maxlength="60" autocomplete="off">
         <div class="dc-row"><span class="dc-l">Größe</span><div class="seg" id="dcWmSize"><button type="button" data-v="s">Klein</button><button type="button" data-v="m">Mittel</button><button type="button" data-v="l">Groß</button></div>
           <div class="seg dc-cols" id="dcWmCol"><button type="button" data-v="#8a94a3" title="Grau" style="--c:#8a94a3"></button><button type="button" data-v="#d62828" title="Rot" style="--c:#d62828"></button><button type="button" data-v="#1d4ed8" title="Blau" style="--c:#1d4ed8"></button></div></div>
-        <div class="dc-row"><span class="dc-l">Deckkraft</span><input type="range" id="dcWmOp" min="5" max="40" step="1"></div></div></section>
+        <div class="dc-row"><span class="dc-l">Deckkraft</span><input type="range" id="dcWmOp" aria-label="Deckkraft des Wasserzeichens" min="5" max="40" step="1"></div></div></section>
     <div class="dc-row"><span class="dc-l">Schriftgröße</span><div class="seg" id="dcFs"><button type="button" data-v="8">8</button><button type="button" data-v="9">9</button><button type="button" data-v="10">10</button><button type="button" data-v="11">11</button><button type="button" data-v="12">12</button></div><span class="hint">pt, für Zahlen, Kopf- und Fußzeile</span></div>
     </div>
     <div class="ab-btns asr-btns"><button class="btn" id="dcDel" type="button">Alles entfernen</button><span class="dc-sp"></span><button class="btn" id="dcNo" type="button">Abbrechen</button><button class="btn primary" id="dcOk" type="button">Anwenden</button></div>
@@ -2273,7 +2273,7 @@ body.md-on :is(#bUndo,#bRedo,#bZoomOut,#bFit,#bZoomIn,#bFind,#bSplit,#bNew,#bMer
     <div class="ip-h"><h2 id="sxT">Seiten herauslösen</h2><button class="ib" id="sxX" title="Schließen (Esc)"><svg class="ph" aria-hidden="true"><use href="#ph-x"/></svg></button></div>
     <div class="seg sp-mode" id="sxMode"><button type="button" data-v="sel">Auswahl</button><button type="button" data-v="every">Gleichmäßig teilen</button><button type="button" data-v="groups">Nach Bereichen</button></div>
     <div class="pr-row sp-sel"><span class="pr-l">Seiten</span><input type="text" id="sxRange" class="sp-in" placeholder="z. B. 1-3, 5" autocomplete="off" spellcheck="false"></div>
-    <div class="pr-row sp-every"><span class="pr-l">Je Datei</span><input type="number" id="sxN" class="sp-in sp-num" min="1" value="1"><span class="sp-t">Seiten</span></div>
+    <div class="pr-row sp-every"><span class="pr-l">Je Datei</span><input type="number" id="sxN" aria-label="Seiten je Datei" class="sp-in sp-num" min="1" value="1"><span class="sp-t">Seiten</span></div>
     <div class="pr-row sp-groups"><span class="pr-l">Bereiche</span><input type="text" id="sxGroups" class="sp-in" placeholder="z. B. 1-3; 4-10; 11-" autocomplete="off" spellcheck="false"></div>
     <label class="tgl"><input type="checkbox" id="sxMarks" role="switch" aria-label="Mit Beschriftungen, Formularen und Unterschriften" checked><span class="knob"></span><span class="tl">Mit Beschriftungen, Formularen und Unterschriften</span></label>
     <label class="tgl sp-sel"><input type="checkbox" id="sxDel" role="switch" aria-label="Aus dieser Datei entfernen"><span class="knob"></span><span class="tl">Aus dieser Datei entfernen</span></label>
@@ -2303,7 +2303,7 @@ body.md-on :is(#bUndo,#bRedo,#bZoomOut,#bFit,#bZoomIn,#bFind,#bSplit,#bNew,#bMer
   <div class="card prcard">
     <div class="ip-h"><h2 id="ffT">Formularfeld</h2><button class="ib" id="ffX" title="Schließen (Esc)"><svg class="ph" aria-hidden="true"><use href="#ph-x"/></svg></button></div>
     <div class="seg ff-kind" id="ffKind"><button type="button" data-v="text">Text</button><button type="button" data-v="multi">Mehrzeilig</button><button type="button" data-v="check">Kästchen</button><button type="button" data-v="choice">Auswahlliste</button></div>
-    <div class="pr-row"><span class="pr-l">Name</span><input type="text" id="ffName" class="sp-in" maxlength="100" autocomplete="off" spellcheck="false"></div>
+    <div class="pr-row"><span class="pr-l">Name</span><input type="text" id="ffName" aria-label="Name des Feldes" class="sp-in" maxlength="100" autocomplete="off" spellcheck="false"></div>
     <div class="pr-row ff-o"><span class="pr-l">Einträge</span><textarea id="ffOpts" class="sp-in ff-ta" rows="4" placeholder="Eine Möglichkeit pro Zeile" spellcheck="false"></textarea></div>
     <div class="pr-row ff-v"><span class="pr-l">Vorgabe</span><input type="text" id="ffVal" class="sp-in" maxlength="2000" autocomplete="off" placeholder="Optional"></div>
     <label class="tgl ff-c"><input type="checkbox" id="ffChk" role="switch" aria-label="Schon angekreuzt"><span class="knob"></span><span class="tl">Schon angekreuzt</span></label>
@@ -2329,7 +2329,7 @@ body.md-on :is(#bUndo,#bRedo,#bZoomOut,#bFit,#bZoomIn,#bFind,#bSplit,#bNew,#bMer
     <div class="dg-main">
       <div class="dg-l">
         <div class="dg-mrow"><div class="seg" id="dgMode" role="group" aria-label="Eingabe"><button type="button" data-v="text">Text</button><button type="button" data-v="build">Baukasten</button></div></div>
-        <textarea id="dgSrc" class="dg-src" spellcheck="false" autocomplete="off" data-noi18n></textarea>
+        <span id="dgSrcL" class="sr-live">Diagramm als Text</span><textarea id="dgSrc" aria-labelledby="dgSrcL" class="dg-src" spellcheck="false" autocomplete="off" data-noi18n></textarea>
         <div class="dg-chips" id="dgChips" data-noi18n></div>
         <p class="dg-ctx" id="dgCtx" aria-live="polite" data-noi18n></p>
         <p class="dg-warn" id="dgWarn" hidden data-noi18n></p>
@@ -2515,7 +2515,7 @@ function mdInline(src,parent){
       popTo(k+1);frames.pop();cnt[f.c]--;
       if(res){
         const url=mdSafeUrl(res.url);
-        if(f.c==='!'){const alt=src.slice(f.at,p).replace(/\\(.)/g,'$1').replace(/\s+/g,' ').trim().slice(0,200),e=mdEl('span','md-img');e.textContent=alt?'[Bild: '+alt+']':'[Bild]';mdPush(tgt(),e)}
+        if(f.c==='!'){const alt=src.slice(f.at,p).replace(/\\(.)/g,'$1').replace(/\s+/g,' ').trim().slice(0,200),e=mdEl('span','md-img');e.textContent=(LANG==='en'?'[Image':'[Bild')+(alt?': '+alt:'')+']';mdPush(tgt(),e)}
         else if(url&&f.l.d<MD_MAXINL){for(const x of frames)if(x.c==='[')x.dead=true;const e=mdEl('a','md-link');e.setAttribute('data-md-url',url);e.setAttribute('role','link');e.setAttribute('tabindex','0');const dd=f.l.d+1;mdToDom(f.l,e);mdPush(tgt(),e,dd)}
         else mdCat(tgt(),f.l); // unsafe or unknown scheme or too deep: label only, as plain text
         i=last=res.end}
@@ -2643,7 +2643,7 @@ function mdBlocks(lines,parent,depth,tight){
       for(const it of items){
         const li=mdEl('li'),b=it.body;
         if(b.length&&/^\[[ xX]\]([ \t]|$)/.test(b[0].slice(0,5))){
-          const cb=mdEl('input');cb.type='checkbox';cb.disabled=true;cb.checked=b[0][1]!==' ';cb.setAttribute('aria-label',cb.checked?'erledigt':'offen');
+          const cb=mdEl('input');cb.type='checkbox';cb.disabled=true;cb.checked=b[0][1]!==' ';cb.setAttribute('aria-label',cb.checked?(LANG==='en'?'done':'erledigt'):(LANG==='en'?'open':'offen'));
           li.className='md-task';li.appendChild(cb);b[0]=b[0].slice(3).trimStart()}
         mdBlocks(b,li,depth+1,!loose);list.appendChild(li)}
       parent.appendChild(list);i=j;continue}
@@ -3305,7 +3305,7 @@ const I18N_EN={'12,5':'12.5','Passt nicht auf die Seite':'Does not fit on the pa
 'Aus dieser Datei entfernen':'Remove from this file','In neuem Tab öffnen':'Open in new tab','Als ZIP speichern':'Save as ZIP','Herauslösen':'Extract','Auswahl als neue PDF':'Selection as a new PDF',
 'Bereiche mit Semikolon trennen, z. B. 1-3; 4-10; 11-':'Separate ranges with semicolons, e.g. 1-3; 4-10; 11-','Bitte Seiten angeben, z. B. 1-3, 5':'Please enter pages, e.g. 1-3, 5',
 ' Seite wird zu einer neuen PDF.':' page becomes a new PDF.',' Seiten werden zu einer neuen PDF.':' pages become a new PDF.','Eine Datei.':'One file.',' Dateien, zusammen in einer ZIP-Datei.':' files, together in one ZIP file.',
-'Mindestens eine Seite muss in der Datei bleiben.':'At least one page must stay in the file.','Teile':'Parts','Achtung: „Öffnen, Beschriftungen entfernen“ entfernt die Beschriftungen dieser Seiten aus dieser Datei; in der neuen PDF fehlen sie ebenfalls. „Speichern“ lässt diese Datei unverändert.':'Warning: “Open, remove annotations” removes the annotations of these pages from this file; they are missing in the new PDF as well. “Save” leaves this file unchanged.','Öffnen, Beschriftungen entfernen':'Open, remove annotations','“ ist herausgelöst und in einem neuen Tab offen. Die Beschriftungen dieser Seiten wurden aus der Datei entfernt. In der Datei rückgängig mit Strg+Z.':'” was split out and opened in a new tab. The annotations of these pages were removed from the file. Undo in the file with Ctrl+Z.','Erst Seiten auswählen.':'Select pages first.','Die Seiten werden noch umgebaut. Bitte noch einmal versuchen.':'The pages are still being rebuilt. Please try again.','Das Dokument wurde währenddessen geändert. Die Änderung wurde nicht angewendet.':'The document changed in the meantime. The change was not applied.','Die Seiten konnten nicht neu aufgebaut werden.':'The pages could not be rebuilt.','Bitte kurz warten, es läuft noch eine Seitenänderung.':'Please wait a moment, a page change is still running.',
+'Mindestens eine Seite muss in der Datei bleiben.':'At least one page must stay in the file.','Es wird noch gespeichert. Bitte gleich noch einmal versuchen.':'Still saving. Please try again in a moment.','Format der Seitenzahl':'Page number format','Fortschritt (%)':'Progress (%)','1 Zeile eingefügt.':'1 row inserted.','Erste Seitenzahl':'First page number','Text des Wasserzeichens':'Watermark text','Deckkraft des Wasserzeichens':'Watermark opacity','Seiten je Datei':'Pages per file','Name des Feldes':'Field name','Diagramm als Text':'Diagram as text','Die Spracherkennung wurde unerwartet beendet. Bitte das Diktat neu starten.':'Speech recognition stopped unexpectedly. Please start dictation again.','Teile':'Parts','Achtung: „Öffnen, Beschriftungen entfernen“ entfernt die Beschriftungen dieser Seiten aus dieser Datei; in der neuen PDF fehlen sie ebenfalls. „Speichern“ lässt diese Datei unverändert.':'Warning: “Open, remove annotations” removes the annotations of these pages from this file; they are missing in the new PDF as well. “Save” leaves this file unchanged.','Öffnen, Beschriftungen entfernen':'Open, remove annotations','“ ist herausgelöst und in einem neuen Tab offen. Die Beschriftungen dieser Seiten wurden aus der Datei entfernt. In der Datei rückgängig mit Strg+Z.':'” was split out and opened in a new tab. The annotations of these pages were removed from the file. Undo in the file with Ctrl+Z.','Erst Seiten auswählen.':'Select pages first.','Die Seiten werden noch umgebaut. Bitte noch einmal versuchen.':'The pages are still being rebuilt. Please try again.','Das Dokument wurde währenddessen geändert. Die Änderung wurde nicht angewendet.':'The document changed in the meantime. The change was not applied.','Die Seiten konnten nicht neu aufgebaut werden.':'The pages could not be rebuilt.','Bitte kurz warten, es läuft noch eine Seitenänderung.':'Please wait a moment, a page change is still running.',
 '“ ist herausgelöst und in einem neuen Tab offen. In der Datei rückgängig mit Strg+Z.':'” is extracted and open in a new tab. Undo in the file with Ctrl+Z.','“ ist in einem neuen Tab offen.':'” is open in a new tab.','“ ist in einem neuen Tab offen. Aus der Originaldatei wurde nichts entfernt.':'” is open in a new tab. Nothing was removed from the original file.',
 'Herauslösen hat nicht geklappt: ':'Extracting failed: ',
 'Bilder zu PDF':'Images to PDF','Fotos von Blättern als PDF, gerade und klar':'Photos of sheets as a PDF, straight and clear','Scan verbessern':'Improve scan',
@@ -3480,7 +3480,8 @@ function setLang(l){LANG=l==='en'?'en':'de';try{localStorage.setItem('pdfwerkban
   try{if(S.isNew&&!S.dirty&&!MDON()&&(S.name==='Neues Blatt.pdf'||S.name==='New sheet.pdf')){S.name=docBase()+'.pdf';const f=document.getElementById('fname');if(f){f.textContent=S.name;f.title=S.name}}}catch(e){}
   try{document.querySelectorAll('#dLang button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===LANG))}catch(e){}
   try{if(window.werkbank&&werkbank.setLang)werkbank.setLang(LANG)}catch(e){}
-  try{if(S.pages&&S.pages.length)redrawAll()}catch(e){}}
+  try{if(S.pages&&S.pages.length)redrawAll()}catch(e){}
+  try{for(const t of TABS)if(t.kind==='md'&&t.md){t.md.rtext=null;if(t===TAB&&t.md.view==='read')mdRenderRead(t)}}catch(e){}} // the reader writes some words itself: render again
 let FONT='"IBM Plex Sans", Arial, sans-serif'; // kann nach dem Schrifttest auf eine Ersatzschrift wechseln
 const PT_CM=2.54/72, CM_PT=72/2.54;
 const DPR=()=>Math.min(window.devicePixelRatio||1,2.5);
@@ -3690,7 +3691,7 @@ segBind('fill',v=>{
   if(S.tool==='symbol'||(o&&o.type==='sym'))S.fillSym=v;else S.fillShape=v;segSet('fill',v)});
 function syncFill(){const o=S.sel&&S.sel.o;segSet('fill',o&&o.fill?o.fill:(S.tool==='symbol'?S.fillSym:S.fillShape))}
 S.tblR=3;S.tblC=3;S.tblHead=true;
-{const op=(dr,dc)=>{const t=tblTarget();if(t){pushHist();tblResize(t,dr,dc);redraw(S.sel.p);markDirty()}else{S.tblR=clamp((S.tblR||3)+dr,1,30);S.tblC=clamp((S.tblC||3)+dc,1,12)}updTblUI()};
+{const op=(dr,dc)=>{closeEditor();const t=tblTarget();if(t){pushHist();tblResize(t,dr,dc);redraw(S.sel.p);markDirty()}else{S.tblR=clamp((S.tblR||3)+dr,1,30);S.tblC=clamp((S.tblC||3)+dc,1,12)}updTblUI()};
   $('#tRp').onclick=()=>op(1,0);$('#tRm').onclick=()=>op(-1,0);$('#tCp').onclick=()=>op(0,1);$('#tCm').onclick=()=>op(0,-1);
   $('#tHead').onchange=e=>{const t=tblTarget();if(t){pushHist();t.head=e.target.checked;redraw(S.sel.p);markDirty()}else S.tblHead=e.target.checked};
   $('#tEven').onclick=()=>{const t=tblTarget();if(!t)return;pushHist();t.cw=eqFr(t.cols);redraw(S.sel.p);markDirty()}}
@@ -4040,7 +4041,8 @@ function editCell(i,o,r,k){const X=tblCols(o),Y=tblRows(o),fs=o.fs||11,lh=fs*1.2
   // editor border 1.5px and padding 2px sit outside the text: shift box so the text lands where drawTable draws it
   const box=makeEditor(i,X[k]+4-3.5/S.zoom,y0-lh/2-1.5/S.zoom,fs,o.color,txt,{w:cw-8,bold:o.head&&r===0,max:20000,onMax:()=>toast('Eine Zelle fasst höchstens 20 000 Zeichen, der Rest wurde gekürzt.')});
   box.style.width=(cw-8)*S.zoom+7+'px';box.style.lineHeight='1.22';box.style.whiteSpace='pre-wrap';box.style.overflowWrap='anywhere';box.style.fontFamily=fam;
-  editorDone=v=>{delete o.__ec;if(v!==((o.cells[r]&&o.cells[r][k])||'')){pushHist();o.cells[r][k]=v;markDirty()}redraw(i)};
+  editorDone=v=>{delete o.__ec;if(r>=o.rows||k>=o.cols){redraw(i);return}   // the cell was removed while it was being edited
+    if(v!==((o.cells[r]&&o.cells[r][k])||'')){pushHist();o.cells[r][k]=v;markDirty()}redraw(i)};
   box.addEventListener('keydown',e=>{if(e.key!=='Tab')return;e.preventDefault();e.stopImmediatePropagation();let n=r*o.cols+k+(e.shiftKey?-1:1);n=(n+o.rows*o.cols)%(o.rows*o.cols);closeEditor();editCell(i,o,Math.floor(n/o.cols),n%o.cols)},true)}
 function tblTarget(){if(!S.sel)return null;const o=S.sel.o;return o.type==='table'?o:null}
 function updTblUI(){try{updImgUI()}catch(e){}const sec=document.getElementById('tblSec');if(!sec)return;const t=tblTarget();sec.hidden=!(S.tool==='table'||t);
@@ -4537,29 +4539,40 @@ function rdBar(){let b=document.getElementById('rdBar');const n=S.pages&&S.pages
 function rdAsk(){const n=rdCount();if(!n)return;const pages=S.pages.filter(P=>P.objs.some(o=>o.type==='redact')).length;
   $('#rdInfo').textContent=(pages===1?tr('1 Seite'):pages+tr(' Seiten'))+tr(' wird neu als Bild gespeichert. Text auf dieser Seite lässt sich danach nicht mehr markieren oder durchsuchen, Formularfelder dort werden fest eingetragen.')+tr(' Beschriftungen, die einen markierten Bereich auch nur berühren, werden mit entfernt.');
   showEl($('#rdDlg'));setTimeout(()=>$('#rdNo').focus(),0)}
-async function rdApply(){const rd=S.pages.map(P=>P.objs.filter(o=>o.type==='redact'));if(!rd.some(a=>a.length))return;closeEditor();setSel(null);
+// rdApply runs inside tabGate: a second start (or a tab click) must not swap the document while pages are being blacked out
+function rdApply(){return tabGate(rdApply_)}
+async function rdApply_(){const t0=TAB,b0=S.bytes,rd=S.pages.map(P=>P.objs.filter(o=>o.type==='redact'));if(!rd.some(a=>a.length))return;closeEditor();setSel(null);
   const go=$('#rdOk');go.disabled=true;go.textContent=tr('Schwärzt');
+  let filled=null; // pdf.js document with the typed form values written in
   try{const src=await PDFLib.PDFDocument.load(S.bytes.slice(),{ignoreEncryption:true}),out=await PDFLib.PDFDocument.create(),objs=[];let removed=0;
+    if(await formFill(src))filled=await pdfOpen((await pdfSave(src,true)).slice()); // typed form values live in S.form, not in the bytes: burn them into the images too
+    const rest=idx(S.pages.length).filter(i=>!rd[i].length),fields=fieldsGone(src,rest),copies=await copyKept(out,src,rest);let nc=0; // redacted pages are never copied
     for(let i=0;i<S.pages.length;i++){const P=S.pages[i],R=rd[i].map(o=>({x:Math.min(o.x,o.x+o.w),y:Math.min(o.y,o.y+o.h),w:Math.abs(o.w),h:Math.abs(o.h)}));
       const keep=P.objs.filter(o=>{if(o.type==='redact')return false;if(!R.length||o.type==='deco')return true;let b;try{b=bbox(o)}catch(e){return true}
         const inside=R.some(r=>b.x<r.x+r.w+1&&b.y<r.y+r.h+1&&b.x+b.w>r.x-1&&b.y+b.h>r.y-1);if(inside)removed++;return!inside}); // S5-02: touching a box is enough, a partly covered annotation would draw over the black area again
       objs.push(JSON.parse(JSON.stringify(keep,(k,v)=>k==='_editing'?undefined:v)));
-      if(!R.length){const[cp]=await out.copyPages(src,[i]);out.addPage(cp);continue}
+      if(!R.length){out.addPage(copies[nc++]);continue}
       go.textContent=tr('Seite ')+(i+1);await ovYield();
-      const pg=await S.doc.getPage(i+1),v1=pg.getViewport({scale:1}),sc=Math.min(200/72,7000/Math.max(v1.width,v1.height)),vp=pg.getViewport({scale:sc});
+      const pg=await(filled||S.doc).getPage(i+1),v1=pg.getViewport({scale:1}),sc=Math.min(200/72,7000/Math.max(v1.width,v1.height)),vp=pg.getViewport({scale:sc});
       const cv=document.createElement('canvas');cv.width=Math.ceil(vp.width);cv.height=Math.ceil(vp.height);const c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,cv.width,cv.height);
       await pg.render({canvasContext:c,viewport:vp,intent:'print',annotationMode:pdfjsLib.AnnotationMode.ENABLE}).promise;
       const kx=cv.width/P.w,ky=cv.height/P.h;c.fillStyle='#000';for(const r of R)c.fillRect(Math.floor(r.x*kx)-1,Math.floor(r.y*ky)-1,Math.ceil(r.w*kx)+2,Math.ceil(r.h*ky)+2);
       const bl=await new Promise(r=>cv.toBlob(r,'image/jpeg',.9));cv.width=cv.height=0;const img=await out.embedJpg(new Uint8Array(await bl.arrayBuffer()));
       const np=out.addPage([P.w,P.h]);np.drawImage(img,{x:0,y:0,width:P.w,height:P.h})}
-    fixAcroForm(src,out);pdfPrune(out);H.u.push(docSnap());capDocHist();H.r=[];S.rdPurge=true;
+    fixAcroForm(src,out);pdfPrune(out,fields);const bytes=await out.save();
+    if(TAB!==t0||S.bytes!==b0){toast(tr('Das Dokument wurde währenddessen geändert. Die Änderung wurde nicht angewendet.'));return}
+    H.u.push(docSnap());capDocHist();H.r=[];
     animHide($('#rdDlg'));
-    clearTimeout(saveT);saveT=0;try{localStorage.removeItem(storeKey());if(S.fpOld)localStorage.removeItem(storeKeyOld()+':'+S.fpOld)}catch(e){} // the snapshot of the unredacted document still holds the removed annotations
-    await openPdf(await out.save(),S.name,{isNew:S.isNew,bg:S.bg,paper:S.paper,sample:S.sample,objs,keepHist:true});
+    saveFlush();const old=recKeys();
+    await openPdf(bytes,S.name,{isNew:S.isNew,bg:S.bg,paper:S.paper,sample:S.sample,objs,keepHist:true});
+    if(S.bytes===b0){H.u.pop();updUndo();throw new Error(tr('Diese Datei lässt sich nicht öffnen.'))} // the recovery snapshots stay: nothing changed
+    S.rdPurge=true;recDrop(old);S.recOld=[]; // snapshots of the unredacted document still hold the removed annotations
+    try{if(S.cards&&S.doc)lkIdxUpdate(await lkCards())}catch(e){console.error(e)}
+    if(!S.sample&&!crNoStore())try{if(S.notes)localStorage.setItem(storeKey()+':notes',S.notes);if((S.tasks||[]).length)localStorage.setItem(storeKey()+':tasks',JSON.stringify(S.tasks))}catch(e){} // notes and tasks are not redacted: keep them recoverable
     updUndo();markDirty();rdBar();imgLsSweep();
     toast(tr('Geschwärzt. Beim nächsten Speichern ist der Inhalt dauerhaft entfernt.')+(removed?' '+(removed===1?tr('1 Beschriftung, die den Bereich berührte, wurde mit entfernt.'):removed+tr(' Beschriftungen, die den Bereich berührten, wurden mit entfernt.')):''))}
   catch(e){console.error(e);toast(tr('Schwärzen hat nicht geklappt: ')+(e&&e.message||e))}
-  finally{go.disabled=false;go.textContent=tr('Endgültig schwärzen')}}
+  finally{pdfClose(filled);go.disabled=false;go.textContent=tr('Endgültig schwärzen')}}
 {const d=$('#rdDlg');const cl=()=>animHide(d);$('#rdX').onclick=cl;$('#rdNo').onclick=cl;$('#rdOk').onclick=()=>rdApply();
   d.addEventListener('pointerdown',e=>{if(e.target===d)cl()});d.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();cl()}})}
 function rdPurge(){if(!S.rdPurge)return;S.rdPurge=false;H.u=[];H.r=[];updUndo()}
@@ -4673,7 +4686,7 @@ function ffRect(vp,o){const x=Math.min(o.x,o.x+o.w),y=Math.min(o.y,o.y+o.h),a=vp
 // Felder (Liste je Seite) als echte AcroForm-Felder in pdf (pdf-lib) anlegen; doc = pdf.js-Dokument mit gleicher Geometrie
 async function ffBuild(pdf,doc,lists){if(!lists.some(l=>l&&l.length))return 0;const{rgb,degrees,StandardFonts}=PDFLib,form=pdf.getForm(),pages=pdf.getPages(),font=await pdf.embedFont(StandardFonts.Helvetica);
   const used=new Set();try{for(const f of form.getFields())used.add(f.getName())}catch(e){}let n=0;
-  for(let i=0;i<lists.length;i++){const L=lists[i];if(!L||!L.length||!pages[i])continue;const vp=(await doc.getPage(i+1)).getViewport({scale:1}),rot=((pages[i].getRotation().angle%360)+360)%360;
+  for(let i=0;i<lists.length;i++){const L=lists[i];if(!L||!L.length||!pages[i])continue;const vp=(await doc.getPage(i+1)).getViewport({scale:1}),rot=vp.rotation;
     for(const o of L){let name=String(o.name||'').replace(/[.\x00-\x1f]/g,' ').trim()||tr('Feld');if(used.has(name)){let k=2;while(used.has(name+' '+k))k++;name=name+' '+k}used.add(name);
       const R=ffRect(vp,o),bw=1,l=bw/2,W=R.width,Hh=R.height;
       // pdf-lib dreht das Rechteck selbst mit; hier so vorgeben, dass das Ergebnis genau R ist
@@ -4687,8 +4700,11 @@ async function ffBuild(pdf,doc,lists){if(!lists.some(l=>l&&l.length))return 0;co
   return n}
 function ffCount(){let n=0;for(const P of S.pages)for(const o of P.objs)if(o.type==='field')n++;return n}
 // Felder fest in die Datei einbauen: danach füllt man sie wie jedes Formular aus (blaue Felder)
-async function ffFinalize(){const lists=S.pages.map(P=>P.objs.filter(o=>o.type==='field'));if(!lists.some(l=>l.length))return;closeEditor();setSel(null);
+// like rdApply: no tab change while the file is rewritten
+function ffFinalize(){return tabGate(ffFinalize_)}
+async function ffFinalize_(){const t0=TAB,b0=S.bytes,lists=S.pages.map(P=>P.objs.filter(o=>o.type==='field'));if(!lists.some(l=>l.length))return;closeEditor();setSel(null);
   try{const pdf=await PDFLib.PDFDocument.load(S.bytes.slice(),{ignoreEncryption:true}),n=await ffBuild(pdf,S.doc,lists);const out=await pdf.save();
+    if(TAB!==t0||S.bytes!==b0){toast(tr('Das Dokument wurde währenddessen geändert. Die Änderung wurde nicht angewendet.'));return}
     const objs=S.pages.map(P=>JSON.parse(JSON.stringify(P.objs.filter(o=>o.type!=='field'),(k,v)=>k==='_editing'?undefined:v)));
     H.u.push(docSnap());capDocHist();H.r=[];await openPdf(out,S.name,{isNew:S.isNew,bg:S.bg,paper:S.paper,sample:S.sample,objs,keepHist:true});updUndo();markDirty();if(S.tool==='field')setTool('select');ffBar();
     toast((n===1?tr('1 Feld'):n+tr(' Felder'))+tr(' ist jetzt ausfüllbar. Rückgängig mit Strg+Z.'))}
@@ -4863,6 +4879,7 @@ function buildPages(){
     const no=document.createElement('span');no.className='pno';no.textContent=(i+1);
     el.append(pdf,ink,no);pagesEl.appendChild(el);
     ink.width=ink.height=1;if(!P.keep||!P.keep.pdf)pdf.width=pdf.height=1;
+    if(P.keep&&P.keep.pdf)P.shown=1; // a kept canvas is already on screen: no second fade-in
     Object.assign(P,{el,pdf,ink,tl:null,live:false,ictx:ink.getContext('2d',{willReadFrequently:true})});attachInk(P,i);
   });
   if(S.pages.length){const a=document.createElement('button');a.type='button';a.className='addpage';a.id='addPageCard';a.innerHTML='<svg class="ph" aria-hidden="true"><use href="#ph-plus"/></svg><span>Leere Seite hinzufügen</span>';a.onclick=()=>openAddDlg('end');pagesEl.appendChild(a)}
@@ -4879,16 +4896,18 @@ function pgSize(P){const k=DPR(),W0=Math.max(1,Math.round(P.w*S.zoom*k)),H0=Math
 const LIVE_M=1600;let liveY=-1e9,liveT=0;
 function pgLive(i,on,noRender){const P=S.pages[i];if(!P||!P.ink||!!P.live===on)return;P.live=on;
   if(on){const z=pgSize(P);P.ink.width=z.W;P.ink.height=z.H;redraw(i);if(!noRender)renderPage(i,renderGen)}
-  else{P.ink.width=P.ink.height=1;if(P.pdf){P.pdf.width=P.pdf.height=1}P.rtk=(P.rtk||0)+1;if(P.tl&&!(getSelection().rangeCount&&getSelection().containsNode(P.tl,true))){P.tl.remove();P.tl=null}}}
-function liveSync(){if(!S.doc||!S.pages.length)return;liveY=viewer.scrollTop;const vr=viewer.getBoundingClientRect(),lo=vr.top-LIVE_M,hi=vr.bottom+LIVE_M;
+  else{P.ink.width=P.ink.height=1;if(P.pdf){P.pdf.width=P.pdf.height=1}P.rtk=(P.rtk||0)+1;renderStop(P);if(P.tl&&!(getSelection().rangeCount&&getSelection().containsNode(P.tl,true))){P.tl.remove();P.tl=null}}}
+// hidden viewer (Markdown tab): all page rects are 0 and every page would count as near; keep liveY unset and sync when it shows again
+const liveHidden=()=>!viewer.clientHeight||MDON();
+function liveSync(){if(!S.doc||!S.pages.length)return;if(liveHidden()){liveY=-1e9;return}liveY=viewer.scrollTop;const vr=viewer.getBoundingClientRect(),lo=vr.top-LIVE_M,hi=vr.bottom+LIVE_M;
   S.pages.forEach((P,i)=>{if(!P.el||!P.ink)return;const r=P.el.getBoundingClientRect();pgLive(i,r.bottom>lo&&r.top<hi)})}
 const liveSoon=()=>{if(liveT||Math.abs(viewer.scrollTop-liveY)<200)return;liveT=requestAnimationFrame(()=>{liveT=0;liveSync()})};
 viewer.addEventListener('scroll',liveSoon,{passive:true});
 if(window.ResizeObserver)new ResizeObserver(()=>{liveY=-1e9;liveSoon()}).observe(viewer);
 function layout(){try{decoEnsure()}catch(e){}
-  S.pages.forEach(P=>{if(!P.el||!P.ink)return;const z=pgSize(P);P.el.style.width=(z.W0/z.k)+'px';P.el.style.height=(z.H0/z.k)+'px';P.el.style.setProperty('--scale-factor',S.zoom);if(P.live){P.ink.width=z.W;P.ink.height=z.H}else if(P.pdf&&P.pdf.width>1)P.pdf.width=P.pdf.height=1});
-  {const vr=viewer.getBoundingClientRect(),lo=vr.top-LIVE_M,hi=vr.bottom+LIVE_M;liveY=viewer.scrollTop;
-    S.pages.forEach((P,i)=>{if(!P.el||!P.ink)return;const r=P.el.getBoundingClientRect(),on=r.bottom>lo&&r.top<hi;if(on===!!P.live){if(on)redraw(i)}else pgLive(i,on,true)})}
+  S.pages.forEach(P=>{if(!P.el||!P.ink)return;const z=pgSize(P);P.el.style.width=(z.W0/z.k)+'px';P.el.style.height=(z.H0/z.k)+'px';P.el.style.setProperty('--scale-factor',S.zoom);if(P.live){P.ink.width=z.W;P.ink.height=z.H}});
+  if(liveHidden())liveY=-1e9;else{const vr=viewer.getBoundingClientRect(),lo=vr.top-LIVE_M,hi=vr.bottom+LIVE_M;liveY=viewer.scrollTop;
+    S.pages.forEach((P,i)=>{if(!P.el||!P.ink)return;const r=P.el.getBoundingClientRect(),on=r.bottom>lo&&r.top<hi;if(on===!!P.live){if(on)redraw(i)}else pgLive(i,on,true);if(!on&&P.pdf&&P.pdf.width>1)P.pdf.width=P.pdf.height=1})}
   try{spvZoom()}catch(e){}
   {const a=$('#addPageCard'),L=S.pages[S.pages.length-1];if(a&&L)a.style.width=Math.max(220,L.w*S.zoom)+'px'}
   $('#bFit').textContent=Math.round(S.zoom*100)+' %';
@@ -4930,6 +4949,8 @@ function redraw(i){
 }
 const redrawAll=()=>S.pages.forEach((_,i)=>redraw(i));
 let renderGen=0;
+// stop a page rendering that nobody needs any more; its promise rejects and renderPage frees the canvas
+function renderStop(P){if(P.rtask){try{P.rtask.cancel()}catch(e){}P.rtask=null}}
 async function renderAll(){
   if(!S.doc)return;const g=++renderGen;
   // sichtbare Seiten zuerst
@@ -4938,11 +4959,11 @@ async function renderAll(){
   for(const i of order){if(g!==renderGen)return;await renderPage(i,g)}
 }
 async function renderPage(i,g){
-  const P=S.pages[i];if(!P||!P.live)return;const tk=P.rtk=(P.rtk||0)+1;let page;try{page=await S.doc.getPage(i+1)}catch(e){return}if(g!==renderGen||S.pages[i]!==P||!P.live||P.rtk!==tk)return;
+  const P=S.pages[i];if(!P||!P.live)return;const tk=P.rtk=(P.rtk||0)+1;renderStop(P);let page;try{page=await S.doc.getPage(i+1)}catch(e){return}if(g!==renderGen||S.pages[i]!==P||!P.live||P.rtk!==tk)return;
   let vp=page.getViewport({scale:S.zoom*DPR()});const cv=document.createElement('canvas');cv.className='pdf';
   {const v1=page.getViewport({scale:1}),W=P.ink&&P.ink.width;if(W&&Math.abs(v1.width-P.w)<1&&Math.abs(v1.height-P.h)<1)vp=page.getViewport({scale:W/v1.width});else{const z=pgSize(P);if(z.W<z.W0)vp=page.getViewport({scale:z.W/v1.width})}}
   cv.width=P.ink&&P.ink.width&&Math.abs(Math.round(vp.width)-P.ink.width)<=1?P.ink.width:Math.round(vp.width);cv.height=P.ink&&P.ink.height&&Math.abs(Math.round(vp.height)-P.ink.height)<=1?P.ink.height:Math.round(vp.height);
-  try{await page.render({canvasContext:cv.getContext('2d'),viewport:vp,annotationMode:pdfjsLib.AnnotationMode.ENABLE_FORMS}).promise}catch(e){cv.width=cv.height=0;return}
+  try{const task=P.rtask=page.render({canvasContext:cv.getContext('2d'),viewport:vp,annotationMode:pdfjsLib.AnnotationMode.ENABLE_FORMS});await task.promise;if(P.rtask===task)P.rtask=null}catch(e){cv.width=cv.height=0;return}
   if(g!==renderGen||!P.el||!P.pdf||!P.live||P.rtk!==tk){cv.width=cv.height=0;return}if(!P.shown){P.shown=1;if(!motionOff())cv.classList.add('pdf-in')}P.el.replaceChild(cv,P.pdf);P.pdf=cv;
 }
 // Liegt der Anker einer Textauswahl in einer Textebene?
@@ -5023,8 +5044,8 @@ function restoreSnap(js){const a=JSON.parse(js);a.forEach((objs,i)=>{if(S.pages[
 const docSnap=()=>({doc:S.bytes,name:S.name,isNew:S.isNew,bg:S.bg,sample:S.sample,objs:JSON.parse(snapshot())});
 let dsBusy=false; // undo/redo ignored while a document snapshot is reopening, else the next step is overwritten by it
 async function applyDocSnap(d){dsBusy=true;try{const cp=curPage();await openPdf(d.doc,d.name,{isNew:d.isNew,bg:d.bg,sample:d.sample,objs:JSON.parse(JSON.stringify(d.objs)),keepHist:true});updUndo();markDirty();scrollToPage(Math.min(cp,S.pages.length-1))}finally{dsBusy=false}}
-function undo(){closeEditor();if(dsBusy||!H.u.length)return;const e=H.u.pop();if(typeof e!=='string'){H.r.push(docSnap());applyDocSnap(e);return}H.r.push(snapshot());restoreSnap(e);updUndo()}
-function redo(){closeEditor();if(dsBusy||!H.r.length)return;const e=H.r.pop();if(typeof e!=='string'){H.u.push(docSnap());capDocHist();applyDocSnap(e);return}H.u.push(snapshot());restoreSnap(e);updUndo()}
+function undo(){closeEditor();if(dsBusy||tabBusy||rbBusy||!H.u.length)return;const e=H.u.pop();if(typeof e!=='string'){H.r.push(docSnap());applyDocSnap(e);return}H.r.push(snapshot());restoreSnap(e);updUndo()}
+function redo(){closeEditor();if(dsBusy||tabBusy||rbBusy||!H.r.length)return;const e=H.r.pop();if(typeof e!=='string'){H.u.push(docSnap());capDocHist();applyDocSnap(e);return}H.u.push(snapshot());restoreSnap(e);updUndo()}
 function updUndo(){$('#bUndo').disabled=!H.u.length;$('#bRedo').disabled=!H.r.length;lnSync()}
 const storeKeyOld=()=>'pdfwerkbank:'+S.name+':'+(S.bytes?S.bytes.length:0);
 // Recovery key = name + length + content fingerprint (S.fp, computed once per opened document), so equal-named equal-sized files stay apart
@@ -5048,7 +5069,18 @@ function saveFlush(){if(saveT){clearTimeout(saveT);saveRun()}}   // run the pend
 // With a name (Save As): the document now is that file, so name, file name field/tab and the key of notes and pending edits follow it
 function recSaved(rev,name){if(name&&name!==S.name){const ok=storeKey();S.name=name;const f=$('#fname');f.textContent=name;f.title=name+' · '+tr('Klicken zum Umbenennen (F2)');
     try{const nk=storeKey();for(const suf of['',':notes',':tasks']){const v=localStorage.getItem(ok+suf);if(v!=null&&localStorage.getItem(nk+suf)==null){localStorage.setItem(nk+suf,v);localStorage.removeItem(ok+suf)}}}catch(e){}}
-  if(S.rev!==rev)return;clearTimeout(saveT);saveT=0;try{localStorage.removeItem(storeKey())}catch(e){}imgLsSweep()}
+  if(S.rev!==rev)return;clearTimeout(saveT);saveT=0;recForget()
+  if(S.recOld&&S.recOld.length){try{const I=lkIdxGet(),n=storeKey(),o=S.recOld.filter(k=>I[k]).pop();if(o&&!I[n]){I[n]=I[o];localStorage.setItem('pdfwerkbank:cardsdue',JSON.stringify(I))}}catch(e){}recDrop(S.recOld);S.recOld=[]}
+  imgLsSweep()}
+// every recovery key of the open document; the bare name:length key is shared by look-alike files and only counts when its snapshot fits
+function recKeys(){return[storeKey(),...(S.fpOld?[storeKeyOld()+':'+S.fpOld]:[]),...(S.recOld||[]),...(S.fp&&snapFits(localStorage.getItem(storeKeyOld()))?[storeKeyOld()]:[])]}
+// keys of the other open tabs: a tab with the same file shares its recovery snapshot
+const recUsed=()=>new Set(TABS.filter(t=>t!==TAB&&t.snap&&t.snap.bytes).map(t=>'pdfwerkbank:'+t.snap.name+':'+t.snap.bytes.length+(t.snap.fp?':'+t.snap.fp:'')));
+function recForget(){try{const k=storeKey();if(!recUsed().has(k))localStorage.removeItem(k)}catch(e){}}
+function recDrop(keys){try{const used=recUsed();
+  keys=keys.filter(k=>!used.has(k)); // another open tab still needs its own
+  for(const k of keys)for(const suf of['',':notes',':tasks'])localStorage.removeItem(k+suf);
+  const I=lkIdxGet();if(keys.some(k=>k in I)){keys.forEach(k=>delete I[k]);localStorage.setItem('pdfwerkbank:cardsdue',JSON.stringify(I))}}catch(e){}}
 /* ---------- Auswahl ---------- */
 let selAnim=null;
 function setSel(sel){const prev=S.sel;S.sel=sel;if(S.trow&&(!sel||sel.o!==S.trow.o))S.trow=null;if(S.tcol&&(!sel||sel.o!==S.tcol.o))S.tcol=null;if(sel&&inTL(getSelection().anchorNode))getSelection().removeAllRanges();if(prev)redraw(prev.p);
@@ -6073,7 +6105,10 @@ async function openPdf(bytes,name,opt={}){
       pdfClose(doc);doc=d2;bytes=ob;imgsLoad(data.imgs);opt={...opt,form:data.form&&typeof data.form==='object'?data.form:null,objs:sanPages(data.objs,d2.numPages),notes:typeof data.notes==='string'?data.notes.slice(0,5e6):'',tasks:tasksCap(data.tasks),cards:lkSan(data.cards)};fromLayr=true;dbg('Layr-Anhang geladen: '+opt.objs.reduce((n,p)=>n+p.length,0)+' Objekte')}}
   catch(e){dbg('Anhang nicht lesbar: '+e)}}
   const fp=await docFp(bytes),fpOld=await docFp(bytes,1);
+  const prevKey=opt.keepHist&&!opt.restore&&S.bytes?storeKey():null; // same document with new bytes (pages, OCR, image, field, undo)
   if(S.doc)pdfClose(S.doc);renderGen++;S.doc=doc;S.bytes=bytes;S.fp=fp;S.fpOld=fpOld;S.crypt=crypt;crBadge();if(opt.isNew&&/^(Neues Blatt|New sheet)\.pdf$/.test(name))name=docBase()+'.pdf';S.name=name;S.sample=!!opt.sample;S.isNew=!!opt.isNew;S.bg=opt.bg||'blank';S.paper=opt.paper||'white';S.sel=null;S.trow=S.tcol=null;S.draft=null;S.num=1;if(!opt.keepHist){H.u=[];H.r=[];S.savedName=null}S.roTold=0;updUndo();
+  // recovery keys of earlier bytes of this document: kept until the next save (the file on disk may still be that version), then removed
+  S.recOld=!opt.keepHist?[]:opt.restore?opt.recOld||[]:[...new Set([...(S.recOld||[]),...(prevKey?[prevKey]:[])])].filter(k=>k!==storeKey());
   S.cards=opt.cards!==undefined?(opt.cards?lkSan(opt.cards):null):(opt.keepHist?S.cards:null);
   S.drawErr=0;S.drawErrOut=false;S.drawErrToast=0;S.pages=[];for(let i=1;i<=doc.numPages;i++){const pg=await doc.getPage(i);const vp=pg.getViewport({scale:1});S.pages.push({w:vp.width,h:vp.height,objs:[]})}
   if(opt.keep)opt.keep.forEach((k,i)=>k&&S.pages[i]&&(S.pages[i].keep=k));
@@ -6181,13 +6216,15 @@ async function ovAttach(pdf,u8,name,opt,key){
   return pdf.attach(u8,name,opt)}
 const OV_OK=typeof CompressionStream==='function'&&!!(PDFLib.PDFRawStream&&PDFLib.drawObject&&PDFLib.rotateDegrees);
 function outName(){return S.name.replace(/\.pdf$/i,'')+'.pdf'}
+// visible box and rotation exactly as the screen shows them (pdf.js: CropBox within MediaBox, odd angles count as 0); pdf-lib reports the raw entries
+async function pageBox(doc,i){const v=await doc.getPage(i+1),[x1,y1,x2,y2]=v.view;return{x:x1,y:y1,width:x2-x1,height:y2-y1,rot:v.rotate}}
 async function buildOutput(){
   await document.fonts.ready;await imgsReady();const{PDFDocument,degrees}=PDFLib;
   const pdf=await PDFDocument.load(S.bytes.slice(),{ignoreEncryption:true});const pages=pdf.getPages();const TL=txtLayerBegin(pdf);
   for(let i=0;i<S.pages.length;i++){
     const P=S.pages[i];if(!P.objs.length||!pages[i])continue;
     if(OV_OK)await ovYield();
-    const pg=pages[i],cb=pg.getCropBox(),rot=((pg.getRotation().angle%360)+360)%360,W=cb.width,Hh=cb.height,cx=cb.x,cy=cb.y;
+    const pg=pages[i],{x:cx,y:cy,width:W,height:Hh,rot}=await pageBox(S.doc,i);
     const o={width:P.w,height:P.h};
     if(rot===90)Object.assign(o,{x:cx+W,y:cy,rotate:degrees(90)});
     else if(rot===180)Object.assign(o,{x:cx+W,y:cy+Hh,rotate:degrees(180)});
@@ -6211,16 +6248,18 @@ async function buildOutput(){
 /* gibt true zurück, wenn gespeichert wurde */
 async function save(saveAs){const r=await save0(saveAs);drawErrNotify();if(r)btnPulse($('#bSave'));return r}
 async function save0(saveAs){
+  const tab=TAB;
   await thFlush();if(!S.bytes)return false;closeEditor();clearTimeout(autoT);
   try{
     const rev=S.rev,cr=S.crypt,out=await crSeal(await buildOutput(),cr),name=outName();
+    if(TAB!==tab)return false;   // the tab changed while the file was built: these bytes belong to the other one
     const clean=()=>{if(S.rev===rev)S.dirty=false;setSaveState();rdPurge()};
     const dl=window.claude&&window.claude.use?await window.claude.use('downloads').catch(()=>null):null;
     if(dl){
       try{await dl.save({filename:name,data:new Blob([out],{type:'application/pdf'})});clean();toast(`„${name}“ gespeichert. Das Original ist unverändert.`);return true}
       catch(e){if(e&&e.code!=='declined')toast('Speichern ging hier nicht. Öffne die HTML-Datei direkt im Browser, dort klappt es immer.',1);return false}
     }
-    if(window.werkbank){const r=await werkbank.save(name,out,saveAs||(S.isNew&&!S.savedName));if(r&&r.ro){toast(`„${r.ro}“ ist schreibgeschützt und wurde nicht überschrieben. Mit „Speichern unter“ sicherst du eine Kopie.`,1);return false}if(r){clean();recSaved(rev,r);S.savedName=r;setSaveState();toast(`Gespeichert in „${r}“.`)}return!!r}
+    if(window.werkbank){const r=await werkbank.save(name,out,saveAs||(S.isNew&&!S.savedName),tab&&tab.id);if(r&&r.ro){toast(`„${r.ro}“ ist schreibgeschützt und wurde nicht überschrieben. Mit „Speichern unter“ sicherst du eine Kopie.`,1);return false}if(r){if(TAB===tab){clean();recSaved(rev,r);S.savedName=r;setSaveState()}toast(`Gespeichert in „${r}“.`)}return!!r}
     if(window.showSaveFilePicker&&window.self===window.top){
       try{const h=await showSaveFilePicker({suggestedName:name,types:[{description:'PDF',accept:{'application/pdf':['.pdf']}}]});const w=await h.createWritable();await w.write(out);await w.close();clean();toast(`Gespeichert als „${h.name}“. Das Original ist unverändert.`);return true}
       catch(e){if(e.name==='AbortError')return false}
@@ -6229,7 +6268,7 @@ async function save0(saveAs){
     clean();
     toast(window.self!==window.top?`„${name}“ wird heruntergeladen. Falls in dieser Vorschau nichts passiert: Die HTML-Datei direkt im Browser öffnen, dort klappt das Speichern immer.`:`„${name}“ liegt jetzt in deinem Download-Ordner. Das Original ist unverändert.`);
     return true;
-  }catch(e){console.error(e);toast('Speichern hat nicht geklappt: '+(e.message||e),1);return false}
+  }catch(e){console.error(e);toast('Speichern hat nicht geklappt: '+String(e.message||e).replace(/^Error invoking remote method '[^']+': (Error: )?/,''),1);return false}
 }
 /* ---------- Automatisch speichern (nur in der Linux-App) ---------- */
 let autoT=0,autoBusy=false;
@@ -6256,9 +6295,9 @@ function setSaveState(text){{const ns=document.getElementById('ntState');if(ns){
 function scheduleAutoSave(){if(!window.werkbank||!S.autoSave||S.sample||!S.bytes)return;clearTimeout(autoT);autoT=setTimeout(autoSaveNow,2500)}
 async function autoSaveNow(){
   if(!window.werkbank||!S.bytes||S.sample)return false;if(!S.dirty)return true;
-  if(editorEl||autoBusy||ovBusyPtr()||DRAG){scheduleAutoSave();return false}
+  if(editorEl||autoBusy||rbBusy||ovBusyPtr()||DRAG){scheduleAutoSave();return false}
   autoBusy=true;setSaveState('Speichert …');
-  try{const rev=S.rev,cr=S.crypt,out=await crSeal(await buildOutput(),cr);drawErrNotify();const r=await werkbank.autoSave(outName(),out,S.isNew);
+  try{const tab=TAB,rev=S.rev,cr=S.crypt,out=await crSeal(await buildOutput(),cr);drawErrNotify();if(TAB!==tab)return false;const r=await werkbank.autoSave(outName(),out,S.isNew,tab&&tab.id);if(TAB!==tab)return!!r&&!r.ro;
     if(r&&r.ro){if(!S.roTold){S.roTold=1;toast(`„${r.ro}“ ist schreibgeschützt und wurde nicht überschrieben. Mit „Speichern unter“ sicherst du eine Kopie.`,1)}setSaveState();return false}
     if(r){S.savedName=r;recSaved(rev);if(S.rev===rev)S.dirty=false;rdPurge()}setSaveState();return!!r}
   catch(e){console.error(e);setSaveState('Automatisches Speichern fehlgeschlagen.');return false}
@@ -6424,8 +6463,11 @@ function notesIsOpen(){const n=document.getElementById('notes');return!!n&&!n.hi
 function notesOpen(v){const n=$('#notes');if(v==null)v=!notesIsOpen();
   if(v){const h=document.querySelector('header');if(h&&innerWidth>860)n.style.top=(h.getBoundingClientRect().bottom+10)+'px';showEl(n);notesUpd();setTimeout(()=>{const t=$('#ntText');t.focus();t.setSelectionRange(t.value.length,t.value.length)},80)}
   else animHide(n);$('#bNotes').setAttribute('aria-pressed',v)}
-{const n=$('#notes'),t=$('#ntText');let nT=0;
-  const changed=()=>{S.notes=t.value;notesUpd();const ns=$('#ntState');ns.textContent='Wird mit dem PDF gespeichert …';ns.classList.add('dirty');clearTimeout(nT);nT=setTimeout(()=>{try{if(!S.sample&&!crNoStore())localStorage.setItem(storeKey()+':notes',S.notes)}catch(e){}markDirty()},450)};
+var ntT=0;
+function ntRun(){ntT=0;try{if(!S.sample&&!crNoStore())localStorage.setItem(storeKey()+':notes',S.notes)}catch(e){}markDirty()}
+function ntFlush(){if(ntT){clearTimeout(ntT);ntRun()}}   // apply a pending note change now (before S is parked or replaced)
+{const n=$('#notes'),t=$('#ntText');
+  const changed=()=>{S.notes=t.value;notesUpd();const ns=$('#ntState');ns.textContent='Wird mit dem PDF gespeichert …';ns.classList.add('dirty');clearTimeout(ntT);ntT=setTimeout(ntRun,450)};
   const ins=(txt,lineStart)=>{t.focus();let a=t.selectionStart,b=t.selectionEnd;if(lineStart){a=b=a?t.value.lastIndexOf('\n',a-1)+1:0;t.setRangeText(txt,a,a,'preserve')}else t.setRangeText(txt,a,b,'end');changed()};
   const swap=(ls,n,txt)=>{t.focus();t.setRangeText(txt,ls,ls+n,'preserve');changed()};const lsOf=()=>t.selectionStart?t.value.lastIndexOf('\n',t.selectionStart-1)+1:0;
   t.addEventListener('input',changed);
@@ -6484,7 +6526,7 @@ function ip6Parse(s){s=String(s).trim().replace(/^\[|\]$/g,'').replace(/%[\w.-]+
   if(parts.length!==8||parts.some(g=>!/^[0-9a-f]{1,4}$/i.test(g)))return null;
   let n=0n;for(const g of parts)n=(n<<16n)|BigInt(parseInt(g,16));return{n,p:p==null?64:p,hadP:p!=null}}
 const ip6Full=n=>{const g=[];for(let k=7;k>=0;k--)g.push(((n>>BigInt(k*16))&0xffffn).toString(16).padStart(4,'0'));return g.join(':')};
-function ip6Short(n){if((n>>32n)===0xffffn)return'::ffff:'+n2ip(Number(n&0xffffffffn));const g=ip6Full(n).split(':').map(x=>x.replace(/^0+(?=.)/,''));let bs=-1,bl=0;for(let i=0;i<8;){if(g[i]==='0'){let j=i;while(j<8&&g[j]==='0')j++;if(j-i>bl&&j-i>=2){bs=i;bl=j-i}i=j}else i++}
+function ip6Short(n,hex){if(!hex&&(n>>32n)===0xffffn)return'::ffff:'+n2ip(Number(n&0xffffffffn));const g=ip6Full(n).split(':').map(x=>x.replace(/^0+(?=.)/,''));let bs=-1,bl=0;for(let i=0;i<8;){if(g[i]==='0'){let j=i;while(j<8&&g[j]==='0')j++;if(j-i>bl&&j-i>=2){bs=i;bl=j-i}i=j}else i++}
   if(bs<0)return g.join(':');return g.slice(0,bs).join(':')+'::'+g.slice(bs+bl).join(':')}
 const M128=(1n<<128n)-1n,pm6=p=>p===0?0n:(M128<<BigInt(128-p))&M128;
 function ip6Kind(n){const t=(b,p)=>(n&pm6(p))===b;
@@ -6493,22 +6535,22 @@ function ip6Kind(n){const t=(b,p)=>(n&pm6(p))===b;
   if(t(0xfe80n<<112n,10))return tr('Link-lokal (fe80::/10)');if(t(0xfcn<<120n,7))return tr('Unique Local (fc00::/7, privat)');if(t(0xffn<<120n,8))return tr('Multicast (ff00::/8)');
   if(t(0x2n<<125n,3))return tr('Global Unicast (2000::/3, öffentlich)');return tr('Reserviert / sonstiges')}
 const pow2=e=>e<=53?(2**e).toLocaleString(LANG==='en'?'en':'de'):'2^'+e+' ≈ '+(2**e).toExponential(2).replace('e+',' · 10^').replace('.',LANG==='en'?'.':',');
-function ip6Rows(mode,P){const N=P.n&pm6(P.p),last=N|(M128^pm6(P.p));let head,rows;
+function ip6Rows(mode,P){const N=P.n&pm6(P.p),last=N|(M128^pm6(P.p));let head,rows,more=false;
   if(mode==='info'){head=['Wert','Ergebnis'];rows=[['Adresse (gekürzt)',ip6Short(P.n)],['Adresse (vollständig)',ip6Full(P.n)],['Netz',ip6Short(N)+'/'+P.p],['Präfixlänge','/'+P.p+(P.hadP?'':' '+tr('(angenommen)'))],
       ['Erste Adresse',ip6Short(N)],['Letzte Adresse',ip6Short(last)],['Adressen im Netz',pow2(128-P.p)],['Adresstyp',ip6Kind(P.n)]];
-    if(P.p<=64)rows.push(['Interface-ID (64 Bit)',ip6Short(P.n&((1n<<64n)-1n)).replace(/^::/,'::')]);
+    if(P.p<=64)rows.push(['Interface-ID (64 Bit)',ip6Short(P.n&((1n<<64n)-1n),true).replace(/^::/,'::')]);
     if(P.p<=64)rows.push(['/64-Subnetze darin',pow2(64-P.p)]);
     rows.push(['Reverse-DNS',[...ip6Full(N).replace(/:/g,'').slice(0,Math.ceil(P.p/4))].reverse().join('.')+'.ip6.arpa'])}
   else if(mode==='split'){const n=Math.max(2,Math.min(65536,parseInt($('#ipCount').value,10)||2)),add=Math.ceil(Math.log2(n)),np=P.p+add;if(np>128)return{err:'So viele Subnetze passen nicht in dieses Netz.'};
     head=['Nr.','Netz','Erste Adresse','Letzte Adresse','Adressen'];rows=[];const sz=1n<<BigInt(128-np);
-    for(let k=0;k<2**add&&k<256;k++){const s=N+BigInt(k)*sz;rows.push([String(k+1),ip6Short(s)+'/'+np,ip6Short(s),ip6Short(s+sz-1n),pow2(128-np)])}}
+    more=2**add>256;for(let k=0;k<2**add&&k<256;k++){const s=N+BigInt(k)*sz;rows.push([String(k+1),ip6Short(s)+'/'+np,ip6Short(s),ip6Short(s+sz-1n),pow2(128-np)])}}
   else return{err:'VLSM gibt es hier nur für IPv4. Für IPv6 nimm „In Subnetze teilen“ – meist bekommt jedes Netz ein /64.'};
-  return{head,rows}}
+  return{head,rows,more}}
 // EUI-64: MAC → Interface-ID und link-lokale Adresse
 function macRows(s){const h=String(s).trim().replace(/[:.\-\s]/g,'');if(!/^[0-9a-f]{12}$/i.test(h))return null;const b=h.match(/../g).map(x=>parseInt(x,16));
   const e=[b[0]^2,b[1],b[2],0xff,0xfe,b[3],b[4],b[5]];let id=0n;for(const v of e)id=(id<<8n)|BigInt(v);
   return{head:['Wert','Ergebnis'],rows:[['MAC-Adresse',b.map(v=>v.toString(16).padStart(2,'0')).join(':')],['EUI-64 (7. Bit umgedreht)',e.map(v=>v.toString(16).padStart(2,'0')).join(':')],
-    ['Interface-ID',ip6Short(id).replace(/^::/,'::')],['Link-lokale Adresse',ip6Short((0xfe80n<<112n)|id)],['Rechenweg',tr('ff:fe in die Mitte, im 1. Byte das 7. Bit umdrehen (')+b[0].toString(16).padStart(2,'0')+' → '+(b[0]^2).toString(16).padStart(2,'0')+')']]}}
+    ['Interface-ID',ip6Short(id,true).replace(/^::/,'::')],['Link-lokale Adresse',ip6Short((0xfe80n<<112n)|id)],['Rechenweg',tr('ff:fe in die Mitte, im 1. Byte das 7. Bit umdrehen (')+b[0].toString(16).padStart(2,'0')+' → '+(b[0]^2).toString(16).padStart(2,'0')+')']]}}
 
 const ip2n=s=>{const m=String(s).trim().match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);if(!m)return null;const p=m.slice(1).map(Number);if(p.some(v=>v>255))return null;return((p[0]<<24)>>>0)+(p[1]<<16)+(p[2]<<8)+p[3]};
 const n2ip=n=>[n>>>24,(n>>>16)&255,(n>>>8)&255,n&255].join('.');
@@ -6528,24 +6570,24 @@ function ipCompute(){const out=$('#ipOut'),mode=document.querySelector('#ipMode 
   $('#ipSplitIn').hidden=mode!=='split';$('#ipVlsmIn').hidden=mode!=='vlsm';
   const err=t=>{IPR=null;out.innerHTML='<p class="ip-err"></p>';out.firstChild.textContent=tr(t);$('#ipPlace').disabled=true;$('#ipCopy').disabled=true};
   {const raw=$('#ipAddr').value;if(!P&&(/:/.test(raw)||/^[0-9a-f]{12}$/i.test(raw.trim().replace(/[.\-]/g,'')))){const mr=macRows(raw),P6=mr?null:ip6Parse(raw);
-    if(!mr&&!P6)return err('Diese IPv6-Adresse stimmt so nicht, z. B. 2001:db8:10::1/48 oder fe80::1/64');const R=mr||ip6Rows(mode,P6);if(R.err)return err(R.err);ipShow(R.head,R.rows);return}}
+    if(!mr&&!P6)return err('Diese IPv6-Adresse stimmt so nicht, z. B. 2001:db8:10::1/48 oder fe80::1/64');const R=mr||ip6Rows(mode,P6);if(R.err)return err(R.err);ipShow(R.head,R.rows,R.more);return}}
   if(!P)return err('Bitte eine IPv4- oder IPv6-Adresse eingeben, z. B. 192.168.10.0/24 oder 2001:db8::/48 – oder eine MAC-Adresse für EUI-64');
-  const N=ipNet(P.ip,P.p);let head,rows;
+  const N=ipNet(P.ip,P.p);let head,rows,more=false;
   if(mode==='info'){head=['Wert','Ergebnis'];rows=[['Netzadresse',n2ip(N.net)+'/'+N.p],['Subnetzmaske',n2ip(N.m)+' (/'+N.p+')'],['Wildcard-Maske',n2ip((~N.m)>>>0)],['Broadcast',n2ip(N.bc)],
       ['Erster Host',n2ip(N.first)],['Letzter Host',n2ip(N.last)],['Nutzbare Hosts',N.hosts.toLocaleString(LANG==='en'?'en':'de')],['Adressbereich',ipKind(P.ip)],['Maske binär',bin8(N.m)]]}
   else if(mode==='split'){const n=Math.max(2,Math.min(1024,parseInt($('#ipCount').value,10)||2)),add=Math.ceil(Math.log2(n)),np=N.p+add;
     if(np>30)return err('So viele Subnetze passen nicht in dieses Netz.');const sz=2**(32-np);head=['Nr.','Netz','Erster Host','Letzter Host','Broadcast','Hosts'];rows=[];
-    for(let k=0;k<2**add&&k<256;k++){const s=ipNet((N.net+k*sz)>>>0,np);rows.push([String(k+1),n2ip(s.net)+'/'+np,n2ip(s.first),n2ip(s.last),n2ip(s.bc),String(s.hosts)])}}
+    more=2**add>256;for(let k=0;k<2**add&&k<256;k++){const s=ipNet((N.net+k*sz)>>>0,np);rows.push([String(k+1),n2ip(s.net)+'/'+np,n2ip(s.first),n2ip(s.last),n2ip(s.bc),String(s.hosts)])}}
   else{const req=$('#ipHosts').value.split(/[,;\s]+/).map(v=>parseInt(v,10)).filter(v=>v>0);if(!req.length)return err('Bitte die benötigten Hosts je Subnetz eingeben, z. B. 50, 20, 10');
     const L=req.map((h,k)=>({h,k})).sort((a,b)=>b.h-a.h);let cur=N.net;head=['Bedarf','Netz','Erster Host','Letzter Host','Broadcast','Hosts'];rows=[];
     for(const q of L){const p=32-Math.ceil(Math.log2(q.h+2));if(p<N.p)return err('Das Netz ist zu klein für diese Anforderungen.');const sz=2**(32-p);cur=Math.ceil(cur/sz)*sz;
       if(cur+sz-1>N.bc)return err('Das Netz ist zu klein für diese Anforderungen.');const s=ipNet(cur>>>0,p);rows.push([String(q.h),n2ip(s.net)+'/'+p,n2ip(s.first),n2ip(s.last),n2ip(s.bc),String(s.hosts)]);cur+=sz}}
   IPR={head:head.map(tr),rows:rows.map(r=>r.map((v,j)=>mode==='info'&&j===0?tr(v):v))};
   let h='<table><thead><tr>'+IPR.head.map(v=>'<th>'+v+'</th>').join('')+'</tr></thead><tbody>';for(const r of IPR.rows)h+='<tr>'+r.map(v=>'<td>'+v.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</td>').join('')+'</tr>';
-  out.innerHTML=h+'</tbody></table>'+(rows.length>=256?'<p class="hint">'+tr('Es werden nur die ersten 256 Subnetze angezeigt.')+'</p>':'');$('#ipPlace').disabled=false;$('#ipCopy').disabled=false}
-function ipShow(head,rows){const out=$('#ipOut');IPR={head:head.map(tr),rows:rows.map(r=>r.map((v,j)=>head[0]==='Wert'&&j===0?tr(v):v))};
+  out.innerHTML=h+'</tbody></table>'+(more?'<p class="hint">'+tr('Es werden nur die ersten 256 Subnetze angezeigt.')+'</p>':'');$('#ipPlace').disabled=false;$('#ipCopy').disabled=false}
+function ipShow(head,rows,more){const out=$('#ipOut');IPR={head:head.map(tr),rows:rows.map(r=>r.map((v,j)=>head[0]==='Wert'&&j===0?tr(v):v))};
   let h='<table><thead><tr>'+IPR.head.map(v=>'<th>'+v+'</th>').join('')+'</tr></thead><tbody>';for(const r of IPR.rows)h+='<tr>'+r.map(v=>'<td>'+String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</td>').join('')+'</tr>';
-  out.innerHTML=h+'</tbody></table>'+(rows.length>=256?'<p class="hint">'+tr('Es werden nur die ersten 256 Subnetze angezeigt.')+'</p>':'');$('#ipPlace').disabled=false;$('#ipCopy').disabled=false}
+  out.innerHTML=h+'</tbody></table>'+(more?'<p class="hint">'+tr('Es werden nur die ersten 256 Subnetze angezeigt.')+'</p>':'');$('#ipPlace').disabled=false;$('#ipCopy').disabled=false}
 function openIpDlg(){const d=$('#ipDlg');showEl(d);ipCompute();setTimeout(()=>{const a=$('#ipAddr');a.focus();a.select()},60)}
 function closeIpDlg(){animHide($('#ipDlg'))}
 function ipPlace(){if(!IPR||!S.pages.length)return;const i=curPage(),P=S.pages[i],rows=IPR.rows.length+1,cols=IPR.head.length;
@@ -6577,7 +6619,7 @@ async function findIndex(){
       let page,tc;try{page=await doc.getPage(i+1);tc=await page.getTextContent()}catch(e){out.push({s:'',m:[],it:[]});continue}
       if(FD.idxDoc!==doc)return null;
       const vp=page.getViewport({scale:1}),it=[];let s='',m=[],prev=null;
-      const push=(ch,ref)=>{if(/\s/.test(ch)){if(!s.length||s[s.length-1]===' ')return;ch=' '}s+=ch;m.push(ref)};
+      const push=(ch,ref)=>{if(/\s/.test(ch)){if(!s.length||s[s.length-1]===' ')return;ch=' '}s+=ch;for(let u=0;u<ch.length;u++)m.push(ref)}; // one entry per UTF-16 unit: matches are found in units
       for(const t of tc.items){
         if(typeof t.str!=='string')continue;
         if(!t.str.length){if(t.hasEOL)push(' ',null);continue}
@@ -6690,8 +6732,9 @@ function drawImg(c,o){const im=imgEl(o.img);
   else{c.save();c.globalAlpha*=.8;c.fillStyle='rgba(120,132,145,.14)';c.fillRect(o.x,o.y,o.w,o.h);c.strokeStyle='rgba(120,132,145,.7)';c.lineWidth=1;c.setLineDash([4,3]);c.strokeRect(o.x,o.y,o.w,o.h);
     const s=Math.min(o.w,o.h)*.28,cx=o.x+o.w/2,cy=o.y+o.h/2;c.setLineDash([]);c.beginPath();c.rect(cx-s,cy-s*.75,s*2,s*1.5);c.moveTo(cx-s,cy+s*.5);c.lineTo(cx-s*.2,cy-s*.1);c.lineTo(cx+s*.3,cy+s*.3);c.lineTo(cx+s,cy-s*.2);c.stroke();c.restore()}}
 // Removes cached images that no recovery snapshot and no object of the open document refers to any more (deleted, redacted); called after a save and after redaction
-function imgLsSweep(){try{if(crNoStore())return;let L=JSON.parse(localStorage.getItem('pdfwerkbank:imgidx')||'[]');if(!Array.isArray(L)||!L.length)return;
-  const use=new Set(),vals=[];for(const P of S.pages)for(const o of P.objs)if(o.type==='image')use.add(o.img);
+// forget: the open document is being password-protected, so its own objects do not keep an image in the cache
+function imgLsSweep(forget){try{if(!forget&&crNoStore())return;let L=JSON.parse(localStorage.getItem('pdfwerkbank:imgidx')||'[]');if(!Array.isArray(L)||!L.length)return;
+  const use=new Set(),vals=[];if(!forget)for(const P of S.pages)for(const o of P.objs)if(o.type==='image')use.add(o.img);
   for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('pdfwerkbank:')&&!k.startsWith('pdfwerkbank:img'))vals.push(localStorage.getItem(k)||'')}
   const keep=L.filter(x=>x&&(use.has(x.id)||vals.some(v=>v.includes(x.id))));
   if(keep.length===L.length)return;for(const x of L)if(!keep.includes(x)&&x)localStorage.removeItem('pdfwerkbank:img:'+x.id);localStorage.setItem('pdfwerkbank:imgidx',JSON.stringify(keep))}catch(e){}}
@@ -7162,12 +7205,49 @@ function fixAcroForm(src,out){try{const{PDFName,PDFDict,PDFRef}=PDFLib;const N=n
       if(ref instanceof PDFRef&&!seen.has(ref.toString())){seen.add(ref.toString());fields.push(ref)}}}
   if(!fields.length)return;const af=out.context.obj({});af.set(N('Fields'),out.context.obj(fields));const da=af0.get(N('DA'));if(da&&!(da instanceof PDFRef))af.set(N('DA'),da);
   out.catalog.set(N('AcroForm'),out.context.register(af))}catch(e){console.warn('Formular',e)}}
+// all kept pages in one copyPages call, so shared fonts/images are stored once and form fields stay whole; a page listed again
+// (duplicate) gets its own call, so the two copies do not share annotations
+async function copyKept(out,src,list){const res=Array(list.length),seen=new Set(),first=[];list.forEach((i,k)=>{if(!seen.has(i)){seen.add(i);first.push(k)}});
+  (await out.copyPages(src,first.map(k=>list[k]))).forEach((p,n)=>res[first[n]]=p);
+  for(let k=0;k<list.length;k++)if(!res[k])[res[k]]=await out.copyPages(src,[list[k]]);return res}
+// Which form fields go with the pages that are not taken over. Decided in the SOURCE document, by full field name, because the copied
+// output no longer tells which page a field or a widget without page, /Kids or /Rect came from.
+// Also marks (/LayrGone) every single node whose widgets are all on removed pages, so call it BEFORE copying the pages.
+// drop: names with a widget on a removed page and none on a kept one. strip: nodes whose value only removed pages showed. hit: all names on removed pages.
+function fieldsGone(src,kept){const{PDFName,PDFDict,PDFArray}=PDFLib,N=n=>PDFName.of(n),cx=src.context,keep=new Set(kept),pages=src.getPages();
+  const names=[new Set(),new Set()],shows=[new Set(),new Set()],listed=new Set(); // [removed, kept]
+  const nodes=[new Set(),new Set()]; // per node: separate fields may carry the same name
+  const chain=d=>{const c=[],seen=new Set();while(d instanceof PDFDict&&!seen.has(d)){seen.add(d);c.push(d);d=d.lookup(N('Parent'))}return c};
+  const full=d=>{const t=[];for(const n of chain(d)){const v=n.lookup(N('T'));if(v&&v.decodeText)t.unshift(v.decodeText())}return t.length?t.join('.'):null};
+  const take=(d,side)=>{let v=false;for(const n of chain(d)){nodes[side].add(n);const f=full(n);if(f==null)continue;names[side].add(f);if(!v&&n.has(N('V'))){v=true;shows[side].add(f)}}};
+  const widget=d=>d instanceof PDFDict&&d.get(N('Subtype'))===N('Widget');
+  pages.forEach((pg,i)=>{const an=pg.node.lookup(N('Annots'));if(an instanceof PDFArray)for(let k=0;k<an.size();k++){const d=cx.lookup(an.get(k));if(widget(d)){listed.add(d);take(d,keep.has(i)?1:0)}}});
+  // a widget no page lists still belongs to the page its /P names
+  const gonePages=new Set(pages.filter((p,i)=>!keep.has(i)).map(p=>String(p.ref)));
+  for(const[,d]of cx.enumerateIndirectObjects())if(widget(d)&&!listed.has(d)){if(gonePages.has(String(d.get(N('P')))))take(d,0);else for(const n of chain(d))nodes[1].add(n)}
+  for(const n of nodes[0])if(!nodes[1].has(n)&&n.has(N('T')))n.set(N('LayrGone'),PDFLib.PDFBool.True);
+  const only=(a,b)=>new Set([...a].filter(x=>!b.has(x))),drop=only(names[0],names[1]);
+  return{drop,strip:only(only(shows[0],shows[1]),drop),hit:names[0],full}}
+
 /* S5-01: copyPages follows links (/Dest, GoTo, /P, beads) and drags pages that are not in the output into the file as orphans, with all their
    content. Cut every reference to a page outside the page list, then delete every object that is no longer reachable from the catalog/info.
    Call on the finished output document, before save(). Returns the number of deleted objects. */
-function pdfPrune(doc){const{PDFName,PDFDict,PDFArray,PDFRef,PDFNull,PDFStream}=PDFLib,N=n=>PDFName.of(n),cx=doc.context,T=N('Type'),PG=N('Page'),pages=new Set(doc.getPages().map(p=>p.ref.toString()));
+function pdfPrune(doc,fields){const{PDFName,PDFDict,PDFArray,PDFRef,PDFNull,PDFStream}=PDFLib,N=n=>PDFName.of(n),cx=doc.context,T=N('Type'),PG=N('Page'),pages=new Set(doc.getPages().map(p=>p.ref.toString()));
   const stray=v=>{if(!(v instanceof PDFRef)||pages.has(v.toString()))return false;const t=cx.lookup(v);return t instanceof PDFDict&&t.get(T)===PG};
   const badDest=a=>a instanceof PDFArray&&a.size()>0&&stray(a.get(0));
+  // annotations that no output page shows: a link to one (/IRT, /Popup, /Parent, /Kids …), e.g. to a redacted page, would keep its content in the file
+  // any dictionary with /Rect and a subtype (known or not) or /Type /Annot counts; a popup reached through a shown annotation is shown too
+  const shown=new Set();
+  for(const pg of doc.getPages()){const an=pg.node.lookup(N('Annots'));if(an instanceof PDFArray)for(let k=0;k<an.size();k++){shown.add(String(an.get(k)));const d=cx.lookup(an.get(k)),pop=d instanceof PDFDict&&d.get(N('Popup')),q=pop&&cx.lookup(pop);
+    // only a real popup of this very annotation: any other object named there, or one of another page, stays subject to the check
+    if(q instanceof PDFDict&&q.get(N('Subtype'))===N('Popup')){const up=q.get(N('Parent')),on=q.get(N('P'));if((!up||String(up)===String(an.get(k)))&&(!on||pages.has(String(on))))shown.add(String(pop))}}}
+  // form fields (see fieldsGone): a dropped one goes with its value; one that was never on a removed page stays, also with a widget no page shows
+  const{drop,strip,hit,full}=fields,nameOf=t=>t instanceof PDFDict&&t.get(T)!==PG&&t.get(T)!==N('Pages')?full(t):null;
+  for(const[,o]of cx.enumerateIndirectObjects())if(o instanceof PDFDict&&strip.has(nameOf(o)))for(const k of['V','DV','RV'])o.delete(N(k));
+  const hidden=v=>{if(!(v instanceof PDFRef))return false;const k=v.toString();if(shown.has(k))return false;const t=cx.lookup(v),f=nameOf(t);if(f!=null&&(drop.has(f)||t.has(N('LayrGone'))))return true;
+    const sub=t instanceof PDFDict&&t.get(N('Subtype')); // /T of a comment is its author, not a field name: only field nodes and widgets can stay
+    if(f!=null&&(sub===N('Widget')||(!sub&&t.get(T)!==N('Annot')))&&!hit.has(f)&&(t.has(N('FT'))||t.has(N('T'))||t.has(N('V'))))return false;
+    return t instanceof PDFDict&&t.has(N('Rect'))&&(t.get(N('Subtype')) instanceof PDFName||t.get(T)===N('Annot'))};
   for(const pg of doc.getPages()){const an=pg.node.lookup(N('Annots'));if(!(an instanceof PDFArray))continue;
     for(let k=0;k<an.size();k++){let d=cx.lookup(an.get(k));
       for(let n=0;n<16&&d instanceof PDFDict;n++){if(badDest(d.lookup(N('Dest'))))d.delete(N('Dest'));
@@ -7175,11 +7255,11 @@ function pdfPrune(doc){const{PDFName,PDFDict,PDFArray,PDFRef,PDFNull,PDFStream}=
           if((s===N('GoTo')||s===N('GoToR'))&&badDest(a.lookup(N('D')))){h.delete(key);break}h=a;key=N('Next')}
         d=cx.lookup(d.get(N('Parent')))}}}
   const seen=new Set(),st=[];
-  const add=(c,v,set)=>{if(v instanceof PDFRef){if(stray(v)){set(PDFNull);return}const k=v.toString();if(!seen.has(k)){seen.add(k);const o=cx.lookup(v);if(o)st.push(o)}}else if(v instanceof PDFDict||v instanceof PDFArray||v instanceof PDFStream)st.push(v)};
+  const add=(c,v,set,drop)=>{if(hidden(v)){drop();return}if(v instanceof PDFRef){if(stray(v)){set(PDFNull);return}const k=v.toString();if(!seen.has(k)){seen.add(k);const o=cx.lookup(v);if(o)st.push(o)}}else if(v instanceof PDFDict||v instanceof PDFArray||v instanceof PDFStream)st.push(v)};
   for(const r of[cx.trailerInfo.Root,cx.trailerInfo.Info,cx.trailerInfo.Encrypt])if(r instanceof PDFRef){seen.add(r.toString());const o=cx.lookup(r);if(o)st.push(o)}
   while(st.length){const c=st.pop();
-    if(c instanceof PDFArray){for(let i=0;i<c.size();i++)add(c,c.get(i),x=>c.set(i,x))}
-    else{const d=c instanceof PDFStream?c.dict:c;if(d instanceof PDFDict)for(const[k,v]of d.entries())add(d,v,x=>d.set(k,x))}}
+    if(c instanceof PDFArray){for(let i=c.size()-1;i>=0;i--)add(c,c.get(i),x=>c.set(i,x),()=>c.remove(i))}
+    else{const d=c instanceof PDFStream?c.dict:c;if(d instanceof PDFDict)for(const[k,v]of[...d.entries()])add(d,v,x=>d.set(k,x),()=>d.delete(k))}}
   const dead=[];for(const[r]of cx.enumerateIndirectObjects())if(!seen.has(r.toString()))dead.push(r);
   for(const r of dead)cx.delete(r);return dead.length}
 /* Esc schließt das offene Fenster auch dann, wenn der Fokus gerade nicht darin liegt */
@@ -7653,8 +7733,8 @@ function cparse(x){let t=String(x).trim().replace(/\s/g,'');const sp=t.match(/[.
   else if(/^[-+]?[1-9]\d{0,2}([.,]\d{3})+$/.test(t)&&(sp.length>1||sp[0]===(cLoc()==='de'?'.':',')))t=t.replace(/[.,]/g,'');
   else t=t.replace(',','.');return t}
 // amount field with optional unit suffix ('9 TiB', '9tib'): the suffix wins over the unit select
-// exact spelling 'Mb','Gb','Tb','kb','Kb' = bits (Mbit...); 'MB','kB','mb' etc. stay bytes
-const DATA_BITSFX={Mb:'Mbit',Gb:'Gbit',Tb:'Tbit',kb:'kbit',Kb:'kbit'};
+// exact spelling 'b','Mb','Gb','Tb','kb','Kb' = bits (Mbit...); 'B','MB','kB','mb' etc. stay bytes
+const DATA_BITSFX={b:'bit',Mb:'Mbit',Gb:'Gbit',Tb:'Tbit',kb:'kbit',Kb:'kbit'};
 function cAmt(id,sel){const t=String(cval(id)).trim(),m=/^(.*?)\s*([a-z]+)$/i.exec(t),l=m&&m[2].toLowerCase(),u=m&&DATA_BITSFX.hasOwnProperty(m[2])&&DATA_U.find(x=>x[0]===DATA_BITSFX[m[2]])||m&&DATA_U.find(x=>x[0]===m[2])||m&&DATA_U.find(x=>x[0].toLowerCase()===l||x[1].toLowerCase()===l);
   return u?{v:cnumv(id,m[1]),u}:{v:cnumv(id),u:DATA_U.find(x=>x[0]===cval(sel))}}
 const cnumv=(id,raw)=>{const t=cparse(raw==null?cval(id):raw);if(!/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(t))return NaN;return parseFloat(t)};
@@ -7784,7 +7864,7 @@ function npCalc(rows){
   /* Kahn: topological order, leftover nodes mean a cycle */
   const deg=N.map(v=>v.p.length),ord=[],q=N.filter(v=>!deg[v.i]).map(v=>v.i);
   for(let h=0;h<q.length;h++){const a=q[h];ord.push(a);for(const b of N[a].s)if(--deg[b]===0)q.push(b)}
-  if(ord.length<N.length){const bad=N.filter(v=>!ord.includes(v.i)).map(v=>v.n);return{err:'Zyklus zwischen den Vorgängen '+bad.join(', ')+'.'}}
+  if(ord.length<N.length)return{err:'Zyklus zwischen den Vorgängen '+npOnCycle(N,'s').join(', ')+'.'};
   for(const a of ord){const v=N[a];v.faz=v.p.length?npR2(Math.max(...v.p.map(j=>N[j].fez))):0;v.fez=npR2(v.faz+v.d);v.depth=v.p.length?Math.max(...v.p.map(j=>N[j].depth))+1:0}
   const T=npR2(Math.max(...N.map(v=>v.fez)));
   for(let h=ord.length-1;h>=0;h--){const v=N[ord[h]];v.sez=v.s.length?npR2(Math.min(...v.s.map(j=>N[j].saz))):T;v.saz=npR2(v.sez-v.d);
@@ -7878,7 +7958,7 @@ function npdRun(){const out=$('#npRes'),ok=$('#npOk'),hint=$('#npHint'),res=npCa
 function npdRender(){const B=$('#npBody');B.textContent='';
   NPD.rows.forEach((r,i)=>{const row=document.createElement('tr');
     for(const[k,l,max]of[['n','Nr.',12],['name','Bezeichnung',NP_NAME],['d','Dauer',20],['p','Vorgänger',120]]){const td=document.createElement('td'),inp=document.createElement('input');
-      inp.type='text';inp.value=r[k];inp.maxLength=max;inp.dataset.k=k;inp.dataset.r=i;inp.spellcheck=false;inp.autocomplete='off';inp.setAttribute('aria-label',tr(l)+' '+(i+1));
+      inp.type='text';inp.value=r[k];inp.maxLength=max;inp.dataset.k=k;inp.dataset.r=i;inp.spellcheck=false;inp.autocomplete='off';inp.setAttribute('aria-label',(k==='name'&&LANG==='en'?'Name':tr(l))+' '+(i+1));
       if(k==='d')inp.inputMode='decimal';if(k==='p')inp.placeholder='-';
       inp.addEventListener('input',()=>{r[k]=inp.value;npdRun();npSave()});td.appendChild(inp);row.appendChild(td)}
     B.appendChild(row)});npdRun()}
@@ -7893,7 +7973,7 @@ function npdEdit(i,gid){const P=S.pages[i];if(!P)return;const E=P.objs.filter(o=
   const rows=N.map(o=>({n:o.np.n,name:npS(o.cells&&o.cells[1]&&o.cells[1][1],NP_NAME),d:npFmt(o.np.d),p:o.np.p.filter(q=>have.has(q.toLowerCase())).join(', ')}));
   npdOpen({p:i,P,E,rows,lost})}
 function npdOpen(edit){npLoad();NPD.edit=edit||null;if(edit)NPD.rows=edit.rows;$('#npUnit').value=NPD.unit||npDefUnit();$('#npOk').textContent=tr(edit?'Übernehmen':'Aufs Blatt');
-  $('#npNote').textContent=tr(edit?NP_NOTE_EDIT+(edit.lost?NP_NOTE_LOST:''):NP_NOTE);npdRender();showEl($('#npDlg'));
+  $('#npNote').textContent=edit?tr(NP_NOTE_EDIT)+(edit.lost?tr(NP_NOTE_LOST):''):tr(NP_NOTE); /* each part has its own dictionary entry */npdRender();showEl($('#npDlg'));
   setTimeout(()=>{const r=NPD.rows.findIndex(x=>!x.name);npdFocus(Math.max(0,r),'name')},60)}
 function npdClose(){animHide($('#npDlg'))}
 function npdApply(){const ed=NPD.edit,P=ed.P;if(S.pages[ed.p]!==P||!ed.E.every(o=>P.objs.includes(o))){npdClose();return}
@@ -7905,6 +7985,8 @@ function npdApply(){const ed=NPD.edit,P=ed.P;if(S.pages[ed.p]!==P||!ed.E.every(o
   npdClose();setTool('select');selectItems(ed.p,b.objs);redraw(ed.p);markDirty();toast(tr('Netzplan aktualisiert.')+(b.hint?' '+tr('Mehr als 25 Vorgänge: Der Plan wird auf dem Blatt sehr klein.'):''))}
 function npdPlace(){if(!NPD.res||NPD.res.err)return;if(NPD.edit){npdApply();return}const r=npPlace(npRowsCalc());if(r.err){npdRun();return}
   npSave();npdClose();toast(tr('Netzplan eingefügt.')+(r.hint?' '+tr('Mehr als 25 Vorgänge: Der Plan wird auf dem Blatt sehr klein.'):''))}
+// activities that lie on a cycle (can reach themselves), not the ones that merely depend on one
+const npOnCycle=(N,succ)=>N.filter(v=>{const seen=new Set(),st=[...v[succ]];while(st.length){const j=st.pop();if(j===v.i)return true;if(!seen.has(j)){seen.add(j);st.push(...N[j][succ])}}return false}).map(v=>v.n);
 /* CSV/Zwischenablage: Tabulator, Semikolon oder Komma; Anführungszeichen, Leerzeilen, Kopfzeile (Nr/Vorgang/Dauer/Vorgänger) */
 function npSplitLine(line,d){const out=[];let cur='',q=false;
   for(let i=0;i<line.length;i++){const c=line[i];
@@ -7917,15 +7999,20 @@ function npParseTable(text){const lines=String(text==null?'':text).replace(/^﻿
   if(!lines.length)return{err:'Keine Vorgänge.'};
   const d=lines.some(l=>l.includes('\t'))?'\t':lines.some(l=>l.includes(';'))?';':',';
   let rows=lines.map(l=>npSplitLine(l,d));
-  if(rows[0].some(c=>NP_HEAD.test(c)))rows=rows.slice(1);
+  let head=null;if(rows[0].some(c=>NP_HEAD.test(c))){head=rows[0];rows=rows.slice(1)}
   if(!rows.length)return{err:'Keine Vorgänge.'};
   if(rows.length>NP_MAX)return{err:'Höchstens '+NP_MAX+' Vorgänge.'};
   if(rows.some(r=>r.length<3))return{err:'Jede Zeile braucht mindestens Nr, Bezeichnung und Dauer.'};
-  return{rows:rows.map(r=>({n:npS(r[0],12),name:npS(r[1],NP_NAME),d:npS(r[2],20),p:npS((r[3]||'').replace(/\s*;\s*/g,', '),120)}))}}
+  // with a comma delimiter a predecessor list "1,2" spills into further columns: a header column after the predecessors (costs …) ends the list,
+  // without a header only columns made of known row numbers count; repeated predecessors are dropped
+  const next=head?head.findIndex((c,i)=>i>3&&c.trim()):-1;
+  const ids=new Set(rows.map(r=>r[0].trim().toLowerCase())),like=c=>{const t=npParseP(c);return t.length>0&&t.every(x=>head?/^(\d{1,3}|[A-Za-z]\d{0,3})$/.test(x)||ids.has(x.toLowerCase()):ids.has(x.toLowerCase()))};
+  const join=r=>[...new Set(npParseP([r[3]||'',...r.slice(4,next<0?r.length:next).filter(like)].join(',')))].join(', ');
+  return{rows:rows.map(r=>({n:npS(r[0],12),name:npS(r[1],NP_NAME),d:npS(r[2],20),p:npS((d===','?join(r):r[3]||'').replace(/\s*;\s*/g,', '),120)}))}}
 const npQuote=v=>/[;"\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;
 function npFormatCsv(rows){return['Nr;Bezeichnung;Dauer;Vorgänger',...rows.map(r=>[r.n,r.name,r.d,r.p].map(x=>npQuote(String(x==null?'':x))).join(';'))].join('\n')}
 function npdTake(text){const r=npParseTable(text);if(r.err){toast(npErrTr(r.err),true);return false}
-  NPD.rows=r.rows;npdRender();npSave();npdFocus(0,'name');toast(r.rows.length+' '+tr('Zeilen eingefügt.'));return true}
+  NPD.rows=r.rows;npdRender();npSave();npdFocus(0,'name');toast(r.rows.length===1?tr('1 Zeile eingefügt.'):r.rows.length+' '+tr('Zeilen eingefügt.'));return true}
 {const d=$('#npDlg'),add=()=>{if(NPD.rows.length>NP_MAX)return false;NPD.rows.push({n:npNext(),name:'',d:'',p:''});npdRender();npSave();return true};
   $('#npX').onclick=$('#npNo').onclick=npdClose;$('#npOk').onclick=npdPlace;
   $('#npAdd').onclick=()=>{if(add())npdFocus(NPD.rows.length-1,'name')};
@@ -7967,7 +8054,7 @@ function ganttCalc(rows,opt){
   for(const v of N)for(const j of v.p)N[j].sc.push(v.i);
   const deg=N.map(v=>v.p.length),ord=[],q=N.filter(v=>!deg[v.i]).map(v=>v.i);
   for(let h=0;h<q.length;h++){const a=q[h];ord.push(a);for(const b of N[a].sc)if(--deg[b]===0)q.push(b)}
-  if(ord.length<N.length){const bad=N.filter(v=>!ord.includes(v.i)).map(v=>v.n);return{err:'Zyklus zwischen den Vorgängen '+bad.join(', ')+'.'}}
+  if(ord.length<N.length)return{err:'Zyklus zwischen den Vorgängen '+npOnCycle(N,'sc').join(', ')+'.'};
   for(const a of ord){const v=N[a];v.es=npR2(Math.max(0,v.s||0,...v.p.map(j=>N[j].ef+v.lag)));v.ef=npR2(v.es+v.d)}
   const T=npR2(Math.max(...N.map(v=>v.ef)));
   for(let h=ord.length-1;h>=0;h--){const v=N[ord[h]];v.lf=v.sc.length?npR2(Math.min(...v.sc.map(j=>N[j].ls-N[j].lag))):T;v.ls=npR2(v.lf-v.d);
@@ -8083,7 +8170,7 @@ function gtdRun(){const out=$('#gtRes'),ok=$('#gtOk'),hint=$('#gtHint'),res=gtCh
 const GT_COLS=[['n','Nr.',12],['name','Vorgang',NP_NAME],['s','Start',20],['d','Dauer',20],['p','Vorgänger',120],['lag','Versatz',20],['ms','Meilenstein'],['pr','%',6],['who','Verantwortlich',20]];
 function gtdRender(){const B=$('#gtBody');B.textContent='';
   GTD.rows.forEach((r,i)=>{const row=document.createElement('tr');
-    for(const[k,l,max]of GT_COLS){const td=document.createElement('td'),inp=document.createElement('input');inp.dataset.k=k;inp.dataset.r=i;inp.setAttribute('aria-label',tr(l)+' '+(i+1));
+    for(const[k,l,max]of GT_COLS){const td=document.createElement('td'),inp=document.createElement('input');inp.dataset.k=k;inp.dataset.r=i;inp.setAttribute('aria-label',tr(k==='pr'?'Fortschritt (%)':l)+' '+(i+1));
       if(k==='ms'){inp.type='checkbox';inp.checked=r.ms;inp.addEventListener('change',()=>{r.ms=inp.checked;gtdRun();gtSave()})}
       else{inp.type='text';inp.value=r[k];inp.maxLength=max;inp.spellcheck=false;inp.autocomplete='off';if(['s','d','lag','pr'].includes(k))inp.inputMode='decimal';if(k==='p')inp.placeholder='-';
         inp.addEventListener('input',()=>{r[k]=inp.value;gtdRun();gtSave()})}
@@ -8170,7 +8257,7 @@ function tblDelete(o,dim,at){const R=dim==='r',n=R?o.rows:o.cols;if(n<=1)return;
   const f=fr.filter((_,k)=>k!==at).map(v=>v/(1-g));if(R){delete o.__rh0;o.rh=f;o.h=nl;o.rows--;o.cells.splice(at,1)}else{o.cw=f;o.w=nl;o.cols--;o.cells.forEach(r=>r.splice(at,1))}}
 // marked table rows: Entf/Backspace deletes them (one undo step); Netzplan/Gantt tables (gid/np/gt) and locked tables are never marked
 function tblMarkOk(o){return !!o&&o.type==='table'&&!o.gid&&!o.np&&!o.gt&&!o.locked}
-function tblMark(o,a,b){if(!tblMarkOk(o)||!S.sel||S.sel.o!==o)return false;a=clamp(a,0,o.rows-1);b=clamp(b,0,o.rows-1);S.tcol=null;S.trow={o,a,b};redraw(S.sel.p);return true}
+function tblMark(o,a,b){if(!tblMarkOk(o)||!S.sel||S.sel.o!==o)return false;a=clamp(a,0,o.rows-1);b=clamp(b,0,o.rows-1);S.tcol=null;S.trow={o,a,b};redraw(S.sel.p);const lo=Math.min(a,b)+1,hi=Math.max(a,b)+1,en=LANG==='en';$('#selLive').textContent=lo===hi?(en?`Row ${lo} marked`:`Zeile ${lo} markiert`):(en?`Rows ${lo} to ${hi} marked`:`Zeilen ${lo} bis ${hi} markiert`);return true}
 function tblRowKey(e){const o=S.sel.o,up=e.key==='ArrowUp',dn=e.key==='ArrowDown';if(!(up||dn)||!tblMarkOk(o)||editorEl)return false;
   const t=S.trow&&S.trow.o===o?S.trow:null;if(!t){if(!e.altKey)return false;tblMark(o,dn?0:o.rows-1,dn?0:o.rows-1);return true}
   const d=dn?1:-1;if(e.shiftKey)tblMark(o,t.a,t.b+d);else{const n=clamp(t.b+d,0,o.rows-1);tblMark(o,n,n)}return true}
@@ -8189,7 +8276,7 @@ function tblGripUp(o,z){return o.y>=16/z}
 function tblGripBox(o,k,z){const X=tblCols(o),h=12/z;return{x:X[k]+1/z,y:tblGripUp(o,z)?o.y-h-3/z:o.y+o.h+3/z,w:Math.max(2/z,X[k+1]-X[k]-2/z),h}}
 // hit zone: at least 24 px high (9 px beyond the grip away from the table, up to the table edge on the other side) and wide where the column allows; the nearest centre wins when narrow zones overlap
 function tblGripAt(o,x,y){if(!tblMarkOk(o))return -1;const z=S.zoom,up=tblGripUp(o,z);let best=-1,bd=Infinity;for(let k=0;k<o.cols;k++){const g=tblGripBox(o,k,z),cx=g.x+g.w/2,hw=Math.max(g.w,24/z)/2,y0=up?g.y-9/z:g.y-3/z,y1=up?g.y+g.h+3/z:g.y+g.h+9/z;if(Math.abs(x-cx)<=hw&&y>=y0&&y<=y1&&Math.abs(x-cx)<bd){best=k;bd=Math.abs(x-cx)}}return best}
-function tblMenu(i,o,r,c,x,y){ctx.innerHTML='';const add=(t,f,dis)=>{const b=document.createElement('button');b.setAttribute('role','menuitem');b.textContent=tr(t);b.disabled=!!dis;b.onclick=()=>{closeMenu();pushHist();f();redraw(i);markDirty();updTblUI()};ctx.appendChild(b)};
+function tblMenu(i,o,r,c,x,y){ctx.innerHTML='';const add=(t,f,dis)=>{const b=document.createElement('button');b.setAttribute('role','menuitem');b.textContent=tr(t);b.disabled=!!dis;b.onclick=()=>{closeMenu();closeEditor();pushHist();f();redraw(i);markDirty();updTblUI()};ctx.appendChild(b)};
   const sep=()=>ctx.appendChild(document.createElement('hr'));
   {const b=document.createElement('button');b.setAttribute('role','menuitem');b.textContent=tr('Zelle bearbeiten');b.onclick=()=>{closeMenu();editCell(i,o,r,c)};ctx.appendChild(b)}
   {const b=document.createElement('button');b.setAttribute('role','menuitem');b.textContent=tr('Zeile markieren');b.disabled=!tblMarkOk(o)||o.rows<=1;b.onclick=()=>{closeMenu();if(!S.sel||S.sel.o!==o)setSel({p:i,o});if(tblMark(o,r,r))toast(tr('Zeile markiert. Entf löscht sie, Pfeil hoch/runter wechselt, Umschalt erweitert.'))};ctx.appendChild(b)}
@@ -8254,16 +8341,18 @@ function objMenu(i,o,x,y){const P=S.pages[i];
 const TABS=[];let TAB=null,tabBusy=false,tabArm=null,tabSig='',tabSame=false,saveHold=0,LASTPDF=null; // LASTPDF: while a Markdown tab is active, the PDF tab the main process still treats as active
 const tabNewId=()=>{const a=new Uint8Array(10);crypto.getRandomValues(a);return[...a].map(b=>(b%36).toString(36)).join('')};
 const tabSleep=ms=>new Promise(r=>setTimeout(r,ms));
-function tabCapture(){return{bytes:S.bytes,name:S.name,isNew:S.isNew,bg:S.bg,paper:S.paper,sample:S.sample,objs:JSON.parse(snapshot()),notes:S.notes||'',
+function tabCapture(){return{bytes:S.bytes,fp:S.fp,name:S.name,isNew:S.isNew,bg:S.bg,paper:S.paper,sample:S.sample,objs:JSON.parse(snapshot()),notes:S.notes||'',
   tasks:JSON.parse(JSON.stringify(S.tasks||[])),form:S.form?Object.assign(Object.create(null),S.form):null,hu:H.u.slice(),hr:H.r.slice(),dirty:!!S.dirty,
-  savedName:S.savedName||null,zoom:S.zoom,autoFit:S.autoFit,scroll:viewer.scrollTop,crypt:S.crypt||null,cards:S.cards?JSON.parse(JSON.stringify(S.cards)):null}}
+  savedName:S.savedName||null,recOld:(S.recOld||[]).slice(),zoom:S.zoom,autoFit:S.autoFit,scroll:viewer.scrollTop,crypt:S.crypt||null,cards:S.cards?JSON.parse(JSON.stringify(S.cards)):null}}
 const tabPristine=()=>!!S.isNew&&!S.dirty&&!S.savedName&&S.pages.every(P=>!P.objs.length)&&!String(S.notes||'').trim()&&!(S.tasks&&S.tasks.length)&&!H.u.length;
 async function tabMain(id){if(window.werkbank&&werkbank.tabActivate){try{await werkbank.tabActivate(id)}catch(e){}}}
 const tabMainClose=id=>{try{window.werkbank&&werkbank.tabClose&&werkbank.tabClose(id)}catch(e){}};
 // Vor einem Wechsel: Eingabe übernehmen, laufendes Speichern abwarten (sonst landet es im falschen Tab), offenes Auto-Speichern erledigen
-async function tabQuiet(){closeEditor();tkFlush();saveFlush();for(let n=0;(autoBusy||saveHold)&&n<2400;n++)await tabSleep(25);await flushAuto();clearTimeout(autoT)}
+var TAB_WAIT=2400; // x 25 ms = 60 s
+// false: a save is still running after the wait, so the tab must not change (the save would land in the other tab's file)
+async function tabQuiet(){closeEditor();tkFlush();ntFlush();saveFlush();for(let n=0;(autoBusy||saveHold)&&n<TAB_WAIT;n++)await tabSleep(25);if(autoBusy||saveHold)return false;await flushAuto();clearTimeout(autoT);return true}
 // Nur eine Tab-Aktion gleichzeitig
-async function tabGate(fn){if(tabBusy||rbBusy){toast(tr('Bitte kurz warten, es läuft noch eine Seitenänderung.'));return false}tabBusy=true;try{await tabQuiet();return await fn()}finally{tabBusy=false;tabRender()}}
+async function tabGate(fn){if(tabBusy||rbBusy||dsBusy){toast(tr('Bitte kurz warten, es läuft noch eine Seitenänderung.'));return false}tabBusy=true;try{if(!await tabQuiet()){toast(tr('Es wird noch gespeichert. Bitte gleich noch einmal versuchen.'));return false}return await fn()}finally{tabBusy=false;tabRender()}}
 // Neuen Tab beginnen; S bleibt dabei unverändert (der alte Tab ist so per tabBack sofort wieder da)
 async function tabOpen_(noReuse){armOff();lnPreOff();
   if(tabSame){tabSame=false;return{t:TAB,reused:true}}
@@ -8272,13 +8361,16 @@ async function tabOpen_(noReuse){armOff();lnPreOff();
   const prev=TAB,pdf=LASTPDF;if(prev&&!mdPrev)prev.snap=tabCapture();
   const t={id:tabNewId(),snap:null};TABS.splice(prev?TABS.indexOf(prev)+1:TABS.length,0,t);TAB=t;if(mdPrev){mdShow(null);LASTPDF=null}await tabMain(t.id);return{t,prev,pdf,reused:false}}
 // Öffnen hat nicht geklappt: zurück zum vorherigen Tab (dessen Inhalt steht noch in S)
-async function tabBack(h){if(!h||h.reused||!h.prev)return;const k=TABS.indexOf(h.t);if(k>=0)TABS.splice(k,1);TAB=h.prev;
+async function tabBack(h){
+  // nothing was opened into the reused empty tab: main may already point at the file that failed, so forget that path
+  if(h&&(h.reused||!h.prev)){if(!S.bytes||tabPristine())try{window.werkbank&&werkbank.newDoc&&werkbank.newDoc()}catch(e){}return}
+  if(!h)return;const k=TABS.indexOf(h.t);if(k>=0)TABS.splice(k,1);TAB=h.prev;
   if(h.prev.kind==='md'){   // back to the Markdown tab: give the main process its PDF tab back (or an empty state), park S again
     if(h.pdf&&TABS.includes(h.pdf)){await tabMain(h.pdf.id);LASTPDF=h.pdf}else{LASTPDF=null;try{window.werkbank&&werkbank.newDoc&&werkbank.newDoc()}catch(e){}}
     tabMainClose(h.t.id);mdParkS();mdShow(h.prev);return}
   await tabMain(h.prev.id);tabMainClose(h.t.id);h.prev.snap=null}
 async function tabRestore(sn){S.autoFit=sn.autoFit;S.zoom=sn.zoom;
-  await openPdf(sn.bytes,sn.name,{isNew:sn.isNew,bg:sn.bg,paper:sn.paper,sample:sn.sample,objs:sn.objs,notes:sn.notes,tasks:sn.tasks,form:sn.form,crypt:sn.crypt||null,cards:sn.cards||null,keepHist:true});
+  await openPdf(sn.bytes,sn.name,{isNew:sn.isNew,bg:sn.bg,paper:sn.paper,sample:sn.sample,objs:sn.objs,notes:sn.notes,tasks:sn.tasks,form:sn.form,crypt:sn.crypt||null,cards:sn.cards||null,keepHist:true,restore:true,recOld:sn.recOld});
   if(sn.autoFit)fitZoom();H.u=sn.hu;H.r=sn.hr;updUndo();S.savedName=sn.savedName;S.dirty=sn.dirty;setSaveState();if(S.dirty)scheduleAutoSave();
   viewer.scrollTop=sn.scroll;requestAnimationFrame(()=>{viewer.scrollTop=sn.scroll;try{updPg()}catch(e){}})}
 async function tabSwitch_(t){if(!t||t===TAB)return;if(t.kind==='md'){mdLeavePdf();TAB=t;mdShow(t);return}
@@ -8300,7 +8392,7 @@ function tabStep(d){if(TABS.length<2)return;const k=TABS.indexOf(TAB);tabSwitch(
 function tabClose(t){if(!t)return;return tabGate(async()=>{armOff();lnPreOff();
   if(tabDirty(t)&&tabArm!==t){tabArm=t;setTimeout(()=>{if(tabArm===t)tabArm=null},4000);toast(tr('Nicht gespeichert. Zum Schließen ohne Speichern noch einmal auf × klicken.'));return}
   const disc=t===TAB&&t.kind!=='md'&&tabDirty(t);tabArm=null;const k=TABS.indexOf(t);if(k<0)return;
-  if(disc&&S.bytes){clearTimeout(saveT);saveT=0;try{localStorage.removeItem(storeKey())}catch(e){}}   // discarded on purpose: no recovery snapshot of this tab stays behind
+  if(disc&&S.bytes){clearTimeout(saveT);saveT=0;recForget();recDrop(S.recOld||[])}   // discarded on purpose: no recovery snapshot of this tab stays behind
   if(t.kind==='md')return mdClose(t,k);
   if(TABS.length===1){tabSame=true;try{await openBlank()}finally{tabSame=false}return}
   if(t!==TAB){if(TAB&&TAB.kind==='md'&&t===LASTPDF)await tabMainDrop(t);TABS.splice(k,1);tabMainClose(t.id);return}
@@ -8336,8 +8428,8 @@ try{new ResizeObserver(()=>tabInd()).observe(document.getElementById('tabBar'))}
 {const ss=setSaveState;setSaveState=function(...a){ss(...a);tabRender()}}
 try{new MutationObserver(()=>tabRender()).observe($('#fname'),{childList:true,characterData:true,subtree:true})}catch(e){}
 // Schließen der App: alle Tabs berücksichtigen
-window.__wbState=()=>({dirty:TABS.some(tabDirty)||!!(S.dirty&&!S.sample&&S.bytes),auto:!!S.autoSave});
-window.__wbSaveForClose=async()=>{closeEditor();
+window.__wbState=()=>(ntFlush(),{dirty:TABS.some(tabDirty)||!!(S.dirty&&!S.sample&&S.bytes),auto:!!S.autoSave});
+window.__wbSaveForClose=async()=>{closeEditor();ntFlush();
   const saveCur=async()=>{if(!(S.dirty&&!S.sample&&S.bytes))return true;if(S.autoSave){if(await autoSaveNow())return true}return save()};
   for(const t of TABS.slice()){if(t.kind==='md'&&tabDirty(t)&&!await mdSaveTab(t,false,true))return false}   // Markdown tabs are saved in place (md-save), no tab switch needed
   for(const t of TABS.slice()){if(t===TAB||t.kind==='md'||!tabDirty(t))continue;await tabSwitch(t);if(TAB!==t)return false;if(!await saveCur())return false}
@@ -8349,7 +8441,7 @@ window.__wbSaveForClose=async()=>{closeEditor();
    snapshot (tabCapture) and comes back through tabRestore. The main process refuses tab-activate for md ids and keeps the last PDF tab as its active one (LASTPDF). */
 function MDON(){return document.body.classList.contains('md-on')}
 // stop everything that belongs to the PDF workspace (editor, crop, armed tools, find, notes, split view); safe to call repeatedly
-function mdQuietS(){obNav=-1;tkFlush();saveFlush();armOff();lnPreOff();try{if(CRP)cropEnd(false)}catch(e){}try{closeEditor()}catch(e){}clearTimeout(autoT);
+function mdQuietS(){obNav=-1;tkFlush();ntFlush();saveFlush();armOff();lnPreOff();try{if(CRP)cropEnd(false)}catch(e){}try{closeEditor()}catch(e){}clearTimeout(autoT);
   try{if(FD.open)closeFind()}catch(e){}try{if(notesIsOpen())notesOpen(false)}catch(e){}try{if(SPV.on)spvOpen(false)}catch(e){}
   try{prsExit()}catch(e){}try{cmpClose()}catch(e){}   // presentation and compare view do not stop Ctrl+Tab, so they can still be open here
   try{setSel(null)}catch(e){}try{tsHide()}catch(e){}}
@@ -8628,8 +8720,9 @@ function symTableBtn(grid,after){const b=document.createElement('button');b.type
 /* ---------- 3.3: Diktieren (NVIDIA Parakeet v3, läuft lokal) ----------
    Ton aus dem Mikrofon wird in Sprechpausen in Stücke geteilt, auf diesem Rechner erkannt und an der Schreibmarke eingefügt.
    Ziele: offenes Textfeld, Tabellenzelle, Beschriftung oder die Notizen. Nichts davon geht ins Internet. */
-const DICT={on:false,busy:false,tgt:null,stream:null,ctx:null,node:null,seg:null,pre:[],nf:.004,sil:0,voiced:0,quiet:0,lv:0,q:Promise.resolve(),pending:0,after:false,raf:0};
+const DICT={on:false,busy:false,gen:0,tgt:null,stream:null,ctx:null,node:null,seg:null,pre:[],nf:.004,sil:0,voiced:0,quiet:0,lv:0,q:Promise.resolve(),pending:0,after:false,raf:0};
 const asrOK=()=>!!(window.werkbank&&werkbank.asrState);
+let ASR=window.werkbank; // the speech helper calls go through this, so the checks can stand in a fake
 const asrMB=b=>Math.round(b/1e6).toLocaleString(LANG==='en'?'en-US':'de-DE')+' MB';
 function dictTarget(){
   if(editorEl&&ED&&ED.eng){const p=ED.p!=null?ED.p:S.pages.findIndex(P=>P.el&&P.el.contains(editorEl));let o=ED.o||null,cell=null;
@@ -8662,29 +8755,36 @@ function dictFeed(x){if(!DICT.on||!(x instanceof Float32Array))return;let e=0;fo
 function dictFlush(){const seg=DICT.seg,voiced=DICT.voiced;DICT.seg=null;DICT.voiced=0;DICT.sil=0;if(!seg||voiced<3)return;
   let n=0;for(const b of seg)n+=b.length;const s=new Float32Array(n);let o=0;for(const b of seg){s.set(b,o);o+=b.length}
   const T=DICT.tgt;DICT.pending++;dictUI();
-  DICT.q=DICT.q.then(async()=>{let r=null;try{r=await werkbank.asrDecode(s)}catch(e){}DICT.pending--;
-    try{if(r&&r.text)dictInsert(T,r.text);else if(r&&r.error)toast(tr('Dieser Teil ließ sich nicht erkennen.'))}finally{dictUI()}})}
+  DICT.q=DICT.q.then(async()=>{let r=null;try{r=await ASR.asrDecode(s)}catch(e){}DICT.pending--;
+    try{if(r&&r.text)dictInsert(T,r.text);else if(r&&['notready','exit','stopped'].includes(r.error)&&DICT.on){DICT.seg=null;dictStop(tr('Die Spracherkennung wurde unerwartet beendet. Bitte das Diktat neu starten.'))}
+      else if(r&&r.error)toast(tr('Dieser Teil ließ sich nicht erkennen.'))}finally{dictUI()}})}
 function dictCleanup(){try{DICT.node&&(DICT.node.port.onmessage=null,DICT.node.disconnect())}catch(e){}try{DICT.stream&&DICT.stream.getTracks().forEach(t=>t.stop())}catch(e){}
   try{DICT.ctx&&DICT.ctx.close()}catch(e){}DICT.node=DICT.stream=DICT.ctx=null}
 function dictStop(msg){if(!DICT.on&&!DICT.busy)return;const was=DICT.on;DICT.on=false;DICT.busy=false;if(was&&DICT.seg)dictFlush();dictCleanup();
-  try{werkbank.asrStop()}catch(e){}dictUI();if(msg)toast(msg)}
+  DICT.gen++;try{ASR.asrStop()}catch(e){}dictUI();if(msg)toast(msg)}
 async function dictStart(){
   if(!asrOK()||DICT.on||DICT.busy)return;
   if(!dictTarget()){toast(tr('Erst in ein Textfeld, eine Tabellenzelle oder die Notizen klicken, dann diktieren.'));return}
-  let st=null;try{st=await werkbank.asrState()}catch(e){}
+  // a stop or a new start while this one is still loading makes it stale: it releases only what it opened itself
+  const gen=++DICT.gen;let stream=null,ctx=null,node=null;
+  const stale=()=>{if(gen===DICT.gen)return false;try{stream&&stream.getTracks().forEach(t=>t.stop())}catch(e){}try{ctx&&ctx.close()}catch(e){}if(!DICT.busy&&!DICT.on)try{ASR.asrStop()}catch(e){}return true};
+  let st=null;try{st=await ASR.asrState()}catch(e){}
+  if(stale()||DICT.busy||DICT.on)return;
   if(!st||!st.installed){asrDlgOpen(true);return}
   DICT.busy=true;dictUI();
-  const r=await werkbank.asrStart();
-  if(!DICT.busy){try{werkbank.asrStop()}catch(e){}return}          // zwischendurch abgebrochen
+  const r=await ASR.asrStart();
+  if(stale())return;
   if(!r||!r.ok){DICT.busy=false;dictUI();toast(tr('Die Spracherkennung ließ sich nicht starten.')+(r&&r.error?' ('+String(r.error).slice(0,80)+')':''));return}
-  try{DICT.stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
-    DICT.ctx=new AudioContext({sampleRate:16000});await DICT.ctx.audioWorklet.addModule('dictate-worklet.js');
-    const src=DICT.ctx.createMediaStreamSource(DICT.stream);DICT.node=new AudioWorkletNode(DICT.ctx,'layr-dictate',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[1]});
-    DICT.node.port.onmessage=e=>dictFeed(e.data);src.connect(DICT.node);DICT.node.connect(DICT.ctx.destination);if(DICT.ctx.state!=='running')await DICT.ctx.resume()}
-  catch(e){dictCleanup();try{werkbank.asrStop()}catch(x){}const was=DICT.busy;DICT.busy=false;dictUI();if(!was)return;
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
+    if(stale())return;
+    ctx=new AudioContext({sampleRate:16000});await ctx.audioWorklet.addModule('dictate-worklet.js');
+    if(stale())return;
+    const src=ctx.createMediaStreamSource(stream);node=new AudioWorkletNode(ctx,'layr-dictate',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[1]});
+    Object.assign(DICT,{stream,ctx,node});node.port.onmessage=e=>dictFeed(e.data);src.connect(node);node.connect(ctx.destination);if(ctx.state!=='running')await ctx.resume()}
+  catch(e){if(stale())return;DICT.stream=stream;DICT.ctx=ctx;dictCleanup();try{ASR.asrStop()}catch(x){}DICT.busy=false;dictUI();
     toast(e&&e.name==='NotAllowedError'?tr('Layr darf das Mikrofon nicht benutzen. Bitte in den Datenschutz-Einstellungen des Systems erlauben.'):e&&(e.name==='NotFoundError'||e.name==='NotReadableError'||e.name==='OverconstrainedError')?tr('Kein Mikrofon gefunden.'):tr('Das Mikrofon ließ sich nicht öffnen.'));return}
-  if(!DICT.busy){dictCleanup();try{werkbank.asrStop()}catch(e){}dictUI();return}
-  const T=dictTarget();if(!T){DICT.busy=false;dictCleanup();try{werkbank.asrStop()}catch(e){}dictUI();toast(tr('Erst in ein Textfeld, eine Tabellenzelle oder die Notizen klicken, dann diktieren.'));return}
+  if(stale())return;
+  const T=dictTarget();if(!T){DICT.busy=false;dictCleanup();try{ASR.asrStop()}catch(e){}dictUI();toast(tr('Erst in ein Textfeld, eine Tabellenzelle oder die Notizen klicken, dann diktieren.'));return}
   Object.assign(DICT,{tgt:T,on:true,busy:false,seg:null,pre:[],sil:0,voiced:0,quiet:0,nf:.004,lv:0});dictUI();dictMeter()}
 function dictToggle(){if(DICT.on||DICT.busy)dictStop();else dictStart()}
 function dictMeter(){cancelAnimationFrame(DICT.raf);const bars=document.querySelectorAll('#dictBar .dict-lv i');
@@ -8988,16 +9088,20 @@ let rbBusy=false;
 function capDocHist(){const d=H.u.filter(e=>typeof e!=='string');if(d.length>10)H.u.splice(0,H.u.indexOf(d[d.length-11])+1)}
 async function rebuildPages(entries,msg,focus){
   if(!S.bytes)return false;if(rbBusy||tabBusy){toast(tr('Die Seiten werden noch umgebaut. Bitte noch einmal versuchen.'));return false}rbBusy=true;try{
+  for(let n=0;autoBusy&&n<TAB_WAIT;n++)await tabSleep(25); // a running autosave finishes with the pages it started with
+  if(autoBusy){toast(tr('Es wird noch gespeichert. Bitte gleich noch einmal versuchen.'));return false}
   closeEditor();
   const t0=TAB,b0=S.bytes;
-  const src=await PDFLib.PDFDocument.load(S.bytes.slice(),{ignoreEncryption:true}),out=await PDFLib.PDFDocument.create(),srcPages=src.getPages();
+  const src=await PDFLib.PDFDocument.load(S.bytes.slice(),{ignoreEncryption:true}),out=await PDFLib.PDFDocument.create();
   // shortcut: outlines/bookmarks are dropped (pdf-lib has no API), keep until the rebuild is done in place
   try{for(const[g,s]of[['getTitle','setTitle'],['getAuthor','setAuthor'],['getSubject','setSubject'],['getCreator','setCreator']]){const v=src[g]();if(v)out[s](v)}const kw=src.getKeywords();if(kw)out.setKeywords([kw]);const cd=src.getCreationDate();if(cd)out.setCreationDate(cd)}catch(e){}
+  const kept=entries.filter(en=>!en.blank).map(en=>en.i),fields=fieldsGone(src,kept),copies=await copyKept(out,src,kept);let nc=0;
   for(const en of entries){
-    if(en.blank){const ref=srcPages[en.like];let dims=[595.28,841.89];if(en.fmt&&FMT[en.fmt])dims=FMT[en.fmt];else if(ref){const sz=ref.getSize(),r=((ref.getRotation().angle%360)+360)%360;dims=r%180?[sz.height,sz.width]:[sz.width,sz.height]}paintBg(out.addPage(dims),en.bg!=null?en.bg:(S.isNew?S.bg:'blank'),en.paper!=null?en.paper:(S.isNew?S.paper:'white'))}
-    else{const[cp]=await out.copyPages(src,[en.i]);if(en.rot)cp.setRotation(PDFLib.degrees((((cp.getRotation().angle+en.rot)%360)+360)%360));out.addPage(cp)}
+    if(en.blank){const ref=S.pages[en.like];let dims=[595.28,841.89];if(en.fmt&&FMT[en.fmt])dims=FMT[en.fmt];else if(ref)dims=[ref.w,ref.h]; // the size on screen, not the MediaBox
+      paintBg(out.addPage(dims),en.bg!=null?en.bg:(S.isNew?S.bg:'blank'),en.paper!=null?en.paper:(S.isNew?S.paper:'white'))}
+    else{const cp=copies[nc++];if(en.rot){const a=cp.getRotation().angle;cp.setRotation(PDFLib.degrees(((((a%90?0:a)+en.rot)%360)+360)%360))} /* like pdf.js: an odd angle counts as 0 */out.addPage(cp)}
   }
-  fixAcroForm(src,out);pdfPrune(out);
+  fixAcroForm(src,out);pdfPrune(out,fields);
   const bytes=await out.save();
   if(TAB!==t0||S.bytes!==b0){toast(tr('Das Dokument wurde währenddessen geändert. Die Änderung wurde nicht angewendet.'));return false}
   // Striche erst nach dem Speichern aus dem Seitenstand holen, sonst gehen Striche verloren, die während des Speicherns gezeichnet wurden
@@ -9146,7 +9250,7 @@ async function addMergeFiles(files){
   renderMerge();
 }
 function openMerge(){
-  mItems=[];if(S.bytes&&!S.sample)mItems.push({name:S.name,bytes:S.bytes,pages:S.pages.length,current:true,objs:S.pages.map(p=>p.objs)});
+  mItems=[];if(S.bytes&&!S.sample)mItems.push({name:S.name,bytes:S.bytes,pages:S.pages.length,current:true,objs:S.pages.map(p=>p.objs),crypt:S.crypt||null});
   renderMerge();showEl($('#mergeDlg'));
 }
 const closeMerge=()=>animHide($('#mergeDlg'));
@@ -9168,6 +9272,8 @@ async function mergeLayrData(bytes){
 $('#mOk').onclick=async()=>{
   if(mItems.length<2){toast('Bitte mindestens zwei PDFs hinzufügen.');return}
   closeEditor();const out=await PDFLib.PDFDocument.create();const objs=[],notes=[],tasks=[],flat=[];
+  // added files are never protected (refused when added), so only the open document can bring protection: the merged file keeps it
+  const crypt=(mItems.find(it=>it.current)||{}).crypt||null;
   for(const it of mItems){let bytes=it.bytes,io=it.current?it.objs:null,inote='',itasks=[];
     if(it.current){inote=S.notes||'';itasks=S.tasks||[]}else{const L=await mergeLayrData(bytes);if(L&&L.flat)flat.push(it.name);else if(L){bytes=L.bytes;io=L.objs;inote=L.notes;itasks=L.tasks}}
     const src=await PDFLib.PDFDocument.load(bytes.slice(),{ignoreEncryption:true});if(it.current)await formFill(src); // typed form values live in S.form, not in the bytes
@@ -9178,7 +9284,7 @@ $('#mOk').onclick=async()=>{
     if(String(inote).trim())notes.push(inote);tasks.push(...itasks)}
   const name=($('#mName').value.trim()||'Zusammengeführt').replace(/[\\/:*?"<>|]/g,'-').replace(/\.pdf$/i,'')+'.pdf';
   if(tasks.length>5000)toast('Beim Zusammenführen wurden nur die ersten 5000 Aufgaben übernommen.');
-  closeMerge();const bytes=await out.save();const ok=await tabGate(()=>tabOpenWith(()=>{window.werkbank&&werkbank.newDoc&&werkbank.newDoc();return tabLoad(bytes,name,{isNew:true,objs,notes:notes.join('\n\n----------\n\n').slice(0,5e6),tasks:tasksCap(tasks)})},true));
+  closeMerge();const bytes=await out.save();const ok=await tabGate(()=>tabOpenWith(()=>{window.werkbank&&werkbank.newDoc&&werkbank.newDoc();return tabLoad(bytes,name,{isNew:true,objs,notes:notes.join('\n\n----------\n\n').slice(0,5e6),tasks:tasksCap(tasks),crypt})},true));
   if(!ok)return;markDirty();
   toast(`${mItems.length} Dateien mit zusammen ${S.pages.length} Seiten zusammengeführt. Mit „Speichern“ sicherst du „${name}“.`);
   if(flat.length)toast(`${flat.join(', ')}: Ausgefüllte Formularwerte bleiben erhalten, Beschriftungen dieser Datei sind flach in die Seiten eingebettet. Lernkarten werden nicht übernommen.`);
@@ -9616,10 +9722,12 @@ var OCR={busy:false,stop:false,worker:null,wl:'',langs:'deu+eng',which:'all',onl
 try{const j=JSON.parse(localStorage.getItem('pdfwerkbank:ocr')||'{}');if(['deu','eng','deu+eng'].includes(j.langs))OCR.langs=j.langs}catch(e){}
 const ocrAvail=()=>typeof OCR_OFF==='undefined';
 const ocrURL=p=>new URL(p,location.href).href;
-async function ocrWorker(langs,prog,tok){if(OCR.worker&&OCR.wl===langs)return OCR.worker;if(OCR.worker){try{await OCR.worker.terminate()}catch(e){}OCR.worker=null}
+var OCR_IDLE=120000; // an unused worker is ended after this time to give its memory back
+function ocrIdle(){clearTimeout(OCR.idleT);OCR.idleT=setTimeout(()=>{if(OCR.busy||!OCR.worker)return;try{OCR.worker.terminate()}catch(e){}OCR.worker=null},OCR_IDLE)}
+async function ocrWorker(langs,prog,tok){OCR.prog=prog;clearTimeout(OCR.idleT);if(OCR.worker&&OCR.wl===langs)return OCR.worker;   /* the logger outlives a run: it calls the callback of the current one */if(OCR.worker){try{await OCR.worker.terminate()}catch(e){}OCR.worker=null}
   await spScript('ocr/tesseract.min.js');
   const w=await Tesseract.createWorker(langs.split('+'),1,{workerPath:ocrURL('ocr/worker.min.js'),corePath:ocrURL('ocr/tesseract-core-simd-lstm.wasm.js'),langPath:ocrURL('ocr'),
-    gzip:true,cacheMethod:'none',workerBlobURL:false,logger:m=>{try{prog&&prog(m)}catch(e){}},errorHandler:e=>console.warn('OCR',e)});
+    gzip:true,cacheMethod:'none',workerBlobURL:false,logger:m=>{try{OCR.prog&&OCR.prog(m)}catch(e){}},errorHandler:e=>console.warn('OCR',e)});
   if(tok!==undefined&&(OCR.stop||OCR.tok!==tok)){try{await w.terminate()}catch(e){}throw new Error('stop')} // cancelled while the worker was still starting: end only this run's own worker, never OCR.worker of a newer run
   OCR.worker=w;OCR.wl=langs;return w}
 // Seiten ohne (nennenswerten) Text
@@ -9655,15 +9763,21 @@ async function ocrRun(){if(OCR.busy)return;const n=S.pages.length;let P=OCR.whic
       const k=v1.width/cv.width,r=await wr(w.recognize(cv,{},{blocks:true,text:false}));cv.width=cv.height=0;const ws=ocrWords(r.data,k);res.set(i,ws);words+=ws.length}
     if(S.doc!==doc||S.bytes!==bytes)throw new Error('stop');set(1,tr('Text wird in die PDF geschrieben'));
     const src=await PDFLib.PDFDocument.load(bytes.slice(),{ignoreEncryption:true}),pages=src.getPages(),TL=txtLayerBegin(src,'LayrOCR');
-    for(const[i,ws]of res){const pg=pages[i];if(!pg||!ws.length)continue;const cb=pg.getCropBox(),rot=((pg.getRotation().angle%360)+360)%360,Wd=cb.width,Hh=cb.height,cx=cb.x,cy=cb.y;
+    for(const[i,ws]of res){const pg=pages[i];if(!pg||!ws.length)continue;const{x:cx,y:cy,width:Wd,height:Hh,rot}=await pageBox(doc,i);
       const pl=rot===90?{x:cx+Wd,y:cy}:rot===180?{x:cx+Wd,y:cy+Hh}:rot===270?{x:cx,y:cy+Hh}:{x:cx,y:cy};txtLayerPage(TL,pg,ws,{rot,x:pl.x,y:pl.y,h:S.pages[i].h})}
     txtLayerEnd(TL);const out=await src.save();
+    if(OCR.stop||OCR.tok!==tok||S.doc!==doc||S.bytes!==bytes)throw new Error('stop'); // cancelled while the file was being written
+    // recognition only checks and gives up (it can run very long, a locked tab bar would block every other file); the short write-back holds the gate
+    while(tabBusy||rbBusy||dsBusy)await tabSleep(25);
+    if(OCR.stop||OCR.tok!==tok||S.doc!==doc||S.bytes!==bytes)throw new Error('stop');
+    tabBusy=true;try{
     const objs=S.pages.map(Pg=>JSON.parse(JSON.stringify(Pg.objs,(k,v)=>k==='_editing'?undefined:v)));
     H.u.push(docSnap());capDocHist();H.r=[];OCR.busy=false;animHide($('#ocrDlg'));
     await openPdf(out,S.name,{isNew:S.isNew,bg:S.bg,paper:S.paper,sample:S.sample,objs,keepHist:true});updUndo();markDirty();
+    }finally{tabBusy=false;tabRender()}
     toast(words?(tr('Text erkannt: ')+words+tr(' Wörter auf ')+res.size+(res.size===1?tr(' Seite. Jetzt durchsuchbar.'):tr(' Seiten. Jetzt durchsuchbar.'))):tr('Auf diesen Seiten wurde kein Text gefunden.'))}
-  catch(e){if(String(e&&e.message)!=='stop'){console.error(e);toast(tr('Texterkennung hat nicht geklappt: ')+(e&&e.message||e))}else toast(tr('Texterkennung abgebrochen.'))}
-  finally{OCR.busy=false;OCR.cancel=null;ocrUI()}}
+  catch(e){if(S.doc!==doc&&!OCR.stop)toast(tr('Das Dokument wurde währenddessen geändert. Die Änderung wurde nicht angewendet.'));else if(String(e&&e.message)!=='stop'){console.error(e);toast(tr('Texterkennung hat nicht geklappt: ')+(e&&e.message||e))}else toast(tr('Texterkennung abgebrochen.'))}
+  finally{OCR.busy=false;OCR.cancel=null;OCR.prog=null;ocrIdle();ocrUI()}}
 {const d=$('#ocrDlg');$('#ocrX').onclick=()=>{if(OCR.busy)ocrClose();else animHide(d)};$('#ocrNo').onclick=ocrClose;$('#ocrGo').onclick=ocrRun;
   d.addEventListener('pointerdown',e=>{if(e.target===d&&!OCR.busy)animHide(d)});d.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();if(!OCR.busy)animHide(d)}});
   d.querySelectorAll('#ocrWhich button').forEach(b=>b.onclick=()=>{OCR.which=b.dataset.v;ocrUI();if(OCR.which==='sel')setTimeout(()=>$('#ocrRange').focus(),0)});
@@ -9834,8 +9948,11 @@ function lkLine(i,o,ans){const idx=FD.idx&&FD.idxDoc===S.doc?FD.idx:null,E=idx&&
   let line=items.map(r=>r.str).join(' ').replace(/\s+/g,' ').trim();if(!line)return'';const k=line.indexOf(ans);
   return k>=0?line.slice(0,k)+'_____'+line.slice(k+ans.length):''}
 async function lkCards(){try{await findIndex()}catch(e){}const D=lkData(),out=[];
+  const same=new Map(); // identical cards (same answer and line) are told apart by their order, not by their page
   S.pages.forEach((P,i)=>P.objs.forEach(o=>{if(o.type!=='hl')return;const a=hlText(i,o).trim();if(!a)return;const q=lkLine(i,o,a);
-    out.push({id:lkKey('h|'+a+'|'+i),q:q&&q.replace(/_+/g,'').trim()?q:tr('Markierung auf Seite ')+(i+1)+':',a,src:tr('Seite ')+(i+1),hl:true})}));
+    const base='h|'+a+'|'+(q||Math.round(o.x)+','+Math.round(o.y)),n=same.get(base)||0;same.set(base,n+1);const id=lkKey(base+'|'+n),old=lkKey('h|'+a+'|'+i);
+    for(const M of[D.st,D.box])if(M[old]!==undefined&&M[id]===undefined){M[id]=M[old];delete M[old]} // progress stored under the former page-based id
+    out.push({id,q:q&&q.replace(/_+/g,'').trim()?q:tr('Markierung auf Seite ')+(i+1)+':',a,src:tr('Seite ')+(i+1),hl:true})}));
   D.own.forEach((c,k)=>out.push({id:lkKey('o|'+c.q+'|'+c.a),q:c.q,a:c.a,src:tr('Eigene Karte'),own:k}));
   const seen=new Set();return out.filter(c=>!seen.has(c.id)&&seen.add(c.id))}
 /* Antwort vergleichen: Groß/klein, Umlaute, Satzzeichen am Rand und kleine Tippfehler sind egal */
@@ -10152,8 +10269,7 @@ async function pdfEncrypt(bytes,crypt){const{PDFDocument,PDFHexString,PDFString,
    Beschriftungen geschützter Dateien landen nicht im lokalen Zwischenspeicher der App. */
 const crNoStore=()=>!!(S.crypt&&S.crypt.pw);
 const crSeal=async(b,cr)=>cr?pdfEncrypt(b,cr):b;
-function crForget(){try{const K=[storeKey(),storeKeyOld(),...(S.fpOld?[storeKeyOld()+':'+S.fpOld]:[])];for(const k of K)for(const suf of['',':notes',':tasks'])localStorage.removeItem(k+suf);
-  const I=lkIdxGet();if(K.some(k=>k in I)){K.forEach(k=>delete I[k]);localStorage.setItem('pdfwerkbank:cardsdue',JSON.stringify(I))}}catch(e){}}
+function crForget(){try{recDrop(recKeys());S.recOld=[]}catch(e){}imgLsSweep(true)}
 function crBadge(){const b=$('#hdrLock');if(b)b.hidden=!crNoStore()}
 function pwAsk(name,wrong){return new Promise(res=>{const d=$('#pwDlg'),i=$('#pwIn');$('#pwFile').textContent=name;$('#pwErr').hidden=!wrong;i.value='';i.type='password';
   showEl(d);setTimeout(()=>i.focus(),30);
@@ -10209,7 +10325,7 @@ function sxOpen(list){if(!S.doc||!S.pages.length){toast(tr('Erst eine PDF öffne
 function sxClose(){animHide($('#sxDlg'))}
 // Teil-PDF aus Bytes (Seitenliste 0-basiert)
 async function sxSubset(bytes,list){const src=await PDFLib.PDFDocument.load(bytes.slice(),{ignoreEncryption:true}),out=await PDFLib.PDFDocument.create();
-  const pages=await out.copyPages(src,list);pages.forEach(p=>out.addPage(p));fixAcroForm(src,out);pdfPrune(out);try{const t=src.getTitle();if(t)out.setTitle(t)}catch(e){}return out.save()}
+  const fields=fieldsGone(src,list),pages=await out.copyPages(src,list);pages.forEach(p=>out.addPage(p));fixAcroForm(src,out);pdfPrune(out,fields);try{const t=src.getTitle();if(t)out.setTitle(t)}catch(e){}return out.save()}
 const sxName=(l,k)=>`${exBase()} (${tr(l.length===1?'Seite':'Seiten')} ${sxLabel(l)}).pdf`;
 async function sxRun(asFile){const p=sxPlan();if(!p)return;const go=$('#sxGo'),sv=$('#sxSave');if(go.disabled)return;
   SX.n=clamp(parseInt($('#sxN').value)||1,1,999);try{localStorage.setItem('pdfwerkbank:split',JSON.stringify({mode:SX.mode,n:SX.n,marks:SX.marks}))}catch(e){}
@@ -10317,29 +10433,34 @@ async function imPreview(){const g=++IM.gen,i=clamp(IM.pv|0,0,S.pages.length-1),
   const a=$('#imBefore'),b=$('#imAfter');a.width=c.width;a.height=c.height;a.getContext('2d').drawImage(c,0,0);
   const p=imProcess(c,0,imOpts(),1400);b.width=c.width;b.height=c.height;b.getContext('2d').drawImage(p,0,0,c.width,c.height);$('#imPvL').textContent=tr('Seite ')+(i+1);pv.classList.remove('sk')}
 function imPageDims(c){const a=c.width/c.height;if(IM.fmt==='img')return a>=1?[841.89,841.89/a]:[841.89*a,841.89];return a>1.05?[841.89,595.28]:[595.28,841.89]}
-async function imRun(){if(IM.busy)return;const go=$('#imGo');IM.busy=true;imUI();imSave();btnProg(go,tr('Bereitet vor'),null);const o=imOpts();
-  try{if(IM.mode==='pages'){await imPagesRun(o);return}
+async function imRun(){if(IM.busy)return;const go=$('#imGo');IM.busy=true;imUI();imSave();btnProg(go,tr('Bereitet vor'),null);const o=imOpts(),t0=TAB,b0=S.bytes,dest=IM.dest; // the target as chosen at the click
+  const work=async()=>{if(IM.mode==='pages'){await imPagesRun(o);return}
     const pdf=await PDFLib.PDFDocument.create(),mg={none:0,s:14,m:36}[IM.margin]||0;let k=0;
     for(const it of IM.items){btnProg(go,tr('Bereitet vor')+` ${++k}/${IM.items.length}`,(k)/IM.items.length);await new Promise(r=>setTimeout(r,0));
       const c=imProcess(it.bmp,it.rot,o,imMAX),im=await imEmbed(pdf,c,o.fx),[W,H]=imPageDims(c),pg=pdf.addPage([W,H]),s=Math.min((W-2*mg)/c.width,(H-2*mg)/c.height),w=c.width*s,h=c.height*s;
       pg.drawImage(im,{x:(W-w)/2,y:(H-h)/2,width:w,height:h})}
     const bytes=await pdf.save();
-    if(IM.dest==='append'&&S.bytes&&!S.sample){const src=await PDFLib.PDFDocument.load(S.bytes.slice(),{ignoreEncryption:true}),add=await PDFLib.PDFDocument.load(bytes),
+    if(dest==='append'&&S.bytes&&!S.sample){const src=await PDFLib.PDFDocument.load(S.bytes.slice(),{ignoreEncryption:true}),add=await PDFLib.PDFDocument.load(bytes),
         cp=await src.copyPages(add,add.getPageIndices()),n0=S.pages.length;cp.forEach(p=>src.addPage(p));const objs=S.pages.map(P=>JSON.parse(JSON.stringify(P.objs,(k,v)=>k==='_editing'?undefined:v)));cp.forEach(()=>objs.push([]));
-      H.u.push(docSnap());capDocHist();H.r=[];IM.busy=false;imClose();await openPdf(await src.save(),S.name,{isNew:S.isNew,bg:S.bg,paper:S.paper,sample:S.sample,objs,keepHist:true});updUndo();markDirty();scrollToPage(n0);
+      const merged=await src.save();if(TAB!==t0||S.bytes!==b0){toast(tr('Das Dokument wurde währenddessen geändert. Die Änderung wurde nicht angewendet.'));return}
+      H.u.push(docSnap());capDocHist();H.r=[];IM.busy=false;imClose();await openPdf(merged,S.name,{isNew:S.isNew,bg:S.bg,paper:S.paper,sample:S.sample,objs,keepHist:true});updUndo();markDirty();scrollToPage(n0);
       toast(cp.length+tr(cp.length===1?' Seite angehängt. Rückgängig mit Strg+Z.':' Seiten angehängt. Rückgängig mit Strg+Z.'));return}
     const d=new Date(),p2=n=>String(n).padStart(2,'0'),name=`Scan ${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())} ${p2(d.getHours())}-${p2(d.getMinutes())}.pdf`;
     IM.busy=false;imClose();
-    if(await tabGate(()=>tabOpenWith(async()=>{window.werkbank&&werkbank.newDoc&&werkbank.newDoc();const r=await tabLoad(bytes,name,{isNew:true,objs:[]});if(r)markDirty();return r})))toast(tr('„')+name+tr('“ ist erstellt. Tipp: Mit „Text erkennen“ wird sie durchsuchbar.'))}
+    if(await tabGate(()=>tabOpenWith(async()=>{window.werkbank&&werkbank.newDoc&&werkbank.newDoc();const r=await tabLoad(bytes,name,{isNew:true,objs:[]});if(r)markDirty();return r})))toast(tr('„')+name+tr('“ ist erstellt. Tipp: Mit „Text erkennen“ wird sie durchsuchbar.'))};
+  // improving or appending changes the open document: no tab change meanwhile (a new scan opens its own tab at the end)
+  try{if(IM.mode==='pages'||(dest==='append'&&S.bytes&&!S.sample))await tabGate(work);else await work()}
   catch(e){console.error(e);toast(tr('Das hat nicht geklappt: ')+(e&&e.message||e))}
   finally{IM.busy=false;btnProgEnd(go);if(!$('#imDlg').hidden)imUI()}}
-async function imPagesRun(o){const list=prParse($('#imRange').value,S.pages.length);if(!list)return;const go=$('#imGo'),set=new Set(list);
+async function imPagesRun(o){const list=prParse($('#imRange').value,S.pages.length);if(!list)return;const go=$('#imGo'),set=new Set(list),t0=TAB,b0=S.bytes;
   const src=await PDFLib.PDFDocument.load(S.bytes.slice(),{ignoreEncryption:true}),out=await PDFLib.PDFDocument.create();let k=0;
-  for(let i=0;i<S.pages.length;i++){if(!set.has(i)){const[cp]=await out.copyPages(src,[i]);out.addPage(cp);continue}
+  const kept=idx(S.pages.length).filter(i=>!set.has(i)),fields=fieldsGone(src,kept),copies=await copyKept(out,src,kept);let nc=0;
+  for(let i=0;i<S.pages.length;i++){if(!set.has(i)){out.addPage(copies[nc++]);continue}
     btnProg(go,tr('Bereitet vor')+` ${++k}/${list.length}`,(k-1)/list.length);await new Promise(r=>setTimeout(r,0));const P=S.pages[i],c=imProcess(await imPage(i,2.5),0,o,imMAX),im=await imEmbed(out,c,o.fx),pg=out.addPage([P.w,P.h]);
     pg.drawImage(im,{x:0,y:0,width:P.w,height:P.h})}
-  fixAcroForm(src,out);pdfPrune(out);const objs=S.pages.map(P=>JSON.parse(JSON.stringify(P.objs,(k,v)=>k==='_editing'?undefined:v)));
-  H.u.push(docSnap());capDocHist();H.r=[];IM.busy=false;imClose();await openPdf(await out.save(),S.name,{isNew:S.isNew,bg:S.bg,paper:S.paper,sample:S.sample,objs,keepHist:true});updUndo();markDirty();
+  fixAcroForm(src,out);pdfPrune(out,fields);const objs=S.pages.map(P=>JSON.parse(JSON.stringify(P.objs,(k,v)=>k==='_editing'?undefined:v)));
+  const bytes=await out.save();if(TAB!==t0||S.bytes!==b0){toast(tr('Das Dokument wurde währenddessen geändert. Die Änderung wurde nicht angewendet.'));return}
+  H.u.push(docSnap());capDocHist();H.r=[];IM.busy=false;imClose();await openPdf(bytes,S.name,{isNew:S.isNew,bg:S.bg,paper:S.paper,sample:S.sample,objs,keepHist:true});updUndo();markDirty();
   toast(list.length+tr(list.length===1?' Seite verbessert. Rückgängig mit Strg+Z.':' Seiten verbessert. Rückgängig mit Strg+Z.'))}
 {const d=$('#imDlg'),grid=$('#imGrid');
   segBind('imFx',v=>{IM.fx=v;imUI();imRefresh()});segBind('imFmt',v=>{IM.fmt=v;imUI()});segBind('imMargin',v=>{IM.margin=v;imUI()});segBind('imDest',v=>{if(v==='append'&&!(S.bytes&&!S.sample))return;IM.dest=v;imUI()});
@@ -11349,7 +11470,8 @@ function ffBar(){let b=document.getElementById('ffBar');const has=S.pages&&S.pag
   const parts=[];if(n)parts.push(n===1?tr('1 eigenes Formularfeld'):n+tr(' eigene Formularfelder'));if(r)parts.push(r===1?tr('1 ausfüllbares Feld in der Datei'):r+tr(' ausfüllbare Felder in der Datei'));
   b.querySelector('.rd-n').textContent=parts.join(' · ');$('#ffGo').hidden=!n;$('#ffEdit').hidden=!(r&&S.tool==='field');if(b.hidden)showEl(b)}
 // Ausfüllbare Felder der Datei → eigene, bearbeitbare Felder (Rückgängig mit Strg+Z)
-async function ffUnbake(){const conv=FM.fields.filter(FF_CONV);if(!conv.length||!S.bytes)return;closeEditor();setSel(null);
+function ffUnbake(){return tabGate(ffUnbake_)} // no tab change while the file is rewritten
+async function ffUnbake_(){const t0=TAB,b0=S.bytes,conv=FM.fields.filter(FF_CONV);if(!conv.length||!S.bytes)return;closeEditor();setSel(null);
   try{const pdf=await PDFLib.PDFDocument.load(S.bytes.slice(),{ignoreEncryption:true}),form=pdf.getForm(),names=[...new Set(conv.map(f=>f.name))],done=new Set();
     for(const nm of names){let f=null;try{f=form.getField(nm)}catch(e){}if(!f)continue;
       const ok=f instanceof PDFLib.PDFTextField||f instanceof PDFLib.PDFCheckBox||f instanceof PDFLib.PDFDropdown||f instanceof PDFLib.PDFOptionList;if(!ok)continue;
@@ -11361,7 +11483,8 @@ async function ffUnbake(){const conv=FM.fields.filter(FF_CONV);if(!conv.length||
       let name=f.name;if(seen.has(name)){let i=2;while(seen.has(name+' '+i))i++;name=name+' '+i}seen.add(name);
       objs[f.p].push({type:'field',kind:k,name,x:f.x,y:f.y,w:f.w,h:f.h,color:'#3068d6',lw:0,v:k==='check'?(v===true):(typeof v==='string'?v:''),opts:k==='choice'?f.opts.map(o=>o.t||o.v).filter(Boolean).slice(0,60):[]})}
     const form0=Object.assign(Object.create(null),S.form);for(const nm of done)delete form0[nm];
-    H.u.push(docSnap());capDocHist();H.r=[];await openPdf(await pdf.save(),S.name,{isNew:S.isNew,bg:S.bg,paper:S.paper,sample:S.sample,objs,form:form0,keepHist:true});
+    const out=await pdf.save();if(TAB!==t0||S.bytes!==b0){toast(tr('Das Dokument wurde währenddessen geändert. Die Änderung wurde nicht angewendet.'));return}
+    H.u.push(docSnap());capDocHist();H.r=[];await openPdf(out,S.name,{isNew:S.isNew,bg:S.bg,paper:S.paper,sample:S.sample,objs,form:form0,keepHist:true});
     updUndo();markDirty();if(S.tool!=='field')setTool('field');ffBar();
     toast((done.size===1?tr('1 Feld'):done.size+tr(' Felder'))+tr(' ist wieder bearbeitbar: verschieben, Größe ändern, Doppelklick für Name und Art. Rückgängig mit Strg+Z.'))}
   catch(e){console.error(e);toast(tr('Das hat nicht geklappt: ')+(e&&e.message||e))}}
@@ -11483,8 +11606,14 @@ addEventListener('afterprint',()=>{if(document.documentElement.classList.contain
   d.querySelectorAll('#prQ button').forEach(b=>b.onclick=()=>{PR.dpi=+b.dataset.v;prSave();prUI()});
   $('#prRange').addEventListener('input',prUI);$('#prMarks').onchange=e=>{PR.marks=e.target.checked;prSave()};$('#prNotes').onchange=e=>{PR.notes=e.target.checked;prSave();prUI()}}
 
-if(window.werkbank)werkbank.onOpen((name,bytes,ticket)=>{(async()=>{for(let n=0;(tabBusy||rbBusy)&&n<600;n++)await tabSleep(25);
-  await tabGate(()=>tabOpenWith(async()=>{if(ticket&&werkbank.tabClaim){const r=await werkbank.tabClaim(ticket);if(r&&r.dup)return r}return tabLoad(new Uint8Array(bytes),name)}))})()});
+// files handed over by a second start open one after the other, however long a running load takes
+let openChain=Promise.resolve();
+function openSecond(name,bytes,ticket){return openChain=openChain.then(async()=>{
+  // a refused gate (busy, or a save that does not finish) keeps the file in the queue
+  for(let ran=false;!ran;){while(tabBusy||rbBusy||dsBusy)await tabSleep(25);
+  await tabGate(()=>{ran=true;return tabOpenWith(async()=>{if(ticket&&werkbank.tabClaim){const r=await werkbank.tabClaim(ticket);if(r&&r.dup)return r;if(!r){toast(tr('Diese Datei lässt sich nicht öffnen.'));return false}} // without a path on the main side a later save would go elsewhere
+    return tabLoad(new Uint8Array(bytes),name)})});if(!ran)await tabSleep(500)}}).catch(e=>console.error(e))}
+if(window.werkbank)werkbank.onOpen(openSecond);
 setColor(S.color,true);setTool('select');buildCats();updUndo();
 async function openBlank(){
   const d=await PDFLib.PDFDocument.create();d.setTitle(docBase());d.addPage(FMT.a4p);

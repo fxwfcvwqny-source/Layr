@@ -16,6 +16,7 @@ catch (e) { console.error(`LAYR_BIN is not an executable file: ${bin}`); process
 const steps = [
   ['Markdown link check', ['build/test-md-link.mjs'], 60e3],
   ['Docx ZIP reader', ['build/test-docx-zip.mjs'], 2 * 60e3],
+  ['Main process helpers', ['build/test-mainutil.mjs'], 60e3],
   ['Smoke test', ['build/smoke-test.mjs', bin], 25 * 60e3],
   ['Fingerprint check', ['build/fingerprint.mjs', bin, 'check', 'build/fingerprint-ref-3.10.0-main.json'], 5 * 60e3],
   ['Close timeout', ['build/test-close-timeout.mjs', bin], 5 * 60e3],

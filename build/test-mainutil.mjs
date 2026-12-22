@@ -1,0 +1,27 @@
+// Unit test for app/mainutil.js (file and startup helpers of the main process). No Electron needed.  Usage: node build/test-mainutil.mjs
+import { createRequire } from 'node:module';
+const u = createRequire(import.meta.url)('../app/mainutil.js');
+let bad = 0;
+const t = (name, ok, extra) => { console.log((ok ? 'OK   ' : 'FAIL ') + name + (ok || extra === undefined ? '' : ' ' + JSON.stringify(extra))); if (!ok) bad++; };
+const err = code => Object.assign(new Error(code), { code });
+// fake file system: a set of names, with operations that can be told to fail
+const fake = (names, fail = {}) => ({ names: new Set(names), existsSync(p) { return this.names.has(p); },
+  linkSync(a, b) { if (fail.link) throw err(fail.link); if (this.names.has(b)) throw err('EEXIST'); this.names.add(b); },
+  unlinkSync(p) { if (fail.unlink === p) throw err('EPERM'); this.names.delete(p); },
+  renameSync(a, b) { if (fail.rename) throw err(fail.rename); this.names.delete(a); this.names.add(b); } });
+{ const f = fake(['a']); t('move', u.moveNoReplace('a', 'b', f).ok === true && String([...f.names]) === 'b'); }
+{ const f = fake(['a', 'b']); t('move never replaces', u.moveNoReplace('a', 'b', f).error === 'exists' && f.names.size === 2); }
+{ const f = fake(['a'], { unlink: 'a' }), r = u.moveNoReplace('a', 'b', f); t('locked source: new name taken back, error fs', r.error === 'fs' && String([...f.names]) === 'a', [r, [...f.names]]); }
+{ const f = fake(['a'], { link: 'EPERM' }); t('no hard links: rename', u.moveNoReplace('a', 'b', f).ok === true && String([...f.names]) === 'b'); }
+const busy = (times, code = 'EBUSY') => { let n = 0; return { calls: () => n, renameSync() { if (++n <= times) throw err(code); } }; };
+const run = (fsx, platform) => { const waits = []; try { u.replaceFile('t', 'x', { platform, fsx, wait: ms => waits.push(ms) }); return { waits }; } catch (e) { return { waits, code: e.code }; } };
+{ const f = busy(3), r = run(f, 'win32'); t('win32: retries a locked target', !r.code && f.calls() === 4 && r.waits.length === 3, r); }
+{ const f = busy(99, 'EPERM'), r = run(f, 'win32'); t('win32: gives up with LOCKED', r.code === 'LOCKED' && f.calls() === 6, r); }
+{ const f = busy(1), r = run(f, 'linux'); t('linux: no retry', r.code === 'EBUSY' && f.calls() === 1, r); }
+{ const f = busy(1, 'ENOSPC'), r = run(f, 'win32'); t('other errors pass through', r.code === 'ENOSPC' && f.calls() === 1, r); }
+{ const got = [], q = u.openQueue(x => got.push(x)); q.push(1); q.push(2); const early = got.length; q.setReady(true); q.push(3); q.setReady(false); q.push(4);
+  t('open queue: held until ready, then in order', early === 0 && String(got) === '1,2,3', got); q.setReady(true); t('open queue: held again during a reload', String(got) === '1,2,3,4', got); }
+{ const f = busy(99, 'EACCES'), r = run(f, 'win32'); t('win32: EACCES is reported as missing access, not as open elsewhere', r.code === 'DENIED' && f.calls() === 6, r); }
+{ const got = [], q = u.openQueue(x => got.push(x)); for (let i = 0; i < 25; i++) q.push(i); q.setReady(true); t('open queue: holds at most 10', String(got) === '15,16,17,18,19,20,21,22,23,24', got); }
+{ const got = [], q = u.openQueue(x => got.push(x)); q.push(1); q.close?.(); q.push(2); q.setReady(true); t('open queue: a closed queue keeps and accepts nothing', got.length === 0, got); q.push(3); t('open queue: open again once a page is ready', String(got) === '3', got); }
+process.exit(bad ? 1 : 0);

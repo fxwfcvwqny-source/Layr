@@ -1,6 +1,6 @@
 # Datenschutz / Privacy – Layr
 
-Stand: Oktober 2026 · English version below.
+Stand: Dezember 2026 · English version below.
 
 ## Deutsch
 
@@ -11,11 +11,12 @@ Layr ist eine Desktop-App für PDF-Dateien. Layr hat kein Konto, keine Telemetri
 - **Mikrofon:** Layr nimmt nur auf, solange du das Diktieren selbst startest. Die Spracherkennung läuft lokal mit sherpa-onnx. Audio und erkannter Text verlassen das Gerät nicht.
 - **Netzzugriff:** Wenn du es auslöst, lädt Layr in zwei Fällen Dateien herunter:
   1. Deutsches Wörterbuch laden: von registry.npmjs.org (ca. 1 MB).
-  2. Sprachmodell laden: von github.com, Projekt k2-fsa/sherpa-onnx (ca. 490 MB).
+  2. Sprachmodell laden: von github.com, Projekt k2-fsa/sherpa-onnx (ca. 490 MB). Alternativ lädst du das Modellpaket mit „Modell aus Datei laden“ von deinem Gerät, ohne Netzzugriff. Es wird mit denselben Prüfsummen geprüft.
 
   Der Server sieht dabei deine IP-Adresse und die Kennung „Layr“ als User-Agent. Jede Datei wird vor der Nutzung mit einer Prüfsumme (SHA-512 bzw. SHA-256) geprüft.
 
   Die Store- und die Flatpak-Version verbinden sich nur in diesen zwei Fällen mit dem Internet. Die GitHub-Version sucht außerdem selbst nach Updates und lädt sie herunter, wenn du im Update-Hinweis auf „Jetzt installieren“ klickst oder „Updates selbst installieren“ eingeschaltet ist (standardmäßig an). Beides lässt sich abschalten, siehe Hinweis unten.
+- **Links in Markdown-Dateien:** Beim Anzeigen einer Markdown-Datei wird nichts aus dem Netz geladen, auch keine Bilder. Einen Link (https, http, mailto) übergibt Layr erst an deinen Browser bzw. dein Mailprogramm, wenn du die vollständige Adresse gesehen und auf „Öffnen“ geklickt hast. Die Übertragung findet dann dort statt.
 - **Absturzberichte** bleiben lokal im Benutzerordner von Layr. Layr lädt sie nie hoch.
 - **Löschen:** Layr speichert nichts außerhalb deines Geräts. Das Sprachmodell kannst du unter Einstellungen › Schreiben & Rechtschreibung › Diktieren entfernen. Mit dem Deinstallieren entfernst du die App. Deine PDF-Dateien bleiben unverändert.
 - **Kontakt:** layrdev@outlook.de
@@ -31,11 +32,12 @@ Layr is a desktop app for PDF files. Layr has no account, no telemetry and no ad
 - **Microphone:** Layr records only while you start dictation yourself. Speech recognition runs locally with sherpa-onnx. Audio and recognised text never leave the device.
 - **Network access:** When you trigger it, Layr downloads files in two cases:
   1. Download the German dictionary: from registry.npmjs.org (about 1 MB).
-  2. Download the speech model: from github.com, project k2-fsa/sherpa-onnx (about 490 MB).
+  2. Download the speech model: from github.com, project k2-fsa/sherpa-onnx (about 490 MB). Alternatively, use “Load model from file” to install the model package from your device, without network access. It is checked against the same checksums.
 
   The server sees your IP address and the identifier “Layr” as user agent. Every file is checked against a checksum (SHA-512 or SHA-256) before use.
 
   The Store and Flatpak versions connect to the internet only in these two cases. The GitHub version also checks for updates by itself and downloads them when you click “Install now” in the update notice or when “Install updates automatically” is on (on by default). Both can be switched off, see the note below.
+- **Links in Markdown files:** Showing a Markdown file loads nothing from the network, not even images. Layr hands a link (https, http, mailto) to your browser or mail program only after you have seen the full address and clicked “Open”. The data is then transferred by that program.
 - **Crash reports** stay local in Layr's user folder. Layr never uploads them.
 - **Deletion:** Layr stores nothing outside your device. You can remove the speech model under Settings › Writing & Spelling › Dictation. Uninstalling removes the app. Your PDF files stay unchanged.
 - **Contact:** layrdev@outlook.de

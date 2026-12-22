@@ -9,13 +9,20 @@ const REPO = 'fxwfcvwqny-source/Layr';   // öffentliche Seite für Downloads un
 const STORE = process.windowsStore === true || process.env.LAYR_STORE_TEST === '1' || (process.platform === 'linux' && require('fs').existsSync('/.flatpak-info')); // Flatpak: Updates kommen über Flathub
 const path = require('path');
 const fs = require('fs');
+const { moveNoReplace, replaceFile, openQueue } = require('./mainutil.js');
+// a second start hands its file over here; the ticket is made at delivery, after a page load has cleared the old ones
+const opens = openQueue(({ file, data }) => {
+  if (!win || win.isDestroyed()) return;
+  const t = crypto.randomBytes(9).toString('hex');
+  TICKETS.set(t, file); if (TICKETS.size > 20) TICKETS.delete(TICKETS.keys().next().value); win.webContents.send('open-file', path.basename(file), data, t);
+});
 // Linux: Einstellungen und Zwischenspeicher immer im selben Ordner wie bisher (.deb und AppImage teilen sie sich)
 if (process.platform === 'linux') { try { app.setPath('userData', path.join(app.getPath('appData'), 'PDF-Werkbank')); } catch (e) {} }
 
 let win = null;
 let currentFile = null;              // Pfad der geöffneten Originaldatei
 let lastDir = app.getPath('documents');
-let initialFile = null;
+let initialFile = null, initialSaved = false;
 let savedPath = null;               // Zieldatei für Speichern/Autospeichern
 let allowClose = false, closing = false;
 
@@ -69,14 +76,15 @@ const DLG_EN = { 'Ohne Speichern schließen': 'Close without saving', 'Abbrechen
   'Es gibt ungespeicherte Änderungen.': 'There are unsaved changes.',
   'Diese Datei ist in einem anderen Tab geöffnet. Bitte einen anderen Namen wählen.': 'This file is open in another tab. Please choose a different name.', 'Überschreiben': 'Overwrite', 'Die Datei existiert bereits. Überschreiben?': 'The file already exists. Overwrite it?',
   'Exportieren': 'Export', 'Modell aus Datei laden': 'Load model from file', 'Parakeet-Modellpaket': 'Parakeet model package', 'PNG-Bild': 'PNG image', 'JPEG-Bild': 'JPEG image', 'ZIP-Archiv': 'ZIP archive', 'CSV-Tabelle': 'CSV table', 'Markdown-Text': 'Markdown text', 'Word-Dokument': 'Word document',
-  'Öffnen': 'Open', 'Diesen Link im Systembrowser öffnen?': 'Open this link in your system browser?', 'Adresse': 'Address', 'Host (ASCII/Punycode)': 'Host (ASCII/Punycode)',
+  'Öffnen': 'Open', 'Diesen Link im Systembrowser öffnen?': 'Open this link in your system browser?', 'Die Datei ist in einem anderen Programm geöffnet.': 'The file is open in another program.', 'Die Datei ist gesperrt oder es fehlt der Zugriff.': 'The file is locked or access is missing.', 'Im E-Mail-Programm öffnen?': 'Open in your email program?', 'Adresse': 'Address', 'Host (ASCII/Punycode)': 'Host (ASCII/Punycode)',
   'Datei wurde extern geändert – überschreiben?': 'The file was changed externally – overwrite?', 'Link zu': 'Link to', 'E-Mail an': 'Email to', 'Achtung: Adresse im lokalen Netz oder auf diesem Rechner (Loopback)': 'Warning: address on the local network or on this computer (loopback)' };
 const installLang = () => { try { const v = fs.readFileSync(path.join(process.resourcesPath, 'install-language.txt'), 'utf8').replace(/\0/g, '').trim(); return v === '1031' ? 'de' : v === '1033' ? 'en' : null; } catch (e) { return null; } };
 let uiLang = null;
 const langFile = () => path.join(app.getPath('userData'), 'lang.txt');
 const getLang = () => { if (uiLang) return uiLang; try { const v = fs.readFileSync(langFile(), 'utf8').trim(); if (v === 'en' || v === 'de') return (uiLang = v); } catch (e) {} return (uiLang = installLang() || 'de'); };
 const T = s => (getLang() === 'en' && DLG_EN[s]) || s;
-const pdfArg = argv => argv.slice(1).find(a => !a.startsWith('-') && isPdfPath(path.resolve(a)));
+// relative paths belong to the folder the (second) start was made in
+const pdfArg = (argv, cwd = process.cwd()) => argv.slice(1).filter(a => !a.startsWith('-')).map(a => path.resolve(cwd, a)).find(isPdfPath);
 // Tabs: Speicherort je Tab (Schlüssel = zufällige Tab-Kennung aus der Oberfläche). Die Oberfläche bekommt nie Pfade.
 const DOCS = new Map(); let activeTab = null; const TICKETS = new Map();
 const MDS = new Map();   // Markdown tabs: tab id -> { p: path, bom, eol } or, for a Word document, { p, ro: true }; separate from DOCS/currentFile/savedPath (see the md handlers below)
@@ -102,8 +110,8 @@ function recentLoad() {
 function recentSave() { try { fs.writeFileSync(recentFile(), JSON.stringify(recent)); } catch (e) {} }
 function addRecent(p) {
   const r = recentLoad(); if (!r.on || !p || !/\.pdf$/i.test(p)) return; p = path.resolve(p);
-  if (r.items[0] && r.items[0].p === p && Date.now() - r.items[0].t < 60000) return;
-  r.items = [{ p, t: Date.now() }, ...r.items.filter(x => x.p !== p)].slice(0, RECENT_MAX); recentSave();
+  if (r.items[0] && samePath(r.items[0].p, p) && Date.now() - r.items[0].t < 60000) return;
+  r.items = [{ p, t: Date.now() }, ...r.items.filter(x => !samePath(x.p, p))].slice(0, RECENT_MAX); recentSave();
   try { app.addRecentDocument(p); } catch (e) {}
 }
 
@@ -154,11 +162,10 @@ else {
     crashLog(`Prozess beendet: ${d.type} (${d.reason}, Code ${d.exitCode})`);
     if (d.type === 'GPU' && d.reason !== 'clean-exit') { try { fs.writeFileSync(noGpuFlag(), 'GPU abgestürzt\n'); } catch (e) {} }
   });
-  app.on('second-instance', (_e, argv) => {
-    const f = pdfArg(argv);
+  app.on('second-instance', (_e, argv, cwd) => {
+    const f = pdfArg(argv, cwd || undefined);
+    if (f) { try { if (fs.statSync(f).size > 2e9) throw new Error('size'); opens.push({ file: f, data: fs.readFileSync(f) }); } catch (e) {} }
     if (win) {
-      if (f) { try { if (fs.statSync(f).size > 2e9) throw new Error('size'); const data = fs.readFileSync(f), t = crypto.randomBytes(9).toString('hex');
-        TICKETS.set(t, path.resolve(f)); if (TICKETS.size > 20) TICKETS.delete(TICKETS.keys().next().value); win.webContents.send('open-file', path.basename(f), data, t); } catch (e) {} }
       if (win.isMinimized()) win.restore();
       win.focus();
     }
@@ -206,10 +213,10 @@ else {
     // Die Beschriftungen kommen aus dem Zwischenspeicher zurück.
     let lastCrash = 0;
     win.webContents.on('render-process-gone', (_e, d) => {
-      crashLog(`Seite abgestürzt: ${d.reason} (Code ${d.exitCode})`);
+      crashLog(`Seite abgestürzt: ${d.reason} (Code ${d.exitCode})`); opens.setReady(false);
       setTimeout(copyLatestDump, 2500);
-      if (Date.now() - lastCrash < 15000) { crashLog('zweiter Absturz kurz hintereinander, kein automatisches Neuladen'); return; }
-      lastCrash = Date.now(); initialFile = currentFile || null;
+      if (Date.now() - lastCrash < 15000) { opens.close(); crashLog('zweiter Absturz kurz hintereinander, kein automatisches Neuladen'); return; }
+      lastCrash = Date.now(); initialFile = savedPath || currentFile || null; initialSaved = !!savedPath;   // after "save as" the copy is the document, not the original
       setTimeout(() => { try { win.webContents.reload(); } catch (e) {} }, 300);
     });
     win.webContents.on('unresponsive', () => crashLog('Seite reagiert nicht mehr'));
@@ -229,8 +236,9 @@ else {
 
 handle('initial-file', () => {
   mdGen++; DOCS.clear(); MDS.clear(); activeTab = null; TICKETS.clear();   // Seite neu geladen (Start oder nach Absturz): Tabs beginnen von vorn
+  opens.setReady(false); setImmediate(() => opens.setReady(true));   // the page listens before it asks; deliver waiting files after this answer
   if (!initialFile) return null;
-  const r = readPdf(initialFile); initialFile = null; return r;
+  const r = readPdf(initialFile); if (initialSaved) savedPath = currentFile; initialFile = null; initialSaved = false; return r;
 });
 handle('set-file', (_e, p) => { if (!isPdfPath(p)) return null; const dup = dupOf(p); if (dup) { addRecent(path.resolve(p)); return { dup }; }
   savedPath = null; currentFile = path.resolve(p); lastDir = path.dirname(currentFile); addRecent(currentFile); return { ok: true }; });
@@ -250,8 +258,10 @@ handle('tab-claim', (_e, t) => {
   const dup = dupOf(p); if (dup) { addRecent(p); return { dup }; }
   savedPath = null; currentFile = p; lastDir = path.dirname(p); addRecent(p); return { ok: true };
 });
-handle('save', async (_e, name, data, saveAs) => {
-  if (!isPdfBytes(data)) return null;
+// the page says which tab the bytes belong to; a write for any other tab than the active one is refused
+const otherTab = tab => typeof tab === 'string' && tab !== '' && activeTab !== null && tab !== activeTab;
+handle('save', async (_e, name, data, saveAs, tab) => {
+  if (!isPdfBytes(data) || otherTab(tab)) return null;
   const known = savedPath || currentFile, base = safeBase(name);
   if (!saveAs && known) {
     if (isReadOnly(known)) return { ro: path.basename(known) };   // the page shows a hint; "Speichern unter" still overwrites on purpose
@@ -268,6 +278,7 @@ handle('save', async (_e, name, data, saveAs) => {
     // the system dialog only asks for the name as typed, so confirm an overwrite of the appended .pdf here
     if (fs.existsSync(target) && (await dialog.showMessageBox(win, { type: 'warning', buttons: [T('Überschreiben'), T('Abbrechen')], defaultId: 1, cancelId: 1, message: T('Die Datei existiert bereits. Überschreiben?') })).response !== 0) return null;
   }
+  if (otherTab(tab)) return null;   // the tab changed while a dialog was open
   writeSafe(target, data); lastDir = path.dirname(target); savedPath = target; addRecent(savedPath);
   return path.basename(target);
 });
@@ -309,7 +320,7 @@ handle('md-open-link', async (_e, raw) => {
     const u = new URL(url);
     const mail = u.protocol === 'mailto:';
     // the host always comes first (the long address below can hide it); a Punycode host and a local/loopback target get their own line
-    let detail = T('Diesen Link im Systembrowser öffnen?') + '\n\n' + T('Adresse') + ': ' + url;
+    let detail = T(mail ? 'Im E-Mail-Programm öffnen?' : 'Diesen Link im Systembrowser öffnen?') + '\n\n' + T('Adresse') + ': ' + url;
     if (!mail && /xn--/.test(u.hostname)) detail += '\n' + T('Host (ASCII/Punycode)') + ': ' + u.hostname;
     if (!mail && mdHostLocal(u.hostname)) detail += '\n' + T('Achtung: Adresse im lokalen Netz oder auf diesem Rechner (Loopback)');
     const r = await mdLinkAsk({ type: 'question', buttons: [T('Öffnen'), T('Abbrechen')], defaultId: 1, cancelId: 1, noLink: true, message: mail ? T('E-Mail an') + ' ' + decodeURIComponent(u.pathname) : T('Link zu') + ' ' + u.hostname, detail });
@@ -468,7 +479,7 @@ function isReadOnly(p) {
 function writeSafe(t, data, noReplace) {
   if (!noReplace) { try { t = fs.realpathSync(t); } catch (e) {} }   // save through a symlink: replace the target, keep the link
   if (DOCX_EXT.test(t)) throw new Error(T('Word-Dateien werden nie überschrieben.'));   // every save and export goes through here
-  const dir = path.dirname(t), tmp = path.join(dir, `.${path.basename(t)}.${crypto.randomBytes(8).toString('hex')}.layr-tmp`);
+  const dir = path.dirname(t), tmp = path.join(dir, `.${path.basename(t).slice(0, 40)}.${crypto.randomBytes(8).toString('hex')}.layr-tmp`);   // a long name plus the suffix would pass the 255 limit
   const fd = fs.openSync(tmp, 'wx', 0o600);
   try { let off = 0; while (off < data.length) off += fs.writeSync(fd, data, off, data.length - off); fs.fsyncSync(fd); }
   catch (e) { try { fs.closeSync(fd); } catch (x) {} try { fs.unlinkSync(tmp); } catch (x) {} throw e; }
@@ -477,18 +488,20 @@ function writeSafe(t, data, noReplace) {
     let mode = 0o666 & ~process.umask(); try { mode = fs.statSync(t).mode & 0o777; } catch (e) {}
     try { fs.chmodSync(tmp, mode); } catch (e) {}
     if (noReplace) {
-      try { fs.linkSync(tmp, t); fs.unlinkSync(tmp); return; } catch (e) { if (e.code === 'EEXIST') throw e; }
+      let linked = false;
+      try { fs.linkSync(tmp, t); linked = true; } catch (e) { if (e.code === 'EEXIST') throw e; }
+      if (linked) { try { fs.unlinkSync(tmp); } catch (e) {} return; }   // the file is in place; a left-over temp file is no failure
       if (fs.existsSync(t)) { const er = new Error('exists'); er.code = 'EEXIST'; throw er; }
     }
-    fs.renameSync(tmp, t);
-  } catch (e) { try { fs.unlinkSync(tmp); } catch (x) {} throw e; }
+    replaceFile(tmp, t);
+  } catch (e) { try { fs.unlinkSync(tmp); } catch (x) {} if (e.code === 'LOCKED') throw new Error(T('Die Datei ist in einem anderen Programm geöffnet.')); if (e.code === 'DENIED') throw new Error(T('Die Datei ist gesperrt oder es fehlt der Zugriff.')); throw e; }
 }
 // Fehlersuche-Protokoll nur mit LAYR_DEBUG=1 und nur im privaten Programmordner (es enthält gedrückte Tasten)
 listen('log', (_e, t) => { if (process.env.LAYR_DEBUG !== '1') return; try { fs.writeFileSync(path.join(app.getPath('userData'), 'debug-log.txt'), `${app.getVersion()}\n${t}`); } catch (e) {} });
 listen('new-doc', () => { savedPath = null; currentFile = null; });
-handle('autosave', (_e, name, data) => {
-  if (!isPdfBytes(data)) return null;
-  const known = savedPath || currentFile;
+handle('autosave', (_e, name, data, fresh, tab) => {
+  if (!isPdfBytes(data) || otherTab(tab)) return null;
+  const known = savedPath || (fresh ? null : currentFile);   // a new document never takes over the file that was last opened
   if (known) { if (isReadOnly(known)) return { ro: path.basename(known) }; writeSafe(known, data); savedPath = known; addRecent(known); return path.basename(known); }
   // neues Blatt: im zuletzt benutzten Ordner unter einem freien Namen anlegen, nie eine vorhandene Datei ersetzen
   const dir = path.resolve(lastDir), b = safeBase(name).replace(/\.pdf$/i, '');
@@ -572,14 +585,11 @@ handle('rename-file', (_e, base) => {
   if (ts && !same) return { error: 'exists' };
   try {
     if (same) fs.renameSync(src, target);
-    else {
-      try { fs.linkSync(src, target); fs.unlinkSync(src); }          // legt nur an, wenn das Ziel nicht existiert
-      catch (e) { if (e.code === 'EEXIST' || fs.existsSync(target)) return { error: 'exists' }; fs.renameSync(src, target); }
-    }
+    else { const m = moveNoReplace(src, target); if (m.error) return m; }   // legt nur an, wenn das Ziel nicht existiert
   } catch (e) { return { error: 'fs', msg: String(e && e.code || e) }; }
   if (savedPath && path.resolve(savedPath) === path.resolve(src)) savedPath = target;
   if (currentFile && path.resolve(currentFile) === path.resolve(src)) currentFile = target;
-  const r = recentLoad(); r.items = r.items.filter(x => x.p !== target).map(x => x.p === path.resolve(src) ? { p: target, t: Date.now() } : x); recentSave();
+  const r = recentLoad(), from = path.resolve(src); r.items = r.items.filter(x => x.p === from || !samePath(x.p, target)).map(x => x.p === from ? { p: target, t: Date.now() } : x); recentSave();
   return { ok: true, disk: true, name: path.basename(target) };
 });
 
@@ -903,6 +913,7 @@ async function asrRunJob(fill, imp) {
   } catch (e) {
     if (job.canceled || (e && e.canceled)) return { error: 'canceled' };
     const m = String((e && e.message) || e);
+    if (m === 'space' || (e && e.code === 'ENOSPC')) return { error: 'space', need: ASR_PKG.size + ASR_UNPACKED };   // the disk filled up while working
     if (imp) { // import: map by error code/name, never by matching text (messages can contain file paths)
       if (e && e.name === 'AbortError') return { error: 'canceled' };
       if (e && e.importRead || (e && typeof e.code === 'string' && /^(ENOENT|EACCES|EPERM|EISDIR|ENOTDIR|ELOOP|EIO|ENXIO|EMFILE|ENFILE|ENAMETOOLONG)$/.test(e.code))) return { error: 'import-read' };
@@ -931,13 +942,15 @@ async function asrVerifyInstall(job, tar, root, part, { got, hex }) {
       c.stderr.on('data', d => { if (errText.length < 2000) errText += d; }); c.on('exit', x => res(x)); c.on('error', () => res(-1)); } catch (e) { res(-1); } });
     clearInterval(tick); job.child = null;
     if (job.canceled) throw new Error('canceled');
-    if (code !== 0) throw new Error(/bzip2/i.test(errText) ? 'bzip2' : 'unpack');
+    if (code !== 0) throw new Error(/no space left|not enough space/i.test(errText) ? 'space' : /bzip2/i.test(errText) ? 'bzip2' : 'unpack');
     // 3) Jede Datei prüfen, dann an ihren Platz
     asrSend('check', 0, 1);
     for (const [f, [size, sum]] of Object.entries(ASR_PKG.files)) {
       const p = path.join(tmp, ASR_PKG.dir, f), st = fs.lstatSync(p);
       if (!st.isFile() || st.size !== size || (await sha256File(p)) !== sum) throw new Error('hash');
+      if (job.canceled) throw new Error('canceled');   // hashing takes a while: a cancel during it must still stop the installation
     }
+    if (job.canceled) throw new Error('canceled');
     try { fs.rmSync(ASR_DIR(), { recursive: true, force: true }); } catch (e) {}
     fs.renameSync(path.join(tmp, ASR_PKG.dir), ASR_DIR());
     asrSend('done', 1, 1);

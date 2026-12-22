@@ -771,7 +771,7 @@ else {
     + "S.pages[0].objs.push({type:'text',x:60,y:60,text:'Adopt',fs:20,color:'#000000',lw:0,orient:'h'});markDirty();const A=await buildOutput(),ko=storeKeyOld();await w(600);mine().forEach(k=>LS.removeItem(k));"
     + "LS.setItem(ko,'[[]]');LS.setItem(ko+':notes','Alte Notiz');LS.setItem(ko+':tasks','[]');LS.setItem('pdfwerkbank:cardsdue',JSON.stringify({[ko]:{name:'adopt.pdf',n:1,due:1,next:'2000-01-01',day:'2000-01-01',t:1}}));"
     + "await openPdf(A,'adopt.pdf');await w(500);const I=JSON.parse(LS.getItem('pdfwerkbank:cardsdue')||'{}'),kn=storeKey();const adopted=ko!==kn&&LS.getItem(ko)==null&&LS.getItem(ko+':notes')==null&&LS.getItem(ko+':tasks')==null&&!(ko in I)&&LS.getItem(kn+':notes')==='Alte Notiz';"
-    + "LS.setItem(ko,'x');LS.setItem(ko+':notes','x');LS.setItem(ko+':tasks','x');LS.setItem(kn,'x');LS.setItem(kn+':notes','x');LS.setItem(kn+':tasks','x');LS.setItem('pdfwerkbank:cardsdue',JSON.stringify({[ko]:{n:1},[kn]:{n:1},other:{n:1}}));crForget();"
+    + "LS.setItem(ko,'[[]]');LS.setItem(ko+':notes','x');LS.setItem(ko+':tasks','x');LS.setItem(kn,'x');LS.setItem(kn+':notes','x');LS.setItem(kn+':tasks','x');LS.setItem('pdfwerkbank:cardsdue',JSON.stringify({[ko]:{n:1},[kn]:{n:1},other:{n:1}}));crForget();"
     + "const gone=mine().length===0&&Object.keys(JSON.parse(LS.getItem('pdfwerkbank:cardsdue'))).join()==='other';return JSON.stringify({adopted,gone,left:mine()})})()", 60000);
   const saj = JSON.parse(sa || '{}');
   ok('Layr-saved PDF adopts old recovery keys (cards index too) and crForget removes both key formats', saj.adopted === true && saj.gone === true, saj);
@@ -3232,7 +3232,7 @@ else {
     await ev("document.querySelectorAll('.modal').forEach(m=>{m.hidden=true;m._ah=null});setLang('de');localStorage.removeItem('pdfwerkbank:calc');CALC.v={};openCalcDlg('data')"); await sleep(300);
     // unit suffix spelling: exact Mb/Gb/Tb/kb/Kb are bits, MB/kB/mb/gb stay bytes
     const sfx = await ev(`(()=>{const o={},old=CALC.v.dVal;for(const t of ['100 Mb','100Mb','100 MB','100 mb','100 Gb','100 gb','2 kb','2 Kb','2 kB','2 KB','100 b']){CALC.v.dVal=t;const a=cAmt('dVal','dUnit');o[t]=a.u[0]+'|'+Number((a.v*a.u[2]/8e6).toPrecision(10))}if(old===undefined)delete CALC.v.dVal;else CALC.v.dVal=old;return JSON.stringify(o)})()`).then(JSON.parse);
-    ok('IT-Rechner: "100 Mb" = 100 Mbit = 12,5 MB; "100 MB"/"100 mb" bleiben Byte-Einheiten; kb/Kb = kbit, kB/KB = Byte', sfx['100 Mb'] === 'Mbit|12.5' && sfx['100Mb'] === 'Mbit|12.5' && sfx['100 MB'] === 'MB|100' && sfx['100 mb'] === 'MB|100' && sfx['100 Gb'] === 'Gbit|12500' && sfx['100 gb'] === 'GB|100000' && sfx['2 kb'] === 'kbit|0.00025' && sfx['2 Kb'] === 'kbit|0.00025' && sfx['2 kB'] === 'KB|0.002' && sfx['2 KB'] === 'KB|0.002' && sfx['100 b'] === 'B|0.0001', sfx);
+    ok('IT-Rechner: "100 Mb" = 100 Mbit = 12,5 MB; "100 MB"/"100 mb" bleiben Byte-Einheiten; kb/Kb = kbit, kB/KB = Byte', sfx['100 Mb'] === 'Mbit|12.5' && sfx['100Mb'] === 'Mbit|12.5' && sfx['100 MB'] === 'MB|100' && sfx['100 mb'] === 'MB|100' && sfx['100 Gb'] === 'Gbit|12500' && sfx['100 gb'] === 'GB|100000' && sfx['2 kb'] === 'kbit|0.00025' && sfx['2 Kb'] === 'kbit|0.00025' && sfx['2 kB'] === 'KB|0.002' && sfx['2 KB'] === 'KB|0.002' && sfx['100 b'] === 'bit|0.0000125', sfx);
     ok('IT-Rechner: Datenmengen listet bit, B, KB, MB, GB, TB, PB, KiB, MiB, GiB, TiB, PiB, kbit, Mbit, Gbit, Tbit', await ev("[...document.querySelectorAll('#c_dUnit option')].map(o=>o.value).join()") === 'bit,B,KB,MB,GB,TB,PB,KiB,MiB,GiB,TiB,PiB,kbit,Mbit,Gbit,Tbit');
     await pickC('dUnit', 'TiB'); await typeC('dVal', '9');
     const r9 = await resC(); ok('IT-Rechner: 9 TiB (de) = Eingabe-Zeile + exakte Umrechnung in 10 Einheiten', same(r9, 'de') && r9[0][0] === 'Eingabe', r9);
@@ -3415,7 +3415,7 @@ else {
     ok('NP-08: Beispiel laden -> 8 Zeilen, Ergebnis mit Dauer und kritischem Pfad (aria-live), gespeichert', r.rows === 8 && r.res === 'Projektdauer 17 Tage · Kritischer Pfad: A → B → D → G → H' && r.dis === false && r.live === 'polite' && r.saved === 8, r);
     ok('NP-08: Tastatur (Pfeil runter, Enter weiter, Enter im letzten Feld neue Zeile mit naechster Nr, Zeile -)', r.arrow === true && r.enterNext === true && r.added === true && r.removed === true, r);
     ok('NP-08: Zyklus/unbekannter Vorgaenger/Dauer: Fehlertext, Button gesperrt, aria-invalid am Feld der Zeile, danach wieder frei', /Zyklus/.test(r.cyc) && r.cycDis === true && r.unk === 'Zeile 3: Vorgänger "Q" gibt es nicht.' && r.inv === true && r.dur === 'Zeile 4: Dauer ist keine Zahl.' && r.durInv === true && r.okAgain === true, r);
-    ok('NP-08: Englische Oberflaeche: Ergebnis, Kopf, Buttons, Einheit, Fehler, Dezimalpunkt; Deutsch danach wieder deutsch', r.en === 'Project duration 17 days · Critical path: A → B → D → G → H' && r.enHead === 'No.|Label|Duration|Predecessors' && r.enBtn === 'Add row|Load example' && r.enUnit === 'days' && r.enErr === 'Row 2: Duration is not a number.' && r.enDec === 'Project duration 17.5 days · Critical path: A → B → D → G → H' && r.de === 'Projektdauer 17 Tage · Kritischer Pfad: A → B → D → G → H', r);
+    ok('NP-08: Englische Oberflaeche: Ergebnis, Kopf, Buttons, Einheit, Fehler, Dezimalpunkt; Deutsch danach wieder deutsch', r.en === 'Project duration 17 days · Critical path: A → B → D → G → H' && r.enHead === 'No.|Name|Duration|Predecessors' && r.enBtn === 'Add row|Load example' && r.enUnit === 'days' && r.enErr === 'Row 2: Duration is not a number.' && r.enDec === 'Project duration 17.5 days · Critical path: A → B → D → G → H' && r.de === 'Projektdauer 17 Tage · Kritischer Pfad: A → B → D → G → H', r);
     ok('NP-08: Klick auf den Hintergrund verwirft eine ausgefuellte Tabelle nicht, auf leere schon; Ctrl+Enter setzt', r.keepOpen === true && r.blankClose === true && r.closed === true, r);
     ok('NP-08: Aufs Blatt legt die Objekte an (ein Verlaufsschritt), Undo entfernt alle', r.n > 8 && r.hist === 1 && r.undoN === 0, r);
     ok('NP-08: 61 Zeilen -> Fehler, Einheit aus dem Speicher, feindlicher Speicher wird bereinigt', /Höchstens 60 Vorgänge/.test(r.r61) && r.unit === 'Wochen' && r.hostile === true, r);
@@ -3631,7 +3631,7 @@ else {
       FN.list=null;for(const w of ['gantt','balkenplan','zeitplan','projektplan','meilenstein'])o['f_'+w]=fnFind(w).some(x=>x.t==='Gantt-Diagramm');
       fnFind('gantt').find(x=>x.t==='Gantt-Diagramm').run();await wait(200);o.open=!q('#gtDlg').hidden;gtdClose();await wait(500);
       return JSON.stringify(o)})()`, 90000).then(x => { try { return JSON.parse(x); } catch (e) { return { err: x }; } });
-    ok('GT-12: Dialog offen, 3 Zeilen, aria-label je Feld, leer = Button gesperrt, Beispiel laden -> 6 Zeilen, Ergebnis (aria-live), Optionen, gespeichert', r.vis === true && r.rows === 3 && r.labels === 'Nr. 1|Vorgang 1|Start 1|Dauer 1|Vorgänger 1|Versatz 1|Meilenstein 1|% 1|Verantwortlich 1' && r.blank === true && r.live === 'polite' && r.n6 === 6 && r.res === 'Projektdauer 10 Tage · Kritischer Pfad: A → B → D → E' && r.opts === true && r.saved === 6, r);
+    ok('GT-12: Dialog offen, 3 Zeilen, aria-label je Feld, leer = Button gesperrt, Beispiel laden -> 6 Zeilen, Ergebnis (aria-live), Optionen, gespeichert', r.vis === true && r.rows === 3 && r.labels === 'Nr. 1|Vorgang 1|Start 1|Dauer 1|Vorgänger 1|Versatz 1|Meilenstein 1|Fortschritt (%) 1|Verantwortlich 1' && r.blank === true && r.live === 'polite' && r.n6 === 6 && r.res === 'Projektdauer 10 Tage · Kritischer Pfad: A → B → D → E' && r.opts === true && r.saved === 6, r);
     ok('GT-12: Tastatur; Fehler Start / Fortschritt / Stichtag mit aria-invalid; Dezimalkomma; Startdatum nur bei Tag/Woche/Monat; Heute braucht Startdatum', r.arrow === true && r.enter === true && r.sErr === 'Zeile 2: Start ist keine Zahl.' && r.sInv === true && r.prErr === 'Zeile 2: Fortschritt ist keine Zahl von 0 bis 100.' && r.prInv === true && r.stErr === 'Stichtag ist keine Zahl.' && r.stInv === true && r.stOk === true && r.startDis === true && r.todayNoDate === true && r.today === true, r);
     ok('GT-12: Englisch (Ergebnis, Kopf, Einheit, Hinweis freier Puffer, Fehler); danach Deutsch', r.en === 'Project duration 10 days · Critical path: A → B → D → E' && r.enHead === 'No.|Task|Start|Duration|Predecessors|Lag|Milestone|%|Responsible' && r.enUnit === 'days' && /free float/.test(r.enHint) && r.enErr === 'Row 2: Progress is not a number from 0 to 100.', r);
     ok('GT-12: Strg+Enter legt aufs Blatt (ein Verlaufsschritt, gt mit allen Optionen), Undo entfernt alles; leerer Dialog schliesst per Hintergrund; feindlicher Speicher bereinigt', r.closed === true && r.n > 20 && r.hist === 1 && r.gt === true && r.undoN === 0 && r.blankClose === true && r.hostile === true, r);
@@ -5098,7 +5098,336 @@ else {
       }
     } else console.log('SKIP Markdown: md-open/md-save-Gutfaelle uebersprungen (Test-Hook LAYR_MD_TEST_DIR nicht aktiv)');
   }
+  // ---------- review fixes (3.11): data loss, protection, recovery ----------
+  {
+    const D = fs.mkdtempSync(os.tmpdir() + '/layr-smoke-fx-') + '/', rd = n => { try { return fs.readFileSync(D + n, 'latin1'); } catch (e) { return null; } };
+    await ev(`(()=>{window.__fx={wait:ms=>new Promise(r=>setTimeout(r,ms)),
+      pdf:async(text,n=1)=>{const d=await PDFLib.PDFDocument.create(),f=await d.embedFont(PDFLib.StandardFonts.Helvetica);for(let i=0;i<n;i++)d.addPage([300,300]).drawText(text+i,{x:20,y:260,size:12,font:f});return d.save()},
+      open:async(bytes,name)=>{await tabGate(()=>tabOpenWith(()=>tabLoad(bytes,name)))},
+      txt:(s,oid)=>({type:'text',x:20,y:100,text:s,fs:12,color:'#000000',orient:'h',lw:0,oid}),
+      ls:s=>Object.keys(localStorage).filter(k=>String(localStorage.getItem(k)).includes(s)),
+      reset:async()=>{while(TABS.length>1){S.dirty=false;const t=TABS[TABS.length-1];if(t.snap)t.snap.dirty=false;await tabClose(t)}S.dirty=false;await tabClose(TAB)}};
+      const i=document.createElement('input');i.type='file';i.id='fxIn';i.hidden=true;document.body.appendChild(i)})()`);
+    const setInput = async (sel, file) => { const o = await cdp('Runtime.evaluate', { expression: `document.querySelector('${sel}')`, returnByValue: false }); await cdp('DOM.setFileInputFiles', { files: [file], objectId: o.result.result.objectId }); };
+    await cdp('DOM.enable', {});
+    // a failed open into the reused empty tab must never become the save target
+    fs.writeFileSync(D + 'bad.pdf', 'this is not a pdf');
+    await ev('__fx.reset()'); const pristine = await ev('TABS.length===1&&tabPristine()');
+    await setInput('#fileIn', D + 'bad.pdf'); await sleep(2500);
+    const a1 = await ev(`(async()=>{S.pages[0].objs.push({type:'rect',x:9,y:9,w:20,h:20,color:'#000000',lw:1,fill:'none',oid:'fxa'});markDirty();S.autoSave=true;const r=await autoSaveNow();S.autoSave=false;return{r,n:TABS.length}})()`);
+    ok('Failed open into the empty tab: autosave does not overwrite the file that failed to open', pristine === true && rd('bad.pdf') === 'this is not a pdf' && !!a1 && a1.r === true, { pristine, a1, bad: (rd('bad.pdf') || '').slice(0, 20) });
+    fs.writeFileSync(D + 'bad.pdf', 'this is not a pdf');
+    await setInput('#fxIn', D + 'bad.pdf');
+    const a2 = await ev(`(async()=>{await werkbank.setFile($('#fxIn').files[0]);return werkbank.autoSave('fx-fresh.pdf',await __fx.pdf('fresh'),true)})()`);
+    ok('Main process: autosave of a new document never targets the current file', rd('bad.pdf') === 'this is not a pdf' && /^fx-fresh.*\.pdf$/.test(String(a2)), { a2, bad: (rd('bad.pdf') || '').slice(0, 20) });
+    // a tab switch must not happen while a save is running, and no write may land in another tab's file
+    const b1 = await ev(`(async()=>{await __fx.reset();for(const n of['fx-b1.pdf','fx-b2.pdf'])await tabGate(()=>tabOpenWith(async()=>{werkbank.newDoc();return tabLoad(await __fx.pdf(n),n)}));
+      const cur=TAB,other=TABS.find(t=>t!==TAB);window.TAB_WAIT=8;saveHold++;const r=await tabSwitch(other);const same=TAB===cur;saveHold--;window.TAB_WAIT=2400;return{r,same}})()`, 90000);
+    ok('Tab switch is refused while a save is still running', !!b1 && b1.r === false && b1.same === true, b1);
+    fs.writeFileSync(D + 'tgt.pdf', 'target-original');
+    await setInput('#fxIn', D + 'tgt.pdf');
+    const b2 = await ev(`(async()=>{await werkbank.setFile($('#fxIn').files[0]);return werkbank.autoSave('x.pdf',await __fx.pdf('wrongtab'),false,'zzzz')})()`);
+    ok('Main process refuses a write that belongs to another tab', b2 === null && rd('tgt.pdf') === 'target-original', b2);
+    fs.writeFileSync(D + 'tgt.pdf', 'target-original');
+    const b3 = await ev(`(async()=>{S.dirty=true;const t=TAB,p=autoSaveNow();TAB={id:'fxother'};const r=await p;TAB=t;return r})()`);
+    ok('A save whose tab changed while it was built writes nothing', b3 === false && rd('tgt.pdf') === 'target-original', b3);
+    // merging keeps the password protection of the open document
+    const m = await ev(`(async()=>{const F=__fx;await F.open(await F.pdf('fxa'),'fx-merge.pdf');S.crypt={pw:'secretpass1',P:-4,owner:false};crBadge();S.pages[0].objs.push(F.txt('MERGESECRET','fxm'));
+      openMerge();await addMergeFiles([new File([await F.pdf('fxb')],'fx-other.pdf',{type:'application/pdf'})]);await $('#mOk').onclick();markDirty();saveFlush();await F.wait(600);
+      const out=await crSeal(await buildOutput(),S.crypt);let s='';for(let i=0;i<out.length;i+=8192)s+=String.fromCharCode(...out.subarray(i,i+8192));
+      return{pages:S.pages.length,enc:/\\/Encrypt/.test(s),crypt:!!S.crypt,leak:F.ls('MERGESECRET')}})()`);
+    ok('Merge with a password-protected document keeps the protection (output encrypted, no plaintext recovery snapshot)', m && m.pages === 2 && m.enc && m.crypt && m.leak.length === 0, m);
+    // recovery snapshots and cached images of earlier bytes are cleaned up
+    const r = await ev(`(async()=>{const F=__fx,r={};const other='pdfwerkbank:fx-rec.pdf:1:0000';localStorage.setItem(other,'[]');
+      await F.open(await F.pdf('fxrec',2),'fx-rec.pdf');S.pages[0].objs.push(F.txt('RECSECRET','fxr'));markDirty();saveFlush();const k0=storeKey();localStorage.setItem(k0+':notes','RECSECRET note');
+      await rebuildPages([{i:0},{i:1},{i:1}]);saveFlush();r.moved=storeKey()!==k0;r.keptUnsaved=localStorage.getItem(k0)!=null;
+      recSaved(S.rev);r.afterSave=F.ls('RECSECRET');r.other=localStorage.getItem(other)!=null;localStorage.removeItem(other);return r})()`);
+    ok('Recovery snapshot of the previous bytes survives until the save, then is removed; other files keep theirs', r && r.moved && r.keptUnsaved && r.afterSave && r.afterSave.length === 0 && r.other, r);
+    const im = `(()=>{const c=document.createElement('canvas');c.width=c.height=8;const x=c.getContext('2d');x.fillStyle='#'+Math.floor(Math.random()*16777215).toString(16).padStart(6,'0');x.fillRect(0,0,8,8);const src=c.toDataURL(),id=imgId(src);S.imgs[id]=src;imgLsPut(id,src);S.pages[0].objs.push({type:'image',img:id,x:30,y:30,w:40,h:40,oid:'fxi'+id});return id})()`;
+    // redaction and password protection forget everything at once
+    const red = await ev(`(async()=>{const F=__fx;await F.open(await F.pdf('fxrd',2),'fx-rd.pdf');S.pages[0].objs.push(F.txt('RDSECRET','fxd'));const id=${im};markDirty();saveFlush();
+      await rebuildPages([{i:0},{i:1},{i:1}]);saveFlush();const had=F.ls('RDSECRET').length;S.pages[0].objs.push({type:'redact',x:0,y:0,w:300,h:300,oid:'fxx'});await rdApply();saveFlush();
+      return{had,leak:F.ls('RDSECRET'),img:localStorage.getItem('pdfwerkbank:img:'+id)!=null}})()`);
+    ok('Redaction removes every recovery snapshot and cached image of this document', red && red.had > 0 && red.leak && red.leak.length === 0 && red.img === false, red);
+    const pw = await ev(`(async()=>{const F=__fx;await F.open(await F.pdf('fxpw',2),'fx-pw.pdf');S.pages[0].objs.push(F.txt('PWSECRET','fxp'));const id=${im};markDirty();saveFlush();
+      await rebuildPages([{i:0},{i:1},{i:1}]);saveFlush();const had=F.ls('PWSECRET').length;pwsOpen();$('#pwsA').value=$('#pwsB').value='secretpass1';pwsApply();await F.wait(600);
+      return{had,leak:F.ls('PWSECRET'),img:localStorage.getItem('pdfwerkbank:img:'+id)!=null}})()`);
+    ok('Setting a password removes every recovery snapshot and cached image of this document', pw && pw.had > 0 && pw.leak && pw.leak.length === 0 && pw.img === false, pw);
+    // annotations of a redacted page do not survive through links from other pages
+    const an = await ev(`(async()=>{const F=__fx,{PDFName:N,PDFString:P,PDFDocument:D}=PDFLib;const d=await D.create(),a=d.addPage([300,300]),b=d.addPage([300,300]),cx=d.context;
+      const tf=d.getForm().createTextField('shared');tf.addToPage(a,{x:20,y:20,width:80,height:20});tf.addToPage(b,{x:20,y:20,width:80,height:20});tf.setText('SHAREDVAL');
+      const note=(extra)=>cx.register(cx.obj({Type:'Annot',Subtype:'Text',Rect:[100,100,120,120],...extra}));
+      const sec=note({Contents:P.of('ANNOTSECRET')});a.node.addAnnot(sec);
+      for(const k of['IRT','Popup','Parent'])b.node.addAnnot(note({[k]:sec,Contents:P.of('keep-'+k)}));
+      await F.open(await d.save(),'fx-annot.pdf');S.pages[0].objs.push({type:'redact',x:0,y:0,w:300,h:300,oid:'fxx'});await rdApply();
+      const o=await D.load(await buildOutput());let dump='';for(const[,obj]of o.context.enumerateIndirectObjects()){dump+=String(obj);if(obj instanceof PDFLib.PDFRawStream){try{dump+=new TextDecoder('latin1').decode(PDFLib.decodePDFRawStream(obj).decode())}catch(e){}}}
+      const form=o.getForm(),w=form.getTextField('shared').acroField.getWidgets().length;
+      return{secret:dump.includes('ANNOTSECRET'),keep:['IRT','Popup','Parent'].filter(k=>dump.includes('keep-'+k)).length,widgets:w,value:form.getTextField('shared').getText()}})()`);
+    ok('Redaction drops annotations of the redacted page that other pages still linked to; shared form field survives', an && an.secret === false && an.keep === 3 && an.widgets === 1 && an.value === 'SHAREDVAL', an);
+    // typed form values are burned into a redacted page
+    const fm = await ev(`(async()=>{const F=__fx,{PDFDocument:D}=PDFLib;const d=await D.create(),a=d.addPage([300,300]),b=d.addPage([300,300]);
+      d.getForm().createTextField('one').addToPage(a,{x:20,y:200,width:200,height:30});d.getForm().createTextField('two').addToPage(b,{x:20,y:200,width:200,height:30});
+      await F.open(await d.save(),'fx-form.pdf');for(let i=0;i<60&&!('one'in S.form&&'two'in S.form);i++)await F.wait(50);S.form.one='WWWWWWWWWW';S.form.two='typed two';
+      S.pages[0].objs.push({type:'redact',x:250,y:250,w:20,h:20,oid:'fxx'});await rdApply();
+      const pg=await S.doc.getPage(1),vp=pg.getViewport({scale:1}),c=document.createElement('canvas');c.width=300;c.height=300;const x=c.getContext('2d',{willReadFrequently:true});await pg.render({canvasContext:x,viewport:vp}).promise;
+      const px=x.getImageData(25,75,190,20).data;let dark=0;for(let i=0;i<px.length;i+=4)if(px[i]<100&&px[i+1]<100&&px[i+2]<100)dark++;
+      const o=await D.load(S.bytes.slice());return{dark,two:o.getForm().getTextField('two').getText()}})()`);
+    ok('Redaction burns typed form values into the redacted page and keeps them in the other fields', fm && fm.dark > 30 && fm.two === 'typed two', fm);
+    // comma CSV keeps every predecessor
+    const csv = await ev(`(()=>{const p=t=>{const r=npParseTable(t);return r.err?r.err:r.rows[2].p};return[p('1,A,2\\n2,B,1\\n3,C,1,1,2'),p('1,A,2\\n2,B,1\\n3,C,1,1,'),p('1;A;2\\n2;B;1\\n3;C;1;1;Meier')]})()`);
+    ok('CSV with comma delimiter keeps all predecessors', JSON.stringify(csv) === '["1, 2","1","1"]', csv);
+    // cycle message, lone b, IPv6 interface ID, subnet hint
+    const cy = await ev(`(()=>{const rows=[['1','2'],['2','1'],['3','2'],['4','3']];return[npCalc(rows.map(([n,p])=>({n,d:'1',p:[p]}))).err,ganttCalc(rows.map(([n,p])=>({n,d:'1',p:[p]}))).err]})()`);
+    ok('Cycle message names only the activities on a cycle', cy && cy.every(e => e === 'Zyklus zwischen den Vorgängen 1, 2.'), cy);
+    const bit = await ev(`(()=>{const old=CALC.v.fxAmt,u=t=>{CALC.v.fxAmt=t;return cAmt('fxAmt','fxSel').u[0]};const r=[u('8 b'),u('8 B'),u('8 Mb'),u('8 MB')];if(old===undefined)delete CALC.v.fxAmt;return r})()`);
+    ok('Calculator: a lone "b" means bit, "B" stays byte', JSON.stringify(bit) === '["bit","B","Mbit","MB"]', bit);
+    const v6 = await ev(`(async()=>{const id=ip6Rows('info',ip6Parse('2001:db8::ffff:c0a8:101/64')).rows.find(r=>r[0].startsWith('Interface-ID'))[1];
+      const F=__fx,hint=async(mode,addr,n)=>{openIpDlg();document.querySelector('#ipMode [data-v="'+mode+'"]').click();$('#ipAddr').value=addr;$('#ipCount').value=n;ipCompute();return!!document.querySelector('#ipOut .hint')};
+      const r={id,v4eq:await hint('split','10.0.0.0/8','256'),v4more:await hint('split','10.0.0.0/8','300'),v6eq:await hint('split','2001:db8::/32','256'),v6more:await hint('split','2001:db8::/32','300')};document.querySelector('#ipMode [data-v="info"]').click();closeIpDlg();await F.wait(300);return r})()`);
+    ok('IPv6 interface ID is not written as IPv4-mapped; "first 256" hint only when more exist', v6 && v6.id === '::ffff:c0a8:101' && !v6.v4eq && v6.v4more && !v6.v6eq && v6.v6more, v6);
+    // rotating must not duplicate shared resources per page, nor split a form field that spans pages
+    const p1 = await ev(`(async()=>{await __fx.reset();const D=PDFLib.PDFDocument,d=await D.create(),c=document.createElement('canvas');c.width=c.height=200;const x=c.getContext('2d'),im=x.createImageData(200,200);
+      for(let i=0;i<im.data.length;i++)im.data[i]=i%4===3?255:Math.random()*256;x.putImageData(im,0,0);const png=await d.embedPng(c.toDataURL()),tf=d.getForm().createTextField('spans');
+      for(let i=0;i<20;i++){const p=d.addPage([300,300]);p.drawImage(png,{x:10,y:50,width:200,height:200});if(i<2)tf.addToPage(p,{x:20,y:10,width:80,height:20})}
+      await __fx.open(await d.save(),'fx-share.pdf');const before=S.bytes.length;await rebuildPages(idx(20).map(i=>({i,rot:i===0?90:0})));const o=await D.load(S.bytes.slice()),f=o.getForm().getFields();
+      S.dirty=false;return{before,after:S.bytes.length,pages:o.getPageCount(),fields:f.length,widgets:f[0]&&f[0].acroField.getWidgets().length}})()`);
+    ok('Rotating a page keeps shared images stored once and a field that spans pages whole', !!p1 && p1.pages === 20 && p1.after < p1.before * 1.5 && p1.fields === 1 && p1.widgets === 2, p1);
+    // with the viewer hidden behind a Markdown tab, pages must not all become live
+    const f1 = await ev(`(async()=>{await __fx.reset();await __fx.open(await __fx.pdf('fxmany',60),'fx-many.pdf');await __fx.wait(800);const big=()=>S.pages.filter(P=>P.live||P.ink.width>1).length,before=big();
+      document.body.classList.add('md-on');await __fx.wait(800);layout();await __fx.wait(300);const hidden=big();document.body.classList.remove('md-on');await __fx.wait(800);
+      const r={before,hidden,after:big(),shown:S.pages[0].live};S.dirty=false;return r})()`);
+    ok('Hidden viewer (Markdown tab) does not turn every page live', !!f1 && f1.before < 20 && f1.hidden < 20 && f1.after < 20 && f1.shown === true, f1);
+    // page rebuild: canvases taken over for visible pages keep their picture, without a second fade-in
+    const f2 = await ev(`(async()=>{await __fx.reset();await __fx.open(await __fx.pdf('fxkeep',3),'fx-keep.pdf');await __fx.wait(1200);const w=S.pages[0].pdf.width,cv=S.pages[0].pdf;
+      const orig=renderAll;renderAll=async()=>{};let r;try{await rebuildPages([{i:0},{i:1},{i:2},{i:2}]);r={w,kept:S.pages[0].pdf===cv,now:S.pages[0].pdf.width,shown:S.pages[0].shown}}finally{renderAll=orig}S.dirty=false;renderAll();return r})()`);
+    ok('Page rebuild keeps the rendered canvas of visible pages (no blank flash, no second fade)', !!f2 && f2.w > 1 && f2.kept && f2.now === f2.w && f2.shown === 1, f2);
+    // a page that leaves the viewport while rendering has its render task cancelled
+    const f3 = await ev(`(async()=>{await __fx.reset();await __fx.open(await __fx.pdf('fxstop',1),'fx-stop.pdf');await __fx.wait(800);const P=S.pages[0],pg=await S.doc.getPage(1),orig=pg.render.bind(pg);let cancelled=0;
+      pg.render=a=>{let no;const promise=new Promise((res,rej)=>{no=rej});return{promise,cancel:()=>{cancelled++;no(new Error('cancelled'))}}};
+      const p=renderPage(0,renderGen);await __fx.wait(100);pgLive(0,false);const done=await Promise.race([p.then(()=>true),__fx.wait(2000).then(()=>false)]);pg.render=orig;pgLive(0,true);return{cancelled,done}})()`);
+    ok('A page leaving the viewport cancels its running render task', !!f3 && f3.cancelled === 1 && f3.done === true, f3);
+    // a note typed right before a tab switch still marks that document as unsaved
+    const n1 = await ev(`(async()=>{await __fx.reset();for(const n of['fx-n1.pdf','fx-n2.pdf'])await __fx.open(await __fx.pdf(n),n);const cur=TAB,other=TABS.find(t=>t!==TAB);S.dirty=false;
+      const t=$('#ntText');t.value='typed just before the switch';t.dispatchEvent(new Event('input'));await tabSwitch(other);const r={dirty:!!(cur.snap&&cur.snap.dirty),notes:cur.snap&&cur.snap.notes};if(cur.snap)cur.snap.dirty=false;return r})()`);
+    ok('A note typed just before a tab switch keeps its tab unsaved', !!n1 && n1.dirty === true && n1.notes === 'typed just before the switch', n1);
+    // removing a table row or column while its cell editor is open
+    const td = await ev(`(async()=>{await __fx.reset();const t=newTable(20,20,3,3);t.w=200;t.h=90;t.oid='fxt';S.pages[0].objs.push(t);redraw(0);setSel({p:0,o:t});const r={err:[]},h=e=>r.err.push(e.message);addEventListener('error',h);
+      editCell(0,t,2,2);editorTa.value='zz';$('#tRm').click();r.closedR=!editorEl;try{closeEditor()}catch(e){r.err.push(e.message)}
+      editCell(0,t,1,2);editorTa.value='yy';$('#tCm').click();r.closedC=!editorEl;try{closeEditor()}catch(e){r.err.push(e.message)}
+      editCell(0,t,1,1);editorTa.value='xx';tblDelete(t,'r',1);try{closeEditor()}catch(e){r.err.push(e.message)}
+      await __fx.wait(100);removeEventListener('error',h);r.size=[t.rows,t.cols,t.cells.length];S.dirty=false;return r})()`);
+    ok('Removing a table row or column closes the cell editor first', !!td && td.closedR && td.closedC && td.err.length === 0 && String(td.size) === '1,2,1', td);
+    // a page rebuild waits for a running autosave
+    const eb = await ev(`(async()=>{await __fx.reset();autoBusy=true;const p=rebuildPages([{i:0},{i:0}]);await __fx.wait(600);const during=S.pages.length;autoBusy=false;const r=await p;S.dirty=false;return{during,after:S.pages.length,r}})()`);
+    ok('Page rebuild waits for a running autosave', !!eb && eb.during === 1 && eb.after === 2 && eb.r === true, eb);
+    // dictation: start, stop, start while the model is still loading opens the microphone only once (fake speech helper and microphone)
+    const n2 = await ev(`(async()=>{await __fx.reset();notesOpen(true);const real=ASR,md=navigator.mediaDevices,gum=md.getUserMedia.bind(md),starts=[],ac=new AudioContext();let mics=0;
+      ASR={asrState:async()=>({installed:true}),asrStart:()=>new Promise(r=>starts.push(r)),asrStop:()=>{},asrDecode:async()=>({error:'exit'})};
+      md.getUserMedia=async()=>{mics++;return ac.createMediaStreamDestination().stream};let r;
+      try{const a=dictStart();await __fx.wait(100);dictStop();const b=dictStart();await __fx.wait(100);starts.forEach(f=>f({ok:true}));await a;await b;r={mics,on:DICT.on,starts:starts.length};
+        dictStop();await __fx.wait(100)}finally{ASR=real;md.getUserMedia=gum;ac.close();notesOpen(false)}return r})()`);
+    ok('Dictation: start and stop while loading opens the microphone only once', !!n2 && n2.mics === 1 && n2.on === true && n2.starts === 2, n2);
+    // dictation ends with a message when the speech helper has died
+    const n5 = await ev(`(async()=>{await __fx.reset();notesOpen(true);const real=ASR,md=navigator.mediaDevices,gum=md.getUserMedia.bind(md),ac=new AudioContext();
+      ASR={asrState:async()=>({installed:true}),asrStart:async()=>({ok:true}),asrStop:()=>{},asrDecode:async()=>({error:'exit'})};md.getUserMedia=async()=>ac.createMediaStreamDestination().stream;let r;
+      try{await dictStart();DICT.seg=[new Float32Array(1600),new Float32Array(1600),new Float32Array(1600)];DICT.voiced=3;dictFlush();await DICT.q;await __fx.wait(100);r={on:DICT.on}}
+      finally{dictStop();ASR=real;md.getUserMedia=gum;ac.close();notesOpen(false)}return r})()`);
+    ok('Dictation stops when the speech helper is gone', !!n5 && n5.on === false, n5);
+    // OCR with a fake engine: the progress of a second run is its own, and the idle worker is ended
+    const n3 = await ev(`(async()=>{await __fx.reset();await __fx.open(await __fx.pdf('fxocr',2),'fx-ocr.pdf');await spScript('ocr/tesseract.min.js');const real=window.Tesseract,texts=[];let ended=0;
+      if(OCR.worker){await OCR.worker.terminate();OCR.worker=null}
+      window.Tesseract={createWorker:async(l,m,o)=>({recognize:async()=>{o.logger({status:'recognizing text',progress:.5});texts.push($('#ocrSt').textContent);return{data:{blocks:[]}}},terminate:async()=>{ended++}})};
+      try{OCR.which='all';OCR.empty=[0,1];await ocrRun();window.OCR_IDLE=200;OCR.which='cur';await ocrRun();await __fx.wait(600);return{texts,ended,gone:!OCR.worker}}
+      finally{window.Tesseract=real;window.OCR_IDLE=120000;OCR.worker=null;S.dirty=false}})()`);
+    ok('OCR: the progress text belongs to the current run and an idle worker is ended', !!n3 && n3.texts.length === 3 && n3.texts.every(t => !/NaN|undefined/.test(t)) && n3.ended === 1 && n3.gone, n3);
+    // cancelling OCR while the result is written leaves the document unchanged
+    const n4 = await ev(`(async()=>{await __fx.reset();await __fx.open(await __fx.pdf('fxocr2',1),'fx-ocr2.pdf');await spScript('ocr/tesseract.min.js');const real=window.Tesseract,P=PDFLib.PDFDocument.prototype,save=P.save,b0=S.bytes;
+      window.Tesseract={createWorker:async()=>({recognize:async()=>{P.save=function(...a){ocrClose();return save.apply(this,a)};return{data:{blocks:[]}}},terminate:async()=>{}})};
+      try{OCR.worker=null;OCR.which='cur';await ocrRun();return{same:S.bytes===b0,undo:H.u.length}}finally{P.save=save;window.Tesseract=real;OCR.worker=null;S.dirty=false}})()`);
+    ok('OCR: cancel while writing changes nothing', !!n4 && n4.same && n4.undo === 0, n4);
+    // flash-card progress survives reordering pages, and progress stored under the old page-based id is taken over
+    const n7 = await ev(`(async()=>{await __fx.reset();await __fx.open(await __fx.pdf('cardword',2),'fx-cards.pdf');await findIndex();const it=FD.idx[0].it[0];S.pages[0].objs.push({type:'hl',x:it.x-2,y:it.y-it.fh,w:it.w+4,h:it.fh*1.3,q:[[[0,0],[it.w+4,0],[it.w+4,it.fh*1.3],[0,it.fh*1.3]]],color:'#ffd60a',oid:'fxhl'});
+      const a=hlText(0,S.pages[0].objs[0]).trim(),D=lkData();D.st[lkKey('h|'+a+'|0')]={b:4,due:'2030-01-01',n:4,ok:4};const c1=(await lkCards())[0],s1=c1&&D.st[c1.id]&&D.st[c1.id].b;
+      await rebuildPages([{i:1},{i:0}]);const c2=(await lkCards())[0],D2=lkData(),s2=c2&&D2.st[c2.id]&&D2.st[c2.id].b;S.dirty=false;return{a,s1,s2,same:!!c1&&!!c2&&c1.id===c2.id}})()`);
+    ok('Flash cards keep their progress when pages are reordered', !!n7 && n7.s1 === 4 && n7.s2 === 4 && n7.same, n7);
+    // search index: one map entry per UTF-16 unit, so marks do not shift after characters outside the BMP
+    const n8 = await ev(`(async()=>{await __fx.reset();await __fx.open(await __fx.pdf('fxsur',1),'fx-sur.pdf');const pg=await S.doc.getPage(1),orig=pg.getTextContent;FD.idx=null;FD.busy=null;FD.idxDoc=null;
+      pg.getTextContent=async()=>({items:[{str:String.fromCodePoint(0x1d538,0x1d539)+' needle',transform:[10,0,0,10,20,200],width:90,height:10,hasEOL:false}]});
+      try{const E=(await findIndex())[0],at=E.s.indexOf('needle');return{len:E.s.length,m:E.m.length,first:E.m[at]&&E.m[at][1]}}finally{pg.getTextContent=orig;FD.idx=null;FD.busy=null;FD.idxDoc=null}})()`);
+    ok('Search map stays aligned after surrogate pairs', !!n8 && n8.len === n8.m && n8.first === 3, n8);
+    // annotations land where the screen shows them also when the CropBox is larger than the MediaBox
+    const p2 = await ev(`(async()=>{await __fx.reset();const D=PDFLib.PDFDocument,d=await D.create(),pg=d.addPage([300,300]);pg.setCropBox(-100,-100,500,500);await __fx.open(await d.save(),'fx-crop.pdf');
+      S.pages[0].objs.push({type:'rect',x:20,y:20,w:60,h:60,color:'#ff0000',lw:2,fill:'none',oid:'fxcb'});const out=await buildOutput(),doc=await pdfOpen(out.slice()),p=await doc.getPage(1),vp=p.getViewport({scale:1}),c=document.createElement('canvas');
+      c.width=vp.width;c.height=vp.height;const x=c.getContext('2d',{willReadFrequently:true});await p.render({canvasContext:x,viewport:vp}).promise;const r={size:[c.width,c.height],px:[...x.getImageData(20,50,1,1).data].slice(0,3)};pdfClose(doc);S.pages[0].objs=[];S.dirty=false;return r})()`);
+    ok('Annotations are placed by the box the screen shows (CropBox larger than MediaBox)', !!p2 && String(p2.size) === '300,300' && p2.px[0] > 200 && p2.px[1] < 80, p2);
+    // "blank page like this one" takes the displayed size
+    const p3 = await ev(`(async()=>{await __fx.reset();const D=PDFLib.PDFDocument,d=await D.create();d.addPage([300,300]).setCropBox(0,0,100,200);await __fx.open(await d.save(),'fx-like.pdf');
+      await rebuildPages([{i:0},{blank:1,like:0}]);const r=[S.pages[1].w,S.pages[1].h];S.dirty=false;return r})()`);
+    ok('A blank page "like page x" has the displayed size', String(p3) === '100,200', p3);
+    // turning a page with an odd /Rotate value gives a multiple of 90
+    const p4 = await ev(`(async()=>{await __fx.reset();const D=PDFLib.PDFDocument,d=await D.create();d.addPage([300,200]).node.set(PDFLib.PDFName.of('Rotate'),d.context.obj(45));await __fx.open(await d.save(),'fx-rot.pdf');
+      await rebuildPages([{i:0,rot:90}]);const o=await D.load(S.bytes.slice()),r=[o.getPage(0).getRotation().angle,S.pages[0].w,S.pages[0].h];S.dirty=false;return r})()`);
+    ok('Turning a page with /Rotate 45 gives 90 degrees', String(p4) === '90,200,300', p4);
+    // the network plan note for an edited plan with missing activities is English in English
+    const t1 = await ev(`(async()=>{await __fx.reset();setLang('en');try{npdOpen({rows:[{n:'A',name:'a',d:'1',p:''}],lost:true});const r=$('#npNote').textContent;npdClose();await __fx.wait(400);return r}finally{setLang('de')}})()`);
+    ok('Network plan: the note about missing activities is translated', /^Applying .* Some activities were deleted/.test(String(t1)), t1);
+    // Markdown reader: its own words follow the language, also when it is switched
+    const t2 = await ev(`(async()=>{const look=()=>{const d=document.createElement('div');d.appendChild(mdRender('![x](y.png)\\n\\n- [x] a\\n- [ ] b'));return[d.querySelector('.md-img').textContent,...[...d.querySelectorAll('input')].map(i=>i.getAttribute('aria-label'))].join('|')};
+      setLang('en');const en=look();setLang('de');return[en,look()]})()`);
+    ok('Markdown reader words are translated', String(t2) === '[Image: x]|done|open,[Bild: x]|erledigt|offen', t2);
+    // marking table rows is announced like marking columns
+    const t3 = await ev(`(async()=>{await __fx.reset();const t=newTable(20,20,3,3);t.w=200;t.h=90;t.oid='fxr3';S.pages[0].objs.push(t);setSel({p:0,o:t});tblMark(t,0,0);const a=$('#selLive').textContent;tblMark(t,0,1);const r=[a,$('#selLive').textContent];setSel(null);S.pages[0].objs=[];S.dirty=false;return r})()`);
+    ok('Marked table rows are announced', String(t3) === 'Zeile 1 markiert,Zeilen 1 bis 2 markiert', t3);
+    // inputs without a visible label have an accessible name in both languages
+    const t4 = await ev(`(async()=>{const q=['#dcFmt','#dcStart','#dcWmT','#dcWmOp','#sxN','#ffName','#dgSrc'],get=()=>q.map(s=>{const e=$(s),l=e.getAttribute('aria-labelledby');return(l?$('#'+l).textContent:e.getAttribute('aria-label'))||''});const de=get();setLang('en');await __fx.wait(100);const en=get();setLang('de');return{de,en}})()`);
+    ok('Inputs have an accessible name (de and en)', !!t4 && t4.de.every(Boolean) && t4.en.every((v, i) => v && v !== t4.de[i]), t4);
+    // wording: paste button and name column in English, singular row message
+    const t5 = await ev(`(async()=>{setLang('en');try{npdOpen();npdTake('A;x;1');const r=[$('#npPaste').textContent,$('#npDlg th:nth-child(2)').textContent,$('#npBody input[data-k="name"]').getAttribute('aria-label'),document.querySelector('.toast').textContent];npdClose();await __fx.wait(400);return r}finally{setLang('de')}})()`);
+    ok('Network plan wording in English (Paste, Name, 1 row)', !!t5 && t5[0] === 'Paste' && t5[1] === 'Name' && t5[2] === 'Name 1' && /1 row inserted/.test(t5[3]), t5);
+    // a second start with a relative path opens the file from its own folder
+    if (process.platform === 'linux') {
+      await ev('__fx.reset()'); fs.writeFileSync(D + 'fx-rel.pdf', Buffer.from(await ev(`(async()=>{const b=await __fx.pdf('rel');return btoa(String.fromCharCode(...b))})()`), 'base64'));
+      const second = spawn(exe, [...args, 'fx-rel.pdf'], { env, cwd: D, stdio: 'ignore' });
+      let opened = false; for (let i = 0; i < 60 && !opened; i++) { await sleep(500); opened = await ev("S.name==='fx-rel.pdf'") === true; }
+      try { second.kill('SIGKILL'); } catch (e) {}
+      ok('Second start with a relative path opens the file', opened);
+    }
+    // nested form fields: the value of a field whose page is redacted or removed leaves the file; a field without a widget stays
+    const s1 = await ev(`(async()=>{const{PDFDocument:D,PDFName,PDFString}=PDFLib,N=n=>PDFName.of(n),S_=PDFString;
+      const make=async()=>{const d=await D.create(),p0=d.addPage([300,300]),p1=d.addPage([300,300]),cx=d.context,reg=o=>cx.register(cx.obj(o));
+        const person=reg({T:S_.of('person')}),name=reg({T:S_.of('name'),FT:'Tx',V:S_.of('KEPT_NAME'),Parent:person}),ssn=reg({T:S_.of('ssn'),FT:'Tx',V:S_.of('SECRET_SSN'),Parent:person}),calc=reg({T:S_.of('calc'),FT:'Tx',V:S_.of('CALC_VALUE'),Parent:person});
+        const wn=reg({Type:'Annot',Subtype:'Widget',Rect:[0,0,50,10],Parent:name}),ws=reg({Type:'Annot',Subtype:'Widget',Rect:[0,0,50,10],Parent:ssn});
+        cx.lookup(name).set(N('Kids'),cx.obj([wn]));cx.lookup(ssn).set(N('Kids'),cx.obj([ws]));cx.lookup(person).set(N('Kids'),cx.obj([name,ssn,calc]));
+        p0.node.set(N('Annots'),cx.obj([ws]));p1.node.set(N('Annots'),cx.obj([wn]));d.catalog.set(N('AcroForm'),cx.obj({Fields:[person]}));return d.save()};
+      const has=async b=>{const s=(await D.load(b.slice())).context.enumerateIndirectObjects().map(x=>String(x[1])).join(' ');return['SECRET_SSN','KEPT_NAME','CALC_VALUE'].filter(w=>s.includes(w))};
+      await __fx.reset();await __fx.open(await make(),'fx-nest.pdf');S.pages[0].objs.push({type:'redact',x:250,y:250,w:20,h:20,oid:'fxn'});await rdApply();const red=await has(S.bytes);
+      await __fx.reset();await __fx.open(await make(),'fx-nest2.pdf');await rebuildPages([{i:1}]);const del=await has(S.bytes);
+      await __fx.reset();await __fx.open(await make(),'fx-nest3.pdf');await rebuildPages([{i:1},{i:0,rot:90}]);const rot=await has(S.bytes);S.dirty=false;return{red,del,rot}})()`);
+    ok('Nested form fields: no value of a removed page stays, kept and widget-less fields do', !!s1 && String(s1.red) === 'KEPT_NAME,CALC_VALUE' && String(s1.del) === 'KEPT_NAME,CALC_VALUE' && String(s1.rot) === 'SECRET_SSN,KEPT_NAME,CALC_VALUE', s1);
+    // annotations of unknown kinds do not survive a redaction through links; a popup only its shown annotation knows stays
+    const s2 = await ev(`(async()=>{const{PDFDocument:D,PDFName,PDFString}=PDFLib,N=n=>PDFName.of(n),d=await D.create(),p0=d.addPage([300,300]),p1=d.addPage([300,300]),cx=d.context,reg=o=>cx.register(cx.obj(o));
+      const a=reg({Type:'Annot',Subtype:'Foo',Rect:[0,0,9,9],T:PDFString.of('Max'),Contents:PDFString.of('SECRET_FOO')}),b=reg({Type:'Annot',Rect:[0,0,9,9],T:PDFString.of('Max'),Contents:PDFString.of('SECRET_BARE')}),c=reg({Subtype:'Bar',Rect:[0,0,9,9],T:PDFString.of('Max'),Contents:PDFString.of('SECRET_BAR')});
+      const pop=reg({Type:'Annot',Subtype:'Popup',Rect:[0,0,9,9],Contents:PDFString.of('KEPT_POPUP')}),note=reg({Type:'Annot',Subtype:'Text',Rect:[0,0,9,9],Popup:pop,X1:a,X2:b,X3:c});
+      p0.node.set(N('Annots'),cx.obj([a,b,c]));p1.node.set(N('Annots'),cx.obj([note]));
+      await __fx.reset();await __fx.open(await d.save(),'fx-kind.pdf');S.pages[0].objs.push({type:'redact',x:250,y:250,w:20,h:20,oid:'fxk'});await rdApply();
+      const s=(await D.load(S.bytes.slice())).context.enumerateIndirectObjects().map(x=>String(x[1])).join(' ');S.dirty=false;return['SECRET_FOO','SECRET_BARE','SECRET_BAR','KEPT_POPUP'].filter(w=>s.includes(w))})()`);
+    ok('Redaction drops linked annotations of any kind and keeps the popup of a shown one', String(s2) === 'KEPT_POPUP', s2);
+    // a second start while a large file is still loading: the file waits, it is not dropped after 15 s
+    const s3 = await ev(`(async()=>{await __fx.reset();const a=await __fx.pdf('later1'),b=await __fx.pdf('later2');tabBusy=true;openSecond('fx-later1.pdf',a);openSecond('fx-later2.pdf',b);await __fx.wait(16500);const early=S.name;tabBusy=false;
+      for(let i=0;i<100&&S.name!=='fx-later2.pdf';i++)await __fx.wait(100);const r={early,names:TABS.map(t=>t===TAB?S.name:t.snap&&t.snap.name)};await __fx.reset();return r})()`, 60000);
+    ok('Files of a second start wait for a long load and all open', !!s3 && s3.early !== 'fx-later1.pdf' && s3.names.includes('fx-later1.pdf') && s3.names.includes('fx-later2.pdf'), s3);
+    // recovery keys: kept when the redacted file fails to load, kept for another tab with the same content and for a look-alike; card index follows
+    const s4 = await ev(`(async()=>{const red=async()=>{S.pages[0].objs.push({type:'redact',x:250,y:250,w:20,h:20,oid:'fxq'});await rdApply()},mark=async()=>{S.pages[0].objs.push(__fx.txt('REC','fxm'));markDirty();saveFlush();return storeKey()};
+      await __fx.reset();const bytes=await __fx.pdf('fxkeys');await __fx.open(bytes.slice(),'fx-keys.pdf');let k=await mark();const real=openPdf;openPdf=async()=>{};try{await red()}finally{openPdf=real}
+      const failed=localStorage.getItem(k)!=null;
+      await __fx.reset();await __fx.open(bytes.slice(),'fx-keys.pdf');k=await mark();await tabGate(()=>tabOpenWith(async()=>{werkbank.newDoc();return tabLoad(bytes.slice(),'fx-keys.pdf')},true));await red();const other=localStorage.getItem(k)!=null,tabs=TABS.length;
+      await __fx.reset();await __fx.open(await __fx.pdf('fxlook'),'fx-look.pdf');const bare=storeKeyOld();localStorage.setItem(bare,'[[],[],[]]');S.cards={own:[],box:{},st:{}};const u=lkIdxUpdate;let n=0;lkIdxUpdate=c=>{n++;u(c)};
+      try{await red()}finally{lkIdxUpdate=u}const idx=n;
+      await __fx.reset();await __fx.open(await __fx.pdf('fxlook2'),'fx-look2.pdf');const bare2=storeKeyOld();localStorage.setItem(bare2,'[[],[],[]]');crForget();const look2=localStorage.getItem(bare2)!=null;
+      localStorage.removeItem(bare);localStorage.removeItem(bare2);await __fx.reset();return{failed,other,tabs,look2,idx}})()`, 90000);
+    ok('Recovery keys: kept after a failed redaction, for another tab and a look-alike; card index updated', !!s4 && s4.failed && s4.other && s4.tabs === 2 && s4.look2 && s4.idx >= 1, s4);
+    // autosave: a read-only refusal is not a success, also when the tab changed meanwhile; CSV appends only what looks like a predecessor
+    await ev('__fx.reset()'); fs.writeFileSync(D + 'fx-ro.pdf', Buffer.from(await ev(`(async()=>{const b=await __fx.pdf('ro');return btoa(String.fromCharCode(...b))})()`), 'base64')); fs.chmodSync(D + 'fx-ro.pdf', 0o444);
+    await setInput('#fxIn', D + 'fx-ro.pdf');
+    const s5 = await ev(`(async()=>{await werkbank.setFile($('#fxIn').files[0]);S.isNew=false;S.sample=false;S.name='fx-ro.pdf';S.dirty=true;const t=TAB,d=drawErrNotify;drawErrNotify=()=>{queueMicrotask(()=>{TAB={id:t&&t.id}})};
+      try{return await autoSaveNow()}finally{drawErrNotify=d;TAB=t;S.dirty=false}})()`);
+    ok('Autosave reports failure for a read-only file even after a tab change', s5 === false, s5);
+    fs.chmodSync(D + 'fx-ro.pdf', 0o644);
+    const s6 = await ev(`(()=>{const p=t=>npParseTable('1,A,2\\n2,B,1\\n'+t).rows[2].p;const h=(t,more='')=>npParseTable('Nr,Name,Dauer,Vorgänger'+more+'\\n1,A,2\\n2,B,1\\n'+t).rows[2].p;return[p('3,C,1,1,Meier'),p('3,C,1,1,2,see note'),p('3,C,1,1,Q'),p('3,C,1,1,8'),p('3,C,1,1,1,2'),h('3,C,1,1,2'),h('3,C,1,1,2',',Kosten'),h('3,C,1,"1,2",500',',Kosten')]})()`);
+    ok('CSV with comma delimiter appends only known row numbers, none from a later header column, no duplicates', String(s6) === '1,1, 2,1,1,1, 2,1, 2,1,1, 2', s6);
+    // a second start while the open document is being rewritten must neither receive the result nor change it
+    const race = (setup, start) => ev(`(async()=>{const F=__fx;await F.reset();const two=async(t,n)=>{const d=await PDFLib.PDFDocument.create(),f=await d.embedFont(PDFLib.StandardFonts.Helvetica);for(let i=0;i<n;i++)d.addPage([300,300]).drawText(t+i,{x:20,y:260,size:12,font:f});return d.save()};
+      await F.open(await two('aaa',2),'fx-a.pdf');const b=await two('bbb',2);${setup}
+      const p=${start};const q=openSecond('fx-b.pdf',b);await p;await q;await F.wait(1500);const out=[];
+      for(const t of TABS.slice()){if(t!==TAB)await tabSwitch(t);const tx=[];for(let i=1;i<=S.doc.numPages;i++)tx.push((await(await S.doc.getPage(i)).getTextContent()).items.map(x=>x.str).join(''));out.push(S.name+'='+tx.join('|'))}
+      S.dirty=false;await F.reset();return out})()`, 90000);
+    const slowEmbed = 'const ie=imEmbed;imEmbed=async(...a)=>{imEmbed=ie;await F.wait(1500);return ie(...a)};';
+    const Bt = ',fx-b.pdf=bbb0|bbb1';
+    const h1 = await race(`const ck=copyKept;copyKept=async(...a)=>{copyKept=ck;const r=await ck(...a);await F.wait(1500);return r};S.pages[0].objs.push({type:'redact',x:0,y:0,w:300,h:300,oid:'fxh'});`, 'rdApply()');
+    ok('A second start during a redaction does not receive the redacted document', String(h1) === 'fx-a.pdf=|aaa1' + Bt, h1);
+    const h2 = await race(`${slowEmbed}const cv=document.createElement('canvas');cv.width=cv.height=40;IM.mode='scan';IM.dest='append';IM.items=[{u:1,bmp:await createImageBitmap(cv),rot:0}];`, 'imRun()');
+    ok('A second start while pages are appended waits', String(h2) === 'fx-a.pdf=aaa0|aaa1|' + Bt, h2);
+    const h3 = await race(`${slowEmbed}IM.mode='pages';$('#imRange').value='1';`, 'imRun()');
+    ok('A second start while pages are improved waits', String(h3) === 'fx-a.pdf=|aaa1' + Bt, h3);
+    const h4 = await race(`await rebuildPages([{i:0}]);const op=openPdf;openPdf=async(...a)=>{openPdf=op;await F.wait(1500);return op(...a)};`, '(undo(),Promise.resolve())');
+    ok('A second start during an undo of a page change waits', String(h4) === 'fx-a.pdf=aaa0|aaa1' + Bt, h4);
+    // form fields are judged by the pages of the source: orphan widgets survive a rotation, a redaction leaves no value of the page behind
+    const s7 = await ev(`(async()=>{const{PDFDocument:D,PDFName,PDFString}=PDFLib,N=n=>PDFName.of(n),S_=PDFString;
+      const make=async()=>{const d=await D.create(),p0=d.addPage([300,300]),p1=d.addPage([300,300]),cx=d.context,reg=o=>cx.register(cx.obj(o)),W=o=>({Type:'Annot',Subtype:'Widget',Rect:[0,0,50,10],...o});
+        const r=reg({T:S_.of('r'),V:S_.of('SECRET_PARENT')}),a=reg(W({T:S_.of('a'),FT:'Tx',Parent:r})),b=reg(W({T:S_.of('b'),FT:'Tx',V:S_.of('KEPT_B'),Parent:r})),o=reg(W({T:S_.of('o'),FT:'Tx',V:S_.of('KEPT_ORPHAN'),Parent:r})),
+          n=reg({T:S_.of('n'),FT:'Tx',V:S_.of('SECRET_NOKIDS'),Parent:r}),t=reg({Subtype:'Widget',T:S_.of('t'),FT:'Tx',V:S_.of('SECRET_NORECT'),Parent:r});
+        cx.lookup(r).set(N('Kids'),cx.obj([a,b,o,n,t]));p0.node.set(N('Annots'),cx.obj([a,reg(W({Parent:n})),t]));p1.node.set(N('Annots'),cx.obj([b]));d.catalog.set(N('AcroForm'),cx.obj({Fields:[r]}));return d.save()};
+      const has=async x=>{const s=(await D.load(x.slice())).context.enumerateIndirectObjects().map(y=>String(y[1])).join(' ');return['SECRET_PARENT','KEPT_B','KEPT_ORPHAN','SECRET_NOKIDS','SECRET_NORECT'].filter(w=>s.includes(w))};
+      await __fx.reset();await __fx.open(await make(),'fx-f1.pdf');await rebuildPages([{i:1},{i:0,rot:90}]);const rot=await has(S.bytes);
+      await __fx.reset();await __fx.open(await make(),'fx-f2.pdf');S.pages[0].objs.push({type:'redact',x:250,y:250,w:20,h:20,oid:'fxf'});await rdApply();const red=await has(S.bytes);S.dirty=false;return{rot,red}})()`);
+    ok('Form fields: rotating keeps every value, redacting leaves no value of the redacted page', !!s7 && String(s7.rot) === 'SECRET_PARENT,KEPT_B,KEPT_ORPHAN,SECRET_NOKIDS,SECRET_NORECT' && String(s7.red) === 'KEPT_B,KEPT_ORPHAN', s7);
+    // a second start that meets a save which does not finish in time is queued again, not dropped
+    const s8 = await ev(`(async()=>{await __fx.reset();const b=await __fx.pdf('requeue');window.TAB_WAIT=8;saveHold++;const q=openSecond('fx-requeue.pdf',b);await __fx.wait(1500);const early=S.name;saveHold--;window.TAB_WAIT=2400;await q;await __fx.wait(500);const r={early,name:S.name};await __fx.reset();return r})()`, 60000);
+    ok('A second start refused by a running save opens afterwards', !!s8 && s8.early !== 'fx-requeue.pdf' && s8.name === 'fx-requeue.pdf', s8);
+    // saving or discarding one tab leaves the recovery snapshot that another tab with the same file uses
+    const s9 = await ev(`(async()=>{S.autoSave=false;const bytes=await __fx.pdf('same');const two=async()=>{await __fx.reset();await __fx.open(bytes.slice(),'fx-same.pdf');S.pages[0].objs.push(__fx.txt('FIRST','fx1'));markDirty();saveFlush();
+        await tabGate(()=>tabOpenWith(()=>{werkbank.newDoc();return tabLoad(bytes.slice(),'fx-same.pdf')},true));return storeKey()};
+      let k=await two();S.pages[0].objs.push(__fx.txt('SECOND','fx2'));markDirty();await tabClose(TAB);await tabClose(TAB);const closed=TABS.length,disc=localStorage.getItem(k)!=null;
+      k=await two();recSaved(S.rev);const saved=localStorage.getItem(k)!=null;localStorage.removeItem(k);await __fx.reset();return{closed,disc,saved}})()`, 90000);
+    ok('Recovery snapshot shared with another tab survives saving and discarding', !!s9 && s9.closed === 1 && s9.disc && s9.saved, s9);
+    const race2 = (field, setup, start) => ev(`(async()=>{const F=__fx;await F.reset();const mk=async(t,f)=>{const d=await PDFLib.PDFDocument.create(),h=await d.embedFont(PDFLib.StandardFonts.Helvetica);for(let i=0;i<2;i++)d.addPage([300,300]).drawText(t+i,{x:20,y:260,size:12,font:h});if(f)d.getForm().createTextField('nm').addToPage(d.getPage(0),{x:20,y:20,width:80,height:20});return d.save()};
+      await F.open(await mk('aaa',${field}),'fx-a.pdf');const b=await mk('bbb',false);let q,own=false;${setup}
+      const p=${start};if(!own)q=openSecond('fx-b.pdf',b);await p;await q;await F.wait(1500);const out=[];
+      for(const t of TABS.slice()){if(t!==TAB)await tabSwitch(t);const tx=[];for(let i=1;i<=S.doc.numPages;i++)tx.push((await(await S.doc.getPage(i)).getTextContent()).items.map(x=>x.str).join(''));out.push(S.name+'='+tx.join('|')+' f='+(await S.doc.getFieldObjects()?1:0))}
+      S.dirty=false;await F.reset();return out})()`, 90000);
+    const h5 = await race2(false, `const fb=ffBuild;ffBuild=async(...a)=>{ffBuild=fb;await F.wait(1500);return fb(...a)};S.pages[0].objs.push({type:'field',kind:'text',name:'own',x:20,y:100,w:100,h:20,color:'#3068d6',lw:0,v:'',opts:[],oid:'fxff'});`, 'ffFinalize()');
+    ok('A second start while own form fields are built in waits', String(h5) === 'fx-a.pdf=aaa0|aaa1 f=1,fx-b.pdf=bbb0|bbb1 f=0', h5);
+    const ocrStub = ms => `const ow=ocrWorker;ocrWorker=async()=>{ocrWorker=ow;return{recognize:async()=>{await F.wait(${ms});return{data:{}}}}};OCR.which='cur';`;
+    const h6 = await race2(false, `${ocrStub(10)}const op=openPdf;own=true;openPdf=async(...a)=>{openPdf=op;q=openSecond('fx-b.pdf',b);await F.wait(1500);return op(...a)};`, 'ocrRun()');
+    ok('A second start while recognised text is written back waits', String(h6) === 'fx-a.pdf=aaa0|aaa1 f=0,fx-b.pdf=bbb0|bbb1 f=0', h6);
+    const h7 = await race2(false, ocrStub(1500), 'ocrRun()');
+    ok('A second start during text recognition switches at once and the recognition gives up', String(h7) === 'fx-a.pdf=aaa0|aaa1 f=0,fx-b.pdf=bbb0|bbb1 f=0', h7);
+    const h8 = await race2(true, `const ld=PDFLib.PDFDocument.load;PDFLib.PDFDocument.load=async function(...a){PDFLib.PDFDocument.load=ld;await F.wait(1500);return ld.apply(this,a)};await F.wait(500);`, 'ffUnbake()');
+    ok('A second start while file fields are turned into own fields waits', String(h8) === 'fx-a.pdf=aaa0|aaa1 f=0,fx-b.pdf=bbb0|bbb1 f=0', h8);
+    // separate fields that share a name are judged node by node
+    const s10 = await ev(`(async()=>{const{PDFDocument:D,PDFName,PDFString}=PDFLib,N=n=>PDFName.of(n),S_=PDFString,d=await D.create(),p0=d.addPage([300,300]),p1=d.addPage([300,300]),cx=d.context,reg=o=>cx.register(cx.obj(o));
+      const r=reg({T:S_.of('r')}),x=reg({T:S_.of('a'),FT:'Tx',V:S_.of('SECRET_TWIN'),Parent:r}),y=reg({T:S_.of('a'),FT:'Tx',V:S_.of('KEPT_TWIN'),Parent:r}),W=p=>reg({Type:'Annot',Subtype:'Widget',Rect:[0,0,50,10],Parent:p}),wx=W(x),wy=W(y);
+      cx.lookup(x).set(N('Kids'),cx.obj([wx]));cx.lookup(y).set(N('Kids'),cx.obj([wy]));cx.lookup(r).set(N('Kids'),cx.obj([x,y]));p0.node.set(N('Annots'),cx.obj([wx]));p1.node.set(N('Annots'),cx.obj([wy]));d.catalog.set(N('AcroForm'),cx.obj({Fields:[r]}));
+      await __fx.reset();await __fx.open(await d.save(),'fx-twin.pdf');S.pages[0].objs.push({type:'redact',x:250,y:250,w:20,h:20,oid:'fxt'});await rdApply();
+      const s=(await D.load(S.bytes.slice())).context.enumerateIndirectObjects().map(z=>String(z[1])).join(' ');S.dirty=false;return['SECRET_TWIN','KEPT_TWIN'].filter(w=>s.includes(w))})()`);
+    ok('Separate fields of one name: the one on the redacted page goes with its value', String(s10) === 'KEPT_TWIN', s10);
+    // undo and redo stay away while a tab action or a page rebuild is running
+    const s11 = await ev(`(async()=>{await __fx.reset();S.pages[0].objs=[];pushHist();S.pages[0].objs.push(__fx.txt('U','fxu'));const r=[];
+      for(const set of[v=>tabBusy=v,v=>rbBusy=v]){set(true);undo();r.push(S.pages[0].objs.length);set(false)}undo();r.push(S.pages[0].objs.length);
+      for(const set of[v=>tabBusy=v,v=>rbBusy=v]){set(true);redo();r.push(S.pages[0].objs.length);set(false)}redo();r.push(S.pages[0].objs.length);S.dirty=false;await __fx.reset();return r})()`);
+    ok('Undo and redo do nothing while a tab action or page rebuild runs', String(s11) === '1,1,0,0,0,1', s11);
+    // the append target is the one chosen at the click, also if the dialog state changes while the images are prepared
+    const s12 = await ev(`(async()=>{await __fx.reset();await __fx.open(await __fx.pdf('dest'),'fx-dest.pdf');const ie=imEmbed;imEmbed=async(...a)=>{imEmbed=ie;IM.dest='new';return ie(...a)};
+      const cv=document.createElement('canvas');cv.width=cv.height=40;IM.mode='scan';IM.dest='append';IM.items=[{u:1,bmp:await createImageBitmap(cv),rot:0}];await imRun();await __fx.wait(500);const r={tabs:TABS.length,pages:S.pages.length,name:S.name};S.dirty=false;await __fx.reset();return r})()`, 60000);
+    ok('Appending keeps its target when the dialog state changes meanwhile', !!s12 && s12.tabs === 1 && s12.pages === 2 && s12.name === 'fx-dest.pdf', s12);
+    // end of review-fix checks
+    await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
+  }
   await cdp('Emulation.clearDeviceMetricsOverride', {});
+  // last check: crashes the page on purpose (fresh debugger connection afterwards). The saved copy, not the original, must come back.
+  if (process.platform === 'linux') {
+    const D = fs.mkdtempSync(os.tmpdir() + '/layr-smoke-crash-') + '/', rd = n => { try { return fs.readFileSync(D + n, 'latin1'); } catch (e) { return null; } };
+    const mk = "const d=await PDFLib.PDFDocument.create();d.addPage([300,300]);return d.save()";
+    fs.writeFileSync(D + 'orig.pdf', Buffer.from(await ev(`(async()=>{const b=await (async()=>{${mk}})();return btoa(String.fromCharCode(...b))})()`), 'base64')); const orig = rd('orig.pdf');
+    await ev(`(()=>{const i=document.createElement('input');i.type='file';i.id='fxCrash';i.hidden=true;document.body.appendChild(i)})()`);
+    await cdp('DOM.enable', {});
+    const o = await cdp('Runtime.evaluate', { expression: "document.getElementById('fxCrash')", returnByValue: false }); await cdp('DOM.setFileInputFiles', { files: [D + 'orig.pdf'], objectId: o.result.result.objectId });
+    const saved = await ev(`(async()=>{await werkbank.setFile($('#fxCrash').files[0]);return werkbank.autoSave('copy.pdf',await (async()=>{${mk}})(),true)})()`);
+    cdp('Page.crash', {}); await sleep(3000); ws.close(); pend.clear();
+    let after = null;
+    for (let i = 0; i < 30 && !after; i++) {
+      await sleep(1000);
+      try {
+        const t = (await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json()).find(x => x.type === 'page' && /index\.html/.test(x.url)); if (!t) continue;
+        const w = new WebSocket(t.webSocketDebuggerUrl); w.onmessage = ws.onmessage; await new Promise((res, rej) => { w.onopen = res; w.onerror = rej; setTimeout(rej, 3000); });
+        const run = expression => Promise.race([new Promise(r => { pend.set(++id, r); w.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } })); }), sleep(3000).then(() => null)]).then(j => j && j.result && j.result.result && j.result.result.value);
+        if (await run("typeof S==='object'&&S.pages.length>0&&!!TAB") === true) after = await run(`(async()=>{const name=S.name,r=await werkbank.autoSave('z.pdf',await (async()=>{${mk}})(),false,TAB.id);return{name,r}})()`);
+        w.close();
+      } catch (e) {}
+    }
+    ok('After a renderer crash the saved copy is reopened and saved to; the original stays untouched', saved === 'copy.pdf' && !!after && after.name === 'copy.pdf' && after.r === 'copy.pdf' && rd('orig.pdf') === orig, { saved, after, origKept: rd('orig.pdf') === orig });
+    try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
+  }
   ws.close();
   console.log(failed ?`${failed} Prüfung(en) fehlgeschlagen` : 'Alles in Ordnung');
   done(failed ? 1 : 0);

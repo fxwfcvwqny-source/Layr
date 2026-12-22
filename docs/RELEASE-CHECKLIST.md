@@ -66,7 +66,7 @@ Kennzeichnung: **[auto]** lässt sich in der Cloud mit Electron, Xvfb und CDP pr
 - [ ] Fenster: contextIsolation, sandbox, kein nodeIntegration, CSP streng, Navigation/Neue Fenster blockiert [auto: Code + Laufzeit].
 - [ ] Netzwerk: während 5 Minuten normaler Arbeit **keine** ausgehende Verbindung (außer den beiden Aktionen nach Klick) [Linux: `ss`/Wireshark; auto: Netzwerk-Log der App mit gesperrtem Netz].
 - [ ] Update-Prüfung nur in der GitHub-Version; im Store- und Flatpak-Modus (`LAYR_STORE_TEST=1`) kein Netzzugriff, Updater-Teile ausgeblendet, `pending.json` unangetastet [auto].
-- [ ] Test-Schalter (`LAYR_UPDATE_FEED`, `LAYR_ASR_URL`, `LAYR_DICT_URL`, `LAYR_DL_IDLE_MS`) wirken nur im ungepackten Build [auto].
+- [ ] Test-Schalter (`LAYR_UPDATE_FEED`, `LAYR_ASR_URL`, `LAYR_DICT_URL`, `LAYR_DL_IDLE_MS`, `LAYR_MD_TEST_DIR`, `LAYR_MD_TEST_LINKS`, `LAYR_CLOSE_HANG_TEST`, `LAYR_ASR_IMPORT_FILE`) wirken nur im ungepackten Build [auto].
 - [ ] Mikrofon: nur bei aktivem Diktat, Berechtigung nur für die eigene Seite [Windows].
 - [ ] Keine Zugangsdaten, `.env`, `*.pfx` im Repo und in der Historie (`git log -p` Suche) [auto].
 - [ ] `PRIVACY.md` stimmt mit dem tatsächlichen Verhalten überein (jede Aussage gegen den Code prüfen) [auto].
