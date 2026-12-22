@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-id5DbJzJIPQNXm5589vmeYf5sV91ud9Jdp8/SFbtIyc=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-2Pfu+m9lIi840qttdTCBKlydqFNFMCPvkQOYTVkjSpE=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -8282,7 +8282,7 @@ function tabRender(force){const bar=document.getElementById('tabBar');if(!bar)re
   const info=TABS.map(t=>[t.id,t.kind==='md'?(t.md&&t.md.name)||'':(t===TAB?S.name:t.snap&&t.snap.name)||'',tabDirty(t),t===TAB,t.kind==='md',!!(t.md&&t.md.ro)]);const sig=JSON.stringify(info);if(!force&&sig===tabSig)return;tabSig=sig;
   bar.hidden=TABS.length<2&&!TABS.some(t=>t.kind==='md');bar.textContent='';
   for(const[id,name,dirty,act,isMd,isDocx]of info){const t=TABS.find(x=>x.id===id);const b=document.createElement('div');b.className='tab'+(act?' on':'');b.dataset.id=id;b.setAttribute('role','tab');b.setAttribute('aria-selected',act?'true':'false');b.tabIndex=act?0:-1;if(!isMd)b.title=name;
-    if(isMd)b.insertAdjacentHTML('beforeend','<svg class="ph tmd" aria-hidden="true"><use href="#ph-'+(isDocx?'file-text':'markdown-logo')+'"/></svg>');
+    if(isMd)b.insertAdjacentHTML('beforeend','<svg class="ph tmd" aria-hidden="true"><use href="#ph-'+(isDocx?'file':'markdown-logo')+'"/></svg>');
     const n=document.createElement('span');n.className='tn';if(isMd){n.dataset.noi18n='';n.title=name}n.textContent=isMd?name:name.replace(/\.pdf$/i,'');b.appendChild(n);
     if(dirty){const d=document.createElement('i');d.className='td';d.title=tr('Nicht gespeichert');b.appendChild(d)}
     const x=document.createElement('button');x.type='button';x.className='tx';x.title=tr('Tab schließen (Strg+W)');x.setAttribute('aria-label',tr('Tab schließen (Strg+W)'));
@@ -9374,7 +9374,7 @@ $('#bFileMenu').onclick=()=>hmOpen($('#bFileMenu'),[
   {h:'Öffnen & Neu'},
   {ic:'open',t:'PDF öffnen',k:kbOf('open'),run:()=>fileIn.click()},
   {svg:PH('markdown-logo'),t:'Markdown öffnen',d:'Textdatei (.md) lesen und bearbeiten',run:()=>mdOpenFile(null)},
-  {svg:PH('file-text'),t:'Word öffnen',d:'Word-Dokument (.docx), nur lesen',run:()=>mdOpenFile(null,'docx')},
+  {svg:PH('file'),t:'Word öffnen',d:'Word-Dokument (.docx), nur lesen',run:()=>mdOpenFile(null,'docx')},
   {ic:'recent',t:'Zuletzt geöffnet',d:'Deine letzten Dateien',k:kbOf('recent'),hidden:$('#bRecent').hidden,run:()=>openRecent()},
   {ic:'newdoc',t:'Neues Blatt',d:'Oder leere Seiten einfügen',k:kbOf('newDoc'),run:()=>$('#bNew').click()},
   {ic:'img2pdf',t:'Bilder zu PDF',d:'Fotos von Blättern als PDF, gerade und klar',run:()=>imOpen('files')},
@@ -9397,7 +9397,7 @@ $('#bFileMenu').onclick=()=>hmOpen($('#bFileMenu'),[
   hmOpen($('#bFileMenu'),[{h:'Öffnen & Neu'},
     {ic:'open',t:'PDF öffnen',k:kbOf('open'),run:()=>fileIn.click()},
     {svg:PH('markdown-logo'),t:'Markdown öffnen',d:'Textdatei (.md) lesen und bearbeiten',run:()=>mdOpenFile(null)},
-    {svg:PH('file-text'),t:'Word öffnen',d:'Word-Dokument (.docx), nur lesen',run:()=>mdOpenFile(null,'docx')},
+    {svg:PH('file'),t:'Word öffnen',d:'Word-Dokument (.docx), nur lesen',run:()=>mdOpenFile(null,'docx')},
     {ic:'recent',t:'Zuletzt geöffnet',d:'Deine letzten Dateien',k:kbOf('recent'),hidden:$('#bRecent').hidden,run:()=>openRecent()},
     {h:'Speichern & Bearbeiten',hidden:!!(TAB.md&&TAB.md.ro)},
     {svg:PH('floppy-disk'),t:'Speichern',k:kbOf('save'),hidden:!!(TAB.md&&TAB.md.ro),run:()=>mdSaveCur(false)},
