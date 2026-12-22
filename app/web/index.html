@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-6jFeBXCvCKxMj4uZa8jisIGpiFwbwo7yGGwaebK3l7s=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-348L7MX3hkaNT//WHvo2fx+0jdw6hOBSurjnNWKSdo4=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -8079,7 +8079,10 @@ async function tabOpen_(noReuse){armOff();lnPreOff();
   const prev=TAB,pdf=LASTPDF;if(prev&&!mdPrev)prev.snap=tabCapture();
   const t={id:tabNewId(),snap:null};TABS.splice(prev?TABS.indexOf(prev)+1:TABS.length,0,t);TAB=t;if(mdPrev){mdShow(null);LASTPDF=null}await tabMain(t.id);return{t,prev,pdf,reused:false}}
 // Öffnen hat nicht geklappt: zurück zum vorherigen Tab (dessen Inhalt steht noch in S)
-async function tabBack(h){if(!h||h.reused||!h.prev)return;const k=TABS.indexOf(h.t);if(k>=0)TABS.splice(k,1);TAB=h.prev;
+async function tabBack(h){
+  // nothing was opened into the reused empty tab: main may already point at the file that failed, so forget that path
+  if(h&&(h.reused||!h.prev)){if(!S.bytes||tabPristine())try{window.werkbank&&werkbank.newDoc&&werkbank.newDoc()}catch(e){}return}
+  if(!h)return;const k=TABS.indexOf(h.t);if(k>=0)TABS.splice(k,1);TAB=h.prev;
   if(h.prev.kind==='md'){   // back to the Markdown tab: give the main process its PDF tab back (or an empty state), park S again
     if(h.pdf&&TABS.includes(h.pdf)){await tabMain(h.pdf.id);LASTPDF=h.pdf}else{LASTPDF=null;try{window.werkbank&&werkbank.newDoc&&werkbank.newDoc()}catch(e){}}
     tabMainClose(h.t.id);mdParkS();mdShow(h.prev);return}

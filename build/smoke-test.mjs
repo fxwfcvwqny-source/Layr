@@ -4843,6 +4843,31 @@ else {
       }
     } else console.log('SKIP Markdown: md-open/md-save-Gutfaelle uebersprungen (Test-Hook LAYR_MD_TEST_DIR nicht aktiv)');
   }
+  // ---------- review fixes (3.11): data loss, protection, recovery ----------
+  {
+    const D = fs.mkdtempSync(os.tmpdir() + '/layr-smoke-fx-') + '/', rd = n => { try { return fs.readFileSync(D + n, 'latin1'); } catch (e) { return null; } };
+    await ev(`(()=>{window.__fx={wait:ms=>new Promise(r=>setTimeout(r,ms)),
+      pdf:async(text,n=1)=>{const d=await PDFLib.PDFDocument.create(),f=await d.embedFont(PDFLib.StandardFonts.Helvetica);for(let i=0;i<n;i++)d.addPage([300,300]).drawText(text+i,{x:20,y:260,size:12,font:f});return d.save()},
+      open:async(bytes,name)=>{await tabGate(()=>tabOpenWith(()=>tabLoad(bytes,name)))},
+      txt:(s,oid)=>({type:'text',x:20,y:100,text:s,fs:12,color:'#000000',orient:'h',lw:0,oid}),
+      ls:s=>Object.keys(localStorage).filter(k=>String(localStorage.getItem(k)).includes(s)),
+      reset:async()=>{while(TABS.length>1){S.dirty=false;const t=TABS[TABS.length-1];if(t.snap)t.snap.dirty=false;await tabClose(t)}S.dirty=false;await tabClose(TAB)}};
+      const i=document.createElement('input');i.type='file';i.id='fxIn';i.hidden=true;document.body.appendChild(i)})()`);
+    const setInput = async (sel, file) => { const o = await cdp('Runtime.evaluate', { expression: `document.querySelector('${sel}')`, returnByValue: false }); await cdp('DOM.setFileInputFiles', { files: [file], objectId: o.result.result.objectId }); };
+    await cdp('DOM.enable', {});
+    // a failed open into the reused empty tab must never become the save target
+    fs.writeFileSync(D + 'bad.pdf', 'this is not a pdf');
+    await ev('__fx.reset()'); const pristine = await ev('TABS.length===1&&tabPristine()');
+    await setInput('#fileIn', D + 'bad.pdf'); await sleep(2500);
+    const a1 = await ev(`(async()=>{S.pages[0].objs.push({type:'rect',x:9,y:9,w:20,h:20,color:'#000000',lw:1,fill:'none',oid:'fxa'});markDirty();S.autoSave=true;const r=await autoSaveNow();S.autoSave=false;return{r,n:TABS.length}})()`);
+    ok('Failed open into the empty tab: autosave does not overwrite the file that failed to open', pristine === true && rd('bad.pdf') === 'this is not a pdf' && !!a1 && a1.r === true, { pristine, a1, bad: (rd('bad.pdf') || '').slice(0, 20) });
+    fs.writeFileSync(D + 'bad.pdf', 'this is not a pdf');
+    await setInput('#fxIn', D + 'bad.pdf');
+    const a2 = await ev(`(async()=>{await werkbank.setFile($('#fxIn').files[0]);return werkbank.autoSave('fx-fresh.pdf',await __fx.pdf('fresh'),true)})()`);
+    ok('Main process: autosave of a new document never targets the current file', rd('bad.pdf') === 'this is not a pdf' && /^fx-fresh.*\.pdf$/.test(String(a2)), { a2, bad: (rd('bad.pdf') || '').slice(0, 20) });
+    // end of review-fix checks
+    await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
+  }
   await cdp('Emulation.clearDeviceMetricsOverride', {});
   ws.close();
   console.log(failed ?`${failed} Prüfung(en) fehlgeschlagen` : 'Alles in Ordnung');

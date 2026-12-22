@@ -461,9 +461,9 @@ function writeSafe(t, data, noReplace) {
 // Fehlersuche-Protokoll nur mit LAYR_DEBUG=1 und nur im privaten Programmordner (es enthält gedrückte Tasten)
 listen('log', (_e, t) => { if (process.env.LAYR_DEBUG !== '1') return; try { fs.writeFileSync(path.join(app.getPath('userData'), 'debug-log.txt'), `${app.getVersion()}\n${t}`); } catch (e) {} });
 listen('new-doc', () => { savedPath = null; currentFile = null; });
-handle('autosave', (_e, name, data) => {
+handle('autosave', (_e, name, data, fresh) => {
   if (!isPdfBytes(data)) return null;
-  const known = savedPath || currentFile;
+  const known = savedPath || (fresh ? null : currentFile);   // a new document never takes over the file that was last opened
   if (known) { if (isReadOnly(known)) return { ro: path.basename(known) }; writeSafe(known, data); savedPath = known; addRecent(known); return path.basename(known); }
   // neues Blatt: im zuletzt benutzten Ordner unter einem freien Namen anlegen, nie eine vorhandene Datei ersetzen
   const dir = path.resolve(lastDir), b = safeBase(name).replace(/\.pdf$/i, '');
