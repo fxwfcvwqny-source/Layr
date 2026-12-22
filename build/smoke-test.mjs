@@ -5127,6 +5127,8 @@ else {
     ok('A second start while recognised text is written back waits', String(h6) === 'fx-a.pdf=aaa0|aaa1 f=0,fx-b.pdf=bbb0|bbb1 f=0', h6);
     const h7 = await race2(false, ocrStub(1500), 'ocrRun()');
     ok('A second start during text recognition switches at once and the recognition gives up', String(h7) === 'fx-a.pdf=aaa0|aaa1 f=0,fx-b.pdf=bbb0|bbb1 f=0', h7);
+    const h8 = await race2(true, `const ld=PDFLib.PDFDocument.load;PDFLib.PDFDocument.load=async function(...a){PDFLib.PDFDocument.load=ld;await F.wait(1500);return ld.apply(this,a)};await F.wait(500);`, 'ffUnbake()');
+    ok('A second start while file fields are turned into own fields waits', String(h8) === 'fx-a.pdf=aaa0|aaa1 f=0,fx-b.pdf=bbb0|bbb1 f=0', h8);
     // end of review-fix checks
     await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
   }

@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-sNauGrMvulPuOXWC8/uZPCCZcnpop9X0dReVil0Btj8=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-m939g0tr8hDpywsLhVa1+xur4iIX9N1EEdS95lG7aU8=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -11216,7 +11216,8 @@ function ffBar(){let b=document.getElementById('ffBar');const has=S.pages&&S.pag
   const parts=[];if(n)parts.push(n===1?tr('1 eigenes Formularfeld'):n+tr(' eigene Formularfelder'));if(r)parts.push(r===1?tr('1 ausfüllbares Feld in der Datei'):r+tr(' ausfüllbare Felder in der Datei'));
   b.querySelector('.rd-n').textContent=parts.join(' · ');$('#ffGo').hidden=!n;$('#ffEdit').hidden=!(r&&S.tool==='field');if(b.hidden)showEl(b)}
 // Ausfüllbare Felder der Datei → eigene, bearbeitbare Felder (Rückgängig mit Strg+Z)
-async function ffUnbake(){const conv=FM.fields.filter(FF_CONV);if(!conv.length||!S.bytes)return;closeEditor();setSel(null);
+function ffUnbake(){return tabGate(ffUnbake_)} // no tab change while the file is rewritten
+async function ffUnbake_(){const t0=TAB,b0=S.bytes,conv=FM.fields.filter(FF_CONV);if(!conv.length||!S.bytes)return;closeEditor();setSel(null);
   try{const pdf=await PDFLib.PDFDocument.load(S.bytes.slice(),{ignoreEncryption:true}),form=pdf.getForm(),names=[...new Set(conv.map(f=>f.name))],done=new Set();
     for(const nm of names){let f=null;try{f=form.getField(nm)}catch(e){}if(!f)continue;
       const ok=f instanceof PDFLib.PDFTextField||f instanceof PDFLib.PDFCheckBox||f instanceof PDFLib.PDFDropdown||f instanceof PDFLib.PDFOptionList;if(!ok)continue;
@@ -11228,7 +11229,8 @@ async function ffUnbake(){const conv=FM.fields.filter(FF_CONV);if(!conv.length||
       let name=f.name;if(seen.has(name)){let i=2;while(seen.has(name+' '+i))i++;name=name+' '+i}seen.add(name);
       objs[f.p].push({type:'field',kind:k,name,x:f.x,y:f.y,w:f.w,h:f.h,color:'#3068d6',lw:0,v:k==='check'?(v===true):(typeof v==='string'?v:''),opts:k==='choice'?f.opts.map(o=>o.t||o.v).filter(Boolean).slice(0,60):[]})}
     const form0=Object.assign(Object.create(null),S.form);for(const nm of done)delete form0[nm];
-    H.u.push(docSnap());capDocHist();H.r=[];await openPdf(await pdf.save(),S.name,{isNew:S.isNew,bg:S.bg,paper:S.paper,sample:S.sample,objs,form:form0,keepHist:true});
+    const out=await pdf.save();if(TAB!==t0||S.bytes!==b0){toast(tr('Das Dokument wurde währenddessen geändert. Die Änderung wurde nicht angewendet.'));return}
+    H.u.push(docSnap());capDocHist();H.r=[];await openPdf(out,S.name,{isNew:S.isNew,bg:S.bg,paper:S.paper,sample:S.sample,objs,form:form0,keepHist:true});
     updUndo();markDirty();if(S.tool!=='field')setTool('field');ffBar();
     toast((done.size===1?tr('1 Feld'):done.size+tr(' Felder'))+tr(' ist wieder bearbeitbar: verschieben, Größe ändern, Doppelklick für Name und Art. Rückgängig mit Strg+Z.'))}
   catch(e){console.error(e);toast(tr('Das hat nicht geklappt: ')+(e&&e.message||e))}}
