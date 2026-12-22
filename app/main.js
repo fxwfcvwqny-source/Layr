@@ -359,7 +359,7 @@ async function mdOpen(id, p, kind) {
   try { if (fs.lstatSync(p).isSymbolicLink() && !ext.test(fs.realpathSync(p))) return { error: 'ext' }; } catch (e) { return { error: 'read' }; }   // a link must not lead to some other kind of file
   let buf;
   const dup = mdClash(p, id); if (dup) return { dup };
-  if (docx && !MDS.get(id)?.ro && [...MDS.values()].filter(m => m.ro).length >= DOCX_MAX_TABS) return { error: 'docx-limit' };
+  if (docx && !MDS.get(id)?.ro && [...MDS.values()].filter(m => m.ro).length >= DOCX_MAX_TABS) return { error: 'docx-tabs' };
   let fd = -1, sig = null;   // one descriptor for check and read (no gap between stat and read); O_NONBLOCK so a FIFO cannot hang the open
   try { fd = fs.openSync(p, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
     const st = fs.fstatSync(fd); if (!st.isFile()) return { error: 'read' }; if (st.size > max) return { error: tooBig };

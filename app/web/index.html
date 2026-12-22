@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-y8sBZPkiK7UDZrvcofWkeA9tzStbW3Ug1thyz0OKvfc=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-a/tOlA06kxIh8nRxP/EaXEPWtfRQvOdezF0Yf7w2bEE=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -8392,6 +8392,7 @@ function mdErrText(code,saving,word){
     case 'docx-bad':return 'Die Word-Datei ist beschädigt oder ungültig und wird nicht geöffnet.';
     case 'docx-macro':return 'Die Word-Datei enthält Makros und wird aus Sicherheitsgründen nicht geöffnet.';
     case 'docx-limit':return 'Die Word-Datei ist zu groß und wird nicht geöffnet.';
+    case 'docx-tabs':return 'Zu viele Word-Tabs geöffnet (höchstens 20).';
     case 'busy':return 'Es wird gerade eine andere Datei gelesen. Bitte kurz warten und noch einmal versuchen.';
   }
   if(word&&code==='ext')return 'Layr liest Word-Dateien nur im Format .docx (nicht .doc, .odt oder .rtf).';
@@ -8482,6 +8483,7 @@ Object.assign(I18N_EN,{
   'Die Word-Datei ist beschädigt oder ungültig und wird nicht geöffnet.':'The Word file is damaged or invalid and was not opened.',
   'Die Word-Datei enthält Makros und wird aus Sicherheitsgründen nicht geöffnet.':'The Word file contains macros and was not opened for security reasons.',
   'Die Word-Datei ist zu groß und wird nicht geöffnet.':'The Word file is too large and was not opened.',
+  'Zu viele Word-Tabs geöffnet (höchstens 20).':'Too many Word tabs open (at most 20).',
   'Es wird gerade eine andere Datei gelesen. Bitte kurz warten und noch einmal versuchen.':'Another file is being read right now. Please wait a moment and try again.',
   'Layr liest Word-Dateien nur im Format .docx (nicht .doc, .odt oder .rtf).':'Layr only reads Word files in .docx format (not .doc, .odt or .rtf).',
   'Der Speicherort dieser Datei ist nicht bekannt (z. B. aus einem Archiv oder einer Vorschau). Bitte über „Datei › Word öffnen“ auswählen.':'The location of this file is unknown (for example from an archive or a preview). Please choose it via “File › Open Word”.',

@@ -4631,7 +4631,9 @@ else {
           for (let i = 0; i < 21; i++) { fs.writeFileSync(D + 'l' + i + '.docx', docx); const r = await openW('mdlim' + i, 'l' + i + '.docx'); lim.push(r && (r.ok ? 'ok' : r.error)); }
           const ldup = await openW('mdlimx', 'l0.docx'); fs.writeFileSync(D + 'lm.md', 'm\n'); const lmd = await open('mdlimm', 'lm.md');
           await ev("werkbank.tabClose('mdlim0')"); const lagain = await openW('mdlim20', 'l20.docx');
-          ok('Docx: hoechstens 20 offene Word-Tabs ("docx-limit"), Dublette und Markdown gehen weiter, nach dem Schliessen ist wieder Platz', lim.slice(0, 20).every(x => x === 'ok') && lim[20] === 'docx-limit' && ldup && ldup.dup === 'mdlim0' && lmd && lmd.ok === true && lagain && lagain.ok === true, [lim, ldup && ldup.dup, lmd && lmd.ok, lagain && lagain.ok]);
+          ok('Docx: hoechstens 20 offene Word-Tabs ("docx-tabs"), Dublette und Markdown gehen weiter, nach dem Schliessen ist wieder Platz', lim.slice(0, 20).every(x => x === 'ok') && lim[20] === 'docx-tabs' && ldup && ldup.dup === 'mdlim0' && lmd && lmd.ok === true && lagain && lagain.ok === true, [lim, ldup && ldup.dup, lmd && lmd.ok, lagain && lagain.ok]);
+          const lt = await ev("[mdErrText('docx-tabs',false,true),I18N_EN[mdErrText('docx-tabs',false,true)]]");
+          ok('Docx: Meldung beim Tab-Limit (de/en)', lt?.[0] === 'Zu viele Word-Tabs geöffnet (höchstens 20).' && lt?.[1] === 'Too many Word tabs open (at most 20).', lt);
         }
       } finally {
         for (const id of ['mdtesta', 'mdtestb', 'mdtestc', 'mdtestd', 'mdteste', 'mdtestf', 'mdtestg', 'mdtesth', 'mdtesti', 'mdtestj', 'mdtestl', 'mdtestw', 'mdtestx', 'mdtesty', 'mdtestz', 'mdtestmd', 'mdtestmw', 'mdtestr1', 'mdtestr2', 'mdtesth1', 'mdtesth2', 'mdtesth3', 'mdlimm', 'mdlimx', ...Array.from({ length: 21 }, (_, i) => 'mdlim' + i)]) { try { await ev(`werkbank.tabClose(${JSON.stringify(id)})`); } catch (e) {} }
