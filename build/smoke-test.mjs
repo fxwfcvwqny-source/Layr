@@ -5013,6 +5013,9 @@ else {
     const p4 = await ev(`(async()=>{await __fx.reset();const D=PDFLib.PDFDocument,d=await D.create();d.addPage([300,200]).node.set(PDFLib.PDFName.of('Rotate'),d.context.obj(45));await __fx.open(await d.save(),'fx-rot.pdf');
       await rebuildPages([{i:0,rot:90}]);const o=await D.load(S.bytes.slice()),r=[o.getPage(0).getRotation().angle,S.pages[0].w,S.pages[0].h];S.dirty=false;return r})()`);
     ok('Turning a page with /Rotate 45 gives 90 degrees', String(p4) === '90,200,300', p4);
+    // the network plan note for an edited plan with missing activities is English in English
+    const t1 = await ev(`(async()=>{await __fx.reset();setLang('en');try{npdOpen({rows:[{n:'A',name:'a',d:'1',p:''}],lost:true});const r=$('#npNote').textContent;npdClose();await __fx.wait(400);return r}finally{setLang('de')}})()`);
+    ok('Network plan: the note about missing activities is translated', /^Applying .* Some activities were deleted/.test(String(t1)), t1);
     // end of review-fix checks
     await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
   }

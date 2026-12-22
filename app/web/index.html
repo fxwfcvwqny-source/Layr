@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-9urnJD/ruUkV9kJx5pdEp0r/XkMXIGlmdB89kiDAi94=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-ZLi51gR6QcXeu5gTajwYFT6w8qndbKgRE1kaW8a6nc8=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -7734,7 +7734,7 @@ function npdEdit(i,gid){const P=S.pages[i];if(!P)return;const E=P.objs.filter(o=
   const rows=N.map(o=>({n:o.np.n,name:npS(o.cells&&o.cells[1]&&o.cells[1][1],NP_NAME),d:npFmt(o.np.d),p:o.np.p.filter(q=>have.has(q.toLowerCase())).join(', ')}));
   npdOpen({p:i,P,E,rows,lost})}
 function npdOpen(edit){npLoad();NPD.edit=edit||null;if(edit)NPD.rows=edit.rows;$('#npUnit').value=NPD.unit||npDefUnit();$('#npOk').textContent=tr(edit?'Übernehmen':'Aufs Blatt');
-  $('#npNote').textContent=tr(edit?NP_NOTE_EDIT+(edit.lost?NP_NOTE_LOST:''):NP_NOTE);npdRender();showEl($('#npDlg'));
+  $('#npNote').textContent=edit?tr(NP_NOTE_EDIT)+(edit.lost?tr(NP_NOTE_LOST):''):tr(NP_NOTE); /* each part has its own dictionary entry */npdRender();showEl($('#npDlg'));
   setTimeout(()=>{const r=NPD.rows.findIndex(x=>!x.name);npdFocus(Math.max(0,r),'name')},60)}
 function npdClose(){animHide($('#npDlg'))}
 function npdApply(){const ed=NPD.edit,P=ed.P;if(S.pages[ed.p]!==P||!ed.E.every(o=>P.objs.includes(o))){npdClose();return}
