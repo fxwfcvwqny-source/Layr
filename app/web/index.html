@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-h4DWHTlF8iIlncySV42cQijN2lclzeI+3ywB+AuH/tU=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Vvkx1Ov0OR/csqTvBVahhBB2FeTzB9WgjAqjjeMxAYM=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -11297,7 +11297,8 @@ addEventListener('afterprint',()=>{if(document.documentElement.classList.contain
   $('#prRange').addEventListener('input',prUI);$('#prMarks').onchange=e=>{PR.marks=e.target.checked;prSave()};$('#prNotes').onchange=e=>{PR.notes=e.target.checked;prSave();prUI()}}
 
 if(window.werkbank)werkbank.onOpen((name,bytes,ticket)=>{(async()=>{for(let n=0;(tabBusy||rbBusy)&&n<600;n++)await tabSleep(25);
-  await tabGate(()=>tabOpenWith(async()=>{if(ticket&&werkbank.tabClaim){const r=await werkbank.tabClaim(ticket);if(r&&r.dup)return r}return tabLoad(new Uint8Array(bytes),name)}))})()});
+  await tabGate(()=>tabOpenWith(async()=>{if(ticket&&werkbank.tabClaim){const r=await werkbank.tabClaim(ticket);if(r&&r.dup)return r;if(!r){toast(tr('Diese Datei lässt sich nicht öffnen.'));return false}} // without a path on the main side a later save would go elsewhere
+    return tabLoad(new Uint8Array(bytes),name)}))})()});
 setColor(S.color,true);setTool('select');buildCats();updUndo();
 async function openBlank(){
   const d=await PDFLib.PDFDocument.create();d.setTitle(docBase());d.addPage(FMT.a4p);

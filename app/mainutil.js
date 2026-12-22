@@ -26,4 +26,9 @@ function replaceFile(tmp, target, { platform = process.platform, fsx = fs, wait 
     }
   }
 }
-module.exports = { moveNoReplace, replaceFile };
+// Files handed over by a second start wait here until the page listens (start, reload after a crash)
+function openQueue(deliver) {
+  const q = []; let ready = false;
+  return { push(x) { if (ready) deliver(x); else q.push(x); }, setReady(on) { ready = on; while (ready && q.length) deliver(q.shift()); } };
+}
+module.exports = { moveNoReplace, replaceFile, openQueue };

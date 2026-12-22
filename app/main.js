@@ -9,6 +9,13 @@ const REPO = 'fxwfcvwqny-source/Layr';   // öffentliche Seite für Downloads un
 const STORE = process.windowsStore === true || process.env.LAYR_STORE_TEST === '1' || (process.platform === 'linux' && require('fs').existsSync('/.flatpak-info')); // Flatpak: Updates kommen über Flathub
 const path = require('path');
 const fs = require('fs');
+const { moveNoReplace, replaceFile, openQueue } = require('./mainutil.js');
+// a second start hands its file over here; the ticket is made at delivery, after a page load has cleared the old ones
+const opens = openQueue(({ file, data }) => {
+  if (!win || win.isDestroyed()) return;
+  const t = crypto.randomBytes(9).toString('hex');
+  TICKETS.set(t, file); if (TICKETS.size > 20) TICKETS.delete(TICKETS.keys().next().value); win.webContents.send('open-file', path.basename(file), data, t);
+});
 // Linux: Einstellungen und Zwischenspeicher immer im selben Ordner wie bisher (.deb und AppImage teilen sie sich)
 if (process.platform === 'linux') { try { app.setPath('userData', path.join(app.getPath('appData'), 'PDF-Werkbank')); } catch (e) {} }
 
@@ -155,9 +162,8 @@ else {
   });
   app.on('second-instance', (_e, argv) => {
     const f = pdfArg(argv);
+    if (f) { try { if (fs.statSync(f).size > 2e9) throw new Error('size'); opens.push({ file: path.resolve(f), data: fs.readFileSync(f) }); } catch (e) {} }
     if (win) {
-      if (f) { try { if (fs.statSync(f).size > 2e9) throw new Error('size'); const data = fs.readFileSync(f), t = crypto.randomBytes(9).toString('hex');
-        TICKETS.set(t, path.resolve(f)); if (TICKETS.size > 20) TICKETS.delete(TICKETS.keys().next().value); win.webContents.send('open-file', path.basename(f), data, t); } catch (e) {} }
       if (win.isMinimized()) win.restore();
       win.focus();
     }
@@ -205,7 +211,7 @@ else {
     // Die Beschriftungen kommen aus dem Zwischenspeicher zurück.
     let lastCrash = 0;
     win.webContents.on('render-process-gone', (_e, d) => {
-      crashLog(`Seite abgestürzt: ${d.reason} (Code ${d.exitCode})`);
+      crashLog(`Seite abgestürzt: ${d.reason} (Code ${d.exitCode})`); opens.setReady(false);
       setTimeout(copyLatestDump, 2500);
       if (Date.now() - lastCrash < 15000) { crashLog('zweiter Absturz kurz hintereinander, kein automatisches Neuladen'); return; }
       lastCrash = Date.now(); initialFile = savedPath || currentFile || null; initialSaved = !!savedPath;   // after "save as" the copy is the document, not the original
@@ -228,6 +234,7 @@ else {
 
 handle('initial-file', () => {
   mdGen++; DOCS.clear(); MDS.clear(); activeTab = null; TICKETS.clear();   // Seite neu geladen (Start oder nach Absturz): Tabs beginnen von vorn
+  opens.setReady(false); setImmediate(() => opens.setReady(true));   // the page listens before it asks; deliver waiting files after this answer
   if (!initialFile) return null;
   const r = readPdf(initialFile); if (initialSaved) savedPath = currentFile; initialFile = null; initialSaved = false; return r;
 });
@@ -278,7 +285,6 @@ handle('save', async (_e, name, data, saveAs, tab) => {
 // The page only ever sees names and text, never paths. Open: a File from the page (path via webUtils in the preload) or the system dialog.
 // Text files only: .md/.markdown, regular file, <= 10 MB, strict UTF-8 without NUL. BOM and line ending style are remembered per tab and restored on save.
 const { mdWinNameBad, mdLinkOk, mdHostLocal, mdWinPathBad } = require('./mdlink.js');
-const { moveNoReplace, replaceFile } = require('./mainutil.js');
 const MD_MAX = 10 * 1024 * 1024, MD_SLACK = 1024 * 1024, MD_EXT = /\.(md|markdown)$/i;
 // test hook (unpackaged only): the "dialog" answer is the file name in <dir>/pick.txt (a name inside <dir>), no native dialog
 const MD_TEST_DIR = !app.isPackaged && path.isAbsolute(process.env.LAYR_MD_TEST_DIR || '') ? path.resolve(process.env.LAYR_MD_TEST_DIR) : null;

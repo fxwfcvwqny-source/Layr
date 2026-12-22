@@ -19,4 +19,6 @@ const run = (fsx, platform) => { const waits = []; try { u.replaceFile('t', 'x',
 { const f = busy(99, 'EPERM'), r = run(f, 'win32'); t('win32: gives up with LOCKED', r.code === 'LOCKED' && f.calls() === 6, r); }
 { const f = busy(1), r = run(f, 'linux'); t('linux: no retry', r.code === 'EBUSY' && f.calls() === 1, r); }
 { const f = busy(1, 'ENOSPC'), r = run(f, 'win32'); t('other errors pass through', r.code === 'ENOSPC' && f.calls() === 1, r); }
+{ const got = [], q = u.openQueue(x => got.push(x)); q.push(1); q.push(2); const early = got.length; q.setReady(true); q.push(3); q.setReady(false); q.push(4);
+  t('open queue: held until ready, then in order', early === 0 && String(got) === '1,2,3', got); q.setReady(true); t('open queue: held again during a reload', String(got) === '1,2,3,4', got); }
 process.exit(bad ? 1 : 0);
