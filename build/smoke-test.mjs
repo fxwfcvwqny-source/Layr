@@ -5614,21 +5614,29 @@ else {
       const unskip = () => ev(`(()=>{delete performance.now;delete window.__now;delete window.__skip})()`);
       await ev(`(async()=>{await __fx.reset();await __g.open('fx-gap.pdf')})()`, 60000);
       {
-        const p = await penAt(); await strokeStart(p);
-        await skip(20000); await dragTo(p[0] + 75, p[1] + 40);
-        const held = await ev(`(async()=>{window.__gp=${DEL};await __fx.wait(700);return S.pages.length})()`);
-        await strokeEnd(p);
-        const r = await ev(`(async()=>{await window.__gp;return{pages:S.pages.length,cnt:__g.cnt()}})()`, 60000);
-        await unskip();
-        ok('A stroke drawn for more than 15 s is still waited for and kept', held === 3 && !!r && r.pages === 2 && r.cnt === '1,0', { held, r });
+        const p = await penAt(); let up = false;
+        try {
+          await strokeStart(p);
+          await skip(20000); await dragTo(p[0] + 75, p[1] + 40);
+          const held = await ev(`(async()=>{window.__gp=${DEL};await __fx.wait(700);return S.pages.length})()`);
+          await strokeEnd(p); up = true;
+          const r = await ev(`(async()=>{await window.__gp;return{pages:S.pages.length,cnt:__g.cnt()}})()`, 60000);
+          ok('A stroke drawn for more than 15 s is still waited for and kept', held === 3 && !!r && r.pages === 2 && r.cnt === '1,0', { held, r });
+        } finally {
+          if (!up) await releaseAt(p[0] + 90, p[1] + 60);
+          await unskip();
+        }
       }
       {
-        await ev(`(()=>{document.body.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));window.__sw=false;strokeWait().then(()=>{window.__sw=true})})()`);
-        await sleep(200); const before = await ev('window.__sw');
-        await skip(16000); await sleep(200); const after = await ev('window.__sw');
-        await ev(`document.body.dispatchEvent(new PointerEvent('pointerup',{bubbles:true}))`);
-        await unskip();
-        ok('A lost pointer release does not block tab and page actions for ever', before === false && after === true, { before, after });
+        try {
+          await ev(`(()=>{document.body.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));window.__sw=false;strokeWait().then(()=>{window.__sw=true})})()`);
+          await sleep(200); const before = await ev('window.__sw');
+          await skip(16000); await sleep(200); const after = await ev('window.__sw');
+          ok('A lost pointer release does not block tab and page actions for ever', before === false && after === true, { before, after });
+        } finally {
+          await ev(`document.body.dispatchEvent(new PointerEvent('pointerup',{bubbles:true}))`);
+          await unskip();
+        }
       }
       {
         const r = await ev(`(async()=>{await __fx.reset();await __g.open('fx-gap.pdf');setTool('pen');await __fx.wait(400);
