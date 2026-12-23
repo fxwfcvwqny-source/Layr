@@ -5571,6 +5571,19 @@ else {
         const r2 = await openFailing(), s2 = untouched();
         ok('Failed open into the empty tab after the document was replaced: the file that failed is not written', !!r2 && r2.ok === false && r2.same && r2.tabs === 1 && r2.loaded && r2.name !== 'fx-raceB.pdf' && String(s2) === 'true,true', { r2, s2 });
       }
+      // closing the app saves every changed tab, whichever of them is in front
+      for (const [order, active] of [['the left tab is in front', 0], ['the right tab is in front', 1]]) {
+        await setup(['fx-raceA.pdf', 'fx-raceB.pdf']);
+        const r = await ev(`(async()=>{markDirty();await tabSwitch(TABS[0]);markDirty();if(${active})await tabSwitch(TABS[1]);const front=S.name,ok=await window.__wbSaveForClose(),left=TABS.some(tabDirty);S.dirty=false;return{front,ok,left}})()`, 60000), same = untouched();
+        ok(`Closing the app with two changed tabs saves both (${order})`, !!r && r.front === names[active] && r.ok === true && r.left === false && String(same) === 'false,false', { r, same });
+      }
+      // a parked tab (nothing loadable) keeps its snapshot when the next load fails too
+      for (const [what, action] of [['tab switch', 'tabSwitch(b)'], ['closing it', 'tabClose(a)']]) {
+        await setup(['fx-raceB.pdf', 'fx-raceA.pdf']);
+        const r = await ev(`(async()=>{const a=TAB,b=TABS.find(t=>t!==a);a.snap=tabCapture();mdParkS();const o=docFp;docFp=async()=>{docFp=o;throw new Error('boom')};await ${action};
+          const st={onA:TAB===a,tabs:TABS.length,kept:!!(a.snap&&a.snap.bytes)};await tabSwitch(b);await tabSwitch(a);st.back=TAB===a&&S.name==='fx-raceA.pdf'&&!!S.bytes;return st})()`, 60000);
+        ok(`Failed load from a parked tab (${what}): the parked tab keeps its snapshot`, !!r && r.onA && r.tabs === 2 && r.kept && r.back, r);
+      }
       // closing the app while the password question of a loading file is open
       await setup(['fx-raceA.pdf']);
       const pw = await ev(`(async()=>{markDirty();$('#pwDlg').hidden=false;tabBusy=true;const r=await Promise.race([window.__wbSaveForClose(),__fx.wait(5000).then(()=>'hang')]);const msg=(document.querySelector('.toast')||{}).textContent;tabBusy=false;$('#pwDlg').hidden=true;S.dirty=false;return{r,msg}})()`, 30000);

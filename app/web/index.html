@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-ZY20kjDRkxU+Xkbu/0JY3aMJ6l/S/erNyn9LMz1EKXc=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Z8yN7bYMuw6Q0vHJLIYTG4UkyrDlXTD0Tg7owm8i3Ag=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -8417,7 +8417,7 @@ async function tabEnter(t,prev,pdf){const doc0=S.doc,zoom=S.zoom,fit=S.autoFit;
   TAB=prev;
   if(prev.kind==='md'){if(pdf&&pdf!==t)await tabMain(pdf.id);LASTPDF=pdf||t;mdParkS();mdShow(prev);return false}
   await tabMain(prev.id);
-  if(S.doc===doc0){S.zoom=zoom;S.autoFit=fit;prev.snap=null}else if(await tabRestore(prev.snap))prev.snap=null;else mdParkS();   // nothing loadable: park S, nothing can be saved
+  if(S.doc===doc0){S.zoom=zoom;S.autoFit=fit;if(S.bytes)prev.snap=null}else if(await tabRestore(prev.snap))prev.snap=null;else mdParkS();   // nothing loadable: park S, nothing can be saved
   return false}
 async function tabSwitch_(t){if(!t||t===TAB)return;if(t.kind==='md'){mdLeavePdf();TAB=t;mdShow(t);return}
   if(!t.snap)return;armOff();lnPreOff();const from=TAB,fromMd=!!from&&from.kind==='md';
@@ -8448,7 +8448,7 @@ async function tabRemove_(t,k){
   if(t!==TAB){if(TAB&&TAB.kind==='md'&&t===LASTPDF)await tabMainDrop(t);TABS.splice(k,1);tabMainClose(t.id);return}
   const n=TABS[k+1]||TABS[k-1];
   if(n.kind==='md'){TABS.splice(k,1);TAB=n;await tabMainDrop(t);mdParkS();mdShow(n);return}   // the closed PDF tab is gone: the Markdown neighbour becomes active, S is parked
-  t.snap=tabCapture();TAB=n;await tabMain(n.id);if(!await tabEnter(n,t))return false;   // t stays when its neighbour cannot be loaded
+  if(S.bytes)t.snap=tabCapture();TAB=n;await tabMain(n.id);if(!await tabEnter(n,t))return false;   // t stays when its neighbour cannot be loaded
   TABS.splice(TABS.indexOf(t),1);tabMainClose(t.id)}
 // only a saved, unchanged PDF tab can move into its own window: the new window reads the file again
 const tabSaved=t=>{const s=t===TAB?S:t.snap;return t.kind!=='md'&&!!s&&!s.sample&&(!s.isNew||!!s.savedName)&&!tabDirty(t)};
@@ -8500,10 +8500,12 @@ window.__wbSaveForClose=async()=>{const stay=m=>{toast(tr(m),1);return false};
   if(!$('#pwDlg').hidden)return stay('Bitte zuerst die Passwortabfrage beenden.');if(tabBusy)return stay('Bitte kurz warten, es läuft noch eine Seitenänderung.');
   closeEditor();ntFlush();
   const saveCur=async()=>{if(!(S.dirty&&!S.sample&&S.bytes))return true;if(S.autoSave){if(await autoSaveNow())return true}return save()};
+  if(!await saveCur())return false;   // the tab in front first: the loop below leaves it and skips whatever is in front
   for(const t of TABS.slice()){if(t.kind==='md'&&tabDirty(t)&&!await mdSaveTab(t,false,true))return false}   // Markdown tabs are saved in place (md-save), no tab switch needed
   for(const t of TABS.slice()){if(t===TAB||t.kind==='md'||!tabDirty(t))continue;await tabSwitch(t);if(TAB!==t||!S.bytes)return stay('Noch nicht alles gespeichert. Layr bleibt offen.');if(!await saveCur())return false}
-  if(TAB.kind!=='md'&&!S.bytes&&tabDirty(TAB))return stay('Noch nicht alles gespeichert. Layr bleibt offen.');
-  return saveCur()};
+  if(!await saveCur())return false;
+  if(TABS.some(tabDirty))return stay('Noch nicht alles gespeichert. Layr bleibt offen.');
+  return true};
 
 /* ---------- Markdown tabs (3.11) ----------
    A Markdown tab (kind:'md') keeps its state in t.md and has its own pane in #mdArea (read view + a permanent textarea, only shown/hidden so the browser undo survives).
