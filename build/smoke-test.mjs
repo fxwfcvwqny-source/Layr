@@ -5250,6 +5250,76 @@ else {
         for(const [set,run] of[[v=>rbBusy=v,()=>window.__wbSaveForClose()],[v=>dsBusy=v,()=>window.__wbSaveForClose()],[v=>dsBusy=v,()=>flushAuto()]]){S.autoSave=true;markDirty();set(true);let freed=false;setTimeout(()=>{freed=true;set(false)},800);const r=await run();out.push({r:r!==false,waited:freed,dirty:S.dirty});set(false)}
         S.autoSave=false;clearTimeout(autoT);return out})()`, 60000);
       ok('Closing the app and the flush before an update wait for a page rebuild or undo, then save', !!wt && wt.every(w => w.r && w.waited && !w.dirty) && String(untouched()) === 'false,true', { wt, same: untouched() });
+      // real page rebuild (a page is deleted), real undo, real pointer events: no edit gets lost and nothing stale is written
+      await ev(`(()=>{window.__g={in:false,
+        open:async name=>{await __fx.open(await __fx.pdf(name,3),name)},
+        slowOpen:ms=>{const o=docFp;__g.in=false;docFp=async(...a)=>{docFp=o;__g.in=true;await __fx.wait(ms);__g.in=false;return o(...a)}},
+        slowBuild:ms=>{const L=PDFLib.PDFDocument,o=L.load;__g.in=false;L.load=async function(...a){L.load=o;const r=await o.apply(this,a);__g.in=true;await __fx.wait(ms);__g.in=false;return r}},
+        till:async f=>{for(let k=0;k<200&&!f();k++)await __fx.wait(20);return!!f()},
+        cnt:()=>String(S.pages.map(p=>p.objs.length)),
+        texts:()=>S.pages[0].objs.filter(o=>o.type==='text').map(o=>o.text).join()}})()`);
+      const penAt = () => ev(`(async()=>{setTool('pen');viewer.scrollTop=0;await __fx.wait(400);const r=S.pages[0].ink.getBoundingClientRect();return[r.left+r.width/2-60,r.top+100]})()`);
+      const strokeStart = async p => { await pressAt(p[0], p[1]); await dragTo(p[0] + 30, p[1] + 30); await dragTo(p[0] + 60, p[1] + 20); };
+      const strokeEnd = async p => { await dragTo(p[0] + 90, p[1] + 60); await releaseAt(p[0] + 90, p[1] + 60); };
+      const DEL = 'rebuildPages([{i:0},{i:1}])';
+      for (const [what, prep, start, busyFlag, pages] of [
+        ['a page is deleted', '', `window.__gp=${DEL}`, 'rbBusy', 2],
+        ['undo reopens the document', `await ${DEL};`, 'undo()', 'dsBusy', 3],
+      ]) {
+        await ev(`(async()=>{await __fx.reset();S.autoSave=false;await __g.open('fx-gap.pdf');${prep}})()`, 60000);
+        const p = await penAt();
+        const st = await ev(`(async()=>{S.dirty=false;const clean=window.__wbState().dirty;__g.slowOpen(1500);${start};await __g.till(()=>__g.in);return{clean,inWindow:__g.in,during:window.__wbState().dirty}})()`, 60000);
+        await strokeStart(p); await strokeEnd(p);
+        const r = await ev(`(async()=>{const mid=__g.cnt(),still=__g.in;await window.__gp;await __g.till(()=>!${busyFlag});return{mid,still,pages:S.pages.length,frozen:!!openFrozen}})()`, 60000);
+        ok(`While ${what}, a stroke on the old pages is refused instead of getting lost`, !!r && st.inWindow && r.still && /^0(,0)+$/.test(r.mid) && r.pages === pages && r.frozen === false, { st, r });
+        ok(`While ${what}, the app reports unsaved changes to the closing window`, !!st && st.clean === false && st.during === true, st);
+      }
+      await ev(`(async()=>{await __fx.reset();await __g.open('fx-gap.pdf');__g.slowBuild(1500);window.__gp=${DEL};await __g.till(()=>__g.in);newText(0,50,50)})()`, 60000);
+      await cdp('Input.insertText', { text: 'HELLO' });
+      const ed = await ev(`(async()=>{const inWindow=__g.in;await window.__gp;return{inWindow,pages:S.pages.length,texts:__g.texts()}})()`, 60000);
+      ok('A text typed while a page deletion builds the new file is kept', !!ed && ed.inWindow && ed.pages === 2 && ed.texts === 'HELLO', ed);
+      await ev(`(async()=>{await __fx.reset();await __g.open('fx-gap.pdf')})()`, 60000);
+      {
+        const p = await penAt(); await strokeStart(p);
+        await ev(`(async()=>{window.__gp=${DEL};await __fx.wait(700)})()`);
+        await strokeEnd(p);
+        const r = await ev(`(async()=>{await window.__gp;return{pages:S.pages.length,cnt:__g.cnt()}})()`, 60000);
+        ok('A stroke still being drawn when a page is deleted is kept', !!r && r.pages === 2 && r.cnt === '1,0', r);
+      }
+      await ev(`(async()=>{await __fx.reset();await __g.open('fx-gapA.pdf');await __g.open('fx-gapB.pdf')})()`, 60000);
+      {
+        const p = await penAt(); await strokeStart(p);
+        await ev(`(async()=>{window.__gp=tabSwitch(TABS[0]);await __fx.wait(700)})()`);
+        await strokeEnd(p);
+        const r = await ev(`(async()=>{await window.__gp;const target=[S.name,__g.cnt()];await tabSwitch(TABS[1]);return{target,back:[S.name,__g.cnt()]}})()`, 60000);
+        ok('A stroke still being drawn on a tab switch is kept on its own tab', !!r && String(r.target) === 'fx-gapA.pdf,0,0,0' && String(r.back) === 'fx-gapB.pdf,1,0,0', r);
+      }
+      await ev(`(async()=>{await __fx.reset();await __g.open('fx-gapA.pdf');await __g.open('fx-gapB.pdf');setTool('select');const o=flushAuto;__g.in=false;flushAuto=async()=>{flushAuto=o;__g.in=true;await __fx.wait(1500);__g.in=false};window.__gp=tabSwitch(TABS[0]);await __g.till(()=>__g.in);newText(0,50,50)})()`, 60000);
+      await cdp('Input.insertText', { text: 'HELLO' });
+      const tq = await ev(`(async()=>{const inWindow=__g.in;await window.__gp;const target=__g.cnt();await tabSwitch(TABS[1]);return{inWindow,target,name:S.name,texts:__g.texts()}})()`, 60000);
+      ok('A text started while a tab switch waits for a save is kept on its own tab', !!tq && tq.inWindow && tq.target === '0,0,0' && tq.name === 'fx-gapB.pdf' && tq.texts === 'HELLO', tq);
+      // a running autosave makes a page deletion wait, but not undo
+      for (const [what, prep, call, change] of [
+        ['Ctrl+S overtaken by a page change', '', 'save(false)', 'await rebuildPages([{i:0},{i:0}])'],
+        ['An autosave overtaken by undo', 'await rebuildPages([{i:0},{i:0}]);', 'autoSaveNow()', 'undo();await __g.till(()=>!dsBusy)'],
+      ]) {
+        await setup(['fx-raceA.pdf']);
+        const r = await ev(`(async()=>{${prep}S.autoSave=true;markDirty();clearTimeout(autoT);__g.slowBuild(1500);const p=${call};await __g.till(()=>__g.in);const b0=S.bytes;${change};const changed=S.bytes!==b0,overtaken=__g.in;const r=await p;S.autoSave=false;clearTimeout(autoT);const out={changed,overtaken,r,dirty:S.dirty};S.dirty=false;return out})()`, 60000);
+        ok(`${what} writes nothing and stays unsaved`, !!r && r.changed === true && r.overtaken === true && r.r === false && r.dirty === true && String(untouched()) === 'true,true', { r, same: untouched() });
+      }
+      {
+        await setup(['fx-raceB.pdf', 'fx-raceA.pdf']);
+        const key = async (k, vk) => { for (const type of ['keyDown', 'keyUp']) await cdp('Input.dispatchKeyEvent', { type, key: k, code: k, windowsVirtualKeyCode: vk }); };
+        const clickOutside = async () => { await pressAt(5, 300); await releaseAt(5, 300); };
+        const inDlg = () => ev(`!!document.activeElement.closest('#pwDlg')`);
+        await ev(`(async()=>{const o=docFp;docFp=async(...x)=>{docFp=o;if(await pwAsk('x.pdf',false)==null)throw new Error('cancel');return o(...x)};window.__gp=tabSwitch(TABS[0]);for(let k=0;k<100&&$('#pwDlg').hidden;k++)await __fx.wait(20);await __fx.wait(400)})()`);
+        await clickOutside(); const lost = !(await inDlg()); await key('Tab', 9); const back = await inDlg();
+        await clickOutside(); await key('Escape', 27);
+        const cancelled = await ev(`Promise.race([window.__gp.then(()=>true),__fx.wait(3000).then(()=>false)])`);
+        if (!cancelled) await ev(`(async()=>{$('#pwNo').click();await window.__gp})()`);
+        ok('Password question after a click on the backdrop: Tab returns into it, Escape cancels', lost && back && cancelled === true, { lost, back, cancelled });
+      }
+      await ev(`(async()=>{setTool('select');await __fx.reset()})()`);
     }
     // a tab whose load fails must not leave the old document under the target tab
     {
