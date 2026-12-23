@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-xMsTjoI5U7x4QwJQL9OxnEnAm+DaxiliSOMC8bBD/cM=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-ozZF21gjT/L/AhJ5epYjpqlPVRQH2vF7AlZJMok+SbI=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -4515,9 +4515,11 @@ function ffCount(){let n=0;for(const P of S.pages)for(const o of P.objs)if(o.typ
 // like rdApply: no tab change while the file is rewritten
 function ffFinalize(){return tabGate(ffFinalize_)}
 async function ffFinalize_(){const t0=TAB,b0=S.bytes,lists=S.pages.map(P=>P.objs.filter(o=>o.type==='field'));if(!lists.some(l=>l.length))return;closeEditor();setSel(null);
+  const fields=()=>JSON.stringify(S.pages.map(P=>P.objs.filter(o=>o.type==='field'))),f0=fields(); // the file is built from these: any change until the write-back aborts
   try{const pdf=await PDFLib.PDFDocument.load(S.bytes.slice(),{ignoreEncryption:true}),n=await ffBuild(pdf,S.doc,lists);const out=await pdf.save();
     if(TAB!==t0||S.bytes!==b0){toast(tr('Das Dokument wurde währenddessen geändert. Die Änderung wurde nicht angewendet.'));return}
     await strokeWait();if(TAB!==t0||S.bytes!==b0){toast(tr('Das Dokument wurde währenddessen geändert. Die Änderung wurde nicht angewendet.'));return}closeEditor();
+    if(fields()!==f0){toast(tr('Das Dokument wurde währenddessen geändert. Die Änderung wurde nicht angewendet.'));return}
     const objs=S.pages.map(P=>JSON.parse(JSON.stringify(P.objs.filter(o=>o.type!=='field'),(k,v)=>k==='_editing'?undefined:v)));
     H.u.push(docSnap());capDocHist();H.r=[];await openPdf(out,S.name,{isNew:S.isNew,bg:S.bg,paper:S.paper,sample:S.sample,objs,keepHist:true});updUndo();markDirty();if(S.tool==='field')setTool('select');ffBar();
     toast((n===1?tr('1 Feld'):n+tr(' Felder'))+tr(' ist jetzt ausfüllbar. Rückgängig mit Strg+Z.'))}
@@ -9560,7 +9562,9 @@ async function ocrRun(){if(OCR.busy)return;const n=S.pages.length;let P=OCR.whic
     while(tabBusy||rbBusy||dsBusy)await tabSleep(25);
     if(OCR.stop||OCR.tok!==tok||S.doc!==doc||S.bytes!==bytes)throw new Error('stop');
     tabBusy=true;saveLock=true;try{
-    await strokeWait();closeEditor();
+    await strokeWait();
+    if(OCR.stop||OCR.tok!==tok||S.doc!==doc||S.bytes!==bytes)throw new Error('stop');
+    closeEditor();
     const objs=S.pages.map(Pg=>JSON.parse(JSON.stringify(Pg.objs,(k,v)=>k==='_editing'?undefined:v)));
     H.u.push(docSnap());capDocHist();H.r=[];OCR.busy=false;animHide($('#ocrDlg'));
     await openPdf(out,S.name,{isNew:S.isNew,bg:S.bg,paper:S.paper,sample:S.sample,objs,keepHist:true});updUndo();markDirty();
