@@ -5688,6 +5688,18 @@ else {
           return out})()`, 60000);
         ok('A lifting palm does not end the pen eraser, lifting the pen does', !!r && JSON.stringify(r) === '{"pointerup":["eraser","pen"],"pointercancel":["eraser","pen"]}', r);
       }
+      {
+        const r = await ev(`(async()=>{await __fx.reset();await __g.open('fx-gap.pdf');await rebuildPages([{i:0},{i:0}]);setTool('pen');await __fx.wait(600);
+          const fire=(pg,type,pointerId,pointerType,x,y=100,o={})=>{const ink=S.pages[pg].ink,b=ink.getBoundingClientRect();ink.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerId,pointerType,buttons:type==='pointerdown'||type==='pointermove'?1:0,isPrimary:true,button:type==='pointermove'?-1:0,clientX:b.left+x,clientY:b.top+y,...o}))};
+          const n0=S.pages[0].objs.length,strokes=()=>S.pages[0].objs.slice(n0).map(o=>o.pts.length),out={};
+          fire(0,'pointerdown',51,'pen',40);fire(0,'pointermove',51,'pen',60);
+          fire(0,'contextmenu',52,'touch',200,200);fire(1,'contextmenu',52,'touch',200,200);
+          fire(0,'pointermove',51,'pen',80);fire(0,'pointerup',51,'pen',80);out.pen=strokes();out.tool=S.tool;
+          setTool('pen');fire(0,'pointerdown',1,'mouse',40,140);fire(0,'pointermove',1,'mouse',60,140);
+          fire(0,'contextmenu',1,'mouse',60,140,{button:2});fire(0,'pointerup',1,'mouse',60,140);out.mouse=strokes();
+          return out})()`, 60000);
+        ok('A long palm press keeps the pen stroke, a right click still cancels a mouse stroke', !!r && JSON.stringify(r) === '{"pen":[3],"tool":"pen","mouse":[3]}', r);
+      }
       await ev(`(async()=>{await __fx.reset();await __g.open('fx-gapA.pdf');await __g.open('fx-gapB.pdf')})()`, 60000);
       {
         const p = await penAt(); await strokeStart(p);
