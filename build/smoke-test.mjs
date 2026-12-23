@@ -5557,6 +5557,20 @@ else {
             await tabSwitch(b);st.later=TAB===b&&S.name==='fx-raceB.pdf';return st})()`, 60000), same = untouched();
           ok(`Failed load on ${what} (${when}): the old tab stays, the target keeps its snapshot and file`, !!r && r.onA && r.tabs === 2 && r.kept && r.auto === true && r.manual === true && r.later && String(same) === 'false,true', { r, same });
         }
+      // opening a file fails after the document was already replaced
+      {
+        const text = async n => ev(`(async()=>{const d=await pdfOpen(Uint8Array.from(atob('${fs.readFileSync(D + n).toString('base64')}'),c=>c.charCodeAt(0)));return (await(await d.getPage(1)).getTextContent()).items.map(x=>x.str).join('')})()`);
+        const openFailing = async () => { await setInput('#fxIn', D + 'fx-raceB.pdf');
+          return ev(`(async()=>{const a=TAB,o=formsInit;formsInit=()=>{formsInit=o;throw new Error('boom')};const f=$('#fxIn').files[0],b=new Uint8Array(await f.arrayBuffer());
+            const ok=await tabGate(()=>tabOpenWith(async()=>{await werkbank.setFile(f);return tabLoad(b,'fx-raceB.pdf')}));
+            const st={ok,same:TAB===a,tabs:TABS.length,name:S.name,loaded:!!S.bytes};S.autoSave=true;markDirty();st.auto=await autoSaveNow();st.manual=await save(false);S.autoSave=false;clearTimeout(autoT);S.dirty=false;return st})()`, 60000); };
+        await setup(['fx-raceA.pdf']);
+        const r1 = await openFailing(), t1 = await text('fx-raceA.pdf'), s1 = untouched();
+        ok('Failed open into a new tab after the document was replaced: the previous tab gets its own document back', !!r1 && r1.ok === false && r1.same && r1.tabs === 1 && r1.name === 'fx-raceA.pdf' && r1.auto === true && r1.manual === true && t1 === 'fx-raceA.pdf0' && s1[1] === true, { r1, t1, s1 });
+        await setup([]);
+        const r2 = await openFailing(), s2 = untouched();
+        ok('Failed open into the empty tab after the document was replaced: the file that failed is not written', !!r2 && r2.ok === false && r2.same && r2.tabs === 1 && r2.loaded && r2.name !== 'fx-raceB.pdf' && String(s2) === 'true,true', { r2, s2 });
+      }
       // closing the app while the password question of a loading file is open
       await setup(['fx-raceA.pdf']);
       const pw = await ev(`(async()=>{markDirty();$('#pwDlg').hidden=false;tabBusy=true;const r=await Promise.race([window.__wbSaveForClose(),__fx.wait(5000).then(()=>'hang')]);const msg=(document.querySelector('.toast')||{}).textContent;tabBusy=false;$('#pwDlg').hidden=true;S.dirty=false;return{r,msg}})()`, 30000);
