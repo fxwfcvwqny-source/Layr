@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-jro0thQ/2wUllAqgsd8OUBaqECdVZrDRxqCxUyEzmPo=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-KKkJnFHU5CH0Wjl2MKmYfOPYCNwPFaJ2CqTKzaoPESU=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -5259,6 +5259,7 @@ function attachInk(P,i){
     if(e.button!==0&&e.button!==5&&e.pointerType==='mouse')return;
     if(editorEl){closeEditor();
       if(S.tool==='text'){e.preventDefault();const[x,y]=toPt(e.clientX,e.clientY),tl=6/S.zoom,o=[...P.objs].reverse().find(o=>o.type==='text'&&hit(o,x,y,tl));if(o&&!nearBorder(o,x,y,tl))editText(i,o,[e.clientX,e.clientY]);return}}
+    if(e.pointerType!=='touch')ovPtrTake(e); // pen or mouse on the page takes over from a palm that was down first
     try{ink.setPointerCapture(e.pointerId)}catch(x){}e.preventDefault();getSelection().removeAllRanges();
     obNav=S.tool==='select'||S.tool==='lasso'?i:-1;if(obNav>=0&&tabObjOn){const a=document.activeElement;if(a&&a!==document.body&&a!==viewer&&!obBar.contains(a))a.blur()} // Tab then steps through the objects of this page
     const snap=['pen','marker','line','arrow'].includes(S.tool)?rulerSnapStart(e.clientX,e.clientY):null;
@@ -6019,10 +6020,12 @@ function ovEmbed(pdf,pg,P,r,place){const{PDFRawStream,pushGraphicsState,popGraph
   pg.pushOperators(pushGraphicsState(),translate(place.x,place.y),rotateDegrees(place.rot),translate(lx,ly),scale(w,h),drawObject(name),popGraphicsState())}
 // Läuft gerade eine Eingabe (Zeichnen, Ziehen)? Dann wartet das automatische Speichern kurz.
 // Höchstens 15 s, falls das Loslassen der Maustaste einmal nicht ankommt (z. B. über einem Systemfenster).
-let ovPtrT=0,ovPtrSeen=0;const ovBusyPtr=()=>ovPtrT&&performance.now()-ovPtrT<15000;
-addEventListener('pointerdown',()=>{ovPtrT=ovPtrSeen=performance.now()},true);
-for(const ev of['pointerup','pointercancel'])addEventListener(ev,()=>{ovPtrT=0},true);
-addEventListener('pointermove',e=>{if(!ovPtrT)return;if(e.buttons===0)ovPtrT=0;else ovPtrSeen=performance.now()},{capture:true,passive:true});addEventListener('blur',()=>{ovPtrT=0});
+let ovPtrT=0,ovPtrSeen=0,ovPtrId=0,ovPtrKind='';const ovBusyPtr=()=>ovPtrT&&performance.now()-ovPtrT<15000;
+// Only the tracked pointer ends the input: a lifting palm or a passing mouse must not end a pen stroke. A new primary pointer of the same kind means the old release was lost.
+const ovPtrTake=e=>{ovPtrId=e.pointerId;ovPtrKind=e.pointerType;ovPtrT=ovPtrSeen=performance.now()};
+addEventListener('pointerdown',e=>{if(ovPtrT&&performance.now()-ovPtrSeen<15000&&e.pointerId!==ovPtrId&&!(e.isPrimary&&e.pointerType===ovPtrKind))return;ovPtrTake(e)},true);
+for(const ev of['pointerup','pointercancel'])addEventListener(ev,e=>{if(e.pointerId===ovPtrId)ovPtrT=0},true);
+addEventListener('pointermove',e=>{if(!ovPtrT||e.pointerId!==ovPtrId)return;if(e.buttons===0)ovPtrT=0;else ovPtrSeen=performance.now()},{capture:true,passive:true});addEventListener('blur',()=>{ovPtrT=0});
 // Anhänge (unbeschriftete Fassung, Beschriftungen, Notizen) ebenfalls im Hintergrund packen; die Originaldatei nur einmal
 const OVZ=new WeakMap();
 function ovCtx(pdf){if(pdf.__ovZ)return pdf.__ovZ;const m=new Map(),ctx=pdf.context,orig=ctx.flateStream;
