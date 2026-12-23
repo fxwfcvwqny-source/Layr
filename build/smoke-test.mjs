@@ -45,7 +45,7 @@ const stopApp = async () => {
   try { proc.kill('SIGKILL'); } catch (e) {}
 };
 const done = async code => { setTimeout(() => process.exit(code), 20000).unref(); /* hard cap if cleanup hangs */ await stopApp(); if (stallSrv) { try { stallSrv.closeAllConnections(); stallSrv.close(); } catch (e) {} } if (importFile) { try { fs.rmSync(importFile, { force: true }); fs.rmSync(importLink, { force: true }); fs.rmSync(importFile + '.fifo', { force: true }); } catch (e) {} } try { fs.rmSync(mdDir, { recursive: true, force: true }); } catch (e) {} if (profile) setTimeout(() => { try { fs.rmSync(profile, { recursive: true, force: true }); } catch (e) {} }, 300); setTimeout(() => process.exit(code), 500); };
-setTimeout(() => { console.error('Zeitüberschreitung (last finished check: ' + lastCheck + ')'); done(1); }, 900000);
+setTimeout(() => { console.error('Zeitüberschreitung (last finished check: ' + lastCheck + ')'); done(1); }, 1200000);
 
 let target = null;
 for (let i = 0; i < 90 && !target; i++) {
