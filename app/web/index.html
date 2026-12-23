@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-ZWBeblXaw9I5UKjn0rtx1G6XCdIvwRCnbG08awrRTng=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-QOviGycF7iukGRoYlUKwFWuh9LkwKWZPRuSrYzJttEM=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -6230,10 +6230,10 @@ function ovEmbed(pdf,pg,P,r,place){const{PDFRawStream,pushGraphicsState,popGraph
   pg.pushOperators(pushGraphicsState(),translate(place.x,place.y),rotateDegrees(place.rot),translate(lx,ly),scale(w,h),drawObject(name),popGraphicsState())}
 // Läuft gerade eine Eingabe (Zeichnen, Ziehen)? Dann wartet das automatische Speichern kurz.
 // Höchstens 15 s, falls das Loslassen der Maustaste einmal nicht ankommt (z. B. über einem Systemfenster).
-let ovPtrT=0;const ovBusyPtr=()=>ovPtrT&&performance.now()-ovPtrT<15000;
-addEventListener('pointerdown',()=>{ovPtrT=performance.now()},true);
+let ovPtrT=0,ovPtrSeen=0;const ovBusyPtr=()=>ovPtrT&&performance.now()-ovPtrT<15000;
+addEventListener('pointerdown',()=>{ovPtrT=ovPtrSeen=performance.now()},true);
 for(const ev of['pointerup','pointercancel'])addEventListener(ev,()=>{ovPtrT=0},true);
-addEventListener('pointermove',e=>{if(ovPtrT&&e.buttons===0)ovPtrT=0},{capture:true,passive:true});addEventListener('blur',()=>{ovPtrT=0});
+addEventListener('pointermove',e=>{if(!ovPtrT)return;if(e.buttons===0)ovPtrT=0;else ovPtrSeen=performance.now()},{capture:true,passive:true});addEventListener('blur',()=>{ovPtrT=0});
 // Anhänge (unbeschriftete Fassung, Beschriftungen, Notizen) ebenfalls im Hintergrund packen; die Originaldatei nur einmal
 const OVZ=new WeakMap();
 function ovCtx(pdf){if(pdf.__ovZ)return pdf.__ovZ;const m=new Map(),ctx=pdf.context,orig=ctx.flateStream;
@@ -8383,8 +8383,9 @@ function objMenu(i,o,x,y){const P=S.pages[i];
 const TABS=[];let TAB=null,tabBusy=false,tabArm=null,tabSig='',tabSame=false,saveHold=0,saveLock=false,LASTPDF=null; // LASTPDF: while a Markdown tab is active, the PDF tab the main process still treats as active
 const tabNewId=()=>{const a=new Uint8Array(10);crypto.getRandomValues(a);return[...a].map(b=>(b%36).toString(36)).join('')};
 const tabSleep=ms=>new Promise(r=>setTimeout(r,ms));
-// a stroke or drag still running is finished by its pointerup before anything snapshots or replaces the pages (bounded by ovBusyPtr)
-async function strokeWait(){while(ovBusyPtr())await tabSleep(25)}
+// a stroke or drag still running is finished by its pointerup before anything snapshots or replaces the pages
+// bounded by 15 s without pointer activity (not since pointerdown, a stroke may take longer), in case the pointerup is lost
+async function strokeWait(){while(ovPtrT&&performance.now()-ovPtrSeen<15000)await tabSleep(25)}
 function tabCapture(){return{bytes:S.bytes,fp:S.fp,name:S.name,isNew:S.isNew,bg:S.bg,paper:S.paper,sample:S.sample,objs:JSON.parse(snapshot()),notes:S.notes||'',
   tasks:JSON.parse(JSON.stringify(S.tasks||[])),form:S.form?Object.assign(Object.create(null),S.form):null,hu:H.u.slice(),hr:H.r.slice(),dirty:!!S.dirty,
   savedName:S.savedName||null,recOld:(S.recOld||[]).slice(),rdPurge:!!S.rdPurge,zoom:S.zoom,autoFit:S.autoFit,scroll:viewer.scrollTop,crypt:S.crypt||null,cards:S.cards?JSON.parse(JSON.stringify(S.cards)):null}}
