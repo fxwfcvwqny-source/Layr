@@ -5668,6 +5668,17 @@ else {
           return out})()`, 60000);
         ok('A palm on the ink neither ends nor replaces a pen stroke', !!r && JSON.stringify(r) === '{"during":[],"pen":[3],"palmFirst":[3,3]}', r);
       }
+      {
+        const r = await ev(`(async()=>{await __fx.reset();await __g.open('fx-gap.pdf');await rebuildPages([{i:0},{i:0}]);setTool('pen');await __fx.wait(600);
+          const fire=(pg,type,pointerId,pointerType,x,y=100,o={})=>{const ink=S.pages[pg].ink,b=ink.getBoundingClientRect();ink.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerId,pointerType,buttons:type==='pointerdown'||type==='pointermove'?1:0,isPrimary:true,button:type==='pointermove'?-1:0,clientX:b.left+x,clientY:b.top+y,...o}))};
+          const n0=S.pages.map(P=>P.objs.length),strokes=()=>S.pages.map((P,k)=>P.objs.slice(n0[k]).map(o=>o.pts.length)),out={};
+          fire(0,'pointerdown',71,'touch',200,200);fire(1,'pointerdown',72,'pen',40);fire(0,'pointermove',71,'touch',220,220);fire(1,'pointermove',72,'pen',60);fire(0,'pointerup',71,'touch',220,220);
+          fire(1,'pointermove',72,'pen',80);fire(1,'pointerup',72,'pen',80);out.palmFirst=strokes();
+          fire(1,'pointerdown',73,'pen',40,140);fire(1,'pointermove',73,'pen',60,140);fire(0,'pointerdown',74,'touch',200,200);fire(0,'pointermove',74,'touch',220,220);fire(0,'pointerup',74,'touch',220,220);
+          fire(1,'pointermove',73,'pen',80,140);fire(1,'pointerup',73,'pen',80,140);out.penFirst=strokes();
+          return out})()`, 60000);
+        ok('A palm on one page neither corrupts nor replaces a pen stroke on another', !!r && JSON.stringify(r) === '{"palmFirst":[[],[3]],"penFirst":[[],[3,3]]}', r);
+      }
       await ev(`(async()=>{await __fx.reset();await __g.open('fx-gapA.pdf');await __g.open('fx-gapB.pdf')})()`, 60000);
       {
         const p = await penAt(); await strokeStart(p);
