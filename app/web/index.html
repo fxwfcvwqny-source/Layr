@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-hzqxcVr2Mb6GiAZSZygBmj+8gPGLnhlttW5ukLBV7c8=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-sPwcRRWLhHHmg1cx5lm60qEFHlgW76wRNOn8Uj40Ae0=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -6267,6 +6267,7 @@ async function buildOutput(){
 /* gibt true zurück, wenn gespeichert wurde */
 async function save(saveAs){const r=await save0(saveAs);drawErrNotify();if(r)btnPulse($('#bSave'));return r}
 async function save0(saveAs){
+  if(saveLock){toast(tr('Bitte kurz warten, es läuft noch eine Seitenänderung.'));return false}
   const tab=TAB;
   await thFlush();if(!S.bytes)return false;closeEditor();clearTimeout(autoT);
   try{
@@ -6314,7 +6315,7 @@ function setSaveState(text){{const ns=document.getElementById('ntState');if(ns){
 function scheduleAutoSave(){if(!window.werkbank||!S.autoSave||S.sample||!S.bytes)return;clearTimeout(autoT);autoT=setTimeout(autoSaveNow,2500)}
 async function autoSaveNow(){
   if(!window.werkbank||!S.bytes||S.sample)return false;if(!S.dirty)return true;
-  if(editorEl||autoBusy||rbBusy||ovBusyPtr()||DRAG||tabArm===TAB){scheduleAutoSave();return false}
+  if(saveLock||editorEl||autoBusy||rbBusy||ovBusyPtr()||DRAG||tabArm===TAB){scheduleAutoSave();return false}
   autoBusy=true;setSaveState('Speichert …');
   try{const tab=TAB,rev=S.rev,cr=S.crypt,out=await crSeal(await buildOutput(),cr);drawErrNotify();if(TAB!==tab)return false;const r=await werkbank.autoSave(outName(),out,S.isNew,tab&&tab.id);if(TAB!==tab)return!!r&&!r.ro&&!r.later;
     if(r&&r.later){scheduleAutoSave();setSaveState();return false}
@@ -7416,13 +7417,13 @@ setTimeout(()=>{spEnsure();spNotes()},400);
    Desktop-App: die Datei wird im selben Ordner umbenannt. Neues, noch nicht gespeichertes Blatt oder Browser:
    nur der Name, unter dem gespeichert wird. */
 const fnEl=$('#fname');let fnEdit=null;
-function fnStart(){if(fnEdit||!S.bytes||S.sample)return;closeEditor();const cur=S.name.replace(/\.pdf$/i,'');
+function fnStart(){if(fnEdit||saveLock||!S.bytes||S.sample)return;closeEditor();const tab=TAB,cur=S.name.replace(/\.pdf$/i,'');
   const inp=document.createElement('input');inp.className='fname-in';inp.value=cur;inp.spellcheck=false;inp.setAttribute('aria-label',tr('Dateiname'));inp.maxLength=200;
   fnEdit=inp;fnEl.hidden=true;fnEl.after(inp);const sz=()=>{inp.style.width=Math.max(80,Math.min(420,(inp.value.length+2)*8.4))+'px'};sz();inp.addEventListener('input',sz);
   inp.focus();inp.select();let done=false;
   const fin=async ok=>{if(done)return;done=true;const v=inp.value.replace(/[\\/:*?"<>|\x00-\x1f]/g,'-').replace(/\.pdf$/i,'').trim();
     const close=()=>{inp.remove();fnEl.hidden=false;fnEdit=null};
-    if(!ok||!v||v===cur){close();return}
+    if(!ok||!v||v===cur||saveLock||TAB!==tab){close();return}
     const oldKey=storeKey();let name=v+'.pdf',r=null;
     if(window.werkbank&&werkbank.renameFile){try{r=await werkbank.renameFile(v)}catch(e){r={error:'fs'}}
       if(!r||r.error){close();toast(r&&r.error==='exists'?(LANG==='en'?`A file named “${name}” already exists in this folder.`:`Im Ordner gibt es schon eine Datei „${name}“.`):tr('Umbenennen hat nicht geklappt.'));return}
@@ -8368,7 +8369,7 @@ function objMenu(i,o,x,y){const P=S.pages[i];
 /* ---------- 3.2: Tabs, Satzanfänge groß, Tabellen-Leiste ---------- */
 /* Tabs: Jede geöffnete Datei ist ein Tab. Der aktive Tab lebt in S; die anderen liegen als Schnappschuss im Speicher.
    Speicherorte kennt nur der Hauptprozess (werkbank.tabActivate wechselt dort den Zielpfad mit). */
-const TABS=[];let TAB=null,tabBusy=false,tabArm=null,tabSig='',tabSame=false,saveHold=0,LASTPDF=null; // LASTPDF: while a Markdown tab is active, the PDF tab the main process still treats as active
+const TABS=[];let TAB=null,tabBusy=false,tabArm=null,tabSig='',tabSame=false,saveHold=0,saveLock=false,LASTPDF=null; // LASTPDF: while a Markdown tab is active, the PDF tab the main process still treats as active
 const tabNewId=()=>{const a=new Uint8Array(10);crypto.getRandomValues(a);return[...a].map(b=>(b%36).toString(36)).join('')};
 const tabSleep=ms=>new Promise(r=>setTimeout(r,ms));
 function tabCapture(){return{bytes:S.bytes,fp:S.fp,name:S.name,isNew:S.isNew,bg:S.bg,paper:S.paper,sample:S.sample,objs:JSON.parse(snapshot()),notes:S.notes||'',
@@ -8382,7 +8383,8 @@ var TAB_WAIT=2400; // x 25 ms = 60 s
 // false: a save is still running after the wait, so the tab must not change (the save would land in the other tab's file)
 async function tabQuiet(){closeEditor();tkFlush();ntFlush();saveFlush();for(let n=0;(autoBusy||saveHold)&&n<TAB_WAIT;n++)await tabSleep(25);if(autoBusy||saveHold)return false;await flushAuto();clearTimeout(autoT);return true}
 // Nur eine Tab-Aktion gleichzeitig
-async function tabGate(fn){if(tabBusy||rbBusy||dsBusy){toast(tr('Bitte kurz warten, es läuft noch eine Seitenänderung.'));return false}tabBusy=true;try{if(!await tabQuiet()){toast(tr('Es wird noch gespeichert. Bitte gleich noch einmal versuchen.'));return false}return await fn()}finally{tabBusy=false;if(S.dirty)scheduleAutoSave();tabRender()}}   /* tabQuiet cleared the autosave timer */
+/* saveLock: while a tab action runs, TAB can already name the target although S still holds the previous document (slow load), so autosave and save write nothing */
+async function tabGate(fn){if(tabBusy||rbBusy||dsBusy){toast(tr('Bitte kurz warten, es läuft noch eine Seitenänderung.'));return false}tabBusy=true;try{if(!await tabQuiet()){toast(tr('Es wird noch gespeichert. Bitte gleich noch einmal versuchen.'));return false}saveLock=true;return await fn()}finally{saveLock=false;tabBusy=false;if(S.dirty)scheduleAutoSave();tabRender()}}   /* tabQuiet cleared the autosave timer */
 // Neuen Tab beginnen; S bleibt dabei unverändert (der alte Tab ist so per tabBack sofort wieder da)
 async function tabOpen_(noReuse){armOff();lnPreOff();
   if(tabSame){tabSame=false;return{t:TAB,reused:true}}
@@ -8416,7 +8418,7 @@ async function tabOpenWith(fn,noReuse){const h=await tabOpen_(noReuse);let r=fal
   return true}
 // openPdf meldet keinen Fehler zurück; geklappt hat es, wenn danach andere Bytes geladen sind
 async function tabLoad(bytes,name,opt){const b0=S.bytes;await openPdf(bytes,name,opt);return S.bytes!==b0}
-const tabDirty=t=>t.kind==='md'?!!(t.md&&(t.md.dT&&mdDirtyCheck(t,true),t.md.dirty)):t===TAB?!!(S.dirty&&!S.sample&&S.bytes):!!(t.snap&&t.snap.dirty&&!t.snap.sample);
+const tabDirty=t=>t.kind==='md'?!!(t.md&&(t.md.dT&&mdDirtyCheck(t,true),t.md.dirty)):t===TAB?!!(S.dirty&&!S.sample&&S.bytes)||!!(saveLock&&t.snap&&t.snap.dirty&&!t.snap.sample):!!(t.snap&&t.snap.dirty&&!t.snap.sample);   // while loading, the target's changes are still only in its snapshot
 function tabSwitch(t){return tabGate(()=>tabSwitch_(t))}
 function tabStep(d){if(TABS.length<2)return;const k=TABS.indexOf(TAB);tabSwitch(TABS[(k+d+TABS.length)%TABS.length])}
 function tabClose(t){if(!t)return;return tabGate(async()=>{armOff();lnPreOff();
@@ -8478,7 +8480,8 @@ try{new MutationObserver(()=>tabRender()).observe($('#fname'),{childList:true,ch
 // Schließen der App: alle Tabs berücksichtigen
 window.__wbState=()=>{const st=()=>(ntFlush(),{dirty:TABS.some(tabDirty)||!!(S.dirty&&!S.sample&&S.bytes),auto:!!S.autoSave});
   const run=TABS.map(t=>t.md&&t.md.saving).filter(Boolean);return run.length?Promise.all(run).then(st):st()};   // wait for a running Markdown autosave
-window.__wbSaveForClose=async()=>{closeEditor();ntFlush();
+window.__wbSaveForClose=async()=>{for(let n=0;tabBusy&&n<TAB_WAIT;n++)await tabSleep(25);if(tabBusy)return false;   // a tab is still loading: save only when S belongs to TAB again
+  closeEditor();ntFlush();
   const saveCur=async()=>{if(!(S.dirty&&!S.sample&&S.bytes))return true;if(S.autoSave){if(await autoSaveNow())return true}return save()};
   for(const t of TABS.slice()){if(t.kind==='md'&&tabDirty(t)&&!await mdSaveTab(t,false,true))return false}   // Markdown tabs are saved in place (md-save), no tab switch needed
   for(const t of TABS.slice()){if(t===TAB||t.kind==='md'||!tabDirty(t))continue;await tabSwitch(t);if(TAB!==t)return false;if(!await saveCur())return false}
@@ -9748,7 +9751,7 @@ function exUI(){const sp=(id,v)=>document.querySelectorAll('#'+id+' button').for
   $('#exGo').disabled=!P||EX.busy}
 function exOpen(){if(!S.doc||!S.pages.length){toast(tr('Erst eine PDF öffnen.'));return}closeEditor();if(EX.which==='sel'&&!$('#exRange').value)EX.which='cur';exUI();showEl($('#exDlg'));setTimeout(()=>$('#exGo').focus(),0)}
 function exClose(){if(!EX.busy)animHide($('#exDlg'))}
-async function exRun(){const P=exPages();if(!P||EX.busy)return;EX.busy=true;exUI();const go=$('#exGo');btnProg(go,tr('Bereitet vor'),null);let doc=S.doc,own=false;const files=[],b=exBase(),ext=EX.fmt==='jpg'?'jpg':'png',mime=EX.fmt==='jpg'?'image/jpeg':'image/png';
+async function exRun(){const P=exPages();if(!P||EX.busy)return;if(saveLock){toast(tr('Bitte kurz warten, es läuft noch eine Seitenänderung.'));return}EX.busy=true;exUI();const go=$('#exGo');btnProg(go,tr('Bereitet vor'),null);let doc=S.doc,own=false;const files=[],b=exBase(),ext=EX.fmt==='jpg'?'jpg':'png',mime=EX.fmt==='jpg'?'image/jpeg':'image/png';
   try{if(EX.marks){const out=await buildOutput();doc=await pdfOpen(out.slice());own=true}
     const w=String(S.pages.length).length;
     for(let n=0;n<P.length;n++){btnProg(go,tr('Seite ')+(n+1)+' / '+P.length,n/P.length);await ovYield();
@@ -9894,11 +9897,11 @@ async function ocrRun(){if(OCR.busy)return;const n=S.pages.length;let P=OCR.whic
     // recognition only checks and gives up (it can run very long, a locked tab bar would block every other file); the short write-back holds the gate
     while(tabBusy||rbBusy||dsBusy)await tabSleep(25);
     if(OCR.stop||OCR.tok!==tok||S.doc!==doc||S.bytes!==bytes)throw new Error('stop');
-    tabBusy=true;try{
+    tabBusy=true;saveLock=true;try{
     const objs=S.pages.map(Pg=>JSON.parse(JSON.stringify(Pg.objs,(k,v)=>k==='_editing'?undefined:v)));
     H.u.push(docSnap());capDocHist();H.r=[];OCR.busy=false;animHide($('#ocrDlg'));
     await openPdf(out,S.name,{isNew:S.isNew,bg:S.bg,paper:S.paper,sample:S.sample,objs,keepHist:true});updUndo();markDirty();
-    }finally{tabBusy=false;tabRender()}
+    }finally{saveLock=false;tabBusy=false;tabRender()}
     toast(words?(tr('Text erkannt: ')+words+tr(' Wörter auf ')+res.size+(res.size===1?tr(' Seite. Jetzt durchsuchbar.'):tr(' Seiten. Jetzt durchsuchbar.'))):tr('Auf diesen Seiten wurde kein Text gefunden.'))}
   catch(e){if(S.doc!==doc&&!OCR.stop)toast(tr('Das Dokument wurde währenddessen geändert. Die Änderung wurde nicht angewendet.'));else if(String(e&&e.message)!=='stop'){console.error(e);toast(tr('Texterkennung hat nicht geklappt: ')+(e&&e.message||e))}else toast(tr('Texterkennung abgebrochen.'))}
   finally{OCR.busy=false;OCR.cancel=null;OCR.prog=null;ocrIdle();ocrUI()}}
@@ -10451,7 +10454,7 @@ function sxClose(){animHide($('#sxDlg'))}
 async function sxSubset(bytes,list){const src=await PDFLib.PDFDocument.load(bytes.slice(),{ignoreEncryption:true}),out=await PDFLib.PDFDocument.create();
   const fields=fieldsGone(src,list),pages=await out.copyPages(src,list);pages.forEach(p=>out.addPage(p));fixAcroForm(src,out);pdfPrune(out,fields);try{const t=src.getTitle();if(t)out.setTitle(t)}catch(e){}return out.save()}
 const sxName=(l,k)=>`${exBase()} (${tr(l.length===1?'Seite':'Seiten')} ${sxLabel(l)}).pdf`;
-async function sxRun(asFile){const p=sxPlan();if(!p)return;const go=$('#sxGo'),sv=$('#sxSave');if(go.disabled)return;
+async function sxRun(asFile){const p=sxPlan();if(!p)return;if(saveLock){toast(tr('Bitte kurz warten, es läuft noch eine Seitenänderung.'));return}const go=$('#sxGo'),sv=$('#sxSave');if(go.disabled)return;
   SX.n=clamp(parseInt($('#sxN').value)||1,1,999);try{localStorage.setItem('pdfwerkbank:split',JSON.stringify({mode:SX.mode,n:SX.n,marks:SX.marks}))}catch(e){}
   sv.disabled=true;btnProg(go,tr('Bereitet vor'),null);
   try{const cr=S.crypt;
@@ -11699,7 +11702,7 @@ function prOpen(){if(!S.doc||!S.pages.length){toast(tr('Erst eine PDF öffnen.')
 function prClose(){if(PR.busy)return;animHide($('#prDlg'))}
 function prCleanup(){document.documentElement.classList.remove('printing');const r=document.getElementById('lpRoot');if(r)r.textContent='';const st=document.getElementById('lpStyle');if(st)st.textContent='';
   for(const u of PR.urls)URL.revokeObjectURL(u);PR.urls=[]}
-async function prRun(){const P=prPages();if(!P||PR.busy)return;PR.busy=true;prUI();const go=$('#prGo');
+async function prRun(){const P=prPages();if(!P||PR.busy)return;if(saveLock){toast(tr('Bitte kurz warten, es läuft noch eine Seitenänderung.'));return}PR.busy=true;prUI();const go=$('#prGo');
   let doc=S.doc,own=false;
   try{
     btnProg(go,tr('Bereitet vor …'),null);if(PR.marks){const out=await buildOutput();doc=await pdfOpen(out.slice());own=true}
