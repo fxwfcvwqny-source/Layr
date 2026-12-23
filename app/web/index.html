@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-xpCQrDP6p1wJ4MzAVUoCnWYaxatkIaXdJ2UhAvGf+Q0=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-0O7E6EljdmuWsbQb/TKRCDGSS/aAe9i9swlKS0CJsZY=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -2453,6 +2453,8 @@ let tabMoving=false;
 for(const ev of ['keydown','keyup','keypress','beforeinput','paste','cut','dragover','drop','pointerdown','contextmenu'])addEventListener(ev,e=>{if(tabMoving){e.preventDefault();e.stopImmediatePropagation()}},true);
 // while a tab action loads another document, S still shows the old one and its snapshot is already taken: edits would be lost, so swallow all input except in the password dialog
 let tabFrozen=false,openFrozen=0; // tabFrozen: snapshot taken, until the tab action ends; openFrozen: number of running openPdf calls under saveLock, rbBusy or dsBusy (they may overlap)
+// password dialog without the focus (click on its backdrop): a key brings the focus back, Escape cancels. Registered before the freeze below, which would swallow it
+addEventListener('keydown',e=>{const d=document.getElementById('pwDlg');if(!d||d.hidden||d._ah||d.contains(e.target))return;e.preventDefault();e.stopImmediatePropagation();document.getElementById('pwIn').focus();if(e.key==='Escape')document.getElementById('pwX').click()},true);
 for(const ev of ['keydown','keyup','keypress','beforeinput','paste','cut','dragover','drop','pointerdown','contextmenu','click','dblclick','auxclick'])addEventListener(ev,e=>{if((tabFrozen||openFrozen)&&!(e.target.closest&&e.target.closest('#pwDlg'))){e.preventDefault();e.stopImmediatePropagation()}},true);
 pdfjsLib.GlobalWorkerOptions.workerSrc='pdfjs/pdf.worker.min.mjs';
 const $=s=>document.querySelector(s);
