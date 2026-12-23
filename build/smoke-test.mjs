@@ -5333,8 +5333,9 @@ else {
           fire(d,'pointerdown',93,'touch',1);fire(ink,'pointerdown',94,'pen',1);wait();noise(93);out.palmFirst=await now();fire(ink,'pointerup',94,'pen');out.penUp2=await now();
           fire(d,'pointerdown',95,'pen',1);fire(d,'pointerdown',96,'pen',1);wait();fire(d,'pointerup',96,'pen');out.lostUp=await now();
           fire(d,'pointerdown',97,'pen',1);wait();dispatchEvent(new Event('blur'));out.blur=await now();
+          fire(d,'pointerdown',98,'touch',1);fire(d,'pointerdown',99,'pen',1);wait();fire(d,'pointerup',99,'pen');out.penTap=await now();fire(d,'pointerup',98,'touch');
           return out})()`, 60000);
-        ok('Only the drawing pointer ends a stroke: a lifting palm or a passing mouse does not', !!r && r.palmAfter === false && r.penUp === true && r.palmFirst === false && r.penUp2 === true && r.lostUp === true && r.blur === true, r);
+        ok('Only the drawing pointer ends a stroke: a lifting palm or a passing mouse does not', !!r && r.palmAfter === false && r.penUp === true && r.palmFirst === false && r.penUp2 === true && r.lostUp === true && r.blur === true && r.penTap === true, r);
       }
       {
         const r = await ev(`(async()=>{await __fx.reset();await __g.open('fx-gap.pdf');setTool('pen');await __fx.wait(400);
