@@ -5325,6 +5325,12 @@ else {
       window.Tesseract={createWorker:async()=>({recognize:async()=>{P.save=function(...a){ocrClose();return save.apply(this,a)};return{data:{blocks:[]}}},terminate:async()=>{}})};
       try{OCR.worker=null;OCR.which='cur';await ocrRun();return{same:S.bytes===b0,undo:H.u.length}}finally{P.save=save;window.Tesseract=real;OCR.worker=null;S.dirty=false}})()`);
     ok('OCR: cancel while writing changes nothing', !!n4 && n4.same && n4.undo === 0, n4);
+    // cancelling OCR while the write-back waits for a pointer that is still down leaves the document unchanged
+    const n4s = await ev(`(async()=>{await __fx.reset();await __fx.open(await __fx.pdf('fxocr3',1),'fx-ocr3.pdf');await spScript('ocr/tesseract.min.js');const real=window.Tesseract,P=PDFLib.PDFDocument.prototype,save=P.save,b0=S.bytes,ptr=t=>document.body.dispatchEvent(new PointerEvent(t,{bubbles:true}));
+      window.Tesseract={createWorker:async()=>({recognize:async()=>{P.save=function(...a){P.save=save;ptr('pointerdown');return save.apply(this,a)};return{data:{blocks:[]}}},terminate:async()=>{}})};
+      try{OCR.worker=null;OCR.which='cur';const p=ocrRun();for(let k=0;k<200&&!(tabBusy&&saveLock);k++)await __fx.wait(10);await __fx.wait(100);const pending=tabBusy&&saveLock&&OCR.busy;ocrClose();ptr('pointerup');await p;
+        return{pending,same:S.bytes===b0,undo:H.u.length,tabBusy,saveLock}}finally{ptr('pointerup');P.save=save;window.Tesseract=real;OCR.worker=null;S.dirty=false}})()`);
+    ok('OCR: cancel while the write-back waits for a stroke changes nothing', !!n4s && n4s.pending && n4s.same && n4s.undo === 0 && n4s.tabBusy === false && n4s.saveLock === false, n4s);
     // flash-card progress survives reordering pages, and progress stored under the old page-based id is taken over
     const n7 = await ev(`(async()=>{await __fx.reset();await __fx.open(await __fx.pdf('cardword',2),'fx-cards.pdf');await findIndex();const it=FD.idx[0].it[0];S.pages[0].objs.push({type:'hl',x:it.x-2,y:it.y-it.fh,w:it.w+4,h:it.fh*1.3,q:[[[0,0],[it.w+4,0],[it.w+4,it.fh*1.3],[0,it.fh*1.3]]],color:'#ffd60a',oid:'fxhl'});
       const a=hlText(0,S.pages[0].objs[0]).trim(),D=lkData();D.st[lkKey('h|'+a+'|0')]={b:4,due:'2030-01-01',n:4,ok:4};const c1=(await lkCards())[0],s1=c1&&D.st[c1.id]&&D.st[c1.id].b;
