@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-RKdcOaDdCtEa213ELVDeUS6l0enK+7IT6n/yBHFnV6U=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-/KEpJ9WNu+XxhznJxoYUwAQDxxAKYB8Wjwh/xeMAZrY=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -2439,7 +2439,7 @@ body.md-on :is(#bUndo,#bRedo,#bZoomOut,#bFit,#bZoomIn,#bFind,#bSplit,#bNew,#bMer
 <script>
 'use strict';
 // while a tab action loads another document, S still shows the old one and its snapshot is already taken: edits would be lost, so swallow all input except in the password dialog
-let tabFrozen=false,openFrozen=false; // tabFrozen: snapshot taken, until the tab action ends; openFrozen: openPdf is running under saveLock
+let tabFrozen=false,openFrozen=0; // tabFrozen: snapshot taken, until the tab action ends; openFrozen: number of running openPdf calls under saveLock, rbBusy or dsBusy (they may overlap)
 for(const ev of ['keydown','keyup','keypress','beforeinput','paste','cut','dragover','drop','pointerdown','contextmenu','click','dblclick','auxclick'])addEventListener(ev,e=>{if((tabFrozen||openFrozen)&&!(e.target.closest&&e.target.closest('#pwDlg'))){e.preventDefault();e.stopImmediatePropagation()}},true);
 pdfjsLib.GlobalWorkerOptions.workerSrc='pdfjs/pdf.worker.min.mjs';
 const $=s=>document.querySelector(s);
@@ -5944,7 +5944,7 @@ function ldRelease(){if(--ldH>0||ldN<1)return;clearTimeout(ldT);ldT=setTimeout(l
 {const cu=crUnlock;crUnlock=async function(...a){ldHold();try{return await cu.apply(this,a)}finally{ldRelease()}}}
 function ldStart(){const bar=document.getElementById('ldBar');if(!bar)return()=>{};ldN++;if(ldN===1){clearTimeout(ldT);if(!ldH)ldT=setTimeout(ldOn,120)}
   let done=false;return()=>{if(done)return;done=true;if(--ldN>0)return;clearTimeout(ldT);bar.classList.remove('on');viewer.removeAttribute('aria-busy')}}
-{const op=openPdf;openPdf=async function(...a){const end=ldStart(),was=openFrozen;if(saveLock)openFrozen=true;try{return await op.apply(this,a)}finally{openFrozen=was;end()}}}
+{const op=openPdf;openPdf=async function(...a){const end=ldStart(),hold=saveLock||rbBusy||dsBusy?1:0;openFrozen+=hold;try{return await op.apply(this,a)}finally{openFrozen-=hold;end()}}}
 function fitZoom(apply=true){S.autoFit=true;const mw=Math.max(...S.pages.map(p=>p.w),1);S.zoom=clamp((viewer.clientWidth-(innerWidth<=860?24:44))/mw,.25,1.5);if(apply)layout()}
 const fileIn=$('#fileIn');
 $('#bOpen').onclick=()=>fileIn.click();
@@ -8154,6 +8154,8 @@ function objMenu(i,o,x,y){const P=S.pages[i];
 const TABS=[];let TAB=null,tabBusy=false,tabArm=null,tabSig='',tabSame=false,saveHold=0,saveLock=false,LASTPDF=null; // LASTPDF: while a Markdown tab is active, the PDF tab the main process still treats as active
 const tabNewId=()=>{const a=new Uint8Array(10);crypto.getRandomValues(a);return[...a].map(b=>(b%36).toString(36)).join('')};
 const tabSleep=ms=>new Promise(r=>setTimeout(r,ms));
+// a stroke or drag still running is finished by its pointerup before anything snapshots or replaces the pages (bounded by ovBusyPtr)
+async function strokeWait(){while(ovBusyPtr())await tabSleep(25)}
 function tabCapture(){return{bytes:S.bytes,fp:S.fp,name:S.name,isNew:S.isNew,bg:S.bg,paper:S.paper,sample:S.sample,objs:JSON.parse(snapshot()),notes:S.notes||'',
   tasks:JSON.parse(JSON.stringify(S.tasks||[])),form:S.form?Object.assign(Object.create(null),S.form):null,hu:H.u.slice(),hr:H.r.slice(),dirty:!!S.dirty,
   savedName:S.savedName||null,recOld:(S.recOld||[]).slice(),zoom:S.zoom,autoFit:S.autoFit,scroll:viewer.scrollTop,crypt:S.crypt||null,cards:S.cards?JSON.parse(JSON.stringify(S.cards)):null,rdPurge:!!S.rdPurge}}
@@ -8884,7 +8886,9 @@ async function rebuildPages(entries,msg,focus){
   }
   fixAcroForm(src,out);pdfPrune(out,fields);
   const bytes=await out.save();
+  await strokeWait();
   if(TAB!==t0||S.bytes!==b0){toast(tr('Das Dokument wurde währenddessen geändert. Die Änderung wurde nicht angewendet.'));return false}
+  closeEditor(); // a text started while the new file was built belongs to the old pages too
   // Striche erst nach dem Speichern aus dem Seitenstand holen, sonst gehen Striche verloren, die während des Speicherns gezeichnet wurden
   const objs=entries.map(en=>{if(en.blank)return[];const P0=S.pages[en.i];return rotObjs(JSON.parse(JSON.stringify(P0.objs,(k,v)=>k==='_editing'?undefined:v)),P0.w,P0.h,en.rot||0)});
   const snap=docSnap();
