@@ -5225,6 +5225,27 @@ else {
       const th = await ev(`(async()=>{let threw=false;try{await tabGate(async()=>{throw new Error('boom')})}catch(e){threw=true}S.autoSave=true;markDirty();const r=await autoSaveNow();S.autoSave=false;return{threw,r}})()`, 60000);
       ok('After a tab action that throws, saving still works', !!th && th.threw === true && th.r === true && String(untouched()) === 'false,true', { th, same: untouched() });
     }
+    // a tab whose load fails must not leave the old document under the target tab
+    {
+      const names = ['fx-raceA.pdf', 'fx-raceB.pdf'];
+      for (const n of names) fs.writeFileSync(D + n, Buffer.from(await ev(`(async()=>{const b=await __fx.pdf('${n}');return btoa(String.fromCharCode(...b))})()`), 'base64'));
+      const orig = names.map(rd), untouched = () => names.map((n, i) => rd(n) === orig[i]);
+      const setup = async list => { await ev('__fx.reset()'); names.forEach((n, i) => fs.writeFileSync(D + n, orig[i], 'latin1'));
+        for (const n of list) { await setInput('#fxIn', D + n); await ev(`(async()=>{S.autoSave=false;const f=$('#fxIn').files[0],b=new Uint8Array(await f.arrayBuffer());await tabGate(()=>tabOpenWith(async()=>{await werkbank.setFile(f);return tabLoad(b,'${n}')}));S.isNew=false;S.sample=false})()`); } };
+      // "early" fails before the document is replaced, "late" after it
+      for (const [when, breakIt] of [['early', "const o=docFp;docFp=async()=>{docFp=o;throw new Error('boom')}"], ['late', "const o=formsInit;formsInit=()=>{formsInit=o;throw new Error('boom')}"]])
+        for (const [what, action] of [['tab switch', 'tabSwitch(b)'], ['closing the current tab', 'tabClose(a)']]) {
+          await setup(['fx-raceB.pdf', 'fx-raceA.pdf']);
+          const r = await ev(`(async()=>{const a=TAB,b=TABS.find(t=>t!==a);${breakIt};try{await ${action}}catch(e){}
+            const st={onA:TAB===a&&S.name==='fx-raceA.pdf',tabs:TABS.length,kept:!!b.snap};S.autoSave=true;markDirty();st.auto=await autoSaveNow();st.manual=await save(false);S.autoSave=false;clearTimeout(autoT);S.dirty=false;
+            await tabSwitch(b);st.later=TAB===b&&S.name==='fx-raceB.pdf';return st})()`, 60000), same = untouched();
+          ok(`Failed load on ${what} (${when}): the old tab stays, the target keeps its snapshot and file`, !!r && r.onA && r.tabs === 2 && r.kept && r.auto === true && r.manual === true && r.later && String(same) === 'false,true', { r, same });
+        }
+      // closing the app while the password question of a loading file is open
+      await setup(['fx-raceA.pdf']);
+      const pw = await ev(`(async()=>{markDirty();$('#pwDlg').hidden=false;tabBusy=true;const r=await Promise.race([window.__wbSaveForClose(),__fx.wait(5000).then(()=>'hang')]);const msg=(document.querySelector('.toast')||{}).textContent;tabBusy=false;$('#pwDlg').hidden=true;S.dirty=false;return{r,msg}})()`, 30000);
+      ok('Closing the app while the password question is open: refused at once with a message', !!pw && pw.r === false && /Passwort/.test(pw.msg), pw);
+    }
     // end of review-fix checks
     await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
   }
