@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-t/talgDIsmhWKLGpzTRIzx74L9uQyepXuYRXCY4PZsY=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-tMDB1Q2SWw7tBELPkBaMX+BeBejr0aF2w/5fot8KW9E=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -5416,7 +5416,9 @@ function attachInk(P,i){
     if(s.o&&s.o.__drag)delete s.o.__drag;
     if(s.hist){if(H.n===s.hn&&H.u.length&&!(CRP&&CRP.o===s.o)){const was=S.dirty;restoreSnap(H.u.pop());if(s.hr)H.r=s.hr;S.dirty=was;setSaveState();updUndo()}else markDirty()}
     dropMark(-1);S.draft=null;S.dock=null;S.lasso=null;S.tblHint=S.imgHint=S.rotHint=null;if(obBusy){obBusy=false;obSoon()}dragEnd();redraw(i);return true};
-  ink.addEventListener('contextmenu',e=>{e.preventDefault();abortDrag();
+  ink.addEventListener('contextmenu',e=>{e.preventDefault();
+    const a=INKST&&INKST();if(a&&a.pt!=='touch'&&e.pointerType&&e.pointerType!==a.pt)return; // a resting palm's long press must not discard a pen or mouse stroke
+    abortDrag();
     {const[x,y]=toPt(e.clientX,e.clientY),o=!st&&!S.draft&&[...P.objs].reverse().find(o=>o.type==='table'&&hit(o,x,y,6/S.zoom)),rc=o&&tblCell(o,x,y);
       if(rc){closeEditor();if(S.tool!=='select')setTool('select');setSel({p:i,o});redraw(i);tblMenu(i,o,rc[0],rc[1],e.clientX,e.clientY);return}}
     {const[x,y]=toPt(e.clientX,e.clientY),t=6/S.zoom,o=!st&&!S.draft&&[...P.objs].reverse().find(o=>o.type!=='deco'&&(hit(o,x,y,t)||(o.locked&&inBox(o,x,y,t))));if(o){objMenu(i,o,e.clientX,e.clientY);return}}
