@@ -5186,7 +5186,7 @@ else {
       open:async(bytes,name)=>{await tabGate(()=>tabOpenWith(()=>tabLoad(bytes,name)))},
       txt:(s,oid)=>({type:'text',x:20,y:100,text:s,fs:12,color:'#000000',orient:'h',lw:0,oid}),
       ls:s=>Object.keys(localStorage).filter(k=>String(localStorage.getItem(k)).includes(s)),
-      reset:async()=>{while(TABS.length>1){S.dirty=false;const t=TABS[TABS.length-1];if(t.snap)t.snap.dirty=false;await tabClose(t)}S.dirty=false;await tabClose(TAB)}};
+      reset:async()=>{const idle=async()=>{while(tabBusy||rbBusy||dsBusy)await window.__fx.wait(25)};while(TABS.length>1){await idle();S.dirty=false;const t=TABS[TABS.length-1];if(t.snap)t.snap.dirty=false;await tabClose(t)}await idle();S.dirty=false;await tabClose(TAB)}};
       const i=document.createElement('input');i.type='file';i.id='fxIn';i.hidden=true;document.body.appendChild(i)})()`);
     const setInput = async (sel, file) => { const o = await cdp('Runtime.evaluate', { expression: `document.querySelector('${sel}')`, returnByValue: false }); await cdp('DOM.setFileInputFiles', { files: [file], objectId: o.result.result.objectId }); };
     await cdp('DOM.enable', {});
@@ -5394,8 +5394,8 @@ else {
     ok('Redaction drops linked annotations of any kind and keeps the popup of a shown one', String(s2) === 'KEPT_POPUP', s2);
     // a second start while a large file is still loading: the file waits, it is not dropped after 15 s
     const s3 = await ev(`(async()=>{await __fx.reset();const a=await __fx.pdf('later1'),b=await __fx.pdf('later2');tabBusy=true;openSecond('fx-later1.pdf',a);openSecond('fx-later2.pdf',b);await __fx.wait(16500);const early=S.name;tabBusy=false;
-      for(let i=0;i<100&&S.name!=='fx-later2.pdf';i++)await __fx.wait(100);const r={early,names:TABS.map(t=>t===TAB?S.name:t.snap&&t.snap.name)};await __fx.reset();return r})()`, 60000);
-    ok('Files of a second start wait for a long load and all open', !!s3 && s3.early !== 'fx-later1.pdf' && s3.names.includes('fx-later1.pdf') && s3.names.includes('fx-later2.pdf'), s3);
+      for(let i=0;i<100&&(S.name!=='fx-later2.pdf'||tabBusy);i++)await __fx.wait(100);const r={early,names:TABS.map(t=>t===TAB?S.name:t.snap&&t.snap.name)};await __fx.reset();return r})()`, 60000);
+    ok('Files of a second start wait for a long load and all open', !!s3 && Array.isArray(s3.names) && s3.early !== 'fx-later1.pdf' && s3.names.includes('fx-later1.pdf') && s3.names.includes('fx-later2.pdf'), s3);
     // recovery keys: kept when the redacted file fails to load, kept for another tab with the same content and for a look-alike; card index follows
     const s4 = await ev(`(async()=>{const red=async()=>{S.pages[0].objs.push({type:'redact',x:250,y:250,w:20,h:20,oid:'fxq'});await rdApply()},mark=async()=>{S.pages[0].objs.push(__fx.txt('REC','fxm'));markDirty();saveFlush();return storeKey()};
       await __fx.reset();const bytes=await __fx.pdf('fxkeys');await __fx.open(bytes.slice(),'fx-keys.pdf');let k=await mark();const real=openPdf;openPdf=async()=>{};try{await red()}finally{openPdf=real}
