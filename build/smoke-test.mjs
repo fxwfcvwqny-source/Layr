@@ -5224,6 +5224,22 @@ else {
       await setup(['fx-raceB.pdf', 'fx-raceA.pdf']);
       const th = await ev(`(async()=>{let threw=false;try{await tabGate(async()=>{throw new Error('boom')})}catch(e){threw=true}S.autoSave=true;markDirty();const r=await autoSaveNow();S.autoSave=false;return{threw,r}})()`, 60000);
       ok('After a tab action that throws, saving still works', !!th && th.threw === true && th.r === true && String(untouched()) === 'false,true', { th, same: untouched() });
+      // input while a tab loads is swallowed (the snapshot of the visible document is already taken), and works again afterwards
+      const probe = `const hit=[],evs=['keydown','beforeinput','paste','pointerdown','click','drop'],h=e=>hit.push(e.type);evs.forEach(n=>document.body.addEventListener(n,h));
+        const fire=()=>{hit.length=0;for(const n of evs)document.body.dispatchEvent(new (n==='keydown'?KeyboardEvent:Event)(n,{bubbles:true,cancelable:true,key:'x'}));const n=hit.length;document.body.dispatchEvent(new Event('pointerup',{bubbles:true}));return n};`;
+      await setup(['fx-raceB.pdf', 'fx-raceA.pdf']);
+      const fz = await ev(`(async()=>{${probe}const a=TAB,out={before:fire()};S.pages[0].objs.push({type:'rect',x:9,y:9,w:20,h:20,color:'#000000',lw:1,fill:'none',oid:'fxz'});setSel({p:0,o:S.pages[0].objs[0]});
+        const o=docFp;let loading=false;docFp=async(...x)=>{docFp=o;loading=true;await __fx.wait(1500);loading=false;return o(...x)};
+        const p=tabSwitch(TABS[0]);for(let k=0;k<100&&!loading;k++)await __fx.wait(20);out.inWindow=loading;out.during=fire();
+        document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'Delete',code:'Delete',bubbles:true,cancelable:true}));await p;out.after=fire();await tabSwitch(a);out.kept=S.pages[0].objs.length;
+        const f=docFp;docFp=async()=>{docFp=f;throw new Error('boom')};await tabSwitch(TABS[0]);out.failed=fire();evs.forEach(n=>document.body.removeEventListener(n,h));S.dirty=false;return out})()`, 60000);
+      ok('Input during a slow tab load is swallowed, no edit gets lost, and it works again after success and after a failed load', !!fz && fz.inWindow === true && fz.before > 3 && fz.during === 0 && fz.after === fz.before && fz.failed === fz.before && fz.kept === 1, fz);
+      // the password question of a loading file stays usable while input is frozen
+      await setup(['fx-raceB.pdf', 'fx-raceA.pdf']);
+      const fp = await ev(`(async()=>{const a=TAB,o=docFp;docFp=async(...x)=>{docFp=o;if(await pwAsk('x.pdf',false)==null)throw new Error('cancel');return o(...x)};
+        const p=tabSwitch(TABS[0]);for(let k=0;k<100&&$('#pwDlg').hidden;k++)await __fx.wait(20);const asked=!$('#pwDlg').hidden;$('#pwNo').click();
+        const done=await Promise.race([p.then(()=>true),__fx.wait(5000).then(()=>false)]);let n=0;const h=()=>n++;document.body.addEventListener('click',h);document.body.click();document.body.removeEventListener('click',h);return{asked,done,back:TAB===a,free:n===1}})()`, 60000);
+      ok('Cancel in the password question works while a tab loads, input is free afterwards', !!fp && fp.asked && fp.done && fp.back && fp.free, fp);
     }
     // a tab whose load fails must not leave the old document under the target tab
     {

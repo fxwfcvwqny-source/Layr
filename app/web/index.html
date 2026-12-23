@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-PIknPN89SywC2/bBTKkvrnQa+WhclxVYSuZei3G10fg=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-kdjEPfe0kwg6JnqsCA7METVhmUJPE/jdnPu3Zr7pu/U=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -2438,6 +2438,9 @@ body.md-on :is(#bUndo,#bRedo,#bZoomOut,#bFit,#bZoomIn,#bFind,#bSplit,#bNew,#bMer
 <script src="pdf-lib.min.js"></script>
 <script>
 'use strict';
+// while a tab action loads another document, S still shows the old one and its snapshot is already taken: edits would be lost, so swallow all input except in the password dialog
+let tabFrozen=false,openFrozen=false; // tabFrozen: snapshot taken, until the tab action ends; openFrozen: openPdf is running under saveLock
+for(const ev of ['keydown','keyup','keypress','beforeinput','paste','cut','dragover','drop','pointerdown','contextmenu','click','dblclick','auxclick'])addEventListener(ev,e=>{if((tabFrozen||openFrozen)&&!(e.target.closest&&e.target.closest('#pwDlg'))){e.preventDefault();e.stopImmediatePropagation()}},true);
 pdfjsLib.GlobalWorkerOptions.workerSrc='pdfjs/pdf.worker.min.mjs';
 const $=s=>document.querySelector(s);
 /* Markdown (reader): mdRender(text) builds a DocumentFragment with createElement/textContent/setAttribute only (no innerHTML, no raw HTML, no img, no href).
@@ -5941,7 +5944,7 @@ function ldRelease(){if(--ldH>0||ldN<1)return;clearTimeout(ldT);ldT=setTimeout(l
 {const cu=crUnlock;crUnlock=async function(...a){ldHold();try{return await cu.apply(this,a)}finally{ldRelease()}}}
 function ldStart(){const bar=document.getElementById('ldBar');if(!bar)return()=>{};ldN++;if(ldN===1){clearTimeout(ldT);if(!ldH)ldT=setTimeout(ldOn,120)}
   let done=false;return()=>{if(done)return;done=true;if(--ldN>0)return;clearTimeout(ldT);bar.classList.remove('on');viewer.removeAttribute('aria-busy')}}
-{const op=openPdf;openPdf=async function(...a){const end=ldStart();try{return await op.apply(this,a)}finally{end()}}}
+{const op=openPdf;openPdf=async function(...a){const end=ldStart(),was=openFrozen;if(saveLock)openFrozen=true;try{return await op.apply(this,a)}finally{openFrozen=was;end()}}}
 function fitZoom(apply=true){S.autoFit=true;const mw=Math.max(...S.pages.map(p=>p.w),1);S.zoom=clamp((viewer.clientWidth-(innerWidth<=860?24:44))/mw,.25,1.5);if(apply)layout()}
 const fileIn=$('#fileIn');
 $('#bOpen').onclick=()=>fileIn.click();
@@ -8163,9 +8166,9 @@ var TAB_WAIT=2400; // x 25 ms = 60 s
 async function tabQuiet(){closeEditor();tkFlush();ntFlush();saveFlush();for(let n=0;(autoBusy||saveHold)&&n<TAB_WAIT;n++)await tabSleep(25);if(autoBusy||saveHold)return false;await flushAuto();clearTimeout(autoT);return true}
 // Nur eine Tab-Aktion gleichzeitig
 /* saveLock: while a tab action runs, TAB can already name the target although S still holds the previous document (slow load), so autosave and save write nothing */
-async function tabGate(fn){if(tabBusy||rbBusy||dsBusy){toast(tr('Bitte kurz warten, es läuft noch eine Seitenänderung.'));return false}tabBusy=true;try{if(!await tabQuiet()){toast(tr('Es wird noch gespeichert. Bitte gleich noch einmal versuchen.'));return false}saveLock=true;return await fn()}finally{saveLock=false;tabBusy=false;if(S.dirty)scheduleAutoSave();tabRender()}}
+async function tabGate(fn){if(tabBusy||rbBusy||dsBusy){toast(tr('Bitte kurz warten, es läuft noch eine Seitenänderung.'));return false}tabBusy=true;try{if(!await tabQuiet()){toast(tr('Es wird noch gespeichert. Bitte gleich noch einmal versuchen.'));return false}saveLock=true;return await fn()}finally{saveLock=false;tabFrozen=false;tabBusy=false;if(S.dirty)scheduleAutoSave();tabRender()}}
 // Neuen Tab beginnen; S bleibt dabei unverändert (der alte Tab ist so per tabBack sofort wieder da)
-async function tabOpen_(noReuse){armOff();lnPreOff();
+async function tabOpen_(noReuse){armOff();lnPreOff();tabFrozen=saveLock;
   const reuse=()=>({t:TAB,reused:true,doc:S.doc,back:S.bytes?tabCapture():null});   // doc and back: what tabBack needs if a load fails halfway
   if(tabSame){tabSame=false;return reuse()}
   const mdPrev=!!TAB&&TAB.kind==='md';   // a Markdown tab is never reused (its S is parked, S.bytes is null by design)
@@ -8199,7 +8202,7 @@ async function tabEnter(t,prev,pdf){const doc0=S.doc,zoom=S.zoom,fit=S.autoFit;
   if(S.doc===doc0){S.zoom=zoom;S.autoFit=fit;if(S.bytes)prev.snap=null}else if(await tabRestore(prev.snap))prev.snap=null;else mdParkS();   // nothing loadable: park S, nothing can be saved
   return false}
 async function tabSwitch_(t){if(!t||t===TAB)return;if(t.kind==='md'){mdLeavePdf();TAB=t;mdShow(t);return}
-  if(!t.snap)return;armOff();lnPreOff();const from=TAB,fromMd=!!from&&from.kind==='md';
+  if(!t.snap)return;armOff();lnPreOff();tabFrozen=saveLock;const from=TAB,fromMd=!!from&&from.kind==='md';
   if(fromMd)mdLeave(from);else if(from&&S.bytes)from.snap=tabCapture();
   const pdf=LASTPDF;TAB=t;if(fromMd){mdShow(null);LASTPDF=null}await tabMain(t.id);await tabEnter(t,from,pdf)}
 // Ein Dokument in einem neuen Tab öffnen (Datei, Zuletzt geöffnet, Doppelklick im Dateimanager, neues Blatt).
@@ -8223,7 +8226,7 @@ function tabClose(t){if(!t)return;return tabGate(async()=>{armOff();lnPreOff();
   if(t!==TAB){if(TAB&&TAB.kind==='md'&&t===LASTPDF)await tabMainDrop(t);TABS.splice(k,1);tabMainClose(t.id);return}
   const n=TABS[k+1]||TABS[k-1];
   if(n.kind==='md'){TABS.splice(k,1);TAB=n;await tabMainDrop(t);mdParkS();mdShow(n);return}   // the closed PDF tab is gone: the Markdown neighbour becomes active, S is parked
-  if(S.bytes)t.snap=tabCapture();TAB=n;await tabMain(n.id);if(!await tabEnter(n,t))return;   // t stays when its neighbour cannot be loaded
+  tabFrozen=saveLock;if(S.bytes)t.snap=tabCapture();TAB=n;await tabMain(n.id);if(!await tabEnter(n,t))return;   // t stays when its neighbour cannot be loaded
   TABS.splice(TABS.indexOf(t),1);tabMainClose(t.id)})}
 function tabRender(force){const bar=document.getElementById('tabBar');if(!bar)return;
   const info=TABS.map(t=>[t.id,t.kind==='md'?(t.md&&t.md.name)||'':(t===TAB?S.name:t.snap&&t.snap.name)||'',tabDirty(t),t===TAB,t.kind==='md']);const sig=JSON.stringify(info);if(!force&&sig===tabSig)return;tabSig=sig;
