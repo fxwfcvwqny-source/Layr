@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-0O7E6EljdmuWsbQb/TKRCDGSS/aAe9i9swlKS0CJsZY=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-nuKdcDwcCBP7JEel2vx/gmMECy6ex5Pd7ZAVq8xeSDQ=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -4729,6 +4729,7 @@ function ffFinalize(){return tabGate(ffFinalize_)}
 async function ffFinalize_(){const t0=TAB,b0=S.bytes,lists=S.pages.map(P=>P.objs.filter(o=>o.type==='field'));if(!lists.some(l=>l.length))return;closeEditor();setSel(null);
   try{const pdf=await PDFLib.PDFDocument.load(S.bytes.slice(),{ignoreEncryption:true}),n=await ffBuild(pdf,S.doc,lists);const out=await pdf.save();
     if(TAB!==t0||S.bytes!==b0){toast(tr('Das Dokument wurde währenddessen geändert. Die Änderung wurde nicht angewendet.'));return}
+    await strokeWait();if(TAB!==t0||S.bytes!==b0){toast(tr('Das Dokument wurde währenddessen geändert. Die Änderung wurde nicht angewendet.'));return}closeEditor();
     const objs=S.pages.map(P=>JSON.parse(JSON.stringify(P.objs.filter(o=>o.type!=='field'),(k,v)=>k==='_editing'?undefined:v)));
     H.u.push(docSnap());capDocHist();H.r=[];await openPdf(out,S.name,{isNew:S.isNew,bg:S.bg,paper:S.paper,sample:S.sample,objs,keepHist:true});updUndo();markDirty();if(S.tool==='field')setTool('select');ffBar();
     toast((n===1?tr('1 Feld'):n+tr(' Felder'))+tr(' ist jetzt ausfüllbar. Rückgängig mit Strg+Z.'))}
@@ -9930,6 +9931,7 @@ async function ocrRun(){if(OCR.busy)return;const n=S.pages.length;let P=OCR.whic
     while(tabBusy||rbBusy||dsBusy)await tabSleep(25);
     if(OCR.stop||OCR.tok!==tok||S.doc!==doc||S.bytes!==bytes)throw new Error('stop');
     tabBusy=true;saveLock=true;try{
+    await strokeWait();closeEditor();
     const objs=S.pages.map(Pg=>JSON.parse(JSON.stringify(Pg.objs,(k,v)=>k==='_editing'?undefined:v)));
     H.u.push(docSnap());capDocHist();H.r=[];OCR.busy=false;animHide($('#ocrDlg'));
     await openPdf(out,S.name,{isNew:S.isNew,bg:S.bg,paper:S.paper,sample:S.sample,objs,keepHist:true});updUndo();markDirty();
@@ -11637,13 +11639,14 @@ async function ffUnbake_(){const t0=TAB,b0=S.bytes,conv=FM.fields.filter(FF_CONV
       const ok=f instanceof PDFLib.PDFTextField||f instanceof PDFLib.PDFCheckBox||f instanceof PDFLib.PDFDropdown||f instanceof PDFLib.PDFOptionList;if(!ok)continue;
       try{form.removeField(f);done.add(nm)}catch(e){console.warn('Feld',nm,e)}}
     if(!done.size){toast(tr('Diese Felder lassen sich nicht umwandeln.'));return}
+    const out=await pdf.save();if(TAB!==t0||S.bytes!==b0){toast(tr('Das Dokument wurde währenddessen geändert. Die Änderung wurde nicht angewendet.'));return}
+    await strokeWait();if(TAB!==t0||S.bytes!==b0){toast(tr('Das Dokument wurde währenddessen geändert. Die Änderung wurde nicht angewendet.'));return}closeEditor();
     const objs=S.pages.map(P=>JSON.parse(JSON.stringify(P.objs,(k,v)=>k==='_editing'?undefined:v))),seen=new Set();
     for(const f of conv){if(!done.has(f.name)||!objs[f.p])continue;const k=f.kind==='text'?(f.multi?'multi':'text'):f.kind,v=S.form[f.name];
       // Kästchen mit mehreren Widgets: jedes wird ein eigenes Feld (Name bekommt eine Nummer)
       let name=f.name;if(seen.has(name)){let i=2;while(seen.has(name+' '+i))i++;name=name+' '+i}seen.add(name);
       objs[f.p].push({type:'field',kind:k,name,x:f.x,y:f.y,w:f.w,h:f.h,color:'#3068d6',lw:0,v:k==='check'?(v===true):(typeof v==='string'?v:''),opts:k==='choice'?f.opts.map(o=>o.t||o.v).filter(Boolean).slice(0,60):[]})}
     const form0=Object.assign(Object.create(null),S.form);for(const nm of done)delete form0[nm];
-    const out=await pdf.save();if(TAB!==t0||S.bytes!==b0){toast(tr('Das Dokument wurde währenddessen geändert. Die Änderung wurde nicht angewendet.'));return}
     H.u.push(docSnap());capDocHist();H.r=[];await openPdf(out,S.name,{isNew:S.isNew,bg:S.bg,paper:S.paper,sample:S.sample,objs,form:form0,keepHist:true});
     updUndo();markDirty();if(S.tool!=='field')setTool('field');ffBar();
     toast((done.size===1?tr('1 Feld'):done.size+tr(' Felder'))+tr(' ist wieder bearbeitbar: verschieben, Größe ändern, Doppelklick für Name und Art. Rückgängig mit Strg+Z.'))}
