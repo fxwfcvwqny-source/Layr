@@ -5214,6 +5214,16 @@ else {
       await setup(['fx-raceB.pdf', 'fx-raceA.pdf']);
       const after = await ev(`(async()=>{await tabSwitch(TABS[0]);S.autoSave=true;markDirty();const r=await autoSaveNow();S.autoSave=false;return{r,name:S.name,dirty:S.dirty}})()`, 60000);
       ok('After a tab switch, autosave writes the file of the new tab again', !!after && after.r === true && after.name === 'fx-raceB.pdf' && String(untouched()) === 'true,false', { after, same: untouched() });
+      // closing the app while a tab with unsaved changes is still loading
+      await setup(['fx-raceA.pdf', 'fx-raceB.pdf']);
+      const cl = await ev(`(async()=>{markDirty();await tabSwitch(TABS[0]);const o=docFp;let loading=false;docFp=async(...a)=>{docFp=o;loading=true;await __fx.wait(3000);loading=false;return o(...a)};
+        const p=tabSwitch(TABS[1]);for(let k=0;k<100&&!loading;k++)await __fx.wait(20);const inWindow=loading,dirty=window.__wbState().dirty;S.autoSave=true;const r=await window.__wbSaveForClose(),waited=!loading;
+        await p;S.autoSave=false;clearTimeout(autoT);S.dirty=false;return{inWindow,dirty,r,waited}})()`, 60000);
+      ok('Closing the app while a tab loads: reported as unsaved, saved into its own file after the load', !!cl && cl.inWindow && cl.dirty === true && cl.r === true && cl.waited && String(untouched()) === 'true,false', { cl, same: untouched() });
+      // an action that throws must not leave saving locked
+      await setup(['fx-raceB.pdf', 'fx-raceA.pdf']);
+      const th = await ev(`(async()=>{let threw=false;try{await tabGate(async()=>{throw new Error('boom')})}catch(e){threw=true}S.autoSave=true;markDirty();const r=await autoSaveNow();S.autoSave=false;return{threw,r}})()`, 60000);
+      ok('After a tab action that throws, saving still works', !!th && th.threw === true && th.r === true && String(untouched()) === 'false,true', { th, same: untouched() });
     }
     // end of review-fix checks
     await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
