@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-mAyqCQWHlYN5eQudAjtb2niGVnLS/aOVwqt+90YRtxY=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-XDE3NoqjHf3645XzhV2fEZdrDgIuUKkfnZnCKrVrQF8=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -6063,8 +6063,9 @@ async function save0(saveAs){
   const tab=TAB;
   await thFlush();if(!S.bytes)return false;closeEditor();clearTimeout(autoT);
   try{
-    const rev=S.rev,cr=S.crypt,out=await crSeal(await buildOutput(),cr),name=outName();
+    const rev=S.rev,cr=S.crypt,b0=S.bytes,out=await crSeal(await buildOutput(),cr),name=outName();
     if(TAB!==tab)return false;   // the tab changed while the file was built: these bytes belong to the other one
+    if(S.bytes!==b0){toast(tr('Bitte kurz warten, es läuft noch eine Seitenänderung.'));return false}   // pages rebuilt or undone meanwhile: the file mixes both states
     const clean=()=>{if(S.rev===rev)S.dirty=false;setSaveState();rdPurge()};
     const dl=window.claude&&window.claude.use?await window.claude.use('downloads').catch(()=>null):null;
     if(dl){
@@ -6109,7 +6110,9 @@ async function autoSaveNow(){
   if(!window.werkbank||!S.bytes||S.sample)return false;if(!S.dirty)return true;
   if(saveLock||editorEl||autoBusy||rbBusy||dsBusy||ovBusyPtr()||DRAG||tabArm===TAB){scheduleAutoSave();return false}
   autoBusy=true;setSaveState('Speichert …');
-  try{const tab=TAB,rev=S.rev,cr=S.crypt,out=await crSeal(await buildOutput(),cr);drawErrNotify();if(TAB!==tab)return false;const r=await werkbank.autoSave(outName(),out,S.isNew,tab&&tab.id);if(TAB!==tab)return!!r&&!r.ro&&!r.later;
+  try{const tab=TAB,rev=S.rev,cr=S.crypt,b0=S.bytes,out=await crSeal(await buildOutput(),cr);drawErrNotify();if(TAB!==tab)return false;
+    if(S.bytes!==b0){scheduleAutoSave();setSaveState();return false}
+    const r=await werkbank.autoSave(outName(),out,S.isNew,tab&&tab.id);if(TAB!==tab)return!!r&&!r.ro&&!r.later;
     if(r&&r.later){scheduleAutoSave();setSaveState();return false}
     if(r&&r.ro){if(!S.roTold){S.roTold=1;toast(`„${r.ro}“ ist schreibgeschützt und wurde nicht überschrieben. Mit „Speichern unter“ sicherst du eine Kopie.`,1)}setSaveState();return false}
     if(r){S.savedName=r;recSaved(rev);if(S.rev===rev)S.dirty=false;rdPurge()}setSaveState();return!!r}
