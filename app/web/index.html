@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-BZeWl5rxkZg+VjerkxqamN5dhPgTBnyhqq9qe2rb0cI=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-t/talgDIsmhWKLGpzTRIzx74L9uQyepXuYRXCY4PZsY=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -4468,9 +4468,9 @@ function gdDrawGaps(c,gaps,z){c.save();c.lineWidth=1/z;c.strokeStyle=c.fillStyle
   c.restore()}
 addEventListener('pointerup',()=>{if(S.guides){const p=S.guides.p;S.guides=null;requestAnimationFrame(()=>redraw(p))}});
 // Radiertaste am Stift: solange sie gedrückt ist, radiert der Stift
-var penErase=null;
-addEventListener('pointerup',e=>{if(penErase!==null){S.tool=penErase;penErase=null;try{setTool(S.tool)}catch(x){}}});
-addEventListener('pointercancel',()=>{if(penErase!==null){S.tool=penErase;penErase=null}});
+var penErase=null,penEraseId=null;
+addEventListener('pointerup',e=>{if(penErase!==null&&e.pointerId===penEraseId){S.tool=penErase;penErase=null;try{setTool(S.tool)}catch(x){}}});
+addEventListener('pointercancel',e=>{if(penErase!==null&&e.pointerId===penEraseId){S.tool=penErase;penErase=null}});
 
 /* ---------- 3.6: Eigene Formularfelder ----------
    Werkzeug „Formularfeld“: Felder aufziehen (Text, mehrzeilig, Kästchen, Auswahlliste). Auf dem Bildschirm sind es
@@ -5260,7 +5260,7 @@ function attachInk(P,i){
     if(a&&e.pointerId!==a.id){if(performance.now()-a.seen>15000||(a.pt==='touch'&&e.pointerType!=='touch'))DRAGABORT();else if(!(e.isPrimary&&e.pointerType===a.pt)){e.preventDefault();return}}
     if(a&&a!==st&&INKST())DRAGABORT(); // S.draft is global: a stroke left on another page must not share it
     if(GD.pen&&e.pointerType==='touch')return;
-    if(e.pointerType==='pen'&&(e.buttons&32)&&S.tool!=='eraser'&&penErase===null){penErase=S.tool;S.tool='eraser'}
+    if(e.pointerType==='pen'&&(e.buttons&32)&&S.tool!=='eraser'&&penErase===null){penErase=S.tool;penEraseId=e.pointerId;S.tool='eraser'}
     if(e.button!==0&&e.button!==5&&e.pointerType==='mouse')return;
     if(editorEl){closeEditor();
       if(S.tool==='text'){e.preventDefault();const[x,y]=toPt(e.clientX,e.clientY),tl=6/S.zoom,o=[...P.objs].reverse().find(o=>o.type==='text'&&hit(o,x,y,tl));if(o&&!nearBorder(o,x,y,tl))editText(i,o,[e.clientX,e.clientY]);return}}
