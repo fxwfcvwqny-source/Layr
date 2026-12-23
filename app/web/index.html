@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-tMDB1Q2SWw7tBELPkBaMX+BeBejr0aF2w/5fot8KW9E=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-fOEhwJtbaRny1DzJMY8tbd3z2LFx8Ak6cer5qrCGQyc=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -5260,6 +5260,7 @@ function attachInk(P,i){
     if(a&&e.pointerId!==a.id){if(performance.now()-a.seen>15000||(a.pt==='touch'&&e.pointerType!=='touch'))DRAGABORT();else if(!(e.isPrimary&&e.pointerType===a.pt)){e.preventDefault();return}}
     if(a&&a!==st&&INKST())DRAGABORT(); // S.draft is global: a stroke left on another page must not share it
     if(GD.pen&&e.pointerType==='touch')return;
+    if(e.pointerType==='pen'&&penErase!==null&&e.pointerId!==penEraseId){if(S.tool==='eraser'){S.tool=penErase;try{setTool(S.tool)}catch(x){}}penErase=null} // the old release was lost
     if(e.pointerType==='pen'&&(e.buttons&32)&&S.tool!=='eraser'&&penErase===null){penErase=S.tool;penEraseId=e.pointerId;S.tool='eraser'}
     if(e.button!==0&&e.button!==5&&e.pointerType==='mouse')return;
     if(editorEl){closeEditor();
