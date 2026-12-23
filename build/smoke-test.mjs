@@ -5630,6 +5630,20 @@ else {
         await unskip();
         ok('A lost pointer release does not block tab and page actions for ever', before === false && after === true, { before, after });
       }
+      {
+        const r = await ev(`(async()=>{await __fx.reset();await __g.open('fx-gap.pdf');setTool('pen');await __fx.wait(400);
+          const ink=S.pages[0].ink,b=ink.getBoundingClientRect(),d=document.body;
+          const fire=(el,type,pointerId,pointerType,buttons=0)=>el.dispatchEvent(new PointerEvent(type,{bubbles:true,pointerId,pointerType,buttons,isPrimary:true,button:type==='pointermove'?-1:0,clientX:b.left+b.width/2,clientY:b.top+100}));
+          let done;const wait=()=>{done=false;strokeWait().then(()=>{done=true})},now=async()=>{await __fx.wait(100);return done};
+          const noise=id=>{fire(d,'pointerup',id,'touch');fire(d,'pointercancel',id,'touch');fire(d,'pointermove',1,'mouse')};
+          const out={};
+          fire(ink,'pointerdown',91,'pen',1);wait();fire(ink,'pointerdown',92,'touch',1);noise(92);out.palmAfter=await now();fire(ink,'pointerup',91,'pen');out.penUp=await now();
+          fire(d,'pointerdown',93,'touch',1);fire(ink,'pointerdown',94,'pen',1);wait();noise(93);out.palmFirst=await now();fire(ink,'pointerup',94,'pen');out.penUp2=await now();
+          fire(d,'pointerdown',95,'pen',1);fire(d,'pointerdown',96,'pen',1);wait();fire(d,'pointerup',96,'pen');out.lostUp=await now();
+          fire(d,'pointerdown',97,'pen',1);wait();dispatchEvent(new Event('blur'));out.blur=await now();
+          return out})()`, 60000);
+        ok('Only the drawing pointer ends a stroke: a lifting palm or a passing mouse does not', !!r && r.palmAfter === false && r.penUp === true && r.palmFirst === false && r.penUp2 === true && r.lostUp === true && r.blur === true, r);
+      }
       await ev(`(async()=>{await __fx.reset();await __g.open('fx-gapA.pdf');await __g.open('fx-gapB.pdf')})()`, 60000);
       {
         const p = await penAt(); await strokeStart(p);
