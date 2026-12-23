@@ -5255,6 +5255,7 @@ else {
         open:async name=>{await __fx.open(await __fx.pdf(name,3),name)},
         slowOpen:ms=>{const o=docFp;__g.in=false;docFp=async(...a)=>{docFp=o;__g.in=true;await __fx.wait(ms);__g.in=false;return o(...a)}},
         slowBuild:ms=>{const L=PDFLib.PDFDocument,o=L.load;__g.in=false;L.load=async function(...a){L.load=o;const r=await o.apply(this,a);__g.in=true;await __fx.wait(ms);__g.in=false;return r}},
+        slowSave:ms=>{const L=PDFLib.PDFDocument,o=L.load;__g.in=false;L.load=async function(...a){L.load=o;const r=await o.apply(this,a),s=r.save;r.save=async function(...x){__g.in=true;await __fx.wait(ms);__g.in=false;return s.apply(this,x)};return r}},
         till:async f=>{for(let k=0;k<200&&!f();k++)await __fx.wait(20);return!!f()},
         cnt:()=>String(S.pages.map(p=>p.objs.length)),
         texts:()=>S.pages[0].objs.filter(o=>o.type==='text').map(o=>o.text).join()}})()`);
@@ -5319,6 +5320,19 @@ else {
         if (!cancelled) await ev(`(async()=>{$('#pwNo').click();await window.__gp})()`);
         ok('Password question after a click on the backdrop: Tab returns into it, Escape cancels', lost && back && cancelled === true, { lost, back, cancelled });
       }
+      // text typed after the pages were already read (during the save, or while the OCR dialog prepares) is kept
+      await ev(`(async()=>{await __fx.reset();const d=await PDFLib.PDFDocument.create(),pg=d.addPage([300,300]);d.getForm().createTextField('a').addToPage(pg,{x:20,y:20,width:80,height:20});await __fx.open(await d.save(),'fx-unbake.pdf');await __g.till(()=>FM.fields.length);__g.slowSave(1500);window.__gp=ffUnbake();await __g.till(()=>__g.in);newText(0,50,50)})()`, 60000);
+      await cdp('Input.insertText', { text: 'HELLO' });
+      const ub = await ev(`(async()=>{const inWindow=__g.in;await window.__gp;return{inWindow,fields:ffCount(),texts:__g.texts()}})()`, 60000);
+      ok('A text typed while fields are made editable again is kept', !!ub && ub.inWindow && ub.fields === 1 && ub.texts === 'HELLO', ub);
+      await ev(`(async()=>{await __fx.reset();await __g.open('fx-bake.pdf');S.pages[0].objs.push({type:'field',kind:'text',name:'q',x:20,y:20,w:80,h:20,color:'#3068d6',lw:0,v:'',opts:[]});markDirty();__g.slowSave(1500);window.__gp=ffFinalize();await __g.till(()=>__g.in);newText(0,50,50)})()`, 60000);
+      await cdp('Input.insertText', { text: 'HELLO' });
+      const bk = await ev(`(async()=>{const inWindow=__g.in;await window.__gp;return{inWindow,fields:ffCount(),texts:__g.texts()}})()`, 60000);
+      ok('A text typed while fields are made fillable is kept', !!bk && bk.inWindow && bk.fields === 0 && bk.texts === 'HELLO', bk);
+      await ev(`(async()=>{await __fx.reset();await __g.open('fx-ocr-text.pdf');const o=ocrEmptyPages;__g.in=false;ocrEmptyPages=async()=>{ocrEmptyPages=o;__g.in=true;await __fx.wait(1500);__g.in=false;return o()};window.__gp=ocrOpen();await __g.till(()=>__g.in);newText(0,50,50)})()`, 60000);
+      await cdp('Input.insertText', { text: 'HELLO' });
+      const oc = await ev(`(async()=>{const inWindow=__g.in;await window.__gp;await __fx.wait(300);const open=!!editorEl,w=ocrWorker;ocrWorker=async()=>({recognize:async()=>({data:{blocks:[]}}),terminate(){}});try{OCR.which='all';OCR.empty=[0,1,2];await ocrRun()}finally{ocrWorker=w}return{inWindow,open,texts:__g.texts()}})()`, 60000);
+      ok('A text still being typed when recognised text is written back is kept', !!oc && oc.inWindow && oc.open && oc.texts === 'HELLO', oc);
       await ev(`(async()=>{setTool('select');await __fx.reset()})()`);
     }
     // a tab whose load fails must not leave the old document under the target tab
