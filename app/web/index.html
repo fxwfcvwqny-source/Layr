@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-sTzpmVMhs0CWDJvGwoC1HNNYVdoHLqcMql7glmGK/ao=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-kcuTIYJnxOH9IIT9m8SPTYViPS4q8XW8Agujx+copD8=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -8166,20 +8166,25 @@ async function tabQuiet(){closeEditor();tkFlush();ntFlush();saveFlush();for(let 
 async function tabGate(fn){if(tabBusy||rbBusy||dsBusy){toast(tr('Bitte kurz warten, es läuft noch eine Seitenänderung.'));return false}tabBusy=true;try{if(!await tabQuiet()){toast(tr('Es wird noch gespeichert. Bitte gleich noch einmal versuchen.'));return false}saveLock=true;return await fn()}finally{saveLock=false;tabBusy=false;if(S.dirty)scheduleAutoSave();tabRender()}}
 // Neuen Tab beginnen; S bleibt dabei unverändert (der alte Tab ist so per tabBack sofort wieder da)
 async function tabOpen_(noReuse){armOff();lnPreOff();
-  if(tabSame){tabSame=false;return{t:TAB,reused:true}}
+  const reuse=()=>({t:TAB,reused:true,doc:S.doc,back:S.bytes?tabCapture():null});   // doc and back: what tabBack needs if a load fails halfway
+  if(tabSame){tabSame=false;return reuse()}
   const mdPrev=!!TAB&&TAB.kind==='md';   // a Markdown tab is never reused (its S is parked, S.bytes is null by design)
-  if(!mdPrev&&TAB&&!(TAB.snap&&!S.bytes)&&(!S.bytes||(!noReuse&&tabPristine())))return{t:TAB,reused:true};
+  if(!mdPrev&&TAB&&!(TAB.snap&&!S.bytes)&&(!S.bytes||(!noReuse&&tabPristine())))return reuse();
   const prev=TAB,pdf=LASTPDF;if(prev&&!mdPrev&&S.bytes)prev.snap=tabCapture();
-  const t={id:tabNewId(),snap:null};TABS.splice(prev?TABS.indexOf(prev)+1:TABS.length,0,t);TAB=t;if(mdPrev){mdShow(null);LASTPDF=null}await tabMain(t.id);return{t,prev,pdf,reused:false}}
+  const t={id:tabNewId(),snap:null};TABS.splice(prev?TABS.indexOf(prev)+1:TABS.length,0,t);TAB=t;if(mdPrev){mdShow(null);LASTPDF=null}await tabMain(t.id);return{t,prev,pdf,reused:false,doc:S.doc}}
 // Öffnen hat nicht geklappt: zurück zum vorherigen Tab (dessen Inhalt steht noch in S)
 async function tabBack(h){
+  // openPdf can fail after it has already replaced the document: S then holds the file that did not open and must not be saved under any tab
+  const replaced=!!h&&S.doc!==h.doc;if(replaced)toast(tr('Diese Datei lässt sich nicht öffnen.'),1);
   // nothing was opened into the reused empty tab: main may already point at the file that failed, so forget that path
-  if(h&&(h.reused||!h.prev)){if(!S.bytes||tabPristine())try{window.werkbank&&werkbank.newDoc&&werkbank.newDoc()}catch(e){}return}
+  if(h&&(h.reused||!h.prev)){if(replaced&&!(h.back&&await tabRestore(h.back))){if(h.back)h.t.snap=h.back;mdParkS()}
+    if(replaced||!S.bytes||tabPristine())try{window.werkbank&&werkbank.newDoc&&werkbank.newDoc()}catch(e){}return}
   if(!h)return;const k=TABS.indexOf(h.t);if(k>=0)TABS.splice(k,1);TAB=h.prev;
   if(h.prev.kind==='md'){   // back to the Markdown tab: give the main process its PDF tab back (or an empty state), park S again
     if(h.pdf&&TABS.includes(h.pdf)){await tabMain(h.pdf.id);LASTPDF=h.pdf}else{LASTPDF=null;try{window.werkbank&&werkbank.newDoc&&werkbank.newDoc()}catch(e){}}
     tabMainClose(h.t.id);mdParkS();mdShow(h.prev);return}
-  await tabMain(h.prev.id);tabMainClose(h.t.id);if(S.bytes)h.prev.snap=null}
+  await tabMain(h.prev.id);tabMainClose(h.t.id);
+  if(!replaced){if(S.bytes)h.prev.snap=null}else if(h.prev.snap&&await tabRestore(h.prev.snap))h.prev.snap=null;else mdParkS()}
 async function tabRestore(sn){S.autoFit=sn.autoFit;S.zoom=sn.zoom;const doc0=S.doc;
   try{await openPdf(sn.bytes,sn.name,{isNew:sn.isNew,bg:sn.bg,paper:sn.paper,sample:sn.sample,objs:sn.objs,notes:sn.notes,tasks:sn.tasks,form:sn.form,crypt:sn.crypt||null,cards:sn.cards||null,keepHist:true,restore:true,recOld:sn.recOld})}catch(e){console.error(e);toast(tr('Diese Datei lässt sich nicht öffnen.'),1);return false}
   if(S.doc===doc0||S.bytes!==sn.bytes)return false;
