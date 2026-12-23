@@ -5336,6 +5336,21 @@ else {
           return out})()`, 60000);
         ok('Only the drawing pointer ends a stroke: a lifting palm or a passing mouse does not', !!r && r.palmAfter === false && r.penUp === true && r.palmFirst === false && r.penUp2 === true && r.lostUp === true && r.blur === true, r);
       }
+      {
+        const r = await ev(`(async()=>{await __fx.reset();await __g.open('fx-gap.pdf');setTool('pen');await __fx.wait(400);
+          const P=S.pages[0],ink=P.ink,b=ink.getBoundingClientRect();
+          const fire=(type,pointerId,pointerType,x,y=100)=>ink.dispatchEvent(new PointerEvent(type,{bubbles:true,pointerId,pointerType,buttons:type==='pointerdown'||type==='pointermove'?1:0,isPrimary:true,button:type==='pointermove'?-1:0,clientX:b.left+x,clientY:b.top+y}));
+          const lift=id=>{for(const t of['pointerup','pointercancel','lostpointercapture'])fire(t,id,'touch',200,200)};
+          const n0=P.objs.length,strokes=()=>P.objs.slice(n0).map(o=>o.pts.length),out={};
+          fire('pointerdown',81,'pen',40);fire('pointermove',81,'pen',60);
+          fire('pointerdown',82,'touch',200,200);fire('pointermove',82,'touch',220,220);lift(82);
+          fire('pointermove',81,'pen',80);out.during=strokes();fire('pointerup',81,'pen',80);out.pen=strokes();
+          fire('pointerdown',83,'touch',200,200);fire('pointermove',83,'touch',220,220);
+          fire('pointerdown',84,'pen',40,140);fire('pointermove',84,'pen',60,140);lift(83);
+          fire('pointermove',84,'pen',80,140);fire('pointerup',84,'pen',80,140);out.palmFirst=strokes();
+          return out})()`, 60000);
+        ok('A palm on the ink neither ends nor replaces a pen stroke', !!r && JSON.stringify(r) === '{"during":[],"pen":[3],"palmFirst":[3,3]}', r);
+      }
       await ev(`(async()=>{await __fx.reset();await __g.open('fx-gapA.pdf');await __g.open('fx-gapB.pdf')})()`, 60000);
       {
         const p = await penAt(); await strokeStart(p);
