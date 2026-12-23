@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-ms9mlngcEpeZtRS3wezq7CHQh6saPLumS09wuwoeqq0=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-eNBb2qnV9OMc2xf/cnmfdqwnU0L3UpeZ4/R/MmA7hiU=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -6270,7 +6270,7 @@ async function buildOutput(){
 /* gibt true zurück, wenn gespeichert wurde */
 async function save(saveAs){const r=await save0(saveAs);drawErrNotify();if(r)btnPulse($('#bSave'));return r}
 async function save0(saveAs){
-  if(saveLock){toast(tr('Bitte kurz warten, es läuft noch eine Seitenänderung.'));return false}
+  if(saveLock||rbBusy||dsBusy){toast(tr('Bitte kurz warten, es läuft noch eine Seitenänderung.'));return false}
   const tab=TAB;
   await thFlush();if(!S.bytes)return false;closeEditor();clearTimeout(autoT);
   try{
@@ -6318,7 +6318,7 @@ function setSaveState(text){{const ns=document.getElementById('ntState');if(ns){
 function scheduleAutoSave(){if(!window.werkbank||!S.autoSave||S.sample||!S.bytes)return;clearTimeout(autoT);autoT=setTimeout(autoSaveNow,2500)}
 async function autoSaveNow(){
   if(!window.werkbank||!S.bytes||S.sample)return false;if(!S.dirty)return true;
-  if(saveLock||editorEl||autoBusy||rbBusy||ovBusyPtr()||DRAG||tabArm===TAB){scheduleAutoSave();return false}
+  if(saveLock||editorEl||autoBusy||rbBusy||dsBusy||ovBusyPtr()||DRAG||tabArm===TAB){scheduleAutoSave();return false}
   autoBusy=true;setSaveState('Speichert …');
   try{const tab=TAB,rev=S.rev,cr=S.crypt,out=await crSeal(await buildOutput(),cr);drawErrNotify();if(TAB!==tab)return false;const r=await werkbank.autoSave(outName(),out,S.isNew,tab&&tab.id);if(TAB!==tab)return!!r&&!r.ro&&!r.later;
     if(r&&r.later){scheduleAutoSave();setSaveState();return false}
@@ -7020,7 +7020,7 @@ async function openRecent(){const W=window.werkbank;if(!W||!W.recent)return;cons
   const f=rcPop.querySelector('.rc-open')||rcPop;setTimeout(()=>f.focus(),30)}
 function closeRecent(){if(rcPop.hidden||rcPop._ah)return;animHide(rcPop);$('#bRecent').setAttribute('aria-expanded','false')}
 addEventListener('resize',closeRecent);
-async function flushAuto(){clearTimeout(autoT);if(S.dirty&&window.werkbank&&S.autoSave&&!S.sample&&S.bytes){closeEditor();try{await autoSaveNow()}catch(e){}}}
+async function flushAuto(){for(let n=0;(rbBusy||dsBusy)&&n<TAB_WAIT;n++)await tabSleep(25);clearTimeout(autoT);if(S.dirty&&window.werkbank&&S.autoSave&&!S.sample&&S.bytes){closeEditor();try{await autoSaveNow()}catch(e){}}}
 {const W=window.werkbank;
   if(W&&W.recent){$('#bRecent').hidden=false;$('#rcRow').hidden=false;
     $('#bRecent').onclick=openRecent;
@@ -8499,8 +8499,8 @@ try{new MutationObserver(()=>tabRender()).observe($('#fname'),{childList:true,ch
 window.__wbState=()=>{const st=()=>(ntFlush(),{dirty:TABS.some(tabDirty)||!!(S.dirty&&!S.sample&&S.bytes),auto:!!S.autoSave});
   const run=TABS.map(t=>t.md&&t.md.saving).filter(Boolean);return run.length?Promise.all(run).then(st):st()};   // wait for a running Markdown autosave
 window.__wbSaveForClose=async()=>{const stay=m=>{toast(tr(m),1);return false};
-  for(let n=0;tabBusy&&$('#pwDlg').hidden&&n<TAB_WAIT;n++)await tabSleep(25);   // a tab is still loading: save only when S belongs to TAB again
-  if(!$('#pwDlg').hidden)return stay('Bitte zuerst die Passwortabfrage beenden.');if(tabBusy)return stay('Bitte kurz warten, es läuft noch eine Seitenänderung.');
+  for(let n=0;(tabBusy||rbBusy||dsBusy)&&$('#pwDlg').hidden&&n<TAB_WAIT;n++)await tabSleep(25);   // a tab is still loading: save only when S belongs to TAB again
+  if(!$('#pwDlg').hidden)return stay('Bitte zuerst die Passwortabfrage beenden.');if(tabBusy||rbBusy||dsBusy)return stay('Bitte kurz warten, es läuft noch eine Seitenänderung.');
   closeEditor();ntFlush();
   const saveCur=async()=>{if(!(S.dirty&&!S.sample&&S.bytes))return true;if(S.autoSave){if(await autoSaveNow())return true}return save()};
   if(!await saveCur())return false;   // the tab in front first: the loop below leaves it and skips whatever is in front

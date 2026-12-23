@@ -5556,6 +5556,16 @@ else {
         const p=tabSwitch(TABS[0]);for(let k=0;k<100&&$('#pwDlg').hidden;k++)await __fx.wait(20);const asked=!$('#pwDlg').hidden;$('#pwNo').click();
         const done=await Promise.race([p.then(()=>true),__fx.wait(5000).then(()=>false)]);let n=0;const h=()=>n++;document.body.addEventListener('click',h);document.body.click();document.body.removeEventListener('click',h);return{asked,done,back:TAB===a,free:n===1}})()`, 60000);
       ok('Cancel in the password question works while a tab loads, input is free afterwards', !!fp && fp.asked && fp.done && fp.back && fp.free, fp);
+      // while pages are rebuilt or an undo reopens the document nothing is written; closing the app and the flush before an update wait for it
+      await setup(['fx-raceA.pdf']);
+      const busy = await ev(`(async()=>{const out=[];S.autoSave=true;markDirty();clearTimeout(autoT);
+        for(const set of[v=>rbBusy=v,v=>dsBusy=v]){set(true);const manual=await save(false),auto=await autoSaveNow(),msg=(document.querySelector('.toast')||{}).textContent;clearTimeout(autoT);set(false);out.push({manual,auto,msg,dirty:S.dirty})}
+        return out})()`, 60000);
+      ok('Saving while pages are rebuilt or undo reopens the document: Ctrl+S answers with a message, autosave is postponed, nothing is written', !!busy && busy.every(b => b.manual === false && b.auto === false && b.dirty && /warten|wait/.test(b.msg)) && String(untouched()) === 'true,true', { busy, same: untouched() });
+      const wt = await ev(`(async()=>{const out=[];
+        for(const [set,run] of[[v=>rbBusy=v,()=>window.__wbSaveForClose()],[v=>dsBusy=v,()=>window.__wbSaveForClose()],[v=>dsBusy=v,()=>flushAuto()]]){S.autoSave=true;markDirty();set(true);let freed=false;setTimeout(()=>{freed=true;set(false)},800);const r=await run();out.push({r:r!==false,waited:freed,dirty:S.dirty});set(false)}
+        S.autoSave=false;clearTimeout(autoT);return out})()`, 60000);
+      ok('Closing the app and the flush before an update wait for a page rebuild or undo, then save', !!wt && wt.every(w => w.r && w.waited && !w.dirty) && String(untouched()) === 'false,true', { wt, same: untouched() });
     }
     // a tab whose load fails must not leave the old document under the target tab
     {
