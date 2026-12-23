@@ -5679,6 +5679,15 @@ else {
           return out})()`, 60000);
         ok('A palm on one page neither corrupts nor replaces a pen stroke on another', !!r && JSON.stringify(r) === '{"palmFirst":[[],[3]],"penFirst":[[],[3,3]]}', r);
       }
+      {
+        const r = await ev(`(async()=>{await __fx.reset();await __g.open('fx-gap.pdf');setTool('pen');await __fx.wait(400);
+          const fire=(pg,type,pointerId,pointerType,x,y=100,o={})=>{const ink=S.pages[pg].ink,b=ink.getBoundingClientRect();ink.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerId,pointerType,buttons:type==='pointerdown'||type==='pointermove'?1:0,isPrimary:true,button:type==='pointermove'?-1:0,clientX:b.left+x,clientY:b.top+y,...o}))};
+          const out={};
+          for(const [k,type] of ['pointerup','pointercancel'].entries()){const id=61+k;fire(0,'pointerdown',id,'pen',40,100,{button:5,buttons:32});
+            document.body.dispatchEvent(new PointerEvent(type,{bubbles:true,pointerId:69,pointerType:'touch'}));const during=S.tool;fire(0,type,id,'pen',40);out[type]=[during,S.tool]}
+          return out})()`, 60000);
+        ok('A lifting palm does not end the pen eraser, lifting the pen does', !!r && JSON.stringify(r) === '{"pointerup":["eraser","pen"],"pointercancel":["eraser","pen"]}', r);
+      }
       await ev(`(async()=>{await __fx.reset();await __g.open('fx-gapA.pdf');await __g.open('fx-gapB.pdf')})()`, 60000);
       {
         const p = await penAt(); await strokeStart(p);
