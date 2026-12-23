@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-BBTpYI2PSzyZ8WptM7gMs4+WGe3l3jkjcL8AQEe8mag=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-ucDFUzXaUc+cmNf4pL4Y4f7ETxw/mTM112qwZ3w4eq0=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -5467,7 +5467,7 @@ function attachInk(P,i){
   ink.addEventListener('pointerdown',e=>{
     if(e.button===2&&st){abortDrag();return} // Windows fires contextmenu only after pointerup
     // A second pointer must not replace a running stroke. Pen or mouse takes over from a palm; a new primary pointer of the same kind means the old release was lost.
-    if(st&&e.pointerId!==st.id){if(st.pt==='touch'&&e.pointerType!=='touch')abortDrag();else if(!(e.isPrimary&&e.pointerType===st.pt)){e.preventDefault();return}}
+    if(st&&e.pointerId!==st.id){if(performance.now()-st.seen>15000||(st.pt==='touch'&&e.pointerType!=='touch'))abortDrag();else if(!(e.isPrimary&&e.pointerType===st.pt)){e.preventDefault();return}}
     if(GD.pen&&e.pointerType==='touch')return;
     if(e.pointerType==='pen'&&(e.buttons&32)&&S.tool!=='eraser'&&penErase===null){penErase=S.tool;S.tool='eraser'}
     if(e.button!==0&&e.button!==5&&e.pointerType==='mouse')return;
@@ -5478,7 +5478,7 @@ function attachInk(P,i){
     obNav=S.tool==='select'||S.tool==='lasso'?i:-1;if(obNav>=0&&tabObjOn){const a=document.activeElement;if(a&&a!==document.body&&a!==viewer&&!obBar.contains(a))a.blur()} // Tab then steps through the objects of this page
     const snap=['pen','marker','line','arrow'].includes(S.tool)?rulerSnapStart(e.clientX,e.clientY):null;
     const sp=snap?snapPt(snap,e.clientX,e.clientY):[e.clientX,e.clientY];
-    const [x,y]=toPt(...sp);const tol=6/S.zoom;st={x,y,snap,moved:false,id:e.pointerId,pt:e.pointerType};DRAGABORT=abortDrag;
+    const [x,y]=toPt(...sp);const tol=6/S.zoom;st={x,y,snap,moved:false,id:e.pointerId,pt:e.pointerType,seen:performance.now()};DRAGABORT=abortDrag;
     if(CRP&&!(CRP.p===i&&(handleAt(CRP.o,x,y,tol)||hit(CRP.o,x,y,tol))))cropEnd(true); // a click elsewhere confirms the crop
     const tg=e.shiftKey||e.ctrlKey||e.metaKey;
     if(S.sel&&S.sel.p===i&&(['symbol','rect','ellipse'].includes(S.tool)||(S.tool==='field'&&S.sel.o.type==='field')||(['line','arrow'].includes(S.tool)&&S.sel.o.type==='line'))){
@@ -5538,6 +5538,7 @@ function attachInk(P,i){
   });
   ink.addEventListener('pointermove',e=>{
     if(st&&e.pointerId!==st.id)return;
+    if(st)st.seen=performance.now();
     if(st&&e.pointerType==='mouse'&&(e.buttons&2)){abortDrag();return} // a second button pressed during a drag arrives as pointermove
     if(st&&!e.buttons&&e.pointerType==='mouse'&&e.isPrimary){end(e);st=null;dragEnd();return}
     if(!st){
