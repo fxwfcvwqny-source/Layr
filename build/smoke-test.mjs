@@ -5486,6 +5486,73 @@ else {
       const pw = await ev(`(async()=>{markDirty();$('#pwDlg').hidden=false;tabBusy=true;const r=await Promise.race([window.__wbSaveForClose(),__fx.wait(5000).then(()=>'hang')]);const msg=(document.querySelector('.toast')||{}).textContent;tabBusy=false;$('#pwDlg').hidden=true;S.dirty=false;return{r,msg}})()`, 30000);
       ok('Closing the app while the password question is open: refused at once with a message', !!pw && pw.r === false && /Passwort/.test(pw.msg), pw);
     }
+    // a PDF changed outside Layr is never overwritten without asking
+    {
+      let n = 0;
+      const mk = async name => { const f = D + name; fs.writeFileSync(f, Buffer.from(await ev(`(async()=>{const b=await __fx.pdf('${name}');return btoa(String.fromCharCode(...b))})()`), 'base64')); return f; };
+      const openFile = async f => { await setInput('#fxIn', f); await ev(`(async()=>{const f=$('#fxIn').files[0];await tabGate(()=>tabOpenWith(async()=>{await werkbank.setFile(f);return tabLoad(new Uint8Array(await f.arrayBuffer()),f.name)}));S.isNew=false;S.sample=false})()`); };
+      const edit = () => ev(`S.pages[0].objs.push(__fx.txt('EDIT','ext${++n}'));markDirty()`);
+      const auto = async () => { await edit(); return ev('autoSaveNow()'); };
+      const outside = f => { const b = Buffer.concat([fs.readFileSync(f), Buffer.from(`\n%changed outside ${++n}\n`)]); fs.writeFileSync(f, b); return b; };
+      const holds = (f, b) => { try { return fs.readFileSync(f).equals(b); } catch (e) { return false; } };
+      await ev('__fx.reset()');
+      const A = await mk('fx-ext.pdf'), a0 = fs.readFileSync(A); await openFile(A);
+      const own = [await auto(), await auto()]; await edit(); own.push(await ev('save()'), await auto());
+      ok('Own saves of an opened PDF raise no "changed outside" alarm', String(own) === 'true,true,true,true' && !holds(A, a0), own);
+      const a1 = outside(A); await edit();
+      const x1 = await ev(`(async()=>{$('.toast')&&($('.toast').textContent='');const r=await autoSaveNow();return{r,dirty:S.dirty,msg:($('.toast')||{}).textContent}})()`);
+      const x2 = await ev(`(async()=>{$('.toast').textContent='';const r=await autoSaveNow();return{r,msg:$('.toast').textContent}})()`);
+      ok('Autosave does not overwrite a PDF changed outside, stays dirty and says so once', !!x1 && x1.r === false && x1.dirty === true && /außerhalb|outside/.test(x1.msg) && !!x2 && x2.r === false && x2.msg === '' && holds(A, a1), { x1, x2, kept: holds(A, a1) });
+      const hook = (await ev('werkbank.mdState()') || {}).testHook === true;
+      if (!hook) console.log('SKIP PDF changed outside: dialog cases of the manual save need the main-process test hook (unpackaged only)');
+      else {
+        const answer = v => ev(`(async()=>{await werkbank.mdLinkTest('reset');await werkbank.mdLinkTest('set',${v})})()`);
+        const asked = () => ev(`werkbank.mdLinkTest('get').then(x=>x.dialogs)`);
+        const pick = name => fs.writeFileSync(mdDir + '/pick.txt', name), C = mdDir + '/ext-copy.pdf'; fs.rmSync(C, { force: true });
+        await answer(2); const c1 = await ev('save()'), d1 = await asked(), dirty = await ev('S.dirty');
+        ok('Manual save of a PDF changed outside asks, Cancel is the default and writes nothing', c1 === false && dirty === true && holds(A, a1) && d1.length === 1 && d1[0].buttons.length === 3 && d1[0].defaultId === 2 && d1[0].cancelId === 2, { c1, dirty, d1 });
+        pick('ext-copy.pdf'); await answer(1); const c2 = await ev('save()');
+        const copied = fs.existsSync(C), after = [await auto()];
+        ok('..."Save as" writes a copy, keeps the changed file and autosave follows the copy', c2 === true && copied && holds(A, a1) && String(after) === 'true', { c2, copied, after, kept: holds(A, a1) });
+        const k1 = copied ? outside(C) : null; await edit(); await answer(0); const c3 = await ev('save()'), d3 = await asked(), a3 = await auto();
+        ok('..."Overwrite" writes the file and the next autosave works again', c3 === true && d3.length === 1 && copied && !holds(C, k1) && a3 === true, { c3, n: d3.length, a3 });
+        if (d3.length !== 1) ok('"Save as" over the same changed file writes without a second question', false, 'no dialog before');
+        else {
+          const k2 = outside(C); await edit(); await answer(2); const c4 = await ev('save(true)'), d4 = await asked(), a4 = await auto();
+          ok('"Save as" over the same changed file writes without a second question', c4 === true && d4.length === 0 && !holds(C, k2) && a4 === true, { c4, n: d4.length, a4 });
+        }
+      }
+      // every tab keeps its own signature; a deleted file is written again; a rename keeps the signature
+      await ev('__fx.reset()'); const T1 = await mk('fx-ext1.pdf'), T2 = await mk('fx-ext2.pdf'); await openFile(T1); await openFile(T2);
+      const t1 = outside(T1), r2 = await auto();
+      await ev('tabSwitch(TABS.find(t=>t!==TAB))'); const r1 = await auto(), name1 = await ev('S.name');
+      await ev(`(async()=>{S.dirty=false;await tabSwitch(TABS.find(t=>t!==TAB))})()`); const r2b = await auto();
+      ok('Each tab keeps its own file signature', r2 === true && r1 === false && name1 === 'fx-ext1.pdf' && holds(T1, t1) && r2b === true, { r2, r1, name1, r2b });
+      fs.rmSync(T2); const del = await auto();
+      ok('A deleted PDF is written again by autosave', del === true && fs.existsSync(T2), del);
+      fs.rmSync(D + 'fx-ext3.pdf', { force: true });
+      const rn = await ev(`werkbank.renameFile('fx-ext3')`), ren = await auto();
+      const t3 = fs.existsSync(D + 'fx-ext3.pdf') ? outside(D + 'fx-ext3.pdf') : null, ren2 = await auto();
+      ok('A renamed PDF saves without alarm and is still protected', !!rn && rn.ok === true && ren === true && !!t3 && ren2 === false && holds(D + 'fx-ext3.pdf', t3), { rn, ren, ren2 });
+      await ev('__fx.reset()'); const R = await mk('fx-extR.pdf'); await openFile(R);
+      await edit(); await ev(`S.pages[0].objs.push({type:'redact',x:200,y:200,w:40,h:40,oid:'extr'})`); await ev('rdApply()', 60000);
+      const red = [await auto(), await auto()];
+      ok('Redaction saves raise no "changed outside" alarm', String(red) === 'true,true', red);
+      // the signature is also taken when the main process reads the file (recent list, second start)
+      await ev('__fx.reset()');
+      const viaRecent = await ev(`(async()=>{werkbank.newDoc();const L=await werkbank.recent(),it=L.items.find(x=>x.name==='fx-extR.pdf');return!!(it&&await werkbank.recentOpen(it.path))})()`);
+      const rec = () => ev(`(async()=>werkbank.autoSave('fx-extR.pdf',await __fx.pdf('rec'),false))()`);
+      const m1 = await rec(), m0 = outside(R), m2 = await rec();
+      ok('A PDF opened from the recent list is protected too', viaRecent === true && m1 === 'fx-extR.pdf' && !!m2 && m2.ext === 'fx-extR.pdf' && holds(R, m0), { viaRecent, m1, m2 });
+      if (process.platform === 'linux') {
+        await ev('__fx.reset()'); const S2 = await mk('fx-ext2nd.pdf');
+        const second = spawn(exe, [...args, S2], { env, stdio: 'ignore' });
+        const opened = await waitFor("S.name==='fx-ext2nd.pdf'&&!tabBusy", 30000);
+        try { second.kill('SIGKILL'); } catch (e) {}
+        const s1a = await auto(), s0 = outside(S2), s2a = await auto();
+        ok('A PDF handed over by a second start is protected too', opened && s1a === true && s2a === false && holds(S2, s0), { opened, s1a, s2a });
+      }
+    }
     // end of review-fix checks
     await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
   }

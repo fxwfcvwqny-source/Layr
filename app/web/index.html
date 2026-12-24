@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-fOEhwJtbaRny1DzJMY8tbd3z2LFx8Ak6cer5qrCGQyc=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-jHOJnrfXxJkQV3LW6EWt0u/6UO6RZ6kxw0MPCQsKa/4=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -3264,7 +3264,7 @@ const I18N_RX=[
 
 let LANG='';try{LANG=localStorage.getItem('pdfwerkbank:lang')||''}catch(e){}
 if(LANG!=='en'&&LANG!=='de')LANG='';
-Object.assign(I18N_EN,{'Bearbeiten':'Edit','Netzplan und Gantt':'Network plan and Gantt','Reihenfolge':'Order','Objekte & Hilfen':'Objects & aids'});
+Object.assign(I18N_EN,{'Diese Datei wurde außerhalb von Layr geändert. Automatisches Speichern überschreibt sie nicht. Mit „Speichern“ entscheidest du, was passiert.':'This file was changed outside Layr. Autosave will not overwrite it. Use “Save” to decide what happens.','Bearbeiten':'Edit','Netzplan und Gantt':'Network plan and Gantt','Reihenfolge':'Order','Objekte & Hilfen':'Objects & aids'});
 function tr(s){if(LANG!=='en'||s==null)return s;s=String(s);const k=s.replace(/\s+/g,' ').trim();if(!k)return s;if(s!==k&&Object.prototype.hasOwnProperty.call(I18N_EN,s))return I18N_EN[s];let r=I18N_EN[k];
   if(r==null)for(const[rx,to]of I18N_RX){if(rx.test(k)){r=k.replace(rx,to);break}}
   if(r==null||r===k)return s;return s.match(/^\s*/)[0]+r+s.match(/\s*$/)[0]}
@@ -6132,8 +6132,9 @@ async function autoSaveNow(){
   autoBusy=true;setSaveState('Speichert …');
   try{const tab=TAB,rev=S.rev,cr=S.crypt,b0=S.bytes,out=await crSeal(await buildOutput(),cr);drawErrNotify();if(TAB!==tab)return false;
     if(S.bytes!==b0){scheduleAutoSave();setSaveState();return false}
-    const r=await werkbank.autoSave(outName(),out,S.isNew,tab&&tab.id);if(TAB!==tab)return!!r&&!r.ro&&!r.later;
+    const r=await werkbank.autoSave(outName(),out,S.isNew,tab&&tab.id);if(TAB!==tab)return!!r&&!r.ro&&!r.ext&&!r.later;
     if(r&&r.later){scheduleAutoSave();setSaveState();return false}
+    if(r&&r.ext){if(r.first)toast(tr('Diese Datei wurde außerhalb von Layr geändert. Automatisches Speichern überschreibt sie nicht. Mit „Speichern“ entscheidest du, was passiert.'),1);setSaveState();return false}
     if(r&&r.ro){if(!S.roTold){S.roTold=1;toast(`„${r.ro}“ ist schreibgeschützt und wurde nicht überschrieben. Mit „Speichern unter“ sicherst du eine Kopie.`,1)}setSaveState();return false}
     if(r){S.savedName=r;recSaved(rev);if(S.rev===rev)S.dirty=false;rdPurge()}setSaveState();return!!r}
   catch(e){console.error(e);setSaveState('Automatisches Speichern fehlgeschlagen.');return false}
