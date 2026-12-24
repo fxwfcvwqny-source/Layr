@@ -265,12 +265,18 @@ handle('save', async (_e, name, data, saveAs, tab) => {
   const known = savedPath || currentFile, base = safeBase(name);
   if (!saveAs && known) {
     if (isReadOnly(known)) return { ro: path.basename(known) };   // the page shows a hint; "Speichern unter" still overwrites on purpose
-    let c = 0;   // 0 write in place, 1 "save as" instead, 2 cancel
-    if (changedOutside(known)) {
-      c = (await mdLinkAsk({ type: 'warning', buttons: [T('Überschreiben'), T('Speichern unter'), T('Abbrechen')], defaultId: 2, cancelId: 2, noLink: true, message: T('Datei wurde extern geändert – überschreiben?'), detail: path.basename(known) })).response;
-      if (c === 2 || otherTab(tab) || (savedPath || currentFile) !== known) return null;
+    let sig = curSig;   // what the file must still look like when it is replaced; after a question: what it looked like when asked
+    for (;;) {
+      let c = 0;   // 0 write in place, 1 "save as" instead, 2 cancel
+      if (changedOutside(known, sig)) {
+        sig = mdStatSig(known);
+        c = (await mdLinkAsk({ type: 'warning', buttons: [T('Überschreiben'), T('Speichern unter'), T('Abbrechen')], defaultId: 2, cancelId: 2, noLink: true, message: T('Datei wurde extern geändert – überschreiben?'), detail: path.basename(known) })).response;
+        if (c === 2 || otherTab(tab) || (savedPath || currentFile) !== known) return null;
+      }
+      if (c !== 0) break;
+      try { writeSafe(known, data, false, () => !changedOutside(known, sig)); } catch (e) { if (e.code === 'CHANGED') continue; throw e; }   // changed meanwhile: ask again
+      curSig = mdStatSig(known); savedPath = known; addRecent(known); return path.basename(known);
     }
-    if (c === 0) { writeSafe(known, data); curSig = mdStatSig(known); savedPath = known; addRecent(known); return path.basename(known); }
   }
   // neues Dokument oder „Speichern unter“: der Ort kommt immer aus dem Dialog des Systems
   // test hook (unpackaged only, see MD_TEST_DIR): the answer of the dialog comes from pick.txt
@@ -350,7 +356,7 @@ const mdStatSig = f => { try { return mdSig(fs.statSync(f)); } catch (e) { retur
 // PDF of the active tab: its signature when Layr last read or wrote it (stored per tab in DOCS). A different file on disk was changed by another
 // program and is never overwritten without asking. A deleted file is simply written again, as md-save does.
 let curSig = null;
-const changedOutside = f => { const now = mdStatSig(f); return !!now && !mdSigSame(curSig, now); };
+const changedOutside = (f, sig = curSig) => { const now = mdStatSig(f); return !!now && !mdSigSame(sig, now); };
 handle('md-open', async (_e, id, p) => {
   const gen = mdGen;
   if (typeof id !== 'string' || !TAB_RX.test(id) || id === activeTab || DOCS.has(id)) return { error: 'tab' };
@@ -463,7 +469,7 @@ function isReadOnly(p) {
   try { if (!(fs.statSync(p).mode & 0o200)) return true; fs.accessSync(p, fs.constants.W_OK); return false; }
   catch (e) { return e.code === 'EACCES' || e.code === 'EPERM' || e.code === 'EROFS'; }
 }
-function writeSafe(t, data, noReplace) {
+function writeSafe(t, data, noReplace, check) {
   if (!noReplace) { try { t = fs.realpathSync(t); } catch (e) {} }   // save through a symlink: replace the target, keep the link
   const dir = path.dirname(t), tmp = path.join(dir, `.${path.basename(t).slice(0, 40)}.${crypto.randomBytes(8).toString('hex')}.layr-tmp`);   // a long name plus the suffix would pass the 255 limit
   const fd = fs.openSync(tmp, 'wx', 0o600);
@@ -479,7 +485,7 @@ function writeSafe(t, data, noReplace) {
       if (linked) { try { fs.unlinkSync(tmp); } catch (e) {} return; }   // the file is in place; a left-over temp file is no failure
       if (fs.existsSync(t)) { const er = new Error('exists'); er.code = 'EEXIST'; throw er; }
     }
-    replaceFile(tmp, t);
+    replaceFile(tmp, t, { check });
   } catch (e) { try { fs.unlinkSync(tmp); } catch (x) {} if (e.code === 'LOCKED') throw new Error(T('Die Datei ist in einem anderen Programm geöffnet.')); if (e.code === 'DENIED') throw new Error(T('Die Datei ist gesperrt oder es fehlt der Zugriff.')); throw e; }
 }
 // Fehlersuche-Protokoll nur mit LAYR_DEBUG=1 und nur im privaten Programmordner (es enthält gedrückte Tasten)
@@ -491,8 +497,10 @@ handle('autosave', (_e, name, data, fresh, tab) => {
   const known = savedPath || (fresh ? null : currentFile);   // a new document never takes over the file that was last opened
   if (known) {
     if (isReadOnly(known)) return { ro: path.basename(known) };
-    if (changedOutside(known)) { const first = !(curSig && curSig.told); curSig = { ...curSig, told: true }; return { ext: path.basename(known), first }; }   // the page shows one notice
-    writeSafe(known, data); curSig = mdStatSig(known); savedPath = known; addRecent(known); return path.basename(known);
+    const ext = () => { const first = !(curSig && curSig.told); curSig = { ...curSig, told: true }; return { ext: path.basename(known), first }; };   // the page shows one notice
+    if (changedOutside(known)) return ext();
+    try { writeSafe(known, data, false, () => !changedOutside(known)); } catch (e) { if (e.code === 'CHANGED') return ext(); throw e; }
+    curSig = mdStatSig(known); savedPath = known; addRecent(known); return path.basename(known);
   }
   // neues Blatt: im zuletzt benutzten Ordner unter einem freien Namen anlegen, nie eine vorhandene Datei ersetzen
   const dir = path.resolve(lastDir), b = safeBase(name).replace(/\.pdf$/i, '');
