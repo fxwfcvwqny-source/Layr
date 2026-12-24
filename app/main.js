@@ -356,7 +356,9 @@ const mdStatSig = f => { try { return mdSig(fs.statSync(f)); } catch (e) { retur
 // PDF of the active tab: its signature when Layr last read or wrote it (stored per tab in DOCS). A different file on disk was changed by another
 // program and is never overwritten without asking. A deleted file is simply written again, as md-save does.
 let curSig = null;
-const changedOutside = (f, sig = curSig) => { const now = mdStatSig(f); return !!now && !mdSigSame(sig, now); };
+const changedOutside = (f, sig = curSig) => {   // any stat error but "not there" throws: the save failed, nothing is known about the file
+  try { return !mdSigSame(sig, mdSig(fs.statSync(f))); } catch (e) { if (e.code === 'ENOENT') return false; throw e; }
+};
 handle('md-open', async (_e, id, p) => {
   const gen = mdGen;
   if (typeof id !== 'string' || !TAB_RX.test(id) || id === activeTab || DOCS.has(id)) return { error: 'tab' };
