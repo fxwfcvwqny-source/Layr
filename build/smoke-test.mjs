@@ -5502,6 +5502,8 @@ else {
       const a1 = outside(A); await edit();
       const x1 = await ev(`(async()=>{$('.toast')&&($('.toast').textContent='');const r=await autoSaveNow();return{r,dirty:S.dirty,msg:($('.toast')||{}).textContent}})()`);
       const x2 = await ev(`(async()=>{$('.toast').textContent='';const r=await autoSaveNow();return{r,msg:$('.toast').textContent}})()`);
+      const paused = () => ev(`(()=>{markDirty();return{st:$('#hdrSave').dataset.st,hint:$('#saveState').textContent}})()`), p1 = await paused();
+      ok('While autosave is paused by an outside change, the save indicator says so after further edits too', p1.st === 'paused' && /angehalten|paused/.test(p1.hint), p1);
       ok('Autosave does not overwrite a PDF changed outside, stays dirty and says so once', !!x1 && x1.r === false && x1.dirty === true && /außerhalb|outside/.test(x1.msg) && !!x2 && x2.r === false && x2.msg === '' && holds(A, a1), { x1, x2, kept: holds(A, a1) });
       const hook = (await ev('werkbank.mdState()') || {}).testHook === true;
       if (!hook) console.log('SKIP PDF changed outside: dialog cases of the manual save need the main-process test hook (unpackaged only)');
@@ -5515,7 +5517,7 @@ else {
         const copied = fs.existsSync(C), after = [await auto()];
         ok('..."Save as" writes a copy, keeps the changed file and autosave follows the copy', c2 === true && copied && holds(A, a1) && String(after) === 'true', { c2, copied, after, kept: holds(A, a1) });
         const k1 = copied ? outside(C) : null; await edit(); await answer(0); const c3 = await ev('save()'), d3 = await asked(), a3 = await auto();
-        ok('..."Overwrite" writes the file and the next autosave works again', c3 === true && d3.length === 1 && copied && !holds(C, k1) && a3 === true, { c3, n: d3.length, a3 });
+        ok('..."Overwrite" writes the file and the next autosave works again', (await paused()).st === 'dirty' && c3 === true && d3.length === 1 && copied && !holds(C, k1) && a3 === true, { c3, n: d3.length, a3 });
         if (d3.length !== 1) ok('"Save as" over the same changed file writes without a second question', false, 'no dialog before');
         else {
           const k2 = outside(C); await edit(); await answer(2); const c4 = await ev('save(true)'), d4 = await asked(), a4 = await auto();
