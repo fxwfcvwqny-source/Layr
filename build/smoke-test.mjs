@@ -5161,13 +5161,17 @@ else {
     const k1 = await ev(`(async()=>{await tabClose(TAB);S.autoSave=true;return{r:await autoSaveNow(),armed:tabArm===TAB}})()`), k1same = same('fx-arm.pdf', o1);
     const k2 = await ev(`(async()=>{await __fx.wait(4300);const r=await autoSaveNow();S.autoSave=false;return r})()`);
     ok('Autosave writes nothing inside the "click again" window of the tab, and does afterwards', !!k1 && k1.armed && k1.r === false && k1same && k2 === true && !same('fx-arm.pdf', o1), { k1, k1same, k2 });
-    const o2 = await arm('fx-ask.pdf'); fs.writeFileSync(mdDir + '/close.txt', '2 3000');
-    { const b = new WebSocket((await (await fetch(`http://127.0.0.1:${PORT}/json/version`)).json()).webSocketDebuggerUrl);   // asks the window to close, like the close button
-      await new Promise((res, rej) => { b.onopen = res; b.onerror = rej; }); b.send(JSON.stringify({ id: 1, method: 'Browser.close' })); await sleep(500); try { b.close(); } catch (e) {} }
-    const q1 = await ev(`(async()=>{S.autoSave=true;return autoSaveNow()})()`), q1same = same('fx-ask.pdf', o2);
-    await sleep(3500); fs.rmSync(mdDir + '/close.txt', { force: true });
-    const q2 = await ev(`(async()=>{const r=await autoSaveNow();S.autoSave=false;return r})()`);
-    ok('Autosave writes nothing while the close question is open, and does after "Cancel"', q1 === false && q1same && q2 === true && !same('fx-ask.pdf', o2), { q1, q1same, q2 });
+    // The close question can only be answered through the unpackaged-only hook: in a packaged app the native dialog would stay open and hold back every later save
+    const closeHook = ((await ev('werkbank.mdState()')) || {}).testHook === true;
+    if (closeHook) {
+      const o2 = await arm('fx-ask.pdf'); fs.writeFileSync(mdDir + '/close.txt', '2 3000');
+      { const b = new WebSocket((await (await fetch(`http://127.0.0.1:${PORT}/json/version`)).json()).webSocketDebuggerUrl);   // asks the window to close, like the close button
+        await new Promise((res, rej) => { b.onopen = res; b.onerror = rej; }); b.send(JSON.stringify({ id: 1, method: 'Browser.close' })); await sleep(500); try { b.close(); } catch (e) {} }
+      const q1 = await ev(`(async()=>{S.autoSave=true;return autoSaveNow()})()`), q1same = same('fx-ask.pdf', o2);
+      await sleep(3500); fs.rmSync(mdDir + '/close.txt', { force: true });
+      const q2 = await ev(`(async()=>{const r=await autoSaveNow();S.autoSave=false;return r})()`);
+      ok('Autosave writes nothing while the close question is open, and does after "Cancel"', q1 === false && q1same && q2 === true && !same('fx-ask.pdf', o2), { q1, q1same, q2 });
+    } else console.log('SKIP Close question: autosave and second start while it is open (test hook LAYR_MD_TEST_DIR not active)');
     // "click again" armed on one tab, then on another: the dirty current tab is still autosaved (no explicit autoSaveNow here)
     await ev('__fx.reset()'); fs.writeFileSync(D + 'fx-two.pdf', Buffer.from(await ev(`(async()=>{const b=await __fx.pdf('two');return btoa(String.fromCharCode(...b))})()`), 'base64')); const o3 = fs.readFileSync(D + 'fx-two.pdf');
     await ev(`(async()=>{S.autoSave=false;await __fx.open(await __fx.pdf('other'),'fx-other-tab.pdf');await __fx.open(await __fx.pdf('two'),'fx-two.pdf')})()`); await setInput('#fxIn', D + 'fx-two.pdf');
@@ -5184,7 +5188,7 @@ else {
       await tabSwitch(a);const sa=await save(),r={tabs:TABS.length,before,sb,bUndo,sa,aUndo:H.u.length,aRedo:H.r.length};await __fx.reset();return r})()`, 90000);
     ok('Redaction, another tab saved, then saved: no undo back to the unredacted page', !!u1 && u1.tabs === 2 && u1.before > 0 && u1.sb === true && u1.bUndo > 0 && u1.sa === true && u1.aUndo === 0 && u1.aRedo === 0, u1);
     // a second start while the close question is open waits for "Cancel"; the current tab is saved before it is left
-    if (process.platform === 'linux') {
+    if (closeHook && process.platform === 'linux') {
       const o4 = await arm('fx-hold.pdf'); fs.writeFileSync(D + 'fx-late.pdf', o4); fs.writeFileSync(mdDir + '/close.txt', '2 5000');
       await ev('S.autoSave=true');
       { const b = new WebSocket((await (await fetch(`http://127.0.0.1:${PORT}/json/version`)).json()).webSocketDebuggerUrl);
