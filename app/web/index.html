@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-fOEhwJtbaRny1DzJMY8tbd3z2LFx8Ak6cer5qrCGQyc=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-GTnfnLCJTAz2bvKmiD3muULCOxrZXRp96Prmq3CNthA=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -3264,7 +3264,7 @@ const I18N_RX=[
 
 let LANG='';try{LANG=localStorage.getItem('pdfwerkbank:lang')||''}catch(e){}
 if(LANG!=='en'&&LANG!=='de')LANG='';
-Object.assign(I18N_EN,{'Bearbeiten':'Edit','Netzplan und Gantt':'Network plan and Gantt','Reihenfolge':'Order','Objekte & Hilfen':'Objects & aids'});
+Object.assign(I18N_EN,{'Automatisches Speichern ist fehlgeschlagen. Deine Änderungen sind noch nicht gespeichert, Layr versucht es erneut.':'Autosave failed. Your changes are not saved yet, Layr will try again.','Diese Datei wurde außerhalb von Layr geändert. Automatisches Speichern überschreibt sie nicht. Mit „Speichern“ entscheidest du, was passiert.':'This file was changed outside Layr. Autosave will not overwrite it. Use “Save” to decide what happens.','Extern geändert':'Changed outside','Automatisches Speichern ist angehalten: Die Datei wurde außerhalb von Layr geändert.':'Autosave is paused: the file was changed outside Layr.','Automatisches Speichern ist angehalten: Die Datei wurde außerhalb von Layr geändert. Mit „Speichern“ entscheidest du, was passiert.':'Autosave is paused: the file was changed outside Layr. Use “Save” to decide what happens.','Bearbeiten':'Edit','Netzplan und Gantt':'Network plan and Gantt','Reihenfolge':'Order','Objekte & Hilfen':'Objects & aids'});
 function tr(s){if(LANG!=='en'||s==null)return s;s=String(s);const k=s.replace(/\s+/g,' ').trim();if(!k)return s;if(s!==k&&Object.prototype.hasOwnProperty.call(I18N_EN,s))return I18N_EN[s];let r=I18N_EN[k];
   if(r==null)for(const[rx,to]of I18N_RX){if(rx.test(k)){r=k.replace(rx,to);break}}
   if(r==null||r===k)return s;return s.match(/^\s*/)[0]+r+s.match(/\s*$/)[0]}
@@ -5934,7 +5934,7 @@ async function openPdf(bytes,name,opt={}){
   const fp=await docFp(bytes),fpOld=await docFp(bytes,1);
   const prevKey=opt.keepHist&&!opt.restore&&S.bytes?storeKey():null; // same document with new bytes (pages, OCR, image, field, undo)
   if(S.doc)pdfClose(S.doc);renderGen++;S.doc=doc;S.bytes=bytes;S.fp=fp;S.fpOld=fpOld;S.crypt=crypt;crBadge();if(opt.isNew&&/^(Neues Blatt|New sheet)\.pdf$/.test(name))name=docBase()+'.pdf';S.name=name;S.sample=!!opt.sample;S.isNew=!!opt.isNew;S.bg=opt.bg||'blank';S.paper=opt.paper||'white';S.sel=null;S.trow=S.tcol=null;S.draft=null;S.num=1;if(!opt.keepHist){H.u=[];H.r=[];S.savedName=null}S.roTold=0;updUndo();
-  if(!opt.keepHist)S.rdPurge=false;
+  if(!opt.keepHist){S.rdPurge=false;if(TAB){TAB.autoFail=0;TAB.extPaused=false}}
   // recovery keys of earlier bytes of this document: kept until the next save (the file on disk may still be that version), then removed
   S.recOld=!opt.keepHist?[]:opt.restore?opt.recOld||[]:[...new Set([...(S.recOld||[]),...(prevKey?[prevKey]:[])])].filter(k=>k!==storeKey());
   S.cards=opt.cards!==undefined?(opt.cards?lkSan(opt.cards):null):(opt.keepHist?S.cards:null);
@@ -6077,7 +6077,7 @@ async function buildOutput(){
   return pdfSave(pdf,await formFill(pdf));
 }
 /* gibt true zurück, wenn gespeichert wurde */
-async function save(saveAs){const r=await save0(saveAs);drawErrNotify();if(r)btnPulse($('#bSave'));return r}
+async function save(saveAs){const r=await save0(saveAs);drawErrNotify();if(r)btnPulse($('#bSave'));else if(TAB&&TAB.autoFail)scheduleAutoSave();return r}   // a manual save that did not work: keep trying
 async function save0(saveAs){
   if(saveLock||rbBusy||dsBusy){toast(tr('Bitte kurz warten, es läuft noch eine Seitenänderung.'));return false}
   const tab=TAB;
@@ -6086,7 +6086,7 @@ async function save0(saveAs){
     const rev=S.rev,cr=S.crypt,b0=S.bytes,out=await crSeal(await buildOutput(),cr),name=outName();
     if(TAB!==tab)return false;   // the tab changed while the file was built: these bytes belong to the other one
     if(S.bytes!==b0){toast(tr('Bitte kurz warten, es läuft noch eine Seitenänderung.'));return false}   // pages rebuilt or undone meanwhile: the file mixes both states
-    const clean=()=>{if(S.rev===rev)S.dirty=false;setSaveState();rdPurge()};
+    const clean=()=>{if(S.rev===rev)S.dirty=false;if(TAB){TAB.autoFail=0;TAB.extPaused=false}setSaveState();rdPurge()};
     const dl=window.claude&&window.claude.use?await window.claude.use('downloads').catch(()=>null):null;
     if(dl){
       try{await dl.save({filename:name,data:new Blob([out],{type:'application/pdf'})});clean();toast(`„${name}“ gespeichert. Das Original ist unverändert.`);return true}
@@ -6105,6 +6105,12 @@ async function save0(saveAs){
 }
 /* ---------- Automatisch speichern (nur in der Linux-App) ---------- */
 let autoT=0,autoBusy=false;
+var AUTO_RETRY=[5000,15000,60000,300000];   // pauses after a failed autosave, the last one repeats (the tests shorten them)
+/* A failed write is tried again while the document stays dirty, with one notice per series of failures. The timer is autoT,
+   so everything that stops the autosave (manual save, tab switch, new edit) stops the retry too. */
+function autoRetry(tab){if(!tab)return;const n=tab.autoFail=(tab.autoFail||0)+1;
+  if(n===1)toast(tr('Automatisches Speichern ist fehlgeschlagen. Deine Änderungen sind noch nicht gespeichert, Layr versucht es erneut.'),1);
+  clearTimeout(autoT);autoT=setTimeout(()=>{if(S.autoSave&&TAB===tab)autoSaveNow()},AUTO_RETRY[Math.min(n,AUTO_RETRY.length)-1])}
 S.rev=0;S.autoSave=true;try{S.autoSave=localStorage.getItem('pdfwerkbank:autosave')!=='0'}catch(e){}
 /* Save indicator (header, next to the file name): design.saveStyle 'icon' = icon only, 'text' = dot/icon plus text; the text is always there for screen readers */
 const SV_SVG=(c,b)=>'<svg class="sv-i'+(c?' '+c:'')+'" viewBox="0 0 16 16" aria-hidden="true">'+b+'</svg>',
@@ -6114,29 +6120,34 @@ const SV_SVG=(c,b)=>'<svg class="sv-i'+(c?' '+c:'')+'" viewBox="0 0 16 16" aria-
     busy:SV_SVG('sv-spin','<circle cx="8" cy="8" r="6" '+SV_ST+' stroke-dasharray="24 14"/>'),
     error:SV_SVG('','<circle cx="8" cy="8" r="6.25" '+SV_ST+'/><path d="M8 4.8v3.8M8 11.1v.1" '+SV_ST+'/>')},
   SV_DOT={...SV_IC,saved:SV_SVG('','<circle cx="8" cy="8" r="5.5" fill="currentColor"/>')},
-  SV_TXT={saved:['Gespeichert','Alle Änderungen sind gespeichert'],dirty:['Nicht gespeichert','Es gibt ungespeicherte Änderungen'],busy:['Speichert …','Wird gespeichert …'],error:['Speichern fehlgeschlagen','Automatisches Speichern ist fehlgeschlagen. Bitte manuell speichern.']};
+  SV_TXT={saved:['Gespeichert','Alle Änderungen sind gespeichert'],dirty:['Nicht gespeichert','Es gibt ungespeicherte Änderungen'],busy:['Speichert …','Wird gespeichert …'],error:['Speichern fehlgeschlagen','Automatisches Speichern ist fehlgeschlagen. Bitte manuell speichern.'],paused:['Extern geändert','Automatisches Speichern ist angehalten: Die Datei wurde außerhalb von Layr geändert.']};
+SV_IC.paused=SV_DOT.paused=SV_IC.error;
 function svRender(hs,st){const text=design.saveStyle==='text',k=st+(text?'t':'i');if(hs._k===k)return;hs._k=k; // unchanged: leave the live region alone
-  const [t,tip]=SV_TXT[st];hs.title=tip;hs.setAttribute('aria-label',tip);
+  const [t,tip]=SV_TXT[st].map(x=>tr(x));hs.title=tip;hs.setAttribute('aria-label',tip);
   const ic=(text?SV_DOT:SV_IC)[st],old=hs.querySelector(':scope>.sv-i'),sp=hs.querySelector(':scope>span');
   if(old&&sp&&!hs.hidden&&hs.offsetWidth){icSwap(hs,old,ic);sp.className=text?'sv-t':'sv-sr';sp.textContent=t}
   else hs.innerHTML=ic+'<span class="'+(text?'sv-t':'sv-sr')+'">'+t+'</span>'}
 function setSaveState(text){{const ns=document.getElementById('ntState');if(ns){ns.textContent=S.dirty?'Wird mit dem PDF gespeichert …':'Im PDF gespeichert';ns.classList.toggle('dirty',!!S.dirty)}}const el=$('#saveState'),hs=$('#hdrSave');if(!el)return;
-  if(hs){const was=hs.dataset.st,now=text?(text==='Speichert …'?'busy':'error'):S.dirty?'dirty':'saved';hs.dataset.st=now;if(now==='saved'&&was==='busy')popEl(hs);
-    hs.hidden=!S.bytes||S.sample;svRender(hs,now);hs.classList.toggle('unsaved',now==='dirty'||now==='error')}
+  const paused=!!(TAB&&TAB.extPaused&&S.autoSave);
+  if(hs){const was=hs.dataset.st,now=text?(text==='Speichert …'?'busy':'error'):paused?'paused':S.dirty?'dirty':'saved';hs.dataset.st=now;if(now==='saved'&&was==='busy')popEl(hs);
+    hs.hidden=!S.bytes||S.sample;svRender(hs,now);hs.classList.toggle('unsaved',now==='dirty'||now==='error'||now==='paused')}
   if(text){el.textContent=text;return}
+  if(paused&&window.werkbank){el.textContent=tr('Automatisches Speichern ist angehalten: Die Datei wurde außerhalb von Layr geändert. Mit „Speichern“ entscheidest du, was passiert.');return}
   el.textContent=!window.werkbank?'Beschriftungen werden im Browser zwischengespeichert.':!S.autoSave?'Automatisch speichern ist aus.':S.dirty?'Ungespeicherte Änderungen …':(S.savedName?`Automatisch gespeichert in „${S.savedName}“.`:'Speichert automatisch in die geöffnete Datei.')}
 function scheduleAutoSave(){if(!window.werkbank||!S.autoSave||S.sample||!S.bytes)return;clearTimeout(autoT);autoT=setTimeout(autoSaveNow,2500)}
 async function autoSaveNow(){
   if(!window.werkbank||!S.bytes||S.sample)return false;if(!S.dirty)return true;
   if(saveLock||editorEl||autoBusy||rbBusy||dsBusy||ovBusyPtr()||DRAG||tabArm===TAB){scheduleAutoSave();return false}
   autoBusy=true;setSaveState('Speichert …');
-  try{const tab=TAB,rev=S.rev,cr=S.crypt,b0=S.bytes,out=await crSeal(await buildOutput(),cr);drawErrNotify();if(TAB!==tab)return false;
+  const tab=TAB;
+  try{const rev=S.rev,cr=S.crypt,b0=S.bytes,out=await crSeal(await buildOutput(),cr);drawErrNotify();if(TAB!==tab)return false;
     if(S.bytes!==b0){scheduleAutoSave();setSaveState();return false}
-    const r=await werkbank.autoSave(outName(),out,S.isNew,tab&&tab.id);if(TAB!==tab)return!!r&&!r.ro&&!r.later;
+    const r=await werkbank.autoSave(outName(),out,S.isNew,tab&&tab.id);if(TAB!==tab)return!!r&&!r.ro&&!r.ext&&!r.later;
     if(r&&r.later){scheduleAutoSave();setSaveState();return false}
+    if(r&&r.ext){if(r.first)toast(tr('Diese Datei wurde außerhalb von Layr geändert. Automatisches Speichern überschreibt sie nicht. Mit „Speichern“ entscheidest du, was passiert.'),1);if(tab)tab.extPaused=true;setSaveState();return false}
     if(r&&r.ro){if(!S.roTold){S.roTold=1;toast(`„${r.ro}“ ist schreibgeschützt und wurde nicht überschrieben. Mit „Speichern unter“ sicherst du eine Kopie.`,1)}setSaveState();return false}
-    if(r){S.savedName=r;recSaved(rev);if(S.rev===rev)S.dirty=false;rdPurge()}setSaveState();return!!r}
-  catch(e){console.error(e);setSaveState('Automatisches Speichern fehlgeschlagen.');return false}
+    if(r){S.savedName=r;recSaved(rev);if(S.rev===rev)S.dirty=false;rdPurge();if(tab){tab.autoFail=0;tab.extPaused=false}setSaveState()}else{setSaveState('Automatisches Speichern fehlgeschlagen.');autoRetry(tab)}return!!r}
+  catch(e){console.error(e);setSaveState('Automatisches Speichern fehlgeschlagen.');if(TAB===tab)autoRetry(tab);return false}
   finally{autoBusy=false}
 }
 $('#autoSave').checked=S.autoSave;
