@@ -8,6 +8,7 @@ Versions 3.10.1 to 3.10.3 were not published; their fixes are included.
 - Edits made while a document loads, is rebuilt, saved or recognised are kept or briefly blocked.
 - Pen drawing is no longer cut off by a resting or lifting palm.
 - A PDF changed by another program (e.g. a sync client) is no longer silently overwritten: autosave leaves it alone and says so, saving asks first.
+- A failed autosave is tried again with growing pauses until it works, and you are told once.
 
 ## New
 

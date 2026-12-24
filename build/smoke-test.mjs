@@ -5486,7 +5486,7 @@ else {
       const pw = await ev(`(async()=>{markDirty();$('#pwDlg').hidden=false;tabBusy=true;const r=await Promise.race([window.__wbSaveForClose(),__fx.wait(5000).then(()=>'hang')]);const msg=(document.querySelector('.toast')||{}).textContent;tabBusy=false;$('#pwDlg').hidden=true;S.dirty=false;return{r,msg}})()`, 30000);
       ok('Closing the app while the password question is open: refused at once with a message', !!pw && pw.r === false && /Passwort/.test(pw.msg), pw);
     }
-    // a PDF changed outside Layr is never overwritten without asking
+    // a PDF changed outside Layr is never overwritten without asking; a failed autosave is retried
     {
       let n = 0;
       const mk = async name => { const f = D + name; fs.writeFileSync(f, Buffer.from(await ev(`(async()=>{const b=await __fx.pdf('${name}');return btoa(String.fromCharCode(...b))})()`), 'base64')); return f; };
@@ -5552,6 +5552,25 @@ else {
         const s1a = await auto(), s0 = outside(S2), s2a = await auto();
         ok('A PDF handed over by a second start is protected too', opened && s1a === true && s2a === false && holds(S2, s0), { opened, s1a, s2a });
       }
+      // a failed autosave is tried again with growing pauses, one notice; success and manual save end it
+      await ev('__fx.reset()'); const F = await mk('fx-retry.pdf'), f0 = fs.readFileSync(F); await openFile(F);
+      const delays = await ev('String(window.AUTO_RETRY)');
+      await ev(`(()=>{window.AUTO_RETRY=[300,600,900,1200];window.__rt={bo:buildOutput,toast,at:[],msg:[]};toast=(m,e)=>{__rt.msg.push(String(m));return __rt.toast(m,e)};
+        buildOutput=async()=>{__rt.at.push(performance.now());throw new Error('boom')};S.autoSave=true})()`);
+      await edit(); const first = await ev('autoSaveNow()');
+      const tried = await waitFor('__rt.at.length>=4', 8000);
+      const rt = await ev(`({gaps:__rt.at.slice(1,4).map((t,i)=>Math.round(t-__rt.at[i])),told:__rt.msg.filter(m=>/fehlgeschlagen|failed/.test(m)).length,dirty:S.dirty})`);
+      ok('A failed autosave is retried with growing pauses and announced once', delays === '5000,15000,60000,300000' && first === false && tried && rt.gaps[0] >= 250 && rt.gaps[1] >= 550 && rt.gaps[2] >= 850 && rt.told === 1 && rt.dirty === true, { delays, first, tried, rt });
+      const locked = await ev(`(async()=>{saveLock=true;const n=__rt.at.length;await __fx.wait(4200);const r=__rt.at.length-n;saveLock=false;return r})()`);
+      ok('No retry writes while a tab action holds the save lock', locked === 0 && tried, locked);
+      await ev('buildOutput=__rt.bo');
+      const healed = await waitFor('!S.dirty', 10000);
+      const quiet = await ev(`(async()=>{let n=0;buildOutput=async(...a)=>{n++;return __rt.bo(...a)};await __fx.wait(4000);return n})()`);
+      ok('The retry saves once writing works again, then stops', tried && healed && quiet === 0 && !holds(F, f0), { healed, quiet });
+      await ev(`buildOutput=async()=>{throw new Error('boom')}`); await edit(); await ev('autoSaveNow()');
+      const man = await ev(`(async()=>{let n=0;buildOutput=async(...a)=>{n++;return __rt.bo(...a)};const r=await save();await __fx.wait(4000);return{r,n,dirty:S.dirty,fail:TAB.autoFail}})()`);
+      ok('A manual save ends the retries', !!man && man.r === true && man.n === 1 && man.dirty === false && man.fail === 0, man);
+      await ev(`S.autoSave=false;clearTimeout(autoT);buildOutput=__rt.bo;toast=__rt.toast;window.AUTO_RETRY=[5000,15000,60000,300000]`);
     }
     // end of review-fix checks
     await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}
