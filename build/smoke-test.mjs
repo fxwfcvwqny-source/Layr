@@ -5502,7 +5502,7 @@ else {
       const a1 = outside(A); await edit();
       const x1 = await ev(`(async()=>{$('.toast')&&($('.toast').textContent='');const r=await autoSaveNow();return{r,dirty:S.dirty,msg:($('.toast')||{}).textContent}})()`);
       const x2 = await ev(`(async()=>{$('.toast').textContent='';const r=await autoSaveNow();return{r,msg:$('.toast').textContent}})()`);
-      const paused = () => ev(`(()=>{markDirty();return{st:$('#hdrSave').dataset.st,hint:$('#saveState').textContent}})()`), p1 = await paused();
+      const paused = () => ev(`(()=>{const a=S.autoSave;S.autoSave=true;markDirty();clearTimeout(autoT);const r={st:$('#hdrSave').dataset.st,hint:$('#saveState').textContent};S.autoSave=a;return r})()`), p1 = await paused();
       ok('While autosave is paused by an outside change, the save indicator says so after further edits too', p1.st === 'paused' && /angehalten|paused/.test(p1.hint), p1);
       ok('Autosave does not overwrite a PDF changed outside, stays dirty and says so once', !!x1 && x1.r === false && x1.dirty === true && /außerhalb|outside/.test(x1.msg) && !!x2 && x2.r === false && x2.msg === '' && holds(A, a1), { x1, x2, kept: holds(A, a1) });
       const hook = (await ev('werkbank.mdState()') || {}).testHook === true;
