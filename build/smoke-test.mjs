@@ -3821,6 +3821,7 @@ else {
     const st = `(()=>{const D=lkData();return{own:D.own.length,st:Object.keys(D.st).length}})()`;
     const E = async (x) => await ev(x, 30000);
     await E(`design.motion='on';applyDesign(true);true`); // earlier checks leave the in-app motion switch off
+    await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });   // Windows Server (CI) has system animations off, which switches holding to "press again"
     const ptr = (sel, type, pt = 'mouse') => `(()=>{const b=document.querySelector(${JSON.stringify(sel)});b.dispatchEvent(new PointerEvent(${JSON.stringify(type)},{pointerType:${JSON.stringify(pt)},isPrimary:true,button:0,bubbles:true}));return true})()`;
     const key = (sel, type, k) => `(()=>{const b=document.querySelector(${JSON.stringify(sel)});b.focus();b.dispatchEvent(new KeyboardEvent(${JSON.stringify(type)},{key:${JSON.stringify(k)},bubbles:true,cancelable:true}));return true})()`;
     const armed = sel => `(()=>{const b=document.querySelector(${JSON.stringify(sel)});return{a:b.classList.contains('hc-armed'),t:b.textContent.trim(),live:document.getElementById('hcLive').textContent}})()`;
