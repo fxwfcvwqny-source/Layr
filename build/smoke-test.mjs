@@ -4,10 +4,11 @@
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
+import path from 'node:path';
 import zlib from 'node:zlib';
 import http from 'node:http';
 
-const exe = process.argv[2];
+const exe = process.argv[2] && path.resolve(process.argv[2]); // absolute: one launch runs with another working directory
 if (!exe || !fs.existsSync(exe)) { console.error('Programmdatei fehlt: ' + exe); process.exit(2); }
 const version = JSON.parse(fs.readFileSync('package.json', 'utf8')).version;
 const PORT = 9339;
