@@ -2,6 +2,12 @@
 
 Versions 3.10.1 to 3.10.3 were not published; their fixes are included.
 
+## Data safety fixes
+
+- Closing, switching tabs, opening files and autosave no longer lose changes or write one document into another file.
+- Edits made while a document loads, is rebuilt, saved or recognised are kept or briefly blocked.
+- Pen drawing is no longer cut off by a resting or lifting palm.
+
 ## New
 
 - Network plan (tool "Netzplan"): enter activities with duration and predecessors, Layr calculates earliest/latest start and end, total and free float and the critical path (IHK notation) and places the plan as nodes with arrows on the sheet. Editable again via "Edit network plan" (object bar or context menu); the table can be pasted from or copied as CSV.

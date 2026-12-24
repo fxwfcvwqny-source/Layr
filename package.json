@@ -1,9 +1,11 @@
 {
   "name": "layr",
-  "version": "3.10.3",
+  "version": "3.11.0",
   "description": "Layr – annotate, draw and take notes on PDFs",
   "main": "app/main.js",
-  "scripts": { "test": "node build/run-tests.mjs" },
+  "scripts": {
+    "test": "node build/run-tests.mjs"
+  },
   "author": {
     "name": "Layr"
   },
