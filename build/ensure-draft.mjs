@@ -14,7 +14,7 @@ if (same.length) {
   console.log(`Entwurf ${tag} gibt es schon (${same.map(x => x.id).join(', ')})`);
   // A reused draft keeps its old target_commitish, so the published tag would land on a stale commit.
   if (GITHUB_SHA) for (const d of same) {
-    const u = await api('/releases/' + d.id, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ target_commitish: GITHUB_SHA }) });
+    const u = await api('/releases/' + d.id, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tag_name: tag, target_commitish: GITHUB_SHA }) }); // without tag_name GitHub turns the draft into "untagged-..." and electron-builder creates more drafts
     if (!u.ok) fail(`Entwurf ${d.id} nicht auf ${GITHUB_SHA} gesetzt: ` + u.status);
     console.log(`Entwurf ${d.id}: target_commitish ${d.target_commitish || '?'} -> ${GITHUB_SHA}`);
   }
