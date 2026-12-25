@@ -1,0 +1,18 @@
+
+          <uap:Extension Category="windows.fileTypeAssociation">
+            <uap:FileTypeAssociation Name="markdown">
+              <uap:DisplayName>Markdown</uap:DisplayName>
+              <uap:SupportedFileTypes>
+                <uap:FileType>.md</uap:FileType>
+                <uap:FileType>.markdown</uap:FileType>
+              </uap:SupportedFileTypes>
+            </uap:FileTypeAssociation>
+          </uap:Extension>
+          <uap:Extension Category="windows.fileTypeAssociation">
+            <uap:FileTypeAssociation Name="docx">
+              <uap:DisplayName>Word (.docx)</uap:DisplayName>
+              <uap:SupportedFileTypes>
+                <uap:FileType>.docx</uap:FileType>
+              </uap:SupportedFileTypes>
+            </uap:FileTypeAssociation>
+          </uap:Extension>

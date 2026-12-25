@@ -100,6 +100,7 @@
         "en-US"
       ],
       "addAutoLaunchExtension": false,
+      "customExtensionsPath": "build/appx-extensions.xml",
       "showNameOnTiles": false,
       "artifactName": "Layr-${version}-Store.${ext}",
       "capabilities": [
@@ -125,7 +126,9 @@
       "vendor": "Layr",
       "description": "PDFs beschriften, zeichnen, Notizen und Diagramme",
       "mimeTypes": [
-        "application/pdf"
+        "application/pdf",
+        "text/markdown",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
       ]
     },
     "publish": {

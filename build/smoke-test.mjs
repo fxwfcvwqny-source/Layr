@@ -835,6 +835,13 @@ else {
     && !/commandLine\.appendSwitch\('ozone-platform'/.test(mainJs));
   // PDF file association uses the original logo with black tile
   ok('PDF file association icon is the original logo with black tile (build/icon.ico), same as the installer', (pj.fileAssociations.find(f => f.ext === 'pdf') || {}).icon === 'build/icon.ico' && pj.win.icon === 'build/icon-transparent.ico' && pj.nsis.installerIcon === 'build/icon.ico');
+  // Markdown and Word are only offered under "Open with": fileAssociations would claim the default type (APP_ASSOCIATE writes the default value of ".ext")
+  const nsh = fs.readFileSync('build/installer.nsh', 'utf8').replace(/^\s*;.*$/gm, ''), appxExt = fs.readFileSync(pj.appx.customExtensionsPath, 'utf8');
+  ok('Markdown and Word: installer adds "Open with" entries, never the default type, and removes them again', JSON.stringify(pj.fileAssociations.map(f => f.ext)) === '["pdf"]' && !pj.win.fileAssociations
+    && ['md', 'markdown', 'docx'].every(x => nsh.includes(`!insertmacro layrOpenWith "${x}" `) && nsh.includes(`!insertmacro APP_UNASSOCIATE "${x}" `)) && /WriteRegNone SHELL_CONTEXT "Software\\Classes\\\.\$\{EXT\}\\OpenWithProgids"/.test(nsh)
+    && !/WriteReg\w+ \S+ "Software\\Classes\\\.[^"\\]*"/.test(nsh) && !/APP_ASSOCIATE|UserChoice/.test(nsh));
+  ok('Markdown and Word: Store package and Linux desktop entry list the types', JSON.stringify([...appxExt.matchAll(/<uap:FileType>([^<]*)</g)].map(m => m[1])) === '[".md",".markdown",".docx"]'
+    && ['application/pdf', 'text/markdown', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'].every(m => pj.linux.mimeTypes.includes(m)));
   // Save As: the system dialog asks for overwrite, and an appended .pdf that already exists is confirmed in main.js (S9-01)
   ok('Save As: overwrite confirmation on the system dialog, appended .pdf existence check before writing', /showSaveDialog\(win, \{ title: T\('Speichern unter'\)[^\n]*properties: \['showOverwriteConfirmation', 'createDirectory'\]/.test(mainJs) && /target \+= '\.pdf';[\s\S]*?if \(fs\.existsSync\(target\) && \(await dialog\.showMessageBox\(win, \{ type: 'warning'[^\n]*\.response !== 0\) return null;/.test(mainJs));
   // Ruler rotates around its centre: the angle field and the handle (Shift = 15 degree steps) keep the centre fixed
