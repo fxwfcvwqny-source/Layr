@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-ZX0L7y+iXbT5dOVOAT4KtPvTItYCDITTcg33KA57ZyE=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-jIagcPb8QvSPDb83z0f+Hi457OJKIZG5jFpIJe1De70=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -8624,7 +8624,7 @@ try{new ResizeObserver(()=>tabInd()).observe(document.getElementById('tabBar'))}
 try{new MutationObserver(()=>tabRender()).observe($('#fname'),{childList:true,characterData:true,subtree:true})}catch(e){}
 // Schließen der App: alle Tabs berücksichtigen
 // Text still being typed (open editor, task or note field) belongs to the document before it says whether it is clean
-window.__wbState=()=>{const st=()=>(closeEditor(),tkFlush(),ntFlush(),{dirty:rbBusy||dsBusy||TABS.some(tabDirty)||!!(S.dirty&&!S.sample&&S.bytes),auto:!!S.autoSave});
+window.__wbState=()=>{const st=()=>(closeEditor(),tkFlush(),ntFlush(),{dirty:rbBusy||dsBusy||TABS.some(tabDirty)||!!(S.dirty&&!S.sample&&S.bytes),auto:!!S.autoSave,rev:(S.rev||0)+mdRev});   // rev: counts every change, so a later question can tell whether something was changed since
   const run=TABS.map(t=>t.md&&t.md.saving).filter(Boolean);return run.length?Promise.all(run).then(st):st()};   // wait for a running Markdown autosave
 window.__wbSaveForClose=async()=>{const stay=m=>{toast(tr(m),1);return false};
   for(let n=0;(tabBusy||rbBusy||dsBusy)&&$('#pwDlg').hidden&&n<TAB_WAIT;n++)await tabSleep(25);   // a tab is still loading: save only when S belongs to TAB again
@@ -8691,17 +8691,18 @@ function mdBuild(t){const m=t.md,pane=document.createElement('div');pane.classNa
   const doc=document.createElement('div');doc.className=m.ro?'md-doc dx-doc':'md-doc';rd.appendChild(doc);
   let ta=null;if(!m.ro){ta=document.createElement('textarea');ta.className='md-ta';ta.hidden=true;ta.spellcheck=false;ta.setAttribute('autocomplete','off');ta.setAttribute('autocapitalize','off');ta.setAttribute('aria-label','Markdown-Text bearbeiten');ta.value=m.draft??m.base;m.draft=null}
   else{doc.appendChild(m.frag);m.frag=null;dxImages(m,doc);dxRegion(rd,m)}
-  pane.append(rd);if(ta){pane.append(ta);ta.addEventListener('input',()=>{if(m.disc!=null){m.disc=null;mdBar(t)}mdDirtyCheck(t);mdPlan(t);if(MF.t===t)mfSoon(true)});ta.addEventListener('scroll',()=>{if(MF.t===t&&MF.mir)MF.mir.scrollTop=ta.scrollTop})}$('#mdStack').appendChild(pane);Object.assign(m,{pane,rd,doc,ta});
+  pane.append(rd);if(ta){pane.append(ta);ta.addEventListener('input',()=>{mdRev++;if(m.disc!=null){m.disc=null;mdBar(t)}mdDirtyCheck(t);mdPlan(t);if(MF.t===t)mfSoon(true)});ta.addEventListener('scroll',()=>{if(MF.t===t&&MF.mir)MF.mir.scrollTop=ta.scrollTop})}$('#mdStack').appendChild(pane);Object.assign(m,{pane,rd,doc,ta});
   doc.addEventListener('click',mdLinkClick);doc.addEventListener('auxclick',mdLinkAux);doc.addEventListener('keydown',mdLinkKey);
   if(ta)doc.addEventListener('click',e=>mdTaskClick(t,e))}
 // Large text of the same length as the saved one is compared debounced (150 ms), not on every input; now=true forces the exact answer (save, tab state, quit)
 const MD_BIG=20000;
+let mdRev=0;   // counts the changes of all Markdown texts (for __wbState)
 function mdDirtyCheck(t,now){const m=t&&t.md;if(!m||!m.ta)return;clearTimeout(m.dT);m.dT=0;const v=m.ta.value;
   if(!now&&v.length>=MD_BIG&&v.length===m.base.length){m.dT=setTimeout(()=>mdDirtyCheck(t,true),150);return}
   const d=!!m.force||v.length!==m.base.length||v!==m.base;
   if(!d&&m.hasDraft){m.hasDraft=false;werkbank.mdDraftDrop(t.id)}   /* back to the saved text: nothing to keep */if(d!==m.dirty){m.dirty=d;tabRender();mdBar(t)}}
 /* recovered text: "discard" shows the saved text again, "undo" brings the recovered one back (until the next edit) */
-function mdPut(t,v,paused){const m=t.md;m.paused=paused;m.ta.value=v;if(m.view==='read')mdRenderRead(t);mdDirtyCheck(t,true);mdBar(t)}
+function mdPut(t,v,paused){const m=t.md;mdRev++;m.paused=paused;m.ta.value=v;if(m.view==='read')mdRenderRead(t);mdDirtyCheck(t,true);mdBar(t)}
 function mdDiscard(t){const m=t&&t.md;if(!m||!m.ta||!m.paused||m.force||m.busy)return;clearTimeout(m.aT);m.aT=m.aStart=0;m.disc=m.ta.value;werkbank.mdDraftBase(t.id,true);mdPut(t,m.base,false);$('#mdUndisc').focus()}
 function mdUndiscard(t){const m=t&&t.md;if(!m||!m.ta||m.disc==null||m.busy)return;const v=m.disc;m.disc=null;werkbank.mdDraftBase(t.id,false);mdPut(t,v,true);if(m.dirty)mdKeep(t);$('#mdDiscard').focus()}   // the draft was dropped with "discard": write it again at once
 // text size of the Markdown and Word tabs, 50 % to 300 %, the same for all of them; the place in the text stays

@@ -791,7 +791,7 @@ async function confirmClose(ctx) {
   const c = await closeDialog(win, { type: 'question', buttons: [T('Speichern'), T('Nicht speichern'), T('Abbrechen')], defaultId: 0, cancelId: 2,
     message: T('Änderungen speichern?'), detail: T('Es gibt ungespeicherte Änderungen.') });
   if (c === 2) return null;
-  if (c === 1) return { discard: true };
+  if (c === 1) return { discard: true, rev: st.rev };   // rev: what the user agreed to throw away
   ctx.closeAsk = false;
   return (await askRenderer(ctx, 'window.__wbSaveForClose()', 120000)) ? { discard: false } : null;
 }
@@ -816,11 +816,11 @@ async function closeAll() {
   try {
     const answers = [];
     for (const x of all) { focusWin(x); const a = await confirmClose(x); if (!a) return; answers.push(a); }
-    // while a later window was asked, one that was clean or saved may have been changed: ask again until every answer still holds
+    // while a later window was asked, an earlier one may have been changed: ask again until every answer still holds
     for (;;) {
-      const st = await Promise.all(all.map((x, i) => answers[i].discard ? null : pageState(x)));
+      const st = await Promise.all(all.map(x => pageState(x)));
       // a page that did not answer before and does now can be asked properly
-      const i = all.findIndex((x, k) => answers[k].noAnswer ? st[k] : !answers[k].discard && (!st[k] || st[k].dirty));
+      const i = all.findIndex((x, k) => answers[k].noAnswer ? st[k] : answers[k].discard ? st[k] && st[k].rev !== answers[k].rev : !st[k] || st[k].dirty);
       if (i < 0) break;
       focusWin(all[i]); const a = await confirmClose(all[i]); if (!a) return; answers[i] = a;
     }

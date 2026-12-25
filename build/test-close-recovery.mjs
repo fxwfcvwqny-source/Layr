@@ -228,6 +228,17 @@ try {
     const n = await count(2), r = n === 2 && await a.run('return [S.dirty,texts()]');
     ok('Close all: a window that did not answer is asked properly once it does', /^(Schließen|Close)\|/.test(dead) && n === 2 && J(r) === J([true, ['BACK']]) && SAVE.test(asked()), [dead, n, r, asked()]);
   });
+  await part('Closing all, discarded window changed again', async () => {
+    const a = await start(D('a.pdf')); await a.run('flip(false)'); await a.open('one.md'); await a.run(`type(md('one.md'),'throw away\\n')`);
+    const b = await another(a, D('b.pdf')); await b.run(`add('B');await w(600)`);
+    answer('1 2500'); await close(b, 'closeAll'); await sleep(1500); answer('1 6000'); await sleep(3500);
+    await a.run(`type(md('one.md'),'typed after the answer\\n')`); answer('2'); await sleep(6000);
+    const n = await count(2), text = n === 2 && await a.run(`return [md('one.md').md.ta.value,md('one.md').md.dirty]`);
+    ok('Close all: changes made after "Don\'t save" are asked about again', n === 2 && J(text) === J(['typed after the answer\n', true]), [n, text]);
+    answer('1'); await close(a, 'closeAll');
+    const left = await count(0);
+    ok('Close all: "Don\'t save" for every window closes without asking twice', left === 0 && rd('one.md') === 'one.md original\n', left);
+  });
   // NEXT PART
 } catch (e) { ok('test run', false, String(e && e.stack || e)); }
 finally {
