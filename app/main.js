@@ -9,7 +9,7 @@ const REPO = 'fxwfcvwqny-source/Layr';   // öffentliche Seite für Downloads un
 const STORE = process.windowsStore === true || process.env.LAYR_STORE_TEST === '1' || (process.platform === 'linux' && require('fs').existsSync('/.flatpak-info')); // Flatpak: Updates kommen über Flathub
 const path = require('path');
 const fs = require('fs');
-const { moveNoReplace, replaceFile, openQueue } = require('./mainutil.js');
+const { moveNoReplace, replaceFile, openQueue, restorePrevious, replaceDir } = require('./mainutil.js');
 // Linux: Einstellungen und Zwischenspeicher immer im selben Ordner wie bisher (.deb und AppImage teilen sie sich)
 if (process.platform === 'linux') { try { app.setPath('userData', path.join(app.getPath('appData'), 'PDF-Werkbank')); } catch (e) {} }
 
@@ -1168,7 +1168,11 @@ const { MODELS: ASR_MODELS, DEFAULT: ASR_DEFAULT, isModel: asrIsModel, installed
 const ASR_TEST = !app.isPackaged && /^http:\/\/(127\.0\.0\.1|localhost):\d+\/[\w./-]+$/.test(process.env.LAYR_ASR_URL || '') ? process.env.LAYR_ASR_URL : null;
 const ASR_ROOT = () => path.join(app.getPath('userData'), 'models');
 const asrDir = id => path.join(ASR_ROOT(), ASR_MODELS[id].folder);
-const asrInstalled = id => asrInstalledState(id, f => fs.statSync(path.join(asrDir(id), f)).size);   // 'current', 'old' (earlier package, keeps working) or null
+// 'current', 'old' (earlier package, keeps working) or null. An interrupted update leaves only the backup: it is put back first.
+function asrInstalled(id) {
+  if (!asrSwap) { try { restorePrevious(asrDir(id)); } catch (e) {} }
+  return asrInstalledState(id, f => fs.statSync(path.join(asrDir(id), f)).size);
+}
 let asrJob = null, asrW = null, asrReady = null, asrIdle = 0, asrSeq = 0;
 let asrSwap = false;   // the files of a model are being replaced or removed: no dictation may start
 const asrPend = new Map();
@@ -1261,14 +1265,13 @@ async function asrVerifyInstall(job, tar, root, part, { got, hex }) {
       if (job.canceled) throw new Error('canceled');   // hashing takes a while: a cancel during it must still stop the installation
     }
     if (job.canceled) throw new Error('canceled');
-    const dst = asrDir(id), bak = path.join(tmp, 'previous');
+    const dst = asrDir(id);
     if (fs.existsSync(dst)) {   // update: only between dictations, and the previous files come back if the new ones cannot be put in place
       while (id === asrActive() && asrInUse()) { if (job.canceled) throw new Error('canceled'); await new Promise(r => setTimeout(r, 300)); }
       asrSwap = true;
       if (id === asrActive()) await asrKillWait();
-      fs.renameSync(dst, bak);
     }
-    try { fs.renameSync(path.join(tmp, m.dir), dst); } catch (e) { try { fs.renameSync(bak, dst); } catch (x) {} throw e; }
+    replaceDir(path.join(tmp, m.dir), dst);
     asrSend('done', 1, 1);
   } finally {
     asrSwap = false;
@@ -1330,7 +1333,7 @@ handle('asr-remove', async (ctx, id) => {
   asrSwap = true;
   try {
     if (cur) await asrKillWait();
-    fs.rmSync(asrDir(id), { recursive: true, force: true });
+    for (const d of [asrDir(id) + '.previous', asrDir(id)]) fs.rmSync(d, { recursive: true, force: true });   // the backup first, or it would bring the model back
     if (cur) { const next = Object.keys(ASR_MODELS).find(k => asrInstalled(k)); try { asrSetActive(next || ASR_DEFAULT); } catch (e) {} }   // go on with another installed model
     return { ok: true };
   } catch (e) { return { error: 'rm' }; } finally { asrSwap = false; asrSend('state'); }

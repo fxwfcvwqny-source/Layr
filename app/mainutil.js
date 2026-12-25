@@ -39,4 +39,22 @@ function openQueue(deliver, max = 10) {
     take() { return q.splice(0); },   // the window closes: what still waits goes elsewhere
     close() { ready = false; closed = true; q.length = 0; } };   // the page is gone for good
 }
-module.exports = { moveNoReplace, replaceFile, openQueue };
+// Folders are replaced through a backup next to them, <dst>.previous (never inside a temporary folder that is deleted).
+// A lone backup is the only copy left: put it back. An existing dst is never touched.
+function restorePrevious(dst, fsx = fs) { const bak = dst + '.previous'; if (!fsx.existsSync(dst) && fsx.existsSync(bak)) fsx.renameSync(bak, dst); }
+// Put src in the place of dst. The backup is deleted only after a successful swap; if the swap fails it is restored, with retries.
+function replaceDir(src, dst, { fsx = fs, wait = sleepSync, delays = [100, 300, 800] } = {}) {
+  const bak = dst + '.previous', drop = () => fsx.rmSync(bak, { recursive: true, force: true });
+  restorePrevious(dst, fsx);
+  if (fsx.existsSync(dst)) { drop(); fsx.renameSync(dst, bak); }
+  try { fsx.renameSync(src, dst); }
+  catch (e) {
+    for (let i = 0; ; i++) {
+      try { restorePrevious(dst, fsx); break; }
+      catch (x) { if (i >= delays.length) break; wait(delays[i]); }   // still locked: the backup stays and is restored at the next look
+    }
+    throw e;
+  }
+  try { drop(); } catch (e) {}
+}
+module.exports = { moveNoReplace, replaceFile, openQueue, restorePrevious, replaceDir };

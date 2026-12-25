@@ -40,4 +40,19 @@ const run = (fsx, platform) => { const waits = []; try { u.replaceFile('t', 'x',
   t('models: a missing file or a mix of packages is not installed', installedState('parakeet-v3', sizes({})) === null && installedState('parakeet-v3', sizes({ ...now('parakeet-v3'), 'encoder.int8.weights': 5 })) === null
     && installedState('parakeet-v3', sizes({ ...v3.old[0], 'encoder.int8.onnx': now('parakeet-v3')['encoder.int8.onnx'] })) === null && installedState('parakeet-v3', sizes({ ...v3.old[1], 'encoder.int8.onnx': 652282294 })) === null);
   t('models: unknown names are refused', !isModel('__proto__') && !isModel('../x') && !isModel(undefined) && isModel('whisper-turbo')); }
+// replacing a folder: the backup next to it survives a failed swap (real file system, renames made to fail)
+{ const fs = require('node:fs'), path = require('node:path'), root = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'layr-swap-'));
+  const dst = path.join(root, 'model'), src = path.join(root, '.unpack-x'), bak = dst + '.previous', read = d => fs.existsSync(d) ? fs.readFileSync(path.join(d, 'f'), 'utf8') : null;
+  const put = (d, x) => { fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, 'f'), x); };
+  const failing = n => ({ ...fs, existsSync: fs.existsSync, renameSync(a, b) { if (b === dst && n-- > 0) throw err('EPERM'); fs.renameSync(a, b); } });
+  const swap = n => { try { u.replaceDir(src, dst, { fsx: failing(n), wait: () => {} }); return 'ok'; } catch (e) { return e.code; } };
+  put(dst, 'old'); put(src, 'new'); const a = [swap(0), read(dst), read(bak)];
+  t('replace folder: new content in place, backup gone', String(a) === 'ok,new,', a);
+  put(src, 'newer'); const b = [swap(2), read(dst), read(bak)];
+  t('replace folder: a failed swap restores the old one, also after a failed restore', String(b) === 'EPERM,new,', b);
+  const c = [swap(99), read(dst), read(bak)];
+  t('replace folder: if restoring keeps failing the backup stays', String(c) === 'EPERM,,new', c);
+  u.restorePrevious(dst); const d = [read(dst), read(bak)];
+  t('replace folder: a lone backup is put back', String(d) === 'new,', d);
+  fs.rmSync(root, { recursive: true, force: true }); }
 process.exit(bad ? 1 : 0);
