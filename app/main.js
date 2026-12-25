@@ -802,7 +802,10 @@ async function finishClose(ctx, answer) {
     // the page checks the revision itself and then drops its snapshots (it must not offer the discarded changes again); run too late, it does nothing
     if (!await askRenderer(ctx, `window.__wbDiscard ? window.__wbDiscard(${Number(answer.rev)}, ${Date.now() + 5000}) : true`, 6500)) return false;
     ctx.draftsClosed = true; for (const m of ctx.MDS.values()) if (!m.ro) draftDrop(m.p);
-  } else if (!answer.noAnswer && (await pageState(ctx))?.dirty) return false;
+  } else if (!answer.noAnswer) {
+    const st = await pageState(ctx);
+    if (!st || st.dirty) return false;   // no answer does not mean clean
+  }
   ctx.allowClose = true; ctx.win.close();
   return true;
 }

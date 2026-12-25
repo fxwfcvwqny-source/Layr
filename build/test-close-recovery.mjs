@@ -300,6 +300,16 @@ try {
       await w(1000);const r=[document.getElementById('fname').textContent,p.snap&&p.snap.name];await tabSwitch(p);await w(500);r.push(S.name,texts(),S.pk===await werkbank.docKey(),JSON.parse(localStorage.getItem(storeKey())||'[[]]')[0].length);return r`);
     ok('Rename: a tab that was left meanwhile gets the new name and keeps its snapshot, the tab in front keeps its own', J(r) === J(['one.md', 'ren2.pdf', 'ren2.pdf', ['LEFT'], true, 1]) && fs.existsSync(D('ren2.pdf')), r);
   });
+  await part('Discard that does not end in closing', async () => {
+    const a = await start(D('a.pdf')); await a.run(`flip(false);add('STAYS');await w(600)`);
+    const late = await a.run(`const f=tkFlush;tkFlush=()=>{const t=Date.now();while(Date.now()-t<300);f()};const r=__wbDiscard((S.rev||0)+mdRev,Date.now()+100);tkFlush=f;return [r,recOff]`);
+    ok('Close: a discard that runs out of time while flushing does nothing', J(late) === J([false, false]), late);
+    // the page discards, but main gets no confirmation: it asks again, and that question is cancelled
+    await a.run(`const f=__wbDiscard;__wbDiscard=(r,u)=>{window.__off=f(r,u)&&recOff;return false}`);
+    answer('1 2000'); await close(a); await sleep(1000); answer('2'); await sleep(4000);
+    const r = [await count(1), await a.run('return [window.__off,recOff]')];
+    ok('Close: a window that stays open after a discard writes recovery snapshots again', J(r) === J([1, [true, false]]), r);
+  });
   // NEXT PART
 } catch (e) { ok('test run', false, String(e && e.stack || e)); }
 finally {
