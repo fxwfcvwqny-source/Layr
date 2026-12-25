@@ -87,6 +87,18 @@ try {
     const seen = await a.run('return [S.name,texts()]');
     ok('Second start: a file that waited for the close question opens as it was saved', !fs.readFileSync(D('b.pdf')).equals(orig) && J(seen) === J(['b.pdf', ['NEW WORK']]), seen);
   });
+  await part('Open text editor', async () => {
+    const a = await start(D('a.pdf')); await a.run(`flip(false);add('BASE');await save(false);await w(500)`);
+    const typed = t => a.run(`editText(0,S.pages[0].objs[0]);await w(500);const e=document.getElementById('textEditor');e.value=${J(t)};e.setSelectionRange(e.value.length,e.value.length);e.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText'}));await w(200);return [!!editorEl,S.dirty]`);
+    const before = await typed('BASE TYPED');
+    answer('2'); await close(a); await sleep(2500);
+    const kept = await count(1), text = kept && await a.run('return [texts(),S.dirty]');
+    ok('Close: text in an open editor counts as unsaved, "Cancel" keeps it', J(before) === J([true, false]) && kept === 1 && J(text) === J([['BASE TYPED'], true]), [before, kept, text]);
+    await a.run('undo()'); await typed('BASE SAVED'); answer('0'); await close(a);
+    const left = await count(0); await kill();
+    const b = await start(D('a.pdf')), again = await b.run('return texts()');
+    ok('Close: "Save" writes the text of the open editor', left === 0 && J(again) === J(['BASE SAVED']), [left, again]);
+  });
   // NEXT PART
 } catch (e) { ok('test run', false, String(e && e.stack || e)); }
 finally {
