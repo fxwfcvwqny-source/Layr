@@ -85,7 +85,44 @@ try {
   const heads = await render(J(H(2, 'früh') + H(1, 'Eins') + H(2, 'A') + H(2, 'B') + H(3, 'tief') + H(1, 'Zwei') + H(2, 'C') + H(1, 'ohne', '<w:numPr><w:numId w:val="0"/></w:numPr>') + H(4, 'Punkt')),
     { ...numbering, 'word/styles.xml': `<w:styles ${NS}>${[1, 2, 3, 4].map(n => st('H' + n, 'heading ' + n, '', num(4, n - 1))).join('')}</w:styles>` }, `[...box.children].map(e=>e.tagName+' '+e.textContent)`);
   ok('Word: numbered headings show their number as text', J(heads.got) === J(['H2 I.a) früh', 'H1 I. Eins', 'H2 I.a) A', 'H2 I.b) B', 'H3 1.2.1 tief', 'H1 II. Zwei', 'H2 II.a) C', 'H1 ohne', 'H4 Punkt']), heads.got);
-  //@@
+
+  // ---- surface of a Markdown tab
+  const size = (width, height = 800) => cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+  const media = (...f) => cdp('Emulation.setEmulatedMedia', { features: f.map(([name, value]) => ({ name, value })) });
+  await size(1300);
+  const text = '# Titel\n\nEin **fet**ter Wort und noch ein wort.\n\n' + Array.from({ length: 80 }, (_, i) => `Absatz ${i} mit etwas Text\n`).join('\n') + '\nletztes Wort\n';
+  fs.writeFileSync(D('a.md'), text); await open('a.md');
+  const z = await run(`const m=TAB.md,fs=e=>parseFloat(getComputedStyle(e).fontSize),r={};m.rd.focus();r.p=[key('+',{ctrlKey:true}),key('=',{ctrlKey:true})];r.up=[fs(m.doc),fs(m.ta)];
+    key('0',{ctrlKey:true});r.zero=[fs(m.doc),fs(m.ta)];for(let i=0;i<9;i++)key('-',{ctrlKey:true});r.min=fs(m.doc);r.toast=toastText();key('0',{ctrlKey:true});return r`);
+  ok('Zoom: Ctrl +/-/0 sizes the text of both views, 50 % is the smallest', J(z) === J({ p: [true, true], up: [18, 16.8], zero: [15, 14], min: 7.5, toast: 'Zoom 50 %' }), z);
+  const seg = await run(`const m=TAB.md,r=[];m.rd.focus();const s=()=>r.push([m.view,$i('mdBtnRead').getAttribute('aria-pressed'),$i('mdBtnEdit').getAttribute('aria-pressed'),(document.activeElement===m.ta)+'']);
+    key('e',{ctrlKey:true});s();key('у',{ctrlKey:true,code:'KeyE'});s();await w(400);const i=document.querySelector('#mdSeg .seg-ind').getBoundingClientRect(),b=$i('mdBtnRead').getBoundingClientRect();return{r,glide:Math.abs(i.left-b.left)<2&&Math.abs(i.width-b.width)<2}`);
+  ok('Read/edit: one segmented control, Ctrl+E switches (also on a Cyrillic layout), the highlight follows', J(seg.r) === J([['edit', 'false', 'true', 'true'], ['read', 'true', 'false', 'false']]) && seg.glide, seg);
+  const state = await run(`const t=TAB,r=[],s=()=>r.push([$i('mdState').textContent,shown('mdDot')]);s();type(t,t.md.base+'x');s();await mdSaveTab(t,false,true);s();setLang('en');await w(50);s();setLang('de');await w(50);s();return{r,auto:shown('autoHdr'),role:$i('mdState').getAttribute('role')}`);
+  ok('State next to the name (de/en), autosave switch visible', J(state) === J({ r: [['Gespeichert', false], ['Nicht gespeichert', true], ['Gespeichert', false], ['Saved', false], ['Gespeichert', false]], auto: true, role: 'status' }), state);
+  const narrow = [];
+  for (const w of [860, 420]) { await size(w); narrow.push(await run(`type(TAB,TAB.md.base+'y');await w(200);const y=[...$i('mdBar').querySelectorAll('button')].map(b=>b.getBoundingClientRect());const r={row:y.every(b=>Math.abs(b.top+b.height/2-y[0].top-y[0].height/2)<2),fits:y.every(b=>b.right<=innerWidth&&b.width>=24),label:$i('mdBtnRead').getAttribute('aria-label'),text:shown('mdBtnRead')&&$i('mdBtnRead').querySelector('span').getClientRects().length,pill:document.querySelector('#mdSeg .seg-ind').getClientRects().length};type(TAB,TAB.md.base);return r`)); }
+  ok('Narrow window (860 and 420 px): one row, read/edit as icons with a name', narrow.every(r => r.row && r.fits && r.label === 'Lesen' && r.text === 0 && r.pill === 1), narrow);
+  await size(1300);
+  await media(['forced-colors', 'active']);
+  const fc = await run(`const m=TAB.md;type(TAB,m.base+'z');key('e',{ctrlKey:true});toast('Hallo');await w(400);const cs=e=>getComputedStyle(e),td=cs(document.querySelector('.tab.on .td')),t=cs(document.querySelector('.toast'));
+    const r={dot:td.backgroundColor!==cs(document.querySelector('.tab.on')).backgroundColor,toast:t.borderTopWidth+t.borderTopStyle,ta:cs(m.ta).outlineStyle};mdView(TAB,'read');const probe=document.createElement('i');probe.style.cssText='forced-color-adjust:none;color:CanvasText;background:Canvas';document.body.append(probe);r.doc=cs(m.doc).backgroundColor===cs(probe).backgroundColor&&cs(m.doc).color===cs(probe).color;probe.remove();type(TAB,m.base);mdView(TAB,'read');return r`);
+  ok('Forced colors: unsaved dot in the tab, toast border and text field focus are visible', J(fc) === J({ dot: true, toast: '1pxsolid', ta: 'solid', doc: true }), fc);
+  await media();
+
+  // ---- read-only file
+  fs.writeFileSync(D('ro.md'), 'fest\n'); fs.chmodSync(D('ro.md'), 0o444); await open('ro.md');
+  const lock = await run(`const r=[TAB.md.locked,shown('mdLocked'),/Speichern unter/.test($i('mdLocked').textContent)];await tabClose(TAB);r.push(shown('mdLocked'));return r`);
+  ok('Read-only .md: visible note with "save as", gone with the tab', J(lock) === '[true,true,true,false]', lock);
+
+  // ---- recovered text: discard and undo
+  fs.writeFileSync(D('r.md'), 'alt\n'); await open('r.md');
+  await run(`type(TAB,'neu\\n');await w(3300)`); await kill(); await start(); await run(`$i('langDlg').hidden=true;await w(1000)`);
+  const bar = `[shown('mdRestored'),shown('mdDiscard'),shown('mdUndisc'),TAB.md.ta.value,TAB.md.dirty,TAB.md.paused,document.activeElement.id]`;
+  const rec = await run(`const t=TABS.find(t=>t.md&&t.md.name==='r.md');if(!t)return null;if(t!==TAB)await tabSwitch(t);flip(true);const r=[$i('mdRestored').getAttribute('role'),${bar}];$i('mdDiscard').click();r.push(${bar},TAB.md.doc.textContent);$i('mdUndisc').click();r.push(${bar});await w(3300);return r`);
+  ok('Recovered text: "discard" shows the saved text, "undo" brings it back unsaved and still paused', J(rec) === J(['status', [true, true, false, 'neu\n', true, true, rec?.[1]?.[6]], [true, false, true, 'alt\n', false, false, 'mdUndisc'], 'alt', [true, true, false, 'neu\n', true, true, 'mdDiscard']]) && rd('r.md') === 'alt\n', rec);
+  const rec2 = await run(`$i('mdDiscard').click();type(TAB,'getippt\\n');const r=[shown('mdRestored')];await w(3300);r.push(TAB.md.dirty);return r`);
+  ok('Recovered text: after "discard" typing goes on as usual, autosave included', J(rec2) === '[false,false]' && rd('r.md') === 'getippt\n', rec2);
 } catch (e) { ok('Lauf ohne Ausnahme', false, String(e && e.stack || e)); }
 await kill();
 for (const d of [profile, dir]) try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) {}
