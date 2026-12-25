@@ -53,6 +53,7 @@ PDF, annotate PDF, sign PDF, notes, dictation, diagram, subnet
 • Network plan and Gantt chart: enter activities, Layr calculates dates, float and the critical path.
 • Markdown: read, edit and save .md files, with automatic saving and a local draft if saving fails.
 • Word: open .docx files read only. Layr never changes them.
+• Markdown and Word files offer Layr under "Open with". Your default programs stay as they are.
 • Move or drag objects to another page; delete marked table rows and columns.
 • Safer saving: Layr asks before overwriting a file that another program has changed and retries a failed automatic save.
 • Pen strokes are no longer cut off by a resting palm.

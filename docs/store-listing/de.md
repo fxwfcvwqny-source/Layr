@@ -53,6 +53,7 @@ PDF, PDF bearbeiten, Unterschrift, Notizen, Diktieren, Diagramm, Subnetz
 • Netzplan und Gantt-Diagramm: Vorgänge eingeben, Layr berechnet Termine, Puffer und den kritischen Pfad.
 • Markdown: .md-Dateien lesen, bearbeiten und speichern, mit automatischem Speichern und lokalem Entwurf, falls das Speichern scheitert.
 • Word: .docx-Dateien nur lesend öffnen. Layr ändert sie nie.
+• Markdown- und Word-Dateien bieten Layr unter „Öffnen mit“ an. Deine Standardprogramme bleiben, wie sie sind.
 • Objekte auf eine andere Seite verschieben oder ziehen; markierte Tabellenzeilen und -spalten löschen.
 • Sichereres Speichern: Layr fragt, bevor es eine von einem anderen Programm geänderte Datei überschreibt, und versucht fehlgeschlagenes automatisches Speichern erneut.
 • Stiftstriche brechen nicht mehr ab, wenn die Hand aufliegt.

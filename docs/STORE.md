@@ -84,7 +84,7 @@ Mit dem Windows App Certification Kit das Paket prüfen: `appcert.exe reset`, da
 - Die Store-Version hat keine eigene Update-Suche. Updates kommen nur über den Store.
 - **Ctrl+. (Leisten ein/aus):** Auf Layouts, bei denen „.“ Umschalt braucht (z. B. AZERTY), ist die Taste Ctrl+Umschalt+. und löst dieselbe Aktion aus. Auf US-Layouts löst Ctrl+Umschalt+. ebenfalls Ctrl+. aus. Eigene Belegungen bleiben unberührt.
 - Die GitHub-Version (NSIS-Installer, AppImage, .deb) bleibt unverändert und behält ihre Updates.
-- Windows fragt beim ersten Start nicht nach der PDF-Zuordnung. Layr erscheint unter „Öffnen mit“ bzw. in den Einstellungen unter „Standard-Apps“. Oder Windows fragt, wenn der Nutzer das nächste Mal eine PDF öffnet.
+- Windows fragt beim ersten Start nicht nach der PDF-Zuordnung. Layr erscheint unter „Öffnen mit“ bzw. in den Einstellungen unter „Standard-Apps“. Oder Windows fragt, wenn der Nutzer das nächste Mal eine PDF öffnet. Für `.md`, `.markdown` und `.docx` gilt dasselbe (`build/appx-extensions.xml`).
 - Das Paket entsteht nur auf Windows (Workflow). Auf Linux lässt es sich nicht bauen.
 - Logos sind aus `build/icon.png` erzeugt (`build/make-appx-assets.mjs`). Eine Prüfung durch den Store steht noch aus.
 

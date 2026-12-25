@@ -205,6 +205,13 @@ Windows-Skalierung: vorab notieren (Einstellungen, Anzeige) und möglichst bei 1
 - [ ] .docx öffnen → Text, Überschriften, Listen, Tabellen und Bilder lesbar, "Nur lesen", kein Speichern-Knopf; die Datei bleibt unverändert.
 - [ ] Strg+F in Markdown (Lesen und Bearbeiten) und Word → Suchleiste mit Trefferzahl, Enter / Umschalt+Enter springt, Esc schließt; beim Tabwechsel geht sie zu. In einer PDF öffnet Strg+F weiter die PDF-Suche.
 - [ ] Strg+Plus / Strg+Minus / Strg+0 in Markdown und Word → Text größer, kleiner, 100 %; in einer PDF ändert sich weiter der Seitenzoom.
+- [ ] [Windows] Vor der Installation notieren, womit .md und .docx per Doppelklick aufgehen. Layr installieren → beide gehen weiter mit demselben Programm auf (.docx mit Word). War für .md nichts festgelegt, notieren, was der Doppelklick macht.
+- [ ] [Windows] Rechtsklick auf eine .md, eine .markdown und eine .docx → "Öffnen mit" zeigt Layr (ggf. unter "Andere App auswählen"). Einmal bei geschlossenem und einmal bei laufendem Layr öffnen → die Datei steht im Vordergrund, .docx mit "Nur lesen". Auch mit Leerzeichen und Umlauten im Dateinamen.
+- [ ] [Windows] "Öffnen mit" → "Andere App auswählen" → Layr → "Immer" für .md und .docx → Doppelklick öffnet Layr, die Dateien haben das Layr-Symbol. Danach Layr noch einmal darüber installieren → die Wahl bleibt.
+- [ ] [Windows] Eine .doc über "Öffnen mit" → "App auf dem PC auswählen" mit Layr.exe öffnen → Meldung, dass Layr nur .docx liest.
+- [ ] [Windows] Layr deinstallieren → "Öffnen mit" zeigt Layr bei .md, .markdown und .docx nicht mehr, .docx geht wieder mit Word auf (oder Windows fragt). In `regedit` gibt es unter `HKEY_CURRENT_USER\Software\Classes` weder `Layr.Markdown` noch `Layr.Docx`.
+- [ ] [Windows, Store-Version] "Öffnen mit" zeigt Layr PDF bei .md, .markdown und .docx, das Standardprogramm bleibt.
+- [ ] [Linux] .deb installieren, .md und .docx im Dateimanager über "Öffnen mit" → Layr wird angeboten und öffnet die Datei, auch wenn Layr schon läuft.
 
 ## Bekannte Grenzen (bitte nicht melden)
 - Gedrehter Text hat achsenparallele Hervorhebung; Texthintergrund und Wortformatierung fehlen bei gestapeltem Text.
