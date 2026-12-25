@@ -1219,6 +1219,7 @@ async function asrRunJob(id, fill, imp, owner) {
     if (freeBytes(root) < need + 100e6) return { error: 'space', need };
     const tar = tarPath(); if (!tar) return { error: 'tar' };
     try { fs.rmSync(part, { force: true }); } catch (e) {}
+    try { for (const d of fs.readdirSync(root)) if (d.startsWith('.unpack-')) fs.rmSync(path.join(root, d), { recursive: true, force: true }); } catch (e) {}   // left over after a crash
     const pkg = await fill(job, part);
     await asrVerifyInstall(job, tar, root, part, pkg);
     if (!before && !asrInUse()) { try { asrSetActive(id); } catch (e) {} }   // a newly installed model is used right away, unless a window dictates with another one
