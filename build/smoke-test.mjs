@@ -28,7 +28,7 @@ const mdDir = fs.mkdtempSync(os.tmpdir() + '/layr-smoke-md-');
 env.LAYR_MD_TEST_DIR = mdDir;
 env.LAYR_MD_TEST_LINKS = '1';   // Markdown link test hook (unpackaged only): stub dialog and shell.openExternal, recorded in the main process
 // stalled-download test (Linux, unpackaged hooks only): a local server that sends a few bytes of a huge body and then hangs
-const stallSrv = process.platform === 'linux' ? http.createServer((q, res) => { res.writeHead(200, { 'content-length': String(q.url.startsWith('/asr') ? 488251891 : 4e6) }); res.write(Buffer.alloc(100)); }) : null;
+const stallSrv = process.platform === 'linux' ? http.createServer((q, res) => { res.writeHead(200, { 'content-length': String(q.url.startsWith('/asr') ? 488343609 : 4e6) }); res.write(Buffer.alloc(100)); }) : null;
 if (stallSrv) { await new Promise(res => stallSrv.listen(0, '127.0.0.1', res)); const sp = stallSrv.address().port; env.LAYR_ASR_URL = `http://127.0.0.1:${sp}/asr.bin`; env.LAYR_DICT_URL = `http://127.0.0.1:${sp}/dict.tgz`; env.LAYR_DL_IDLE_MS = '1500'; }
 if (await fetch(`http://127.0.0.1:${PORT}/json/version`, { signal: AbortSignal.timeout(1000) }).then(() => true, () => false)) { console.error(`port ${PORT} is already in use (stale Layr?)`); process.exit(1); }
 const proc = spawn(exe, args, { env, stdio: 'ignore' });

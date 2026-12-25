@@ -871,10 +871,10 @@ app.on('will-quit', () => { if (installOnQuit && pending) { asrKill(); installNo
 const ASR_TEST = !app.isPackaged && /^http:\/\/(127\.0\.0\.1|localhost):\d+\/[\w./-]+$/.test(process.env.LAYR_ASR_URL || '') ? process.env.LAYR_ASR_URL : null;
 const ASR_PKG = {
   url: ASR_TEST || 'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2',
-  size: 488251891, sha256: 'a2bc508667e1016024d4a335627c1f3d866a0b9e70a2279fed299b18e756e3d1', // upstream re-uploaded this package (same name, new encoder) on 2026-11-07 and again on 2026-12-14; older: 487211443 / 1495e91b..., 487170055 / 5793d0fd...
+  size: 488343609, sha256: 'daf34ca320386195087cf4a8fe1080b50cc3da2a5648a6a06291f69be5ca18e8', // upstream re-uploaded this package (same name, new encoder) on 2026-11-07, 2026-12-14 and 2026-12-24; older: 488251891 / a2bc5086..., 487211443 / 1495e91b..., 487170055 / 5793d0fd...
   dir: 'sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8',
   files: {
-    'encoder.int8.onnx': [653312901, '269c3819b33395c9a85b68afa6378d76cb52ccb2f38cb9e657285c23e0a1ebe8'],
+    'encoder.int8.onnx': [653312901, '75746d7d8c3c386eb12e4a853f97bc821c577f2635aba078777ed3466c5dfd2f'],
     'decoder.int8.onnx': [11845274, '0222a86147299d4dee90edf95b6d13827edb42ad8b7c9cf0b2582f030937c0b5'],
     'joiner.int8.onnx': [6355277, 'cbd02f3696e9944970111fb439d9c3fd365a80374565f13f2b9c7007d253fc98'],
     'tokens.txt': [93939, 'd58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d'],
@@ -887,6 +887,7 @@ let micArmed = false, asrJob = null, asrW = null, asrReady = null, asrIdle = 0, 
 const asrPend = new Map();
 const asrSend = (...a) => { try { if (win && !win.isDestroyed()) win.webContents.send('asr-progress', ...a); } catch (e) {} };
 function asrInstalled() {
+  // the upload of 2026-12-14 has the same file sizes as the pinned one (only the encoder bytes differ)
   // models installed before 2026-12-14 (verified by hash when they were installed) keep working: accept the file sizes of the older uploads too
   const OLD = [{ 'encoder.int8.onnx': 652184281, 'decoder.int8.onnx': 11845275 }, { 'encoder.int8.onnx': 652282294 }];
   // all files of one upload together: never a mix
