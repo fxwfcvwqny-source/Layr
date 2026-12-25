@@ -44,6 +44,7 @@ try { models = createRequire(import.meta.url)(path.resolve(table)).MODELS; } cat
 if (!models || !Object.keys(models).length) { console.error('ERROR: no models in ' + table); process.exit(2); }
 const codes = [];
 for (const [id, m] of Object.entries(models)) {
+  if (m.offered === false) { console.log(`\n== ${id}\nskipped: no longer offered for download`); continue; }
   console.log(`\n== ${id}`);
   try { await check(m); codes.push(0); } catch (e) { codes.push(e instanceof Result ? e.code : 2); console.error(e instanceof Result ? e.message : 'ERROR: ' + clean(e && e.message)); }
 }

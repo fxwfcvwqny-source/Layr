@@ -1,4 +1,4 @@
-# Prüft wöchentlich, ob die drei gepinnten Sprachmodelle (app/asr-models.js) noch zu den Dateien im Modell-Release passen.
+# Prüft wöchentlich, ob die gepinnten Sprachmodelle (app/asr-models.js) noch zu den Dateien im Modell-Release passen.
 # Ein Release-Asset lässt sich austauschen. Bei Abweichung wird ein Issue angelegt.
 name: Pin check
 

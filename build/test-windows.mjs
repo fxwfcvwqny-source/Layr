@@ -353,13 +353,18 @@ try {
   {
   const { MODELS } = createRequire(import.meta.url)('../app/asr-models.js'), mdl = (id, f = '') => path.join(profile, 'PDF-Werkbank', 'models', MODELS[id].folder, f);
   const put = (id, files) => { fs.mkdirSync(mdl(id), { recursive: true }); for (const [f, n] of Object.entries(files)) { fs.writeFileSync(mdl(id, f), ''); fs.truncateSync(mdl(id, f), n); } };
-  put('parakeet-v3', MODELS['parakeet-v3'].old[0]); put('parakeet-ultra', Object.fromEntries(Object.entries(MODELS['parakeet-ultra'].files).map(([f, [n]]) => [f, n])));
+  const putNow = id => put(id, Object.fromEntries(Object.entries(MODELS[id].files).map(([f, [n]]) => [f, n])));
+  put('parakeet-v3', MODELS['parakeet-v3'].old[0]);
+  // models in the order of the table: Ultra, v3, Whisper
   const stateOf = async w => { const s = await w.ev('werkbank.asrState()'); return [s.active, s.installed, s.models.map(m => (m.installed ? m.old ? 'old' : 'yes' : 'no')).join()]; };
   const s0 = await stateOf(q1);
-  ok('Models: an earlier v3 package counts as installed and stays in use', J(s0) === J(['parakeet-v3', true, 'old,yes,no']), s0);
+  ok('Models: an installed v3 stays in use while Ultra is missing', J(s0) === J(['parakeet-v3', true, 'no,yes,no']), s0);
   await q4.run('wrOpen(true);await w(500)');
-  const ui = await q4.run(`return [document.querySelector('#asrModels input:checked').value,asrSet.hidden,asrSet.textContent,asrDel.hidden]`);
-  ok('Models: the update of an earlier package is only offered', J(ui.slice(0, 2)) === J(['parakeet-v3', false]) && /aktualisieren|Update/.test(ui[2]) && ui[3] === false, ui);
+  const ui = await q4.run(`const r=[document.querySelector('#asrModels input:checked').value,asrSet.hidden,asrSet.textContent,asrDel.hidden,asrDelV3.hidden,asrInfo.textContent];asrSet.click();await w(500);r.push(asrName.textContent,asrQ.textContent);asrDlgOpen(false);await w(300);wrOpen(true);await w(500);return r`);
+  ok('Models: with v3 the switch to Ultra is offered, and the consent dialog is about Ultra', J(ui.slice(0, 2)) === J(['parakeet-v3', false]) && /Ultra/.test(ui[2]) && ui[3] === false && ui[4] === true && /488/.test(ui[5]) && ui[6] === 'Parakeet Ultra' && /v3/.test(ui[7]), ui);
+  const noV3 = [await q1.ev(`werkbank.asrInstall('parakeet-v3')`), await q1.ev(`werkbank.asrImport('parakeet-v3')`)];
+  ok('Models: v3 can no longer be downloaded or imported', noV3.every(r => r.error === 'missing') && fs.existsSync(mdl('parakeet-v3', 'tokens.txt')), noV3);
+  putNow('parakeet-ultra');
   const bad = await q1.ev(`Promise.all(['whisper-turbo','__proto__','../x'].map(x=>werkbank.asrSelect(x)))`);
   ok('Models: a model that is not installed or unknown cannot be chosen', bad.every(r => r.error === 'missing') && (await stateOf(q1))[0] === 'parakeet-v3', bad);
   const used = await q1.ev(`Promise.all([werkbank.asrStart(),werkbank.asrSelect('parakeet-ultra')]).then(r=>r[1])`);
@@ -370,10 +375,18 @@ try {
   await q4.ev('werkbank.asrCancel()'); const ended = await job;
   ok('Models: nothing can be changed in another window while one is being installed', busyB.slice(0, 3).every(r => r.error === 'busy') && J(busyB[3]) === J([true, 'whisper-turbo']) && ended?.error === 'canceled', [busyB, ended]);
   await q1.ev(`werkbank.asrSelect('parakeet-ultra')`); await sleep(500);
-  const both = [(await stateOf(q4))[0], await q4.run(`return document.querySelector('#asrModels input:checked').value`), fs.readFileSync(path.join(profile, 'PDF-Werkbank', 'asr-model.txt'), 'utf8')];
-  ok('Models: the choice counts for every window and is kept', J(both) === J(['parakeet-ultra', 'parakeet-ultra', 'parakeet-ultra']), both);
+  const both = [(await stateOf(q4))[0], await q4.run(`return document.querySelector('#asrModels input:checked').value`), fs.readFileSync(path.join(profile, 'PDF-Werkbank', 'asr-model.txt'), 'utf8'), fs.existsSync(mdl('parakeet-v3', 'tokens.txt')), await q4.run(`return asrDelV3.hidden`)];
+  ok('Models: the choice counts for every window and is kept', J(both.slice(0, 3)) === J(['parakeet-ultra', 'parakeet-ultra', 'parakeet-ultra']), both);
+  ok('Models: after the switch v3 stays on disk and can be removed', both[3] === true && both[4] === false, both);
   const gone = [await q1.ev(`werkbank.asrRemove('parakeet-ultra')`), await stateOf(q4), fs.existsSync(mdl('parakeet-ultra'))];
-  ok('Models: after removing the model in use the other installed one is used', J(gone) === J([{ ok: true }, ['parakeet-v3', true, 'old,no,no'], false]), gone);
+  ok('Models: after removing the model in use the other installed one is used', J(gone) === J([{ ok: true }, ['parakeet-v3', true, 'no,yes,no'], false]), gone);
+  putNow('parakeet-ultra'); await q1.ev(`werkbank.asrSelect('parakeet-ultra')`); await sleep(500);
+  const v3gone = [await q4.run(`asrDelV3.click();await w(100);asrDelV3.click();await w(800);return [asrDelV3.hidden,[...document.querySelectorAll('#asrModels .asr-m')].filter(r=>!r.hidden).length]`), await stateOf(q1), fs.existsSync(mdl('parakeet-v3'))];
+  ok('Models: removing v3 needs a second click, leaves Ultra in use and drops v3 from the list', J(v3gone) === J([[true, 2], ['parakeet-ultra', true, 'yes,no,no'], false]), v3gone);
+  const langFile = () => fs.readFileSync(path.join(profile, 'PDF-Werkbank', 'asr-langs.txt'), 'utf8');
+  await q4.run(`document.querySelector('#asrModels input[value=whisper-turbo]').click();await w(400);for(const c of ['tr','de']){document.querySelector('#asrLgs input[value='+c+']').click();await w(300)}`);
+  const lg = [await q1.ev(`werkbank.asrState().then(s=>s.langs)`), langFile(), await q1.ev(`werkbank.asrLang('xx',true)`), await q1.ev(`werkbank.asrLang('tr',false)`), await q4.run(`await w(300);return [...document.querySelectorAll('#asrLgs input:checked')].map(i=>i.value)`), langFile()];
+  ok('Languages: the choice counts for every window and is kept', J(lg) === J([['tr', 'de'], 'tr,de', { error: 'missing' }, { ok: true }, ['de'], 'de']), lg);
   }
 } catch (e) { ok('test run', false, String(e && e.stack || e)); }
 finally {

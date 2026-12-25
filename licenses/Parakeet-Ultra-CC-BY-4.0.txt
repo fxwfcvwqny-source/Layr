@@ -1,4 +1,4 @@
-Parakeet Ultra – speech recognition model that can be chosen for Layr's dictation feature
+Parakeet Ultra – default speech recognition model of Layr's dictation feature
 
 The model is NOT part of Layr's installers or of this repository. Layr downloads it only when the
 user agrees, from the release "models-2026-12-25" of Layr's own repository. The package is kept as downloaded
