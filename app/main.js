@@ -40,8 +40,10 @@ function newContext(win, file) {
     held: false,                    // second-start files wait while the close question is open
     lastCrash: 0 };
   // a second start hands its file over here; the ticket is made at delivery, after a page load has cleared the old ones
-  ctx.opens = openQueue(({ file, data, sig }) => {
+  // The queue holds only the path: the file may be saved while it waits (close question), so its bytes are read at delivery
+  ctx.opens = openQueue(file => {
     if (win.isDestroyed()) return;
+    let data, sig; try { if (fs.statSync(file).size > 2e9) return; sig = mdStatSig(file); data = fs.readFileSync(file); } catch (e) { return; }
     const t = crypto.randomBytes(9).toString('hex');
     ctx.TICKETS.set(t, { p: file, g: sig }); if (ctx.TICKETS.size > 20) ctx.TICKETS.delete(ctx.TICKETS.keys().next().value); win.webContents.send('open-file', path.basename(file), data, t);
   });
@@ -51,9 +53,7 @@ function newContext(win, file) {
 function handOver(ctx) {
   const target = targetFor(null), waiting = ctx.opens.take();
   if (!target) return;
-  const unclaimed = [];
-  for (const { p: file } of ctx.TICKETS.values()) { try { if (fs.statSync(file).size <= 2e9) { const sig = mdStatSig(file); unclaimed.push({ file, data: fs.readFileSync(file), sig }); } } catch (e) {} }
-  for (const x of [...unclaimed, ...waiting]) target.opens.push(x);
+  for (const file of [...[...ctx.TICKETS.values()].map(k => k.p), ...waiting]) target.opens.push(file);
 }
 // for work that is global (updater, dictation) and reports to the page
 const sendAll = (ch, ...a) => { for (const { win } of CTX.values()) if (!win.isDestroyed()) win.webContents.send(ch, ...a); };
@@ -218,7 +218,7 @@ else {
   app.on('second-instance', (_e, argv, cwd) => {
     const f = pdfArg(argv, cwd || undefined);
     const target = targetFor(f);
-    if (f) { try { if (fs.statSync(f).size > 2e9) throw new Error('size'); const sig = mdStatSig(f), x = { file: f, data: fs.readFileSync(f), sig }; if (target) target.opens.push(x); else earlyOpens.push(x); } catch (e) {} }
+    if (f) { if (target) target.opens.push(f); else earlyOpens.push(f); }
     if (target) focusWin(target);
   });
 
@@ -263,7 +263,7 @@ function createWindow(file, saved = false, data = null, sig = null) {
   CTX.set(wc, ctx); frontCtx = ctx;
   // a closed window holds no file any more; a model import ends with it; files it had not opened yet go to another window
   win.on('closed', () => { CTX.delete(wc); if (frontCtx === ctx) frontCtx = [...CTX.values()].pop() || null; if (asrJob && asrJob.owner === ctx) asrCancel(); handOver(ctx); });
-  for (const x of earlyOpens.splice(0)) ctx.opens.push(x);
+  for (const f of earlyOpens.splice(0)) ctx.opens.push(f);
   win.on('focus', () => { frontCtx = ctx; });
   win.loadFile(path.join(__dirname, 'web', 'index.html'));
   win.on('close', e => { if (ctx.allowClose) return; e.preventDefault(); handleClose(ctx); });

@@ -1,0 +1,96 @@
+// Closing, crashing and several windows must not lose work: close question, recovery snapshots, shared settings.
+// Usage: node build/test-close-recovery.mjs <path to layr wrapper/exe> [text in the part name]   (needs a display; unpackaged runs only, uses the window and md test hooks)
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const exe = process.argv[2] && path.resolve(process.argv[2]), only = process.argv[3] || ''; const PORT = 9344;
+if (!exe || !fs.existsSync(exe)) { console.error('Programmdatei fehlt: ' + exe); process.exit(2); }
+const profile = fs.mkdtempSync(os.tmpdir() + '/layr-cr-'), dir = fs.mkdtempSync(os.tmpdir() + '/layr-cr-files-');
+const env = { ...process.env, GTK_IM_MODULE: 'gtk-im-context-simple', XMODIFIERS: '@im=none', XDG_CONFIG_HOME: profile, APPDATA: profile, LAYR_MD_TEST_DIR: dir, LAYR_TEST_WINDOWS: '1', LAYR_MD_TEST_LINKS: '1' };
+const D = n => path.join(dir, n), J = JSON.stringify, rd = n => fs.readFileSync(D(n), 'utf8');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let failed = 0;
+const ok = (name, cond, extra) => { console.log(`${cond ? 'OK  ' : 'FAIL'} ${name}${extra !== undefined ? ' ' + J(extra) : ''}`); if (!cond) failed++; };
+
+const pages = async () => { try { return (await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json()).filter(t => t.type === 'page'); } catch (e) { return null; } };
+// only processes of this run: they carry the debug port or the temporary profile in their command line
+const mine = () => process.platform !== 'linux' ? [] : fs.readdirSync('/proc').filter(n => /^\d+$/.test(n) && +n !== process.pid).filter(n => {
+  try { const c = fs.readFileSync(`/proc/${n}/cmdline`, 'utf8'); return c.includes(`--remote-debugging-port=${PORT}`) || c.includes(profile); } catch (e) { return false; } }).map(Number);
+let proc = null; const known = new Set(), sockets = [];
+const kill = async () => {
+  for (const s of sockets.splice(0)) { try { s.close(); } catch (e) {} }
+  for (const p of [proc && proc.pid, ...mine()]) { if (p) try { process.kill(p, 'SIGKILL'); } catch (e) {} }
+  for (let i = 0; i < 50 && ((await pages()) || mine().length); i++) await sleep(200);
+};
+const HELP = `const w=n=>new Promise(r=>setTimeout(r,n));const type=(t,v)=>{t.md.ta.value=v;t.md.ta.dispatchEvent(new Event('input'))};const flip=v=>{const c=document.getElementById('autoSave');c.checked=v;c.onchange({target:c})};const md=n=>TABS.find(t=>t.md&&t.md.name===n);
+  const add=t=>{S.pages[0].objs.push({type:'text',x:20,y:20,w:120,h:20,text:t,fs:14,color:'#000000',lw:0,orient:'h'});markDirty()};const texts=()=>S.pages[0].objs.map(o=>o.text);`;
+// connects to the next window that is not connected yet
+const attach = async () => {
+  let t = null; for (let i = 0; i < 60 && !t; i++) { await sleep(500); t = ((await pages()) || []).find(x => /index\.html/.test(x.url) && !known.has(x.id)); }
+  if (!t) throw new Error('window did not open');
+  known.add(t.id);
+  const ws = new WebSocket(t.webSocketDebuggerUrl), waiting = new Map(); let seq = 0; sockets.push(ws);
+  ws.onmessage = e => { const m = JSON.parse(e.data); const f = waiting.get(m.id); if (f) { waiting.delete(m.id); f(m); } };
+  await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
+  const ev = code => new Promise((res, rej) => { const id = ++seq; const timer = setTimeout(() => { waiting.delete(id); rej(new Error('timeout ' + code.slice(-80))); }, 30000);
+    waiting.set(id, m => { clearTimeout(timer); if (m.result?.exceptionDetails) rej(new Error(J(m.result.exceptionDetails).slice(0, 500))); else res(m.result?.result?.value); });
+    ws.send(J({ id, method: 'Runtime.evaluate', params: { expression: code, awaitPromise: true, returnByValue: true } })); });
+  for (let i = 0; i < 60; i++) { if (await ev('typeof S==="object"&&!!S.bytes&&!tabBusy&&typeof mdAuto==="function"').catch(() => false)) break; await sleep(500); }
+  await sleep(1500);
+  const run = c => ev(`(async()=>{${HELP}${c}})()`);
+  return { id: t.id, ev, run, send: (method, params) => ws.send(J({ id: ++seq, method, params })), open: async n => { fs.writeFileSync(D('pick.txt'), n); return await run('return await mdOpenFile(null)'); } };
+};
+const start = async (...files) => {
+  if (await pages()) throw new Error(`port ${PORT} is already in use`);
+  proc = spawn(exe, [`--remote-debugging-port=${PORT}`, '--remote-debugging-address=127.0.0.1', '--no-sandbox', ...files], { env, stdio: 'ignore' });
+  return attach();
+};
+const another = async (w, file) => { await w.ev(`werkbank.winTest('open'${file ? ',' + J(file) : ''})`); return attach(); };
+// a second start of the program hands its file to the running one and ends
+const second = file => new Promise(res => { const p = spawn(exe, ['--no-sandbox', file], { env, stdio: 'ignore' }); const t = setTimeout(() => { try { p.kill('SIGKILL'); } catch (e) {} }, 20000); p.on('exit', () => { clearTimeout(t); setTimeout(res, 2000); }); });
+const count = async n => { let c = 0; for (let i = 0; i < 50; i++) { c = ((await pages()) || []).length; if (c === n) break; await sleep(200); } return c; };
+const answer = a => fs.writeFileSync(D('close.txt'), a);   // of the close question: button number, optionally a delay in ms
+const close = (w, cmd = 'close') => w.ev(`setTimeout(()=>werkbank.winTest(${J(cmd)}),100)`);
+// close request from outside, for a page that does not answer
+const closeOutside = async () => { const b = new WebSocket((await (await fetch(`http://127.0.0.1:${PORT}/json/version`)).json()).webSocketDebuggerUrl);
+  await new Promise((res, rej) => { b.onopen = res; b.onerror = rej; }); b.send(J({ id: 1, method: 'Browser.close' })); await sleep(300); try { b.close(); } catch (e) {} };
+const draftDir = path.join(profile, 'PDF-Werkbank', 'md-drafts');
+const draftOf = n => { try { return fs.readdirSync(draftDir).filter(f => f.endsWith('.json')).map(f => JSON.parse(fs.readFileSync(path.join(draftDir, f), 'utf8'))).find(d => d.p === D(n)); } catch (e) { return undefined; } };
+let orig = null;
+// every part starts without a running app, with fresh files and settings
+const part = async (name, fn) => {
+  if (!name.includes(only)) return;
+  try {
+    for (const n of ['close.txt', 'pick.txt', 'close-asked.txt']) fs.rmSync(D(n), { force: true });
+    fs.rmSync(path.join(profile, 'PDF-Werkbank'), { recursive: true, force: true });
+    for (const n of ['a.pdf', 'b.pdf', 'c.pdf']) fs.writeFileSync(D(n), orig);
+    for (const n of ['one.md', 'two.md']) fs.writeFileSync(D(n), n + ' original\n');
+    await fn();
+  } catch (e) { ok(name, false, String(e && e.stack || e).slice(0, 600)); }
+  await kill();
+};
+
+try {
+  const first = await start();
+  // a packaged app has no test hooks: native dialogs would block the run
+  if ((await first.ev('werkbank.mdState()'))?.testHook !== true) { console.log('SKIP Closing and recovery: needs the main-process test hooks (unpackaged only)'); await kill(); fs.rmSync(profile, { recursive: true, force: true }); fs.rmSync(dir, { recursive: true, force: true }); process.exit(0); }
+  orig = Buffer.from(await first.ev('(async()=>{const d=await PDFLib.PDFDocument.create();d.addPage([300,300]);return Array.from(await d.save())})()'));
+  await kill();
+
+  await part('Second start while the window saves and closes', async () => {
+    const a = await start(D('a.pdf')); await a.run('flip(false)');
+    const b = await another(a, D('b.pdf')); await b.run(`add('NEW WORK');await w(800)`);
+    answer('0 9000'); await close(b); await sleep(1500);
+    await second(D('b.pdf')); await count(1); await sleep(3000);
+    const seen = await a.run('return [S.name,texts()]');
+    ok('Second start: a file that waited for the close question opens as it was saved', !fs.readFileSync(D('b.pdf')).equals(orig) && J(seen) === J(['b.pdf', ['NEW WORK']]), seen);
+  });
+  // NEXT PART
+} catch (e) { ok('test run', false, String(e && e.stack || e)); }
+finally {
+  await kill();
+  fs.rmSync(profile, { recursive: true, force: true }); fs.rmSync(dir, { recursive: true, force: true });
+}
+process.exit(failed ? 1 : 0);

@@ -22,6 +22,7 @@ const steps = [
   ['Close timeout', ['build/test-close-timeout.mjs', bin], 5 * 60e3],
   ['Markdown drafts and recovery', ['build/test-md-recovery.mjs', bin], 5 * 60e3],
   ['Multiple windows', ['build/test-windows.mjs', bin], 5 * 60e3],
+  ['Closing and recovery', ['build/test-close-recovery.mjs', bin], 10 * 60e3],
   ['Ensure draft', ['build/test-ensure-draft.mjs'], 5 * 60e3],
   ['Timeout kills process group', ['build/test-run-tests-timeout.mjs'], 2 * 60e3],
 ];

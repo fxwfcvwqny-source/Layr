@@ -37,6 +37,6 @@ function openQueue(deliver, max = 10) {
     setReady(on) { ready = on; if (on) closed = false; flush(); },
     hold(on) { held = on; flush(); },   // the close question is open
     take() { return q.splice(0); },   // the window closes: what still waits goes elsewhere
-    close() { ready = false; closed = true; q.length = 0; } };   // the page is gone for good: keep no file bytes around
+    close() { ready = false; closed = true; q.length = 0; } };   // the page is gone for good
 }
 module.exports = { moveNoReplace, replaceFile, openQueue };
