@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-8fhSX0Xj+3ufLfuzxN9i0fZcNVLaWOZfXpHdUL4yq4U=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-rfqC3Z3K22VfWIB2Yw6jufaVk0NmXrqxYOa4sryz3As=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -3594,11 +3594,13 @@ var TB_HDR=[
   {id:'hdr:mic',n:'Diktieren',d:'Mikrofon',els:['bMic'],ic:'microphone',when:()=>!$('#bMic').hidden||!!window.werkbank},
   {id:'hdr:notes',n:'Notizen',d:'Notizen und Aufgaben zum Dokument',els:['bNotes'],ic:'note-pencil'}];
 const TB_IDS=new Set([...TOOLS.filter(t=>t!=='-').map(t=>t.id),...TB_HDR.map(h=>h.id)]);
+function tbLoad(){TB_HID.clear();TB_KNOWN.clear();
 try{const j=JSON.parse(localStorage.getItem(TB_KEY)||'{}');if(Array.isArray(j.hidden))for(const id of j.hidden)if(typeof id==='string'&&TB_IDS.has(id))TB_HID.add(id);
   if(Array.isArray(j.known))for(const id of j.known)if(typeof id==='string'&&TB_IDS.has(id))TB_KNOWN.add(id)}catch(e){}
 // Werkzeuge, die neu dazukommen: Standard aus der Liste übernehmen (bar:false → ins Dropdown)
 for(const t of TOOLS){if(t==='-'||TB_KNOWN.has(t.id))continue;if(t.bar===false)TB_HID.add(t.id);TB_KNOWN.add(t.id)}
-TB_HID.delete('select');
+TB_HID.delete('select')}
+tbLoad();
 function tbSave(){try{localStorage.setItem(TB_KEY,JSON.stringify({hidden:[...TB_HID],known:[...TB_KNOWN]}))}catch(e){}}
 const tbIsHid=id=>TB_HID.has(id);
 const tbTool=id=>TOOLS.find(t=>t!=='-'&&t.id===id);
@@ -7359,7 +7361,8 @@ addEventListener('keydown',e=>{if(e.key!=='Escape')return;const m=[...document.q
    Rote Wellenlinien sind nur auf dem Bildschirm zu sehen und landen nie in der gespeicherten PDF. */
 const SP={on:true,lang:'auto',mod:null,modP:null,eng:{},st:{en:'idle',de:'idle'},src:{},ver:1,cache:new Map(),user:new Set(),ign:new Set(),box:new WeakMap(),T:0};
 try{const j=JSON.parse(localStorage.getItem('pdfwerkbank:spell')||'{}');if(j.on===false)SP.on=false;if(['auto','de','en'].includes(j.lang))SP.lang=j.lang}catch(e){}
-try{for(const w of JSON.parse(localStorage.getItem('pdfwerkbank:dict')||'[]'))if(typeof w==='string'&&w.length<64)SP.user.add(w)}catch(e){}
+function spUserLoad(){const s=new Set();try{for(const w of JSON.parse(localStorage.getItem('pdfwerkbank:dict')||'[]'))if(typeof w==='string'&&w.length<64)s.add(w)}catch(e){}return s}
+SP.user=spUserLoad();
 function spSave(){try{localStorage.setItem('pdfwerkbank:spell',JSON.stringify({on:SP.on,lang:SP.lang}))}catch(e){}}
 const spScripts={};
 function spScript(src){return spScripts[src]||(spScripts[src]=new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>{delete spScripts[src];rej(new Error(src))};document.head.appendChild(s)}))}
@@ -8789,6 +8792,14 @@ async function mdAutoSave(t){const m=t.md,W=window.werkbank,text=m.ta.value;
 {const c=$('#autoSave'),ch=c.onchange;c.onchange=e=>{ch(e);if(S.autoSave)for(const t of TABS)if(t.md&&t.md.ta){mdDirtyCheck(t,true);if(t.md.dirty)mdPlan(t)}}}
 // all windows share the autosave setting: follow a change made in another one
 addEventListener('storage',e=>{if(e.key!=='pdfwerkbank:autosave')return;const c=$('#autoSave'),on=e.newValue!=='0';if(c.checked!==on){c.checked=on;c.onchange({target:c,remote:true})}});   // remote: the other window has stored it already
+// These settings are written as a whole, so a window must know what another one stored: otherwise its next change would undo it
+addEventListener('storage',e=>{const k=e.key,open=id=>!$(id).hidden;
+  if(k==='pdfwerkbank:dict'){const u=spUserLoad(),old=SP.user;SP.user=u;
+    for(const g of Object.values(SP.eng))try{for(const w of u)if(!old.has(w))g.add(w);for(const w of old)if(!u.has(w)&&g.remove)g.remove(w)}catch(x){}
+    SP.cache.clear();SP.ver++;redrawAll();spNotesSoon();if(open('#wrDlg'))wrWords()}
+  else if(k==='pdfwerkbank:keys'){KB_USER=kbLoad();kbLabels();if(open('#kbDlg')&&!kbRec)kbRender()}
+  else if(k==='pdfwerkbank:symhide'){SYM_HID=symHidLoad();buildCats();if(open('#symDlg'))symRender()}
+  else if(k===TB_KEY){tbLoad();tbApply();if(open('#tbDlg'))tbRender()}});
 // Keys while a Markdown tab is shown (also called from the global handler when focus is outside the area). Returns true when handled.
 // Everything else (Delete, tool letters, Ctrl+F, Ctrl+Z outside the text field ...) never reaches the PDF handler.
 function mdKey(e){if(e.isComposing)return false;const mod=e.ctrlKey||e.metaKey;if(!mod||e.altKey)return false;const k=String(latKey(e)).toLowerCase();
@@ -9595,7 +9606,8 @@ const KB_DEF=[
   {id:'del',list:true,fix:['Delete'],g:'Objekte',n:'Auswahl löschen',def:''},
   {id:'bars',g:'Ansicht',n:'Leisten ein/aus',def:'Ctrl+.',run:()=>{const hide=!(bars.tools||bars.side)?false:true;setBars(!hide,!hide)}},
   ...TOOLS.filter(t=>t&&t!=='-'&&t.k).map(t=>({id:'tool:'+t.id,g:'Werkzeuge',n:t.n,def:t.k,run:()=>kbRunTool(t.id),native:t.bar!==false}))];
-let KB_USER={};try{const j=JSON.parse(localStorage.getItem('pdfwerkbank:keys')||'{}');for(const[a,c]of Object.entries(j))if(KB_DEF.some(x=>x.id===a)&&typeof c==='string'&&c.length<40)KB_USER[a]=c}catch(e){}
+function kbLoad(){const u={};try{const j=JSON.parse(localStorage.getItem('pdfwerkbank:keys')||'{}');for(const[a,c]of Object.entries(j))if(KB_DEF.some(x=>x.id===a)&&typeof c==='string'&&c.length<40)u[a]=c}catch(e){}return u}
+let KB_USER=kbLoad();
 const kbGet=a=>Object.prototype.hasOwnProperty.call(KB_USER,a.id)?KB_USER[a.id]:a.def;
 const kbOf=id=>{const a=KB_DEF.find(x=>x.id===id);return a?kbGet(a):''};
 const kbHint=id=>{try{const c=kbOf(id);return c?' ('+kbShow(c)+')':''}catch(e){return''}};

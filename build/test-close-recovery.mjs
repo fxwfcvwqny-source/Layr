@@ -169,6 +169,17 @@ try {
     const ren = await (await start(D('ren.pdf'))).run('return texts()');
     ok('Recovery: the snapshot follows a rename', J(ren) === J(['RENAMED']), ren);
   });
+  await part('Settings changed in two windows', async () => {
+    const a = await start(D('a.pdf')), b = await another(a);
+    const change = n => `spAdd('Wort${n}');KB_USER[KB_DEF[${n}].id]='Ctrl+Alt+${n}';kbSave();const s=Object.keys(SYM)[${n}];SYM_HID.add(s);symHidSave();const t=TOOLS.filter(t=>t!=='-'&&t.id!=='select'&&t.bar!==false)[${n}];TB_HID.add(t.id);tbSave();await w(700);return [KB_DEF[${n}].id,s,t.id]`;
+    const x = await a.run(change(1)), y = await b.run(change(2));
+    const all = w => w.run(`const g=k=>JSON.parse(localStorage.getItem('pdfwerkbank:'+k));const has=(n,i,s,t)=>[g('dict').includes(n)&&SP.user.has(n),!!g('keys')[i]&&!!KB_USER[i],g('symhide').includes(s)&&SYM_HID.has(s),g('toolbar').hidden.includes(t)&&document.querySelector('.tool[data-t="'+t+'"]').classList.contains('tb-off')===TB_HID.has(t)&&TB_HID.has(t)];return [has('Wort1',...${J(x)}),has('Wort2',...${J(y)})].flat()`);
+    await a.run('tbApply()'); await b.run('tbApply()');
+    const r = [await all(a), await all(b)];
+    ok('Windows: dictionary, shortcuts, hidden symbols and toolbar of both windows are kept', r.flat().length === 16 && r.flat().every(v => v === true), r);
+    await b.run(`spRemove(['Wort1']);await w(500)`);
+    ok('Windows: a word removed in one window does not come back from the other', J(await a.run(`spAdd('Wort3');await w(300);return JSON.parse(localStorage.getItem('pdfwerkbank:dict'))`)) === J(['Wort2', 'Wort3']));
+  });
   // NEXT PART
 } catch (e) { ok('test run', false, String(e && e.stack || e)); }
 finally {
