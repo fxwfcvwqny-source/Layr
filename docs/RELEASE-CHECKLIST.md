@@ -13,6 +13,7 @@ Kennzeichnung: **[auto]** lässt sich in der Cloud mit Electron, Xvfb und CDP pr
 - [ ] `npm audit --package-lock-only` ohne High/Critical (Electron zählt als Laufzeit!) [auto].
 - [ ] Prüfsummen der Symbol-Bibliothek (IT/UML) unverändert zu 3.8.0 [auto].
 - [ ] Pin-Check grün: `node build/check-pins.mjs --full` (Exit 0). Der Release-Workflow bricht sonst ab; bei Exit 1 das Modell neu pinnen (nur die Tabelle in `app/asr-models.js`) [auto].
+- [ ] Modell-Release `models-2026-12-25`: als Assets hängen neben den Paketen die drei Lizenzdateien aus `licenses/` (`Parakeet-TDT-0.6B-v3-CC-BY-4.0.txt`, `Parakeet-Ultra-CC-BY-4.0.txt`, `Whisper-MIT.txt`), und die Beschreibung nennt Urheber (NVIDIA; Moondream auf Grundlage von NVIDIA; OpenAI) und Änderungen (ONNX-Export und int8-Quantisierung durch sherpa-onnx; bei Ultra zusätzlich Weitertraining durch Moondream) [auto].
 
 **Externe Quellen und Pins**
 
