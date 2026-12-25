@@ -1179,8 +1179,8 @@ const asrPend = new Map();
 const asrSend = (...a) => { try { sendAll('asr-progress', ...a); } catch (e) {} };
 // the chosen model, for all windows
 const asrFile = () => path.join(app.getPath('userData'), 'asr-model.txt');
-let asrSel = null;
-function asrActive() { if (!asrSel || !(ASR_MODELS[asrSel].offered || asrInstalled(asrSel))) { let id = ''; try { id = fs.readFileSync(asrFile(), 'utf8').trim(); } catch (e) {} asrSel = asrPickModel(id, asrInstalled); } return asrSel; }
+let asrSel = null;   // looked up again as long as that model is not installed
+function asrActive() { if (!asrSel || !asrInstalled(asrSel)) { let id = ''; try { id = fs.readFileSync(asrFile(), 'utf8').trim(); } catch (e) {} asrSel = asrPickModel(id, asrInstalled); } return asrSel; }
 function asrSetActive(id) { if (id === asrActive()) return; fs.writeFileSync(asrFile(), id); asrSel = id; asrKill(); }   // the helper holds the previous model
 // preferred languages for Whisper in the order they were ticked, for all windows (none: detected automatically). Sent along with every part.
 const asrLangFile = () => path.join(app.getPath('userData'), 'asr-langs.txt');
