@@ -536,6 +536,8 @@ handle('md-draft', (ctx, id, text) => {
   try { draftWrite({ p: m.p, sig: m.sig, bom: m.bom, eol: m.eol, mixed: m.mixed, t: Date.now(), text, tries: 0 }); } catch (e) { return { error: 'write' }; }
   return { ok: true };
 });
+// recovered text discarded: the tab now shows the file as it was read, so that is what a save compares with; undo: the state the draft was based on
+listen('md-draft-base', (ctx, id, discarded) => { const m = ctx.MDS.get(id); if (m && m.sigs) m.sig = discarded === true ? m.sigs.file : m.sigs.draft; });
 listen('md-draft-drop', (ctx, id) => { const m = ctx.MDS.get(id); if (m && !m.ro) draftDrop(m.p); });
 // state of the file when it was read or last written by us: a save over a file that changed meanwhile (other program, sync client) asks first
 const mdSig = st => ({ mt: st.mtimeMs, sz: st.size, ino: st.ino });
@@ -600,9 +602,10 @@ async function mdOpen(ctx, id, p, kind) {
   const mixed = (crlf > 0 && lf > 0) || cr > 0;   // a lone CR (old Mac) is always rewritten on save, so it counts as mixed even when it is the only style
   if (stale()) return { error: 'tab' };
   // unsaved text from an earlier run: it comes with the signature it was based on, so a later save notices a changed file
-  let draft; const d = draftLoad(draftFile(p));
-  if (d) { if (d.text === text) draftDrop(p); else { draft = d.text; sig = d.sig; } }
-  MDS.set(id, { p, bom, eol, mixed, sig });
+  // sigs: signature of the file as read now and of the draft, for "discard" and "undo" (md-draft-base)
+  let draft, sigs; const d = draftLoad(draftFile(p));
+  if (d) { if (d.text === text) draftDrop(p); else { draft = d.text; sigs = { file: sig, draft: d.sig }; sig = d.sig; } }
+  MDS.set(id, { p, bom, eol, mixed, sig, sigs });
   return { ok: true, name: path.basename(p), text, bom, eol, mixed, readOnly: isReadOnly(p), ...(draft === undefined ? {} : { draft }) };
 }
 // Line endings on save: the page only gets LF text, the per-line original endings of a file with mixed endings cannot be rebuilt.
@@ -657,7 +660,7 @@ handle('md-save', async (ctx, id, text, saveAs, auto) => {
     try { writeSafe(target, buf, false, check); break; } catch (e) { if (e.code !== 'CHANGED') return { error: 'write' }; if (auto) return { changed: true }; }   // changed meanwhile: ask again
   }
   draftDrop(m.p); draftDrop(target);
-  if (MDS.get(id) === m) MDS.set(id, { ...m, p: target, mixed: false, sig: mdStatSig(target) });
+  if (MDS.get(id) === m) MDS.set(id, { ...m, p: target, mixed: false, sig: mdStatSig(target), sigs: undefined });
   return m.mixed ? { ok: true, name: path.basename(target), normalized: true } : { ok: true, name: path.basename(target) };
 });
 

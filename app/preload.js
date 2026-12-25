@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld('werkbank', {
   mdSave: (id, text, saveAs, auto) => ipcRenderer.invoke('md-save', String(id || ''), typeof text === 'string' ? text : null, !!saveAs, !!auto),
   mdDraft: (id, text) => ipcRenderer.invoke('md-draft', String(id || ''), typeof text === 'string' ? text : null),
   mdDraftDrop: id => ipcRenderer.send('md-draft-drop', String(id || '')),
+  mdDraftBase: (id, discarded) => ipcRenderer.send('md-draft-base', String(id || ''), !!discarded),
   mdRestore: id => ipcRenderer.invoke('md-restore', String(id || '')),
   mdDraftShown: id => ipcRenderer.send('md-draft-shown', String(id || '')),
   mdState: () => ipcRenderer.invoke('md-state'),

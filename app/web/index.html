@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-yHVeE0Qukmzs5Ig+w5OFZZhsGGKBj8wABWz87ZdE9f4=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Ps9pvOWKZvykcyVy2fsr+fbVuiqw9wuV1jb1U5L0LTA=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -8702,8 +8702,8 @@ function mdDirtyCheck(t,now){const m=t&&t.md;if(!m||!m.ta)return;clearTimeout(m.
   if(!d&&m.hasDraft){m.hasDraft=false;werkbank.mdDraftDrop(t.id)}   /* back to the saved text: nothing to keep */if(d!==m.dirty){m.dirty=d;tabRender();mdBar(t)}}
 /* recovered text: "discard" shows the saved text again, "undo" brings the recovered one back (until the next edit) */
 function mdPut(t,v,paused){const m=t.md;m.paused=paused;m.ta.value=v;if(m.view==='read')mdRenderRead(t);mdDirtyCheck(t,true);mdBar(t)}
-function mdDiscard(t){const m=t&&t.md;if(!m||!m.ta||!m.paused||m.force||m.busy)return;clearTimeout(m.aT);m.aT=m.aStart=0;m.disc=m.ta.value;mdPut(t,m.base,false);$('#mdUndisc').focus()}
-function mdUndiscard(t){const m=t&&t.md;if(!m||!m.ta||m.disc==null||m.busy)return;const v=m.disc;m.disc=null;mdPut(t,v,true);mdPlan(t);$('#mdDiscard').focus()}
+function mdDiscard(t){const m=t&&t.md;if(!m||!m.ta||!m.paused||m.force||m.busy)return;clearTimeout(m.aT);m.aT=m.aStart=0;m.disc=m.ta.value;werkbank.mdDraftBase(t.id,true);mdPut(t,m.base,false);$('#mdUndisc').focus()}
+function mdUndiscard(t){const m=t&&t.md;if(!m||!m.ta||m.disc==null||m.busy)return;const v=m.disc;m.disc=null;werkbank.mdDraftBase(t.id,false);mdPut(t,v,true);mdPlan(t);$('#mdDiscard').focus()}
 // text size of the Markdown and Word tabs, 50 % to 300 %, the same for all of them; the place in the text stays
 let mdZ=1;
 function mdZoom(z){const m=TAB&&TAB.md;if(!m||!m.rd)return;const sc=m.view==='read'?m.rd:m.ta,at=sc.scrollTop/Math.max(1,sc.scrollHeight);

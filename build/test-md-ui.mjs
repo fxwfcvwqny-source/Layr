@@ -150,6 +150,13 @@ try {
   ok('Recovered text: "discard" shows the saved text, "undo" brings it back unsaved and still paused', J(rec) === J(['status', [true, true, false, 'neu\n', true, true, rec?.[1]?.[6]], [true, false, true, 'alt\n', false, false, 'mdUndisc'], 'alt', [true, true, false, 'neu\n', true, true, 'mdDiscard']]) && rd('r.md') === 'alt\n', rec);
   const rec2 = await run(`$i('mdDiscard').click();type(TAB,'getippt\\n');const r=[shown('mdRestored')];await w(3300);r.push(TAB.md.dirty);return r`);
   ok('Recovered text: after "discard" typing goes on as usual, autosave included', J(rec2) === '[false,false]' && rd('r.md') === 'getippt\n', rec2);
+
+  // ---- recovered text whose file was changed by another program
+  fs.writeFileSync(D('s.md'), 'alt\n'); await run('flip(false)'); await open('s.md');
+  await run(`type(TAB,'neu\\n');await w(3300)`); await kill(); fs.writeFileSync(D('s.md'), 'fremder Text\n'); await start(); await run(`$i('langDlg').hidden=true;await w(1000)`);
+  const sg = await run(`const t=TABS.find(t=>t.md&&t.md.name==='s.md');if(!t)return null;if(t!==TAB)await tabSwitch(t);const r=[],auto=()=>werkbank.mdSave(t.id,t.md.ta.value,false,true);r.push(!!(await auto()).changed);
+    $i('mdDiscard').click();r.push(t.md.ta.value);$i('mdUndisc').click();r.push(t.md.ta.value,!!(await auto()).changed);$i('mdDiscard').click();flip(true);type(t,'getippt\\n');await w(3300);r.push(t.md.dirty);return r`);
+  ok('Recovered text, file changed outside: "discard" goes on from the new file (autosave works), "undo" keeps it protected', J(sg) === J([true, 'fremder Text\n', 'neu\n', true, false]) && rd('s.md') === 'getippt\n', [sg, rd('s.md')]);
 } catch (e) { ok('Lauf ohne Ausnahme', false, String(e && e.stack || e)); }
 await kill();
 for (const d of [profile, dir]) try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) {}
