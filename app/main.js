@@ -343,8 +343,39 @@ handle('tab-claim', (ctx, t) => {
   ctx.savedPath = null; ctx.currentFile = p; ctx.curSig = k.g; ctx.lastDir = path.dirname(p); addRecent(p); return { ok: true };
 });
 // Opaque id of the active document's folder and name for the recovery keys of the page (equal files in two folders stay apart); the path itself stays here
-handle('doc-key', ctx => { const p = ctx.savedPath || ctx.currentFile; if (!p) return ''; const r = realOf(p) || path.resolve(p);
-  return crypto.createHash('sha256').update(process.platform === 'win32' ? r.toLowerCase() : r).digest('hex').slice(0, 20); });
+const pathKey = p => { const r = realOf(p) || path.resolve(p); return crypto.createHash('sha256').update(process.platform === 'win32' ? r.toLowerCase() : r).digest('hex').slice(0, 20); };
+handle('doc-key', ctx => { const p = ctx.savedPath || ctx.currentFile; return p ? pathKey(p) : ''; });
+// The paths behind those ids, kept in userData only while the page holds unsaved work under them: a moved file (old path gone) can then be told from a copy
+const KEY_RX = /^[0-9a-f]{20}$/, KEYS_MAX = 1000, keyFile = () => path.join(app.getPath('userData'), 'recovery-paths.json');
+let keyPaths = null;
+function keysLoad() {
+  if (keyPaths) return keyPaths; keyPaths = new Map();
+  try { for (const [k, p] of Object.entries(JSON.parse(fs.readFileSync(keyFile(), 'utf8')))) if (KEY_RX.test(k) && typeof p === 'string' && path.isAbsolute(p)) keyPaths.set(k, p); } catch (e) {}
+  return keyPaths;
+}
+function keysSave() {
+  const f = keyFile(), tmp = f + '.tmp';
+  try { fs.writeFileSync(tmp, JSON.stringify(Object.fromEntries(keyPaths)), { mode: 0o600 }); replaceFile(tmp, f); } catch (e) { try { fs.unlinkSync(tmp); } catch (x) {} }
+}
+const openPdfPaths = () => [...CTX.values()].flatMap(c => [c.savedPath || c.currentFile, ...[...c.DOCS.values()].map(d => d.s || d.c)]).filter(Boolean);
+listen('doc-keep', (_ctx, k) => {
+  if (!KEY_RX.test(k) || keysLoad().has(k)) return;
+  const p = openPdfPaths().find(x => pathKey(x) === k); if (!p) return;
+  keyPaths.set(k, realOf(p) || path.resolve(p)); while (keyPaths.size > KEYS_MAX) keyPaths.delete(keyPaths.keys().next().value);
+  keysSave();
+});
+// at start: the ids that still have data; the others are forgotten. Not with a second window, which may just be adding one
+listen('doc-keep-only', (_ctx, list) => {
+  if (!Array.isArray(list) || CTX.size !== 1) return; const live = new Set(list), n = keysLoad().size;
+  for (const k of [...keyPaths.keys()]) if (!live.has(k)) keyPaths.delete(k);
+  if (keyPaths.size !== n) keysSave();
+});
+// which of these ids belong to a file that is no longer there (and is not open in a tab)
+handle('doc-gone', (_ctx, list) => {
+  if (!Array.isArray(list)) return []; const open = openPdfPaths();
+  return list.slice(0, KEYS_MAX).filter(k => { const p = typeof k === 'string' && keysLoad().get(k); if (!p || open.some(x => samePath(x, p))) return false;
+    try { fs.lstatSync(p); return false; } catch (e) { return e.code === 'ENOENT' || e.code === 'ENOTDIR'; } });
+});
 // Move a saved tab into its own window: the page asks for a ticket, closes the tab, then trades the ticket for the window. No path ever reaches the page.
 // The file is read here, while the tab is still there: if that fails, nothing is closed. No new window while an update is being installed.
 handle('tab-ticket', async (ctx, id) => {
