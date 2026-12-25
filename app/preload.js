@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld('werkbank', {
   tabTicket: id => ipcRenderer.invoke('tab-ticket', String(id || '')),
   tabWindow: t => ipcRenderer.invoke('tab-window', String(t || '')),
   tabClaim: t => ipcRenderer.invoke('tab-claim', String(t || '')),
+  docKey: () => ipcRenderer.invoke('doc-key'),
   save: (name, data, saveAs, tab) => ipcRenderer.invoke('save', String(name || ''), data instanceof Uint8Array ? data : null, !!saveAs, String(tab || '')),
   exportFile: (name, data) => ipcRenderer.invoke('export', String(name || ''), data instanceof Uint8Array ? data : null),
   autoSave: (name, data, fresh, tab) => ipcRenderer.invoke('autosave', String(name || ''), data instanceof Uint8Array ? data : null, !!fresh, String(tab || '')),

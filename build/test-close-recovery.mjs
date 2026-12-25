@@ -140,6 +140,35 @@ try {
     const got = await state(await start(D('a.pdf')));
     ok('Recovery: an edit made while the file was being saved comes back', J(got) === J([['SAVED', 'DURING'], '', true]), got);
   });
+  await part('Copies of a file in two folders', async () => {
+    const f = ['k1', 'k2'].map(k => { fs.mkdirSync(D(k), { recursive: true }); fs.writeFileSync(path.join(D(k), 'sheet.pdf'), orig); return path.join(D(k), 'sheet.pdf'); });
+    const a = await start(f[0]); await a.run(`flip(false);add('ONLY K1');await w(800)`);
+    const b = await another(a, f[1]), seen = await b.run('return texts()');
+    await b.run(`add('K2');await w(800)`); await a.run('await save(false);await w(500)');
+    const r = await b.run('const v=localStorage.getItem(storeKey());return [v&&JSON.parse(v)[0].map(o=>o.text),storeKey()]');
+    ok('Recovery: copies of a file in two folders do not share a snapshot', J(seen) === '[]' && J(r[0]) === '["K2"]' && !/k2|layr-cr/.test(r[1]), [seen, r]);
+    await sleep(7000); await kill();
+    const c = await start(f[1]), again = await c.run('return texts()');
+    ok('Recovery: the snapshot is found again under the path', J(again) === '["K2"]', again);
+    await kill(); fs.writeFileSync(D('old.pdf'), orig);
+    const d = await start(D('a.pdf'));
+    const took = await d.run(`const k=storeKey(),o=k.slice(0,-S.pk.length-1).replace(':a.pdf:',':old.pdf:');localStorage.setItem(o,JSON.stringify([[{type:'text',x:20,y:20,text:'OLD KEY',fs:14,color:'#000000',lw:0,orient:'h'}]]));localStorage.setItem(o+':notes','old note');window.__o=o;return S.pk.length`);
+    await second(D('old.pdf'));
+    const t = await d.run(`await w(1500);return [S.name,texts(),S.notes,localStorage.getItem(__o),localStorage.getItem(__o+':notes'),localStorage.getItem(storeKey()+':notes')]`);
+    ok('Recovery: data under a key without the path is taken over', took === 20 && J(t) === J(['old.pdf', ['OLD KEY'], 'old note', null, null, 'old note']), [took, t]);
+  });
+  await part('Recovery after "save as"', async () => {
+    const a = await start(D('a.pdf')); 
+    fs.writeFileSync(D('pick.txt'), 'copy.pdf');
+    await a.run(`flip(false);add('COPY');await save(true);await w(500);add('LATER');await w(1200)`); await sleep(7000); await kill();
+    const got = await (await start(D('copy.pdf'))).run('return texts()'); await kill();
+    const src = await (await start(D('a.pdf'))).run('return texts()');
+    ok('Recovery: after "save as" the snapshot belongs to the copy', J(got) === J(['COPY', 'LATER']) && J(src) === '[]', [got, src]);
+    await kill(); fs.rmSync(D('ren.pdf'), { force: true });
+    const c = await start(D('c.pdf')); await c.run(`flip(false);add('RENAMED');await w(800);fnStart();const i=document.querySelector('.fname-in');i.value='ren';i.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}));await w(1000)`); await sleep(7000); await kill();
+    const ren = await (await start(D('ren.pdf'))).run('return texts()');
+    ok('Recovery: the snapshot follows a rename', J(ren) === J(['RENAMED']), ren);
+  });
   // NEXT PART
 } catch (e) { ok('test run', false, String(e && e.stack || e)); }
 finally {

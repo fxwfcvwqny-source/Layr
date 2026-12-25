@@ -342,6 +342,9 @@ handle('tab-claim', (ctx, t) => {
   const dup = dupOf(ctx, p); if (dup) { showHolder(ctx, p); addRecent(p); return { dup }; }
   ctx.savedPath = null; ctx.currentFile = p; ctx.curSig = k.g; ctx.lastDir = path.dirname(p); addRecent(p); return { ok: true };
 });
+// Opaque id of the active document's folder and name for the recovery keys of the page (equal files in two folders stay apart); the path itself stays here
+handle('doc-key', ctx => { const p = ctx.savedPath || ctx.currentFile; if (!p) return ''; const r = realOf(p) || path.resolve(p);
+  return crypto.createHash('sha256').update(process.platform === 'win32' ? r.toLowerCase() : r).digest('hex').slice(0, 20); });
 // Move a saved tab into its own window: the page asks for a ticket, closes the tab, then trades the ticket for the window. No path ever reaches the page.
 // The file is read here, while the tab is still there: if that fails, nothing is closed. No new window while an update is being installed.
 handle('tab-ticket', async (ctx, id) => {
