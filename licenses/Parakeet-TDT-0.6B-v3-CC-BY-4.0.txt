@@ -3,7 +3,7 @@ NVIDIA Parakeet TDT 0.6B v3 – speech recognition model used by Layr's dictatio
 The model is NOT part of Layr's installers or of this repository. Layr downloads it only when the
 user agrees, from the sherpa-onnx project's GitHub release "asr-models":
   sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2
-  (SHA-256 a2bc508667e1016024d4a335627c1f3d866a0b9e70a2279fed299b18e756e3d1)
+  (SHA-256 daf34ca320386195087cf4a8fe1080b50cc3da2a5648a6a06291f69be5ca18e8)
 
 Original model: nvidia/parakeet-tdt-0.6b-v3, © NVIDIA Corporation
   https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3

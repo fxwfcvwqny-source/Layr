@@ -6,10 +6,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-const exe = process.argv[2]; const PORT = 9343;
+const exe = process.argv[2] && path.resolve(process.argv[2]); const PORT = 9343;
 if (!exe || !fs.existsSync(exe)) { console.error('Programmdatei fehlt: ' + exe); process.exit(2); }
 const profile = fs.mkdtempSync(os.tmpdir() + '/layr-win-'), dir = fs.mkdtempSync(os.tmpdir() + '/layr-win-files-');
-const env = { ...process.env, GTK_IM_MODULE: 'gtk-im-context-simple', XMODIFIERS: '@im=none', XDG_CONFIG_HOME: profile, APPDATA: profile, LAYR_MD_TEST_DIR: dir, LAYR_TEST_WINDOWS: '1' };
+const env = { ...process.env, GTK_IM_MODULE: 'gtk-im-context-simple', XMODIFIERS: '@im=none', XDG_CONFIG_HOME: profile, APPDATA: profile, LAYR_MD_TEST_DIR: dir, LAYR_TEST_WINDOWS: '1', LAYR_MD_TEST_LINKS: '1' };
 const D = n => path.join(dir, n), J = JSON.stringify, pick = n => fs.writeFileSync(D('pick.txt'), n);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0;
@@ -56,6 +56,8 @@ const drafts = () => { try { return fs.readdirSync(draftDir).filter(n => n.endsW
 
 try {
   const first = await start();
+  // a packaged app has no test hooks: native dialogs would block the run
+  if ((await first.ev('werkbank.mdState()'))?.testHook !== true) { console.log('SKIP Multiple windows: needs the main-process test hooks (unpackaged only)'); await kill(); fs.rmSync(profile, { recursive: true, force: true }); fs.rmSync(dir, { recursive: true, force: true }); process.exit(0); }
   const bytes = await first.ev('(async()=>{const d=await PDFLib.PDFDocument.create();d.addPage([300,300]);return Array.from(await d.save())})()');
   await kill();
   const orig = Buffer.from(bytes);
@@ -248,7 +250,18 @@ try {
   const once = await v1.run(`const t=TABS.find(t=>t.kind!=='md');const k=await werkbank.tabTicket(t.id);await werkbank.tabActivate('zz9');tabMainClose(t.id);await w(100);return [typeof k,await werkbank.tabWindow(k),await werkbank.tabWindow(k)]`);
   const v3 = await attach();
   ok('Move: a real ticket opens exactly one window', J(once) === J(['string', true, false]) && (await count(3)) === 3 && (await v3.ev('S.name')) === 'b.pdf', once);
-  await v3.ev(`setTimeout(()=>werkbank.winTest('close'),100)`); await count(2);
+  // the signature moves with the tab: own saves raise no alarm, a file changed after its bytes were read is not overwritten
+  const autoB = w => w.ev(`werkbank.autoSave('b',new Uint8Array(${J(bytes)}),false,TAB.id)`), foreign = Buffer.concat([orig, Buffer.from('\n%foreign\n')]);
+  const own = [await autoB(v3), await autoB(v3)]; fs.writeFileSync(D('b.pdf'), foreign);
+  const ext = [await autoB(v3), await autoB(v3)];
+  ok('Move: the moved tab saves without a false alarm and is protected against outside changes', J(own) === J(['b.pdf', 'b.pdf']) && J(ext) === J([{ ext: 'b.pdf', first: true }, { ext: 'b.pdf', first: false }]) && fs.readFileSync(D('b.pdf')).equals(foreign), [own, ext]);
+  const ticket = await v3.run(`const id=TAB.id,k=await werkbank.tabTicket(id);await werkbank.tabActivate('zz8');tabMainClose(id);await w(100);return k`);
+  fs.writeFileSync(D('b.pdf'), orig);
+  await v3.ev(`werkbank.tabWindow(${J(ticket)})`);
+  const v3b = await attach(), late = await autoB(v3b);
+  ok('Move: a file changed between reading it and opening the window is noticed', late?.ext === 'b.pdf' && fs.readFileSync(D('b.pdf')).equals(orig), late);
+  for (const w of [v3b, v3]) await w.ev(`setTimeout(()=>werkbank.winTest('close'),100)`);
+  await count(2);
 
   await v2.run(`Storage.prototype.__set=Storage.prototype.setItem;window.__n=0;Storage.prototype.setItem=function(k,v){if(k==='pdfwerkbank:autosave')__n++;return this.__set(k,v)}`);
   await v1.run('flip(true);await w(500)');

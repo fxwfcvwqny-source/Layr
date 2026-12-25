@@ -18,7 +18,7 @@ const r = spawnSync(process.execPath, ['--import', preload, 'build/ensure-draft.
   env: { ...process.env, GH_TOKEN: 'x', GITHUB_REPOSITORY: 'o/r', GITHUB_SHA: 'newsha123' } });
 const out = r.stdout + r.stderr;
 const calls = JSON.parse((out.match(/CALLS (.*)/) || [, '[]'])[1]);
-const ok = r.status === 0 && calls.some(c => c.startsWith('PATCH /repos/o/r/releases/7 ') && c.includes('"target_commitish":"newsha123"'))
+const ok = r.status === 0 && calls.some(c => c.startsWith('PATCH /repos/o/r/releases/7 ') && c.includes('"target_commitish":"newsha123"') && c.includes('"tag_name":"v'))
   && calls.includes('DELETE /repos/o/r/releases/assets/3') && !calls.includes('DELETE /repos/o/r/releases/assets/4');
 console.log(out.trim());
 console.log(ok ? 'PASS: reused draft retargeted to GITHUB_SHA, old signature deleted' : 'FAIL: reused draft not retargeted or old signature kept');

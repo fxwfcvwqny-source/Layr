@@ -6,10 +6,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-const exe = process.argv[2]; const PORT = 9342;
+const exe = process.argv[2] && path.resolve(process.argv[2]); const PORT = 9342;
 if (!exe || !fs.existsSync(exe)) { console.error('Programmdatei fehlt: ' + exe); process.exit(2); }
 const profile = fs.mkdtempSync(os.tmpdir() + '/layr-rec-'), dir = fs.mkdtempSync(os.tmpdir() + '/layr-rec-md-');
-const env = { ...process.env, GTK_IM_MODULE: 'gtk-im-context-simple', XMODIFIERS: '@im=none', XDG_CONFIG_HOME: profile, APPDATA: profile, LAYR_MD_TEST_DIR: dir };
+const env = { ...process.env, GTK_IM_MODULE: 'gtk-im-context-simple', XMODIFIERS: '@im=none', XDG_CONFIG_HOME: profile, APPDATA: profile, LAYR_MD_TEST_DIR: dir, LAYR_MD_TEST_LINKS: '1' };
 const D = n => path.join(dir, n), rd = n => fs.readFileSync(D(n), 'utf8'), pick = n => fs.writeFileSync(D('pick.txt'), n);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0;
@@ -53,6 +53,8 @@ const draftOf = n => drafts().find(x => x.p === D(n));
 try {
   for (const n of ['a.md', 'b.md', 'c.md']) fs.writeFileSync(D(n), n + ' original\n');
   await start();
+  // a packaged app has no test hooks: native dialogs would block the run
+  if ((await ev('werkbank.mdState()'))?.testHook !== true) { console.log('SKIP Markdown drafts and recovery: needs the main-process test hooks (unpackaged only)'); await kill(); fs.rmSync(profile, { recursive: true, force: true }); fs.rmSync(dir, { recursive: true, force: true }); process.exit(0); }
   await run('flip(false)');
   await open('a.md'); await open('b.md');
   await run(`type(md('a.md'),'a unsaved\\n');await w(3300)`);
@@ -244,6 +246,28 @@ try {
   await part('Race', async () => {
     await fresh('ra.md'); fs.writeFileSync(D('race'), ''); await run(`flip(true);type(md('ra.md'),'typed\\n');await w(3500)`);
     ok('Autosave: a file changed between the check and the replace is kept', rd('ra.md') === 'raced\n' && !fs.readdirSync(dir).some(n => n.endsWith('.layr-tmp')), rd('ra.md'));
+  });
+  // manual save: the same check runs right before the replace, and a change found there asks (again)
+  await part('Race, manual save', async () => {
+    await fresh('rm.md'); await run('flip(false)');
+    const save = answer => run(`await werkbank.mdLinkTest('reset');await werkbank.mdLinkTest('set',${answer});type(md('rm.md'),'typed\\n');const r=await mdSaveTab(md('rm.md'),false,true);return{r,n:(await werkbank.mdLinkTest('get')).dialogs.length,dirty:md('rm.md').md.dirty}`);
+    fs.writeFileSync(D('race'), ''); const c = await save(1), kept = rd('rm.md');
+    ok('Manual save: a file changed between the check and the replace asks, "Cancel" keeps it', c.r === false && c.n === 1 && c.dirty === true && kept === 'raced\n', [c, kept]);
+    fs.writeFileSync(D('race'), ''); const two = await save(0);
+    ok('Manual save: changed again after "Overwrite" asks once more, then writes', two.r === true && two.n === 2 && two.dirty === false && rd('rm.md') === 'typed\n' && !fs.readdirSync(dir).some(n => n.endsWith('.layr-tmp')), [two, rd('rm.md')]);
+  });
+  // a stat error other than "not there" (here: a link to itself, ELOOP) fails the save; a failed autosave is retried until it works
+  if (process.platform !== 'win32') await part('Unreadable state', async () => {
+    await fresh('el.md'); await run('flip(false);window.AUTO_RETRY=[400,800,1200,1200];window.__told=[];const o=window.toast;window.toast=(t,...a)=>{__told.push(t);return o(t,...a)}');
+    fs.renameSync(D('el.md'), D('aside.md')); fs.symlinkSync(D('el.md'), D('el.md'));
+    const link = () => { try { return fs.lstatSync(D('el.md')).isSymbolicLink(); } catch (e) { return false; } };
+    const direct = await run(`const id=md('el.md').id;return[await werkbank.mdSave(id,'x\\n',false,false),await werkbank.mdSave(id,'x\\n',false,true)]`);
+    ok('Save: a stat error fails manual save and autosave, nothing is replaced', direct.every(r => r?.error === 'write') && link(), direct);
+    const f = await run(`flip(true);type(md('el.md'),'typed\\n');await w(5500);return{fail:md('el.md').md.fail,told:__told.filter(t=>/nicht automatisch gespeichert|not be saved automatically/.test(t)).length,dirty:md('el.md').md.dirty}`);
+    ok('Autosave: a failed Markdown save is retried, told once, the text stays unsaved and is kept as a draft', f.fail >= 3 && f.told === 1 && f.dirty === true && link() && draftOf('el.md')?.text === 'typed\n', f);
+    fs.rmSync(D('el.md')); fs.renameSync(D('aside.md'), D('el.md'));
+    const h = await run(`await w(3000);return{fail:md('el.md').md.fail,dirty:md('el.md').md.dirty}`);
+    ok('Autosave: the retry saves by itself once writing works again', h.fail === 0 && h.dirty === false && rd('el.md') === 'typed\n' && !draftOf('el.md'), [h, rd('el.md')]);
   });
 } catch (e) { ok('test run', false, String(e && e.stack || e)); }
 finally {

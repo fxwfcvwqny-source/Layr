@@ -4,11 +4,12 @@
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
+import path from 'node:path';
 import zlib from 'node:zlib';
 import http from 'node:http';
 import { zip } from './docx-zip.mjs';
 
-const exe = process.argv[2];
+const exe = process.argv[2] && path.resolve(process.argv[2]); // absolute: one launch runs with another working directory
 if (!exe || !fs.existsSync(exe)) { console.error('Programmdatei fehlt: ' + exe); process.exit(2); }
 const version = JSON.parse(fs.readFileSync('package.json', 'utf8')).version;
 const PORT = 9339;
@@ -28,7 +29,7 @@ const mdDir = fs.mkdtempSync(os.tmpdir() + '/layr-smoke-md-');
 env.LAYR_MD_TEST_DIR = mdDir;
 env.LAYR_MD_TEST_LINKS = '1';   // Markdown link test hook (unpackaged only): stub dialog and shell.openExternal, recorded in the main process
 // stalled-download test (Linux, unpackaged hooks only): a local server that sends a few bytes of a huge body and then hangs
-const stallSrv = process.platform === 'linux' ? http.createServer((q, res) => { res.writeHead(200, { 'content-length': String(q.url.startsWith('/asr') ? 488251891 : 4e6) }); res.write(Buffer.alloc(100)); }) : null;
+const stallSrv = process.platform === 'linux' ? http.createServer((q, res) => { res.writeHead(200, { 'content-length': String(q.url.startsWith('/asr') ? 488343609 : 4e6) }); res.write(Buffer.alloc(100)); }) : null;
 if (stallSrv) { await new Promise(res => stallSrv.listen(0, '127.0.0.1', res)); const sp = stallSrv.address().port; env.LAYR_ASR_URL = `http://127.0.0.1:${sp}/asr.bin`; env.LAYR_DICT_URL = `http://127.0.0.1:${sp}/dict.tgz`; env.LAYR_DL_IDLE_MS = '1500'; }
 if (await fetch(`http://127.0.0.1:${PORT}/json/version`, { signal: AbortSignal.timeout(1000) }).then(() => true, () => false)) { console.error(`port ${PORT} is already in use (stale Layr?)`); process.exit(1); }
 const proc = spawn(exe, args, { env, stdio: 'ignore' });
@@ -2864,8 +2865,9 @@ else {
       finally{P.objs=[];setSel(null);S.trow=null;H.u=[];H.r=[];updUndo()}return r})()`);
     ok('Tabelle: veraltete Zeilenmarkierung (Zeile -, Einfuegen, Loeschen, Groesse) loescht keine nicht vorhandene Zeile (keine NaN-Hoehen, sanObj behaelt die Tabelle)', trs.marked && trs.rows === 4 && trs.cleared && trs.fin && trs.san && trs.ins && trs.del && trs.res && trs.colKeep && trs.guard, trs);
     // D1-02: Netzplan and Gantt tables are built by npBuild/ganttBuild and must not change (hash of the build output, ids normalised)
-    const npg = await ev("(()=>{const mk=s=>s.split('|').map(x=>{const m=/^(\\S+)\\((\\S+)\\)\\s*(.*)$/.exec(x.trim());return{n:m[1],name:'V'+m[1],d:m[2],p:m[3]&&m[3]!=='-'?m[3].split(','):[]}});const rows=mk('A(3) -|B(4) A|C(2) A|D(5) B|E(3) B,C|F(4) C|G(2) D,E|H(3) F,G');const canon=b=>{const m=new Map(),id=v=>{if(!m.has(v))m.set(v,'#'+m.size);return m.get(v)};return JSON.stringify(b.objs,(k,v)=>(k==='gid'||k==='oid')?id(v):(k==='link'&&v?{...v,a:id(v.a),b:id(v.b)}:v))};const fnv=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)>>>0}return h.toString(16)};const np=npBuild(npCalc(rows),{w:595,h:842,top:40});const gt=ganttBuild(ganttCalc(rows),{w:842,h:595,top:40},{u:'w',sd:'2026-01-01',st:5,tt:'Plan',o:{prog:true,float:true,who:true,dur:true,crit:true,legend:true}});return [fnv(canon(np)),np.objs.length,fnv(canon(gt)),gt.objs.length]})()");
-    ok('D1-02: Netzplan- und Gantt-Aufbau (npBuild/ganttBuild) ist unverändert', JSON.stringify(npg) === JSON.stringify(['3a706e43', 20, '681aa238', 31]), npg);
+    // the 'today' label is centred on its line by the measured text width, which differs a little between platforms (Windows 24.154, Linux 24.140): checked as centre, then hashed as centre
+    const npg = await ev("(()=>{const mk=s=>s.split('|').map(x=>{const m=/^(\\S+)\\((\\S+)\\)\\s*(.*)$/.exec(x.trim());return{n:m[1],name:'V'+m[1],d:m[2],p:m[3]&&m[3]!=='-'?m[3].split(','):[]}});const rows=mk('A(3) -|B(4) A|C(2) A|D(5) B|E(3) B,C|F(4) C|G(2) D,E|H(3) F,G');const canon=b=>{const m=new Map(),id=v=>{if(!m.has(v))m.set(v,'#'+m.size);return m.get(v)};return JSON.stringify(b.objs,(k,v)=>(k==='gid'||k==='oid')?id(v):(k==='link'&&v?{...v,a:id(v.a),b:id(v.b)}:v))};const fnv=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)>>>0}return h.toString(16)};const np=npBuild(npCalc(rows),{w:595,h:842,top:40});const gt=ganttBuild(ganttCalc(rows),{w:842,h:595,top:40},{u:'w',sd:'2026-01-01',st:5,tt:'Plan',o:{prog:true,float:true,who:true,dur:true,crit:true,legend:true}});const td=gt.objs.find(o=>o.type==='text'&&o.text==='Heute'),tl=gt.objs[gt.objs.indexOf(td)-1],off=td.x+textBox(td).w/2-tl.x1;if(Math.abs(off)<1e-6)td.x=tl.x1;return [fnv(canon(np)),np.objs.length,fnv(canon(gt)),gt.objs.length,off]})()");
+    ok('D1-02: Netzplan- und Gantt-Aufbau (npBuild/ganttBuild) ist unverändert', Array.isArray(npg) && Math.abs(npg[4]) < 1e-6 && JSON.stringify(npg.slice(0, 4)) === JSON.stringify(['3a706e43', 20, 'e7bf57ab', 31]), npg);
     // T2-14: the quick bar of a text field at the right page edge stays inside the viewer
     await ev("(async()=>{const d=await PDFLib.PDFDocument.create();d.addPage([420,500]);await openPdf(await d.save(),'narrow.pdf');await new Promise(r=>setTimeout(r,900));newText(0,300,100);ED.eng.put('Hallo');return 1})()", 30000);
     await sleep(300);
@@ -3828,6 +3830,7 @@ else {
     const st = `(()=>{const D=lkData();return{own:D.own.length,st:Object.keys(D.st).length}})()`;
     const E = async (x) => await ev(x, 30000);
     await E(`design.motion='on';applyDesign(true);true`); // earlier checks leave the in-app motion switch off
+    await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });   // Windows Server (CI) has system animations off, which switches holding to "press again"
     const ptr = (sel, type, pt = 'mouse') => `(()=>{const b=document.querySelector(${JSON.stringify(sel)});b.dispatchEvent(new PointerEvent(${JSON.stringify(type)},{pointerType:${JSON.stringify(pt)},isPrimary:true,button:0,bubbles:true}));return true})()`;
     const key = (sel, type, k) => `(()=>{const b=document.querySelector(${JSON.stringify(sel)});b.focus();b.dispatchEvent(new KeyboardEvent(${JSON.stringify(type)},{key:${JSON.stringify(k)},bubbles:true,cancelable:true}));return true})()`;
     const armed = sel => `(()=>{const b=document.querySelector(${JSON.stringify(sel)});return{a:b.classList.contains('hc-armed'),t:b.textContent.trim(),live:document.getElementById('hcLive').textContent}})()`;
@@ -5510,6 +5513,53 @@ else {
       const s17 = await leak(`const c=reg({Subtype:'Text',Contents:S_.of('SECRET')});set(p0.ref,'Annots',[c]);set(p1.ref,'Annots',[reg({Type:'Annot',Subtype:'Text',Rect:[0,0,9,9],${key}:c,Contents:S_.of('KEPT')})]);`);
       ok(`Redaction drops a /${key} target without /Type and /Rect`, leakOk(s17), s17);
     }
+    // autosave waits while the tab close confirmation or the "save changes?" question is open
+    const arm = async name => { await ev('__fx.reset()'); fs.writeFileSync(D + name, Buffer.from(await ev(`(async()=>{const b=await __fx.pdf('hold');return btoa(String.fromCharCode(...b))})()`), 'base64')); await setInput('#fxIn', D + name);
+      await ev(`(async()=>{await werkbank.setFile($('#fxIn').files[0]);S.autoSave=false;S.isNew=false;S.sample=false;S.name='${name}';markDirty()})()`); return fs.readFileSync(D + name); };
+    const same = (name, b) => fs.readFileSync(D + name).equals(b);
+    const o1 = await arm('fx-arm.pdf');
+    const k1 = await ev(`(async()=>{await tabClose(TAB);S.autoSave=true;return{r:await autoSaveNow(),armed:tabArm===TAB}})()`), k1same = same('fx-arm.pdf', o1);
+    const k2 = await ev(`(async()=>{await __fx.wait(4300);const r=await autoSaveNow();S.autoSave=false;return r})()`);
+    ok('Autosave writes nothing inside the "click again" window of the tab, and does afterwards', !!k1 && k1.armed && k1.r === false && k1same && k2 === true && !same('fx-arm.pdf', o1), { k1, k1same, k2 });
+    // The close question can only be answered through the unpackaged-only hook: in a packaged app the native dialog would stay open and hold back every later save
+    const closeHook = ((await ev('werkbank.mdState()')) || {}).testHook === true;
+    if (closeHook) {
+      const o2 = await arm('fx-ask.pdf'); fs.writeFileSync(mdDir + '/close.txt', '2 3000');
+      { const b = new WebSocket((await (await fetch(`http://127.0.0.1:${PORT}/json/version`)).json()).webSocketDebuggerUrl);   // asks the window to close, like the close button
+        await new Promise((res, rej) => { b.onopen = res; b.onerror = rej; }); b.send(JSON.stringify({ id: 1, method: 'Browser.close' })); await sleep(500); try { b.close(); } catch (e) {} }
+      const q1 = await ev(`(async()=>{S.autoSave=true;return autoSaveNow()})()`), q1same = same('fx-ask.pdf', o2);
+      await sleep(3500); fs.rmSync(mdDir + '/close.txt', { force: true });
+      const q2 = await ev(`(async()=>{const r=await autoSaveNow();S.autoSave=false;return r})()`);
+      ok('Autosave writes nothing while the close question is open, and does after "Cancel"', q1 === false && q1same && q2 === true && !same('fx-ask.pdf', o2), { q1, q1same, q2 });
+    } else console.log('SKIP Close question: autosave and second start while it is open (test hook LAYR_MD_TEST_DIR not active)');
+    // "click again" armed on one tab, then on another: the dirty current tab is still autosaved (no explicit autoSaveNow here)
+    await ev('__fx.reset()'); fs.writeFileSync(D + 'fx-two.pdf', Buffer.from(await ev(`(async()=>{const b=await __fx.pdf('two');return btoa(String.fromCharCode(...b))})()`), 'base64')); const o3 = fs.readFileSync(D + 'fx-two.pdf');
+    await ev(`(async()=>{S.autoSave=false;await __fx.open(await __fx.pdf('other'),'fx-other-tab.pdf');await __fx.open(await __fx.pdf('two'),'fx-two.pdf')})()`); await setInput('#fxIn', D + 'fx-two.pdf');
+    const k3 = await ev(`(async()=>{await werkbank.setFile($('#fxIn').files[0]);S.isNew=false;S.sample=false;const a=TAB,b=TABS.find(t=>t!==a);b.snap.dirty=true;markDirty();await tabClose(a);const armedA=tabArm===a;
+      S.autoSave=true;markDirty();await tabClose(b);const armedB=tabArm===b;await __fx.wait(8000);S.autoSave=false;const r={tabs:TABS.length,armedA,armedB,dirty:S.dirty};b.snap.dirty=false;await __fx.reset();return r})()`);
+    ok('"Click again" on one tab and then on another leaves autosave running', !!k3 && k3.tabs === 2 && k3.armedA && k3.armedB && k3.dirty === false && !same('fx-two.pdf', o3), k3);
+    // a redaction saved later still drops the undo history of its own tab, also when another tab was saved in between
+    await ev('__fx.reset()'); for (const n of ['fx-rdA.pdf', 'fx-rdB.pdf']) fs.writeFileSync(D + n, Buffer.from(await ev(`(async()=>{const b=await __fx.pdf('${n}');return btoa(String.fromCharCode(...b))})()`), 'base64'));
+    for (const n of ['fx-rdB.pdf', 'fx-rdA.pdf']) { await setInput('#fxIn', D + n);
+      await ev(`(async()=>{S.autoSave=false;const f=$('#fxIn').files[0];await __fx.open(new Uint8Array(await f.arrayBuffer()),'${n}');await werkbank.setFile(f);S.isNew=false;S.sample=false})()`); }
+    const u1 = await ev(`(async()=>{const a=TAB,b=TABS.find(t=>t!==a),save=async()=>{S.autoSave=true;const r=await autoSaveNow();S.autoSave=false;return r};
+      S.pages[0].objs.push({type:'redact',x:10,y:10,w:100,h:60,oid:'fxrdt'});await rdApply();const before=H.u.length;
+      await tabSwitch(b);pushHist();S.pages[0].objs.push(__fx.txt('B','fxb'));markDirty();const sb=await save(),bUndo=H.u.length;
+      await tabSwitch(a);const sa=await save(),r={tabs:TABS.length,before,sb,bUndo,sa,aUndo:H.u.length,aRedo:H.r.length};await __fx.reset();return r})()`, 90000);
+    ok('Redaction, another tab saved, then saved: no undo back to the unredacted page', !!u1 && u1.tabs === 2 && u1.before > 0 && u1.sb === true && u1.bUndo > 0 && u1.sa === true && u1.aUndo === 0 && u1.aRedo === 0, u1);
+    // a second start while the close question is open waits for "Cancel"; the current tab is saved before it is left
+    if (closeHook && process.platform === 'linux') {
+      const o4 = await arm('fx-hold.pdf'); fs.writeFileSync(D + 'fx-late.pdf', o4); fs.writeFileSync(mdDir + '/close.txt', '2 5000');
+      await ev('S.autoSave=true');
+      { const b = new WebSocket((await (await fetch(`http://127.0.0.1:${PORT}/json/version`)).json()).webSocketDebuggerUrl);
+        await new Promise((res, rej) => { b.onopen = res; b.onerror = rej; }); b.send(JSON.stringify({ id: 1, method: 'Browser.close' })); await sleep(300); try { b.close(); } catch (e) {} }
+      const late = spawn(exe, [...args, D + 'fx-late.pdf'], { env, stdio: 'ignore' });
+      await sleep(3000); const during = await ev('({name:S.name,tabs:TABS.length})');
+      let opened = false; for (let i = 0; i < 40 && !opened; i++) { await sleep(500); opened = await ev("S.name==='fx-late.pdf'") === true; }
+      try { late.kill('SIGKILL'); } catch (e) {} await sleep(3000); fs.rmSync(mdDir + '/close.txt', { force: true });   // the delayed answer has arrived by now
+      const h1 = await ev(`(async()=>{await __fx.wait(500);const t=TABS.find(x=>x!==TAB),r={tabs:TABS.length,parkedDirty:!!(t&&t.snap&&t.snap.dirty)};S.autoSave=false;if(t&&t.snap)t.snap.dirty=false;await __fx.reset();return r})()`);
+      ok('A second start during the close question opens after "Cancel" and leaves no unsaved tab behind', !!during && during.name === 'fx-hold.pdf' && during.tabs === 1 && opened && !!h1 && h1.tabs === 2 && h1.parkedDirty === false && !same('fx-hold.pdf', o4), { during, opened, h1 });
+    }
     // while a tab is still loading, S holds the previous document but TAB already is the target: nothing may be written then
     {
       const names = ['fx-raceA.pdf', 'fx-raceB.pdf'];
@@ -5801,6 +5851,94 @@ else {
       await setup(['fx-raceA.pdf']);
       const pw = await ev(`(async()=>{markDirty();$('#pwDlg').hidden=false;tabBusy=true;const r=await Promise.race([window.__wbSaveForClose(),__fx.wait(5000).then(()=>'hang')]);const msg=(document.querySelector('.toast')||{}).textContent;tabBusy=false;$('#pwDlg').hidden=true;S.dirty=false;return{r,msg}})()`, 30000);
       ok('Closing the app while the password question is open: refused at once with a message', !!pw && pw.r === false && /Passwort/.test(pw.msg), pw);
+    }
+    // a PDF changed outside Layr is never overwritten without asking; a failed autosave is retried
+    {
+      let n = 0;
+      const mk = async name => { const f = D + name; fs.writeFileSync(f, Buffer.from(await ev(`(async()=>{const b=await __fx.pdf('${name}');return btoa(String.fromCharCode(...b))})()`), 'base64')); return f; };
+      const openFile = async f => { await setInput('#fxIn', f); await ev(`(async()=>{const f=$('#fxIn').files[0];await tabGate(()=>tabOpenWith(async()=>{await werkbank.setFile(f);return tabLoad(new Uint8Array(await f.arrayBuffer()),f.name)}));S.isNew=false;S.sample=false})()`); };
+      const edit = () => ev(`S.pages[0].objs.push(__fx.txt('EDIT','ext${++n}'));markDirty()`);
+      const auto = async () => { await edit(); return ev('autoSaveNow()'); };
+      const outside = f => { const b = Buffer.concat([fs.readFileSync(f), Buffer.from(`\n%changed outside ${++n}\n`)]); fs.writeFileSync(f, b); return b; };
+      const holds = (f, b) => { try { return fs.readFileSync(f).equals(b); } catch (e) { return false; } };
+      await ev('__fx.reset()');
+      const A = await mk('fx-ext.pdf'), a0 = fs.readFileSync(A); await openFile(A);
+      const own = [await auto(), await auto()]; await edit(); own.push(await ev('save()'), await auto());
+      ok('Own saves of an opened PDF raise no "changed outside" alarm', String(own) === 'true,true,true,true' && !holds(A, a0), own);
+      const a1 = outside(A); await edit();
+      const x1 = await ev(`(async()=>{$('.toast')&&($('.toast').textContent='');const r=await autoSaveNow();return{r,dirty:S.dirty,msg:($('.toast')||{}).textContent}})()`);
+      const x2 = await ev(`(async()=>{$('.toast').textContent='';const r=await autoSaveNow();return{r,msg:$('.toast').textContent}})()`);
+      const paused = () => ev(`(()=>{const a=S.autoSave;S.autoSave=true;markDirty();clearTimeout(autoT);const r={st:$('#hdrSave').dataset.st,hint:$('#saveState').textContent};S.autoSave=a;return r})()`), p1 = await paused();
+      ok('While autosave is paused by an outside change, the save indicator says so after further edits too', p1.st === 'paused' && /angehalten|paused/.test(p1.hint), p1);
+      ok('Autosave does not overwrite a PDF changed outside, stays dirty and says so once', !!x1 && x1.r === false && x1.dirty === true && /außerhalb|outside/.test(x1.msg) && !!x2 && x2.r === false && x2.msg === '' && holds(A, a1), { x1, x2, kept: holds(A, a1) });
+      const hook = (await ev('werkbank.mdState()') || {}).testHook === true;
+      if (!hook) console.log('SKIP PDF changed outside: dialog cases of the manual save need the main-process test hook (unpackaged only)');
+      else {
+        const answer = v => ev(`(async()=>{await werkbank.mdLinkTest('reset');await werkbank.mdLinkTest('set',${v})})()`);
+        const asked = () => ev(`werkbank.mdLinkTest('get').then(x=>x.dialogs)`);
+        const pick = name => fs.writeFileSync(mdDir + '/pick.txt', name), C = mdDir + '/ext-copy.pdf'; fs.rmSync(C, { force: true });
+        await answer(2); const c1 = await ev('save()'), d1 = await asked(), dirty = await ev('S.dirty');
+        ok('Manual save of a PDF changed outside asks, Cancel is the default and writes nothing', c1 === false && dirty === true && holds(A, a1) && d1.length === 1 && d1[0].buttons.length === 3 && d1[0].defaultId === 2 && d1[0].cancelId === 2, { c1, dirty, d1 });
+        pick('ext-copy.pdf'); await answer(1); const c2 = await ev('save()');
+        const copied = fs.existsSync(C), after = [await auto()];
+        ok('..."Save as" writes a copy, keeps the changed file and autosave follows the copy', c2 === true && copied && holds(A, a1) && String(after) === 'true', { c2, copied, after, kept: holds(A, a1) });
+        const k1 = copied ? outside(C) : null; await edit(); await answer(0); const c3 = await ev('save()'), d3 = await asked(), a3 = await auto();
+        ok('..."Overwrite" writes the file and the next autosave works again', (await paused()).st === 'dirty' && c3 === true && d3.length === 1 && copied && !holds(C, k1) && a3 === true, { c3, n: d3.length, a3 });
+        if (d3.length !== 1) ok('"Save as" over the same changed file writes without a second question', false, 'no dialog before');
+        else {
+          const k2 = outside(C); await edit(); await answer(2); const c4 = await ev('save(true)'), d4 = await asked(), a4 = await auto();
+          ok('"Save as" over the same changed file writes without a second question', c4 === true && d4.length === 0 && !holds(C, k2) && a4 === true, { c4, n: d4.length, a4 });
+        }
+      }
+      // every tab keeps its own signature; a deleted file is written again; a rename keeps the signature
+      await ev('__fx.reset()'); const T1 = await mk('fx-ext1.pdf'), T2 = await mk('fx-ext2.pdf'); await openFile(T1); await openFile(T2);
+      const t1 = outside(T1), r2 = await auto();
+      await ev('tabSwitch(TABS.find(t=>t!==TAB))'); const r1 = await auto(), name1 = await ev('S.name');
+      await ev(`(async()=>{S.dirty=false;await tabSwitch(TABS.find(t=>t!==TAB))})()`); const r2b = await auto();
+      ok('Each tab keeps its own file signature', r2 === true && r1 === false && name1 === 'fx-ext1.pdf' && holds(T1, t1) && r2b === true, { r2, r1, name1, r2b });
+      fs.rmSync(T2); const del = await auto();
+      ok('A deleted PDF is written again by autosave', del === true && fs.existsSync(T2), del);
+      fs.rmSync(D + 'fx-ext3.pdf', { force: true });
+      const rn = await ev(`werkbank.renameFile('fx-ext3')`), ren = await auto();
+      const t3 = fs.existsSync(D + 'fx-ext3.pdf') ? outside(D + 'fx-ext3.pdf') : null, ren2 = await auto();
+      ok('A renamed PDF saves without alarm and is still protected', !!rn && rn.ok === true && ren === true && !!t3 && ren2 === false && holds(D + 'fx-ext3.pdf', t3), { rn, ren, ren2 });
+      await ev('__fx.reset()'); const R = await mk('fx-extR.pdf'); await openFile(R);
+      await edit(); await ev(`S.pages[0].objs.push({type:'redact',x:200,y:200,w:40,h:40,oid:'extr'})`); await ev('rdApply()', 60000);
+      const red = [await auto(), await auto()];
+      ok('Redaction saves raise no "changed outside" alarm', String(red) === 'true,true', red);
+      // the signature is also taken when the main process reads the file (recent list, second start)
+      await ev('__fx.reset()');
+      const viaRecent = await ev(`(async()=>{werkbank.newDoc();const L=await werkbank.recent(),it=L.items.find(x=>x.name==='fx-extR.pdf');return!!(it&&await werkbank.recentOpen(it.path))})()`);
+      const rec = () => ev(`(async()=>werkbank.autoSave('fx-extR.pdf',await __fx.pdf('rec'),false))()`);
+      const m1 = await rec(), m0 = outside(R), m2 = await rec();
+      ok('A PDF opened from the recent list is protected too', viaRecent === true && m1 === 'fx-extR.pdf' && !!m2 && m2.ext === 'fx-extR.pdf' && holds(R, m0), { viaRecent, m1, m2 });
+      if (process.platform === 'linux') {
+        await ev('__fx.reset()'); const S2 = await mk('fx-ext2nd.pdf');
+        const second = spawn(exe, [...args, S2], { env, stdio: 'ignore' });
+        const opened = await waitFor("S.name==='fx-ext2nd.pdf'&&!tabBusy", 30000);
+        try { second.kill('SIGKILL'); } catch (e) {}
+        const s1a = await auto(), s0 = outside(S2), s2a = await auto();
+        ok('A PDF handed over by a second start is protected too', opened && s1a === true && s2a === false && holds(S2, s0), { opened, s1a, s2a });
+      }
+      // a failed autosave is tried again with growing pauses, one notice; success and manual save end it
+      await ev('__fx.reset()'); const F = await mk('fx-retry.pdf'), f0 = fs.readFileSync(F); await openFile(F);
+      const delays = await ev('String(window.AUTO_RETRY)');
+      await ev(`(()=>{window.AUTO_RETRY=[300,600,900,1200];window.__rt={bo:buildOutput,toast,at:[],msg:[]};toast=(m,e)=>{__rt.msg.push(String(m));return __rt.toast(m,e)};
+        buildOutput=async()=>{__rt.at.push(performance.now());throw new Error('boom')};S.autoSave=true})()`);
+      await edit(); const first = await ev('autoSaveNow()');
+      const tried = await waitFor('__rt.at.length>=4', 8000);
+      const rt = await ev(`({gaps:__rt.at.slice(1,4).map((t,i)=>Math.round(t-__rt.at[i])),told:__rt.msg.filter(m=>/fehlgeschlagen|failed/.test(m)).length,dirty:S.dirty})`);
+      ok('A failed autosave is retried with growing pauses and announced once', delays === '5000,15000,60000,300000' && first === false && tried && rt.gaps[0] >= 250 && rt.gaps[1] >= 550 && rt.gaps[2] >= 850 && rt.told === 1 && rt.dirty === true, { delays, first, tried, rt });
+      const locked = await ev(`(async()=>{saveLock=true;const n=__rt.at.length;await __fx.wait(4200);const r=__rt.at.length-n;saveLock=false;return r})()`);
+      ok('No retry writes while a tab action holds the save lock', locked === 0 && tried, locked);
+      await ev('buildOutput=__rt.bo');
+      const healed = await waitFor('!S.dirty', 10000);
+      const quiet = await ev(`(async()=>{let n=0;buildOutput=async(...a)=>{n++;return __rt.bo(...a)};await __fx.wait(4000);return n})()`);
+      ok('The retry saves once writing works again, then stops', tried && healed && quiet === 0 && !holds(F, f0), { healed, quiet });
+      await ev(`buildOutput=async()=>{throw new Error('boom')}`); await edit(); await ev('autoSaveNow()');
+      const man = await ev(`(async()=>{let n=0;buildOutput=async(...a)=>{n++;return __rt.bo(...a)};const r=await save();await __fx.wait(4000);return{r,n,dirty:S.dirty,fail:TAB.autoFail}})()`);
+      ok('A manual save ends the retries', !!man && man.r === true && man.n === 1 && man.dirty === false && man.fail === 0, man);
+      await ev(`S.autoSave=false;clearTimeout(autoT);buildOutput=__rt.bo;toast=__rt.toast;window.AUTO_RETRY=[5000,15000,60000,300000]`);
     }
     // end of review-fix checks
     await ev('__fx.reset()'); await cdp('DOM.disable', {}); try { fs.rmSync(D, { recursive: true, force: true }); } catch (e) {}

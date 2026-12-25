@@ -21,6 +21,7 @@ function newContext(win, file) {
   const ctx = { win,
     currentFile: null,              // Pfad der geöffneten Originaldatei
     savedPath: null,                // Zieldatei für Speichern/Autospeichern
+    curSig: null,                   // signature of that file when Layr last read or wrote it (see changedOutside)
     initialFile: file, initialSaved: false,
     // Tabs: Speicherort je Tab (Schlüssel = zufällige Tab-Kennung aus der Oberfläche). Die Oberfläche bekommt nie Pfade.
     activeTab: null, DOCS: new Map(), TICKETS: new Map(),
@@ -33,16 +34,16 @@ function newContext(win, file) {
     docxBusy: false, mdLinkBusy: false,   // one Word document / one link question at a time per window
     allowClose: false, closing: false,
     closeAsk: false,                // the "save changes?" question is open: autosave must not decide for the user
-    move: null,                     // a tab on its way into its own window: { t: ticket, p: path, data: bytes, saved }
-    initialData: null,              // bytes of initialFile when they were already read (moved tab)
+    move: null,                     // a tab on its way into its own window: { t: ticket, p: path, data: bytes, sig: signature of these bytes, saved }
+    initialData: null, initialSig: null,   // bytes of initialFile when they were already read (moved tab), and the signature they were read with
     dead: false,                    // crashed twice: no automatic reload, never the target of a second start
     held: false,                    // second-start files wait while the close question is open
     lastCrash: 0 };
   // a second start hands its file over here; the ticket is made at delivery, after a page load has cleared the old ones
-  ctx.opens = openQueue(({ file, data }) => {
+  ctx.opens = openQueue(({ file, data, sig }) => {
     if (win.isDestroyed()) return;
     const t = crypto.randomBytes(9).toString('hex');
-    ctx.TICKETS.set(t, file); if (ctx.TICKETS.size > 20) ctx.TICKETS.delete(ctx.TICKETS.keys().next().value); win.webContents.send('open-file', path.basename(file), data, t);
+    ctx.TICKETS.set(t, { p: file, g: sig }); if (ctx.TICKETS.size > 20) ctx.TICKETS.delete(ctx.TICKETS.keys().next().value); win.webContents.send('open-file', path.basename(file), data, t);
   });
   return ctx;
 }
@@ -51,7 +52,7 @@ function handOver(ctx) {
   const target = targetFor(null), waiting = ctx.opens.take();
   if (!target) return;
   const unclaimed = [];
-  for (const file of ctx.TICKETS.values()) { try { if (fs.statSync(file).size <= 2e9) unclaimed.push({ file, data: fs.readFileSync(file) }); } catch (e) {} }
+  for (const { p: file } of ctx.TICKETS.values()) { try { if (fs.statSync(file).size <= 2e9) { const sig = mdStatSig(file); unclaimed.push({ file, data: fs.readFileSync(file), sig }); } } catch (e) {} }
   for (const x of [...unclaimed, ...waiting]) target.opens.push(x);
 }
 // for work that is global (updater, dictation) and reports to the page
@@ -144,7 +145,8 @@ function dupOf(ctx, p) {
   }
   return null;
 }
-const readPdf = (ctx, f, bytes) => { if (!bytes && fs.statSync(f).size > 2e9) throw new Error('size'); ctx.savedPath = null; ctx.currentFile = path.resolve(f); ctx.lastDir = path.dirname(ctx.currentFile); const data = bytes || fs.readFileSync(f); addRecent(ctx.currentFile); return { name: path.basename(f), data }; };
+// bytes and sig: already read earlier (moved tab); the signature always belongs to the bytes, so it is taken before reading
+const readPdf = (ctx, f, bytes, sig) => { if (!bytes && fs.statSync(f).size > 2e9) throw new Error('size'); ctx.savedPath = null; ctx.currentFile = path.resolve(f); ctx.lastDir = path.dirname(ctx.currentFile); ctx.curSig = bytes ? sig : mdStatSig(f); const data = bytes || fs.readFileSync(f); addRecent(ctx.currentFile); return { name: path.basename(f), data }; };
 
 // Zuletzt geöffnet: nur Dateipfade, nur auf diesem Rechner (recent.json im privaten Programmordner).
 // Abschaltbar unter Personalisieren; dann wird die Liste geleert und nichts mehr gemerkt.
@@ -216,7 +218,7 @@ else {
   app.on('second-instance', (_e, argv, cwd) => {
     const f = pdfArg(argv, cwd || undefined);
     const target = targetFor(f);
-    if (f) { try { if (fs.statSync(f).size > 2e9) throw new Error('size'); const x = { file: f, data: fs.readFileSync(f) }; if (target) target.opens.push(x); else earlyOpens.push(x); } catch (e) {} }
+    if (f) { try { if (fs.statSync(f).size > 2e9) throw new Error('size'); const sig = mdStatSig(f), x = { file: f, data: fs.readFileSync(f), sig }; if (target) target.opens.push(x); else earlyOpens.push(x); } catch (e) {} }
     if (target) focusWin(target);
   });
 
@@ -246,7 +248,7 @@ else {
 }
 
 // every window gets the same security options and navigation locks
-function createWindow(file, saved = false, data = null) {
+function createWindow(file, saved = false, data = null, sig = null) {
   const win = new BrowserWindow({
     width: 1400, height: 900, minWidth: 420, minHeight: 400,
     title: 'Layr', backgroundColor: '#e6eaee',
@@ -256,7 +258,7 @@ function createWindow(file, saved = false, data = null) {
       additionalArguments: [...(MD_LINK_TEST ? ['--layr-md-link-test'] : []), ...(WIN_TEST ? ['--layr-windows-test'] : [])] },   // lets the preload expose the test hooks only in test runs
   });
   const ctx = newContext(win, file);
-  ctx.initialSaved = saved; ctx.initialData = data;
+  ctx.initialSaved = saved; ctx.initialData = data; ctx.initialSig = sig;
   const wc = win.webContents;
   CTX.set(wc, ctx); frontCtx = ctx;
   // a closed window holds no file any more; a model import ends with it; files it had not opened yet go to another window
@@ -314,29 +316,29 @@ handle('initial-file', ctx => {
   ctx.mdGen++; ctx.move = null; ctx.dead = false; ctx.micArmed = false; ctx.draftsSeen.clear(); ctx.DOCS.clear(); ctx.MDS.clear(); ctx.activeTab = null; ctx.TICKETS.clear();   // Seite neu geladen (Start oder nach Absturz): Tabs beginnen von vorn
   opens.setReady(false); setImmediate(() => opens.setReady(true));   // the page listens before it asks; deliver waiting files after this answer
   if (!ctx.initialFile) return null;
-  const file = ctx.initialFile, saved = ctx.initialSaved, bytes = ctx.initialData;
+  const file = ctx.initialFile, saved = ctx.initialSaved, bytes = ctx.initialData, sig = ctx.initialSig;
   if (dupOf(ctx, file)) { ctx.initialFile = null; ctx.initialSaved = false; ctx.initialData = null; return null; }   // already open in another window
   ctx.initialFile = null; ctx.initialSaved = false; ctx.initialData = null;
-  const r = readPdf(ctx, file, bytes); if (saved) ctx.savedPath = ctx.currentFile; return r;
+  const r = readPdf(ctx, file, bytes, sig); if (saved) ctx.savedPath = ctx.currentFile; return r;
 });
 handle('set-file', (ctx, p) => { if (!isPdfPath(p)) return null; const dup = dupOf(ctx, p); if (dup) { showHolder(ctx, p); addRecent(path.resolve(p)); return { dup }; }
-  ctx.savedPath = null; ctx.currentFile = path.resolve(p); ctx.lastDir = path.dirname(ctx.currentFile); addRecent(ctx.currentFile); return { ok: true }; });
+  ctx.savedPath = null; ctx.currentFile = path.resolve(p); ctx.curSig = mdStatSig(ctx.currentFile); ctx.lastDir = path.dirname(ctx.currentFile); addRecent(ctx.currentFile); return { ok: true }; });
 handle('tab-activate', (ctx, id) => {
   const { DOCS, MDS } = ctx;
   if (typeof id !== 'string' || !TAB_RX.test(id) || MDS.has(id)) return false;   // Markdown tabs never become the PDF tab of the main process
   if (ctx.activeTab === null) { ctx.activeTab = id; return true; }          // erster Tab übernimmt den bisherigen Zustand
   if (id === ctx.activeTab) return true;
-  DOCS.set(ctx.activeTab, { c: ctx.currentFile, s: ctx.savedPath });
-  const d = DOCS.get(id) || { c: null, s: null }; DOCS.delete(id);
-  ctx.currentFile = d.c; ctx.savedPath = d.s; ctx.activeTab = id;
+  DOCS.set(ctx.activeTab, { c: ctx.currentFile, s: ctx.savedPath, g: ctx.curSig });
+  const d = DOCS.get(id) || { c: null, s: null, g: null }; DOCS.delete(id);
+  ctx.currentFile = d.c; ctx.savedPath = d.s; ctx.curSig = d.g; ctx.activeTab = id;
   while (DOCS.size > 200) DOCS.delete(DOCS.keys().next().value);
   return true;
 });
 listen('tab-close', (ctx, id) => { if (typeof id === 'string' && id !== ctx.activeTab) { if (ctx.MDS.has(id)) ctx.mdGen++; ctx.DOCS.delete(id); ctx.MDS.delete(id); } });
 handle('tab-claim', (ctx, t) => {
-  const p = typeof t === 'string' ? ctx.TICKETS.get(t) : null; if (!p) return null; ctx.TICKETS.delete(t);
+  const k = typeof t === 'string' ? ctx.TICKETS.get(t) : null; if (!k) return null; ctx.TICKETS.delete(t); const p = k.p;
   const dup = dupOf(ctx, p); if (dup) { showHolder(ctx, p); addRecent(p); return { dup }; }
-  ctx.savedPath = null; ctx.currentFile = p; ctx.lastDir = path.dirname(p); addRecent(p); return { ok: true };
+  ctx.savedPath = null; ctx.currentFile = p; ctx.curSig = k.g; ctx.lastDir = path.dirname(p); addRecent(p); return { ok: true };
 });
 // Move a saved tab into its own window: the page asks for a ticket, closes the tab, then trades the ticket for the window. No path ever reaches the page.
 // The file is read here, while the tab is still there: if that fails, nothing is closed. No new window while an update is being installed.
@@ -348,17 +350,17 @@ handle('tab-ticket', async (ctx, id) => {
   const d = id === ctx.activeTab ? { c: ctx.currentFile, s: ctx.savedPath } : ctx.DOCS.get(id), p = d && (d.s || d.c);
   if (!p) return null;
   if (installing()) return { error: 'install' };
-  let data;
-  try { const st = fs.statSync(p); if (!st.isFile() || st.size > 2e9) throw new Error('size'); data = fs.readFileSync(p); if (!isPdfBytes(data)) throw new Error('type'); }
+  let data, sig;
+  try { const st = fs.statSync(p); if (!st.isFile() || st.size > 2e9) throw new Error('size'); sig = mdSig(st); data = fs.readFileSync(p); if (!isPdfBytes(data)) throw new Error('type'); }
   catch (e) { return { error: 'read' }; }
-  ctx.move = { t: crypto.randomBytes(9).toString('hex'), p, data, saved: !!d.s };
+  ctx.move = { t: crypto.randomBytes(9).toString('hex'), p, data, sig, saved: !!d.s };
   return ctx.move.t;
 });
 // one ticket, one try: any call drops the bytes kept for it
 handle('tab-window', (ctx, t) => {
   const m = ctx.move; ctx.move = null;
   if (!m || t !== m.t || installing() || dupOf(null, m.p)) return false;   // dupOf: the tab still holds the file, or another window took it meanwhile
-  try { createWindow(m.p, m.saved, m.data); return true; } catch (e) { crashLog('Neues Fenster: ' + e.message); return false; }
+  try { createWindow(m.p, m.saved, m.data, m.sig); return true; } catch (e) { crashLog('Neues Fenster: ' + e.message); return false; }
 });
 // the page says which tab the bytes belong to; a write for any other tab than the active one is refused
 const otherTab = (ctx, tab) => typeof tab === 'string' && tab !== '' && ctx.activeTab !== null && tab !== ctx.activeTab;
@@ -367,10 +369,23 @@ handle('save', async (ctx, name, data, saveAs, tab) => {
   const { win } = ctx, known = ctx.savedPath || ctx.currentFile, base = safeBase(name);
   if (!saveAs && known) {
     if (isReadOnly(known)) return { ro: path.basename(known) };   // the page shows a hint; "Speichern unter" still overwrites on purpose
-    writeSafe(known, data); ctx.savedPath = known; addRecent(known); return path.basename(known);
+    if (DOCX_EXT.test(realOf(known) || known)) throw new Error(T('Word-Dateien werden nie überschrieben.'));   // a link that now leads to a Word document: do not ask first
+    let sig = ctx.curSig;   // what the file must still look like when it is replaced; after a question: what it looked like when asked
+    for (;;) {
+      let c = 0;   // 0 write in place, 1 "save as" instead, 2 cancel
+      if (changedOutside(known, sig)) {
+        sig = mdStatSig(known);
+        c = (await mdLinkAsk(win, { type: 'warning', buttons: [T('Überschreiben'), T('Speichern unter'), T('Abbrechen')], defaultId: 2, cancelId: 2, noLink: true, message: T('Datei wurde extern geändert – überschreiben?'), detail: path.basename(known) })).response;
+        if (c === 2 || otherTab(ctx, tab) || (ctx.savedPath || ctx.currentFile) !== known) return null;
+      }
+      if (c !== 0) break;
+      try { writeSafe(known, data, false, () => !changedOutside(known, sig)); } catch (e) { if (e.code === 'CHANGED') continue; throw e; }   // changed meanwhile: ask again
+      ctx.curSig = mdStatSig(known); ctx.savedPath = known; addRecent(known); return path.basename(known);
+    }
   }
   // neues Dokument oder „Speichern unter“: der Ort kommt immer aus dem Dialog des Systems
-  const r = await dialog.showSaveDialog(win, { title: T('Speichern unter'), defaultPath: path.join(known ? path.dirname(known) : ctx.lastDir, base), filters: [{ name: 'PDF', extensions: ['pdf'] }], properties: ['showOverwriteConfirmation', 'createDirectory'] });
+  // test hook (unpackaged only, see MD_TEST_DIR): the answer of the dialog comes from pick.txt
+  const r = MD_TEST_DIR ? { filePath: mdTestPick() } : await dialog.showSaveDialog(win, { title: T('Speichern unter'), defaultPath: path.join(known ? path.dirname(known) : ctx.lastDir, base), filters: [{ name: 'PDF', extensions: ['pdf'] }], properties: ['showOverwriteConfirmation', 'createDirectory'] });
   if (r.canceled || !r.filePath) return null;
   let target = path.resolve(r.filePath);
   const appended = !/\.pdf$/i.test(target); if (appended) target += '.pdf';
@@ -381,7 +396,7 @@ handle('save', async (ctx, name, data, saveAs, tab) => {
     if (fs.existsSync(target) && (await dialog.showMessageBox(win, { type: 'warning', buttons: [T('Überschreiben'), T('Abbrechen')], defaultId: 1, cancelId: 1, message: T('Die Datei existiert bereits. Überschreiben?') })).response !== 0) return null;
   }
   if (otherTab(ctx, tab) || dupOf(ctx, target)) return null;   // the tab changed, or another window opened the target, while a dialog was open
-  writeSafe(target, data); ctx.lastDir = path.dirname(target); ctx.savedPath = target; addRecent(target);
+  writeSafe(target, data); ctx.curSig = mdStatSig(target); ctx.lastDir = path.dirname(target); ctx.savedPath = target; addRecent(target);
   return path.basename(target);
 });
 
@@ -436,7 +451,7 @@ handle('md-open-link', async (ctx, raw) => {
   finally { ctx.mdLinkBusy = false; }
 });
 if (MD_LINK_TEST) handle('md-link-test', (ctx, cmd, v) => {
-  if (cmd === 'set') { mdLinkRec.answer = v === 1 ? 1 : 0; mdLinkRec.hold = false; return true; }
+  if (cmd === 'set') { mdLinkRec.answer = v === 1 || v === 2 ? v : 0; mdLinkRec.hold = false; return true; }
   if (cmd === 'hold') { mdLinkRec.hold = true; return true; }
   if (cmd === 'release') { mdLinkRec.hold = false; if (mdLinkRec.release) mdLinkRec.release(); return true; }
   if (cmd === 'reset') { mdLinkRec.dialogs = []; mdLinkRec.opened = []; return true; }
@@ -521,6 +536,11 @@ listen('md-draft-drop', (ctx, id) => { const m = ctx.MDS.get(id); if (m && !m.ro
 const mdSig = st => ({ mt: st.mtimeMs, sz: st.size, ino: st.ino });
 const mdSigSame = (a, b) => !!a && !!b && a.mt === b.mt && a.sz === b.sz && a.ino === b.ino;
 const mdStatSig = f => { try { return mdSig(fs.statSync(f)); } catch (e) { return null; } };
+// The check before a save: any stat error but "not there" throws, the save failed and nothing is known about the file.
+const sigOrGone = f => { try { return mdSig(fs.statSync(f)); } catch (e) { if (e.code === 'ENOENT') return null; throw e; } };
+// PDF: the signature when Layr last read or wrote the file belongs to the tab (curSig of its window, parked in DOCS). A different file on disk was changed
+// by another program and is never overwritten without asking. A deleted file is simply written again, as a manual md-save does.
+const changedOutside = (f, sig) => { const now = sigOrGone(f); return !!now && !mdSigSame(sig, now); };
 // Word documents (.docx) open as read-only tabs: same path checks, the parts come from docx.js. A .docx is accepted only with kind 'docx', and that kind only takes .docx.
 handle('md-open', async (ctx, id, p, kind) => {
   if (kind !== 'docx') return mdOpen(ctx, id, p, kind);
@@ -612,20 +632,25 @@ handle('md-save', async (ctx, id, text, saveAs, auto) => {
   if (isReadOnly(target)) return { ro: path.basename(target) };
   if (auto) {
     if (m.mixed) return { mixed: true };
-    if (!mdSigSame(m.sig, mdStatSig(target))) return { changed: true };   // changed by another program, or gone
+    try { if (!mdSigSame(m.sig, sigOrGone(target))) return { changed: true }; } catch (e) { return { error: 'write' }; }   // changed by another program, or gone
   }
   if (appended && !MD_TEST_DIR && fs.existsSync(target) && (await dialog.showMessageBox(win, { type: 'warning', buttons: [T('Überschreiben'), T('Abbrechen')], defaultId: 1, cancelId: 1, message: T('Die Datei existiert bereits. Überschreiben?') })).response !== 0) return null;
-  if (samePath(target, m.p)) {
-    const now = mdStatSig(target);
-    if (now && !mdSigSame(m.sig, now) && (await mdLinkAsk(win, { type: 'warning', buttons: [T('Überschreiben'), T('Abbrechen')], defaultId: 1, cancelId: 1, noLink: true, message: T('Datei wurde extern geändert – überschreiben?'), detail: path.basename(target) })).response !== 0) return null;
+  const inPlace = samePath(target, m.p);
+  let sig = m.sig;   // what the file must still look like when it is replaced; after a question: what it looked like when asked
+  // right before every replace attempt: the temp file is written by then (that takes a while for a large text), and Windows may retry a locked file
+  const check = () => { const race = MD_TEST_DIR && path.join(MD_TEST_DIR, 'race'); if (race && fs.existsSync(race)) { fs.rmSync(race); fs.writeFileSync(target, 'raced\n'); }   // test hook: another program writes now
+    return auto ? mdSigSame(sig, sigOrGone(target)) : !inPlace || !changedOutside(target, sig); };
+  for (;;) {
+    let changed; try { changed = !auto && inPlace && changedOutside(target, sig); } catch (e) { return { error: 'write' }; }
+    if (changed) {
+      sig = mdStatSig(target);
+      if ((await mdLinkAsk(win, { type: 'warning', buttons: [T('Überschreiben'), T('Abbrechen')], defaultId: 1, cancelId: 1, noLink: true, message: T('Datei wurde extern geändert – überschreiben?'), detail: path.basename(target) })).response !== 0) return null;
+    }
+    if (MDS.get(id) !== m) return { error: 'tab' };   // re-check right before writing: the overwrite dialog above was awaited (tab closed, or the path taken meanwhile)
+    if (mdClash(ctx, target, id)) return { error: 'dup' };
+    if (auto && ctx.closeAsk) return { later: true };
+    try { writeSafe(target, buf, false, check); break; } catch (e) { if (e.code !== 'CHANGED') return { error: 'write' }; if (auto) return { changed: true }; }   // changed meanwhile: ask again
   }
-  if (MDS.get(id) !== m) return { error: 'tab' };   // re-check right before writing: the overwrite dialog above was awaited (tab closed, or the path taken meanwhile)
-  if (mdClash(ctx, target, id)) return { error: 'dup' };
-  if (auto && ctx.closeAsk) return { later: true };
-  // autosave: the signature once more after the temp file is written (that takes a while for a large text)
-  const still = () => { if (MD_TEST_DIR && fs.existsSync(path.join(MD_TEST_DIR, 'race'))) fs.writeFileSync(target, 'raced\n');   // test hook: another program writes now
-    return mdSigSame(m.sig, mdStatSig(target)); };
-  try { writeSafe(target, buf, false, auto ? still : undefined); } catch (e) { return e.code === 'CHANGED' ? { changed: true } : { error: 'write' }; }
   draftDrop(m.p); draftDrop(target);
   if (MDS.get(id) === m) MDS.set(id, { ...m, p: target, mixed: false, sig: mdStatSig(target) });
   return m.mixed ? { ok: true, name: path.basename(target), normalized: true } : { ok: true, name: path.basename(target) };
@@ -668,7 +693,7 @@ function isReadOnly(p) {
   try { if (!(fs.statSync(p).mode & 0o200)) return true; fs.accessSync(p, fs.constants.W_OK); return false; }
   catch (e) { return e.code === 'EACCES' || e.code === 'EPERM' || e.code === 'EROFS'; }
 }
-function writeSafe(t, data, noReplace, unchanged) {   // unchanged(): last check before the replace, false = leave the file
+function writeSafe(t, data, noReplace, check) {   // check(): runs right before every replace attempt, false = leave the file (CHANGED)
   if (!noReplace) { try { t = fs.realpathSync(t); } catch (e) {} }   // save through a symlink: replace the target, keep the link
   if (DOCX_EXT.test(t)) throw new Error(T('Word-Dateien werden nie überschrieben.'));   // every save and export goes through here
   const dir = path.dirname(t), tmp = path.join(dir, `.${path.basename(t).slice(0, 40)}.${crypto.randomBytes(8).toString('hex')}.layr-tmp`);   // a long name plus the suffix would pass the 255 limit
@@ -685,24 +710,30 @@ function writeSafe(t, data, noReplace, unchanged) {   // unchanged(): last check
       if (linked) { try { fs.unlinkSync(tmp); } catch (e) {} return; }   // the file is in place; a left-over temp file is no failure
       if (fs.existsSync(t)) { const er = new Error('exists'); er.code = 'EEXIST'; throw er; }
     }
-    if (unchanged && !unchanged()) throw Object.assign(new Error('changed'), { code: 'CHANGED' });
-    replaceFile(tmp, t);
+    replaceFile(tmp, t, { check });
   } catch (e) { try { fs.unlinkSync(tmp); } catch (x) {} if (e.code === 'LOCKED') throw new Error(T('Die Datei ist in einem anderen Programm geöffnet.')); if (e.code === 'DENIED') throw new Error(T('Die Datei ist gesperrt oder es fehlt der Zugriff.')); throw e; }
 }
 // Fehlersuche-Protokoll nur mit LAYR_DEBUG=1 und nur im privaten Programmordner (es enthält gedrückte Tasten)
 listen('log', (_e, t) => { if (process.env.LAYR_DEBUG !== '1') return; try { fs.writeFileSync(path.join(app.getPath('userData'), 'debug-log.txt'), `${app.getVersion()}\n${t}`); } catch (e) {} });
-listen('new-doc', ctx => { ctx.savedPath = null; ctx.currentFile = null; });
+listen('new-doc', ctx => { ctx.savedPath = null; ctx.currentFile = null; ctx.curSig = null; });
 handle('autosave', (ctx, name, data, fresh, tab) => {
   if (!isPdfBytes(data) || otherTab(ctx, tab)) return null;
   if (ctx.closeAsk) return { later: true };
   const known = ctx.savedPath || (fresh ? null : ctx.currentFile);   // a new document never takes over the file that was last opened
-  if (known) { if (dupOf(ctx, known)) return null; if (isReadOnly(known)) return { ro: path.basename(known) }; writeSafe(known, data); ctx.savedPath = known; addRecent(known); return path.basename(known); }
+  if (known) {
+    if (dupOf(ctx, known)) return null;
+    if (isReadOnly(known)) return { ro: path.basename(known) };
+    const ext = () => { const first = !(ctx.curSig && ctx.curSig.told); ctx.curSig = { ...ctx.curSig, told: true }; return { ext: path.basename(known), first }; };   // the page shows one notice
+    if (changedOutside(known, ctx.curSig)) return ext();
+    try { writeSafe(known, data, false, () => !changedOutside(known, ctx.curSig)); } catch (e) { if (e.code === 'CHANGED') return ext(); throw e; }
+    ctx.curSig = mdStatSig(known); ctx.savedPath = known; addRecent(known); return path.basename(known);
+  }
   // neues Blatt: im zuletzt benutzten Ordner unter einem freien Namen anlegen, nie eine vorhandene Datei ersetzen
   const dir = path.resolve(ctx.lastDir), b = safeBase(name).replace(/\.pdf$/i, '');
   for (let n = 1; n < 1000; n++) {
     const t = path.join(dir, n === 1 ? b + '.pdf' : `${b} (${n}).pdf`); if (path.dirname(t) !== dir || fs.existsSync(t) || dupOf(ctx, t)) continue;
     try { writeSafe(t, data, true); } catch (e) { if (e.code === 'EEXIST') continue; throw e; }
-    ctx.savedPath = t; addRecent(t); return path.basename(t);
+    ctx.curSig = mdStatSig(t); ctx.savedPath = t; addRecent(t); return path.basename(t);
   }
   return null;
 });
@@ -804,12 +835,14 @@ handle('rename-file', (ctx, base) => {
   let ts = null; try { ts = fs.statSync(target, { bigint: true }); } catch (e) {}
   const same = !!ts && ts.ino === ss.ino && ts.dev === ss.dev;   // dieselbe Datei, nur andere Schreibweise (Windows)
   if (!same && (ts || dupOf(ctx, target))) return { error: 'exists' };   // also a file another tab or window holds but that is gone from the disk
+  const unchanged = !changedOutside(src, ctx.curSig);
   try {
     if (same) fs.renameSync(src, target);
     else { const m = moveNoReplace(src, target); if (m.error) return m; }   // legt nur an, wenn das Ziel nicht existiert
   } catch (e) { return { error: 'fs', msg: String(e && e.code || e) }; }
   if (ctx.savedPath && path.resolve(ctx.savedPath) === path.resolve(src)) ctx.savedPath = target;
   if (ctx.currentFile && path.resolve(ctx.currentFile) === path.resolve(src)) ctx.currentFile = target;
+  if (unchanged) ctx.curSig = mdStatSig(target);
   const r = recentLoad(), from = path.resolve(src); r.items = r.items.filter(x => x.p === from || !samePath(x.p, target)).map(x => x.p === from ? { p: target, t: Date.now() } : x); recentSave();
   return { ok: true, disk: true, name: path.basename(target) };
 });
@@ -1091,10 +1124,10 @@ app.on('will-quit', () => { if (installOnQuit && pending) { asrKill(); installNo
 const ASR_TEST = !app.isPackaged && /^http:\/\/(127\.0\.0\.1|localhost):\d+\/[\w./-]+$/.test(process.env.LAYR_ASR_URL || '') ? process.env.LAYR_ASR_URL : null;
 const ASR_PKG = {
   url: ASR_TEST || 'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2',
-  size: 488251891, sha256: 'a2bc508667e1016024d4a335627c1f3d866a0b9e70a2279fed299b18e756e3d1', // upstream re-uploaded this package (same name, new encoder) on 2026-11-07 and again on 2026-12-14; older: 487211443 / 1495e91b..., 487170055 / 5793d0fd...
+  size: 488343609, sha256: 'daf34ca320386195087cf4a8fe1080b50cc3da2a5648a6a06291f69be5ca18e8', // upstream re-uploaded this package (same name, new encoder) on 2026-11-07, 2026-12-14 and 2026-12-24; older: 488251891 / a2bc5086..., 487211443 / 1495e91b..., 487170055 / 5793d0fd...
   dir: 'sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8',
   files: {
-    'encoder.int8.onnx': [653312901, '269c3819b33395c9a85b68afa6378d76cb52ccb2f38cb9e657285c23e0a1ebe8'],
+    'encoder.int8.onnx': [653312901, '75746d7d8c3c386eb12e4a853f97bc821c577f2635aba078777ed3466c5dfd2f'],
     'decoder.int8.onnx': [11845274, '0222a86147299d4dee90edf95b6d13827edb42ad8b7c9cf0b2582f030937c0b5'],
     'joiner.int8.onnx': [6355277, 'cbd02f3696e9944970111fb439d9c3fd365a80374565f13f2b9c7007d253fc98'],
     'tokens.txt': [93939, 'd58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d'],
@@ -1107,6 +1140,7 @@ let asrJob = null, asrW = null, asrReady = null, asrIdle = 0, asrSeq = 0;
 const asrPend = new Map();
 const asrSend = (...a) => { try { sendAll('asr-progress', ...a); } catch (e) {} };
 function asrInstalled() {
+  // the upload of 2026-12-14 has the same file sizes as the pinned one (only the encoder bytes differ)
   // models installed before 2026-12-14 (verified by hash when they were installed) keep working: accept the file sizes of the older uploads too
   const OLD = [{ 'encoder.int8.onnx': 652184281, 'decoder.int8.onnx': 11845275 }, { 'encoder.int8.onnx': 652282294 }];
   // all files of one upload together: never a mix

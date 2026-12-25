@@ -19,6 +19,8 @@ const run = (fsx, platform) => { const waits = []; try { u.replaceFile('t', 'x',
 { const f = busy(99, 'EPERM'), r = run(f, 'win32'); t('win32: gives up with LOCKED', r.code === 'LOCKED' && f.calls() === 6, r); }
 { const f = busy(1), r = run(f, 'linux'); t('linux: no retry', r.code === 'EBUSY' && f.calls() === 1, r); }
 { const f = busy(1, 'ENOSPC'), r = run(f, 'win32'); t('other errors pass through', r.code === 'ENOSPC' && f.calls() === 1, r); }
+{ let checks = 0; const f = busy(99), waits = []; let code; try { u.replaceFile('t', 'x', { platform: 'win32', fsx: f, wait: ms => waits.push(ms), check: () => ++checks < 3 }); } catch (e) { code = e.code; }
+  t('check runs before every attempt: a change during the retries stops them with CHANGED', code === 'CHANGED' && checks === 3 && f.calls() === 2, { code, checks, calls: f.calls() }); }
 { const got = [], q = u.openQueue(x => got.push(x)); q.push(1); q.push(2); const early = got.length; q.setReady(true); q.push(3); q.setReady(false); q.push(4);
   t('open queue: held until ready, then in order', early === 0 && String(got) === '1,2,3', got); q.setReady(true); t('open queue: held again during a reload', String(got) === '1,2,3,4', got); }
 { const f = busy(99, 'EACCES'), r = run(f, 'win32'); t('win32: EACCES is reported as missing access, not as open elsewhere', r.code === 'DENIED' && f.calls() === 6, r); }

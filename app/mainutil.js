@@ -15,9 +15,11 @@ function moveNoReplace(src, target, fsx = fs) {
   return { ok: true };
 }
 // Windows: a virus scanner, sync client or viewer can hold the target for a moment. Retry with growing pauses, then say so.
+// check (optional) runs right before every attempt; false means the target is no longer the one to replace: CHANGED.
 const sleepSync = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-function replaceFile(tmp, target, { platform = process.platform, fsx = fs, wait = sleepSync, delays = [50, 100, 200, 400, 800] } = {}) {
+function replaceFile(tmp, target, { platform = process.platform, fsx = fs, wait = sleepSync, delays = [50, 100, 200, 400, 800], check } = {}) {
   for (let i = 0; ; i++) {
+    if (check && !check()) throw Object.assign(new Error('changed'), { code: 'CHANGED' });
     try { fsx.renameSync(tmp, target); return; }
     catch (e) {
       if (platform !== 'win32' || !['EPERM', 'EBUSY', 'EACCES'].includes(e.code)) throw e;
