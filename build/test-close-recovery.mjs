@@ -112,6 +112,34 @@ try {
   });
   await noAnswer('Page hangs', async a => { a.send('Runtime.evaluate', { expression: 'for(;;);' }); await sleep(500); });
   await noAnswer('Page crashed twice', async a => { a.send('Page.crash', {}); await sleep(3000); known.delete(a.id); (await attach()).send('Page.crash', {}); await sleep(2000); });
+  // edits after a save are only in the recovery snapshot (written to disk by the browser a few seconds later)
+  const unsaved = async (a, more = '') => { await a.run(`flip(false);add('SAVED');await save(false);await w(500);${more}add('UNSAVED');S.notes='note';markDirty();await w(1200)`); await sleep(7000); };
+  const state = w => w.run('return [texts(),S.notes,S.dirty]');
+  await part('Recovery of a saved PDF', async () => {
+    await unsaved(await start(D('a.pdf'))); await kill();
+    const b = await start(D('a.pdf')), got = await state(b), back = await b.run('undo();return texts()');
+    ok('Recovery: edits after the last save come back after a crash, unsaved; undo leads to the saved version', J(got) === J([['SAVED', 'UNSAVED'], 'note', true]) && J(back) === J(['SAVED']), [got, back]);
+  });
+  await part('Recovery, other version on disk', async () => {
+    const a = await start(D('a.pdf')); await a.run(`flip(false);add('SAVED');await save(false);await w(500)`);
+    const v1 = fs.readFileSync(D('a.pdf')); await unsaved(a); await kill();
+    fs.writeFileSync(D('a.pdf'), v1);
+    const got = await state(await start(D('a.pdf')));
+    ok('Recovery: a snapshot of another version of the file never wins', J(got) === J([['SAVED'], '', false]), got);
+  });
+  await part('Recovery after "Don\'t save"', async () => {
+    const a = await start(D('a.pdf')); await unsaved(a); answer('1'); await close(a); await count(0); await kill();
+    const b = await start(D('a.pdf')), got = await state(b);
+    await b.run(`add('AGAIN');await w(600);await openBlank();const t=TABS.find(t=>t!==TAB);await tabClose(t);await tabClose(t);await w(300);return TABS.length`); await sleep(7000); await kill();
+    const again = await state(await start(D('a.pdf')));
+    ok('Recovery: changes thrown away with "Don\'t save" or with their tab do not come back', J(got) === J([['SAVED'], '', false]) && J(again) === J(got), [got, again]);
+  });
+  await part('Recovery, edit during the save', async () => {
+    const a = await start(D('a.pdf')); await a.run(`flip(false);add('SAVED');const p=save(false);await w(0);const f=werkbank;const o=buildOutput;await p;await w(500);buildOutput=async()=>{const r=await o();add('DURING');return r};await save(false);buildOutput=o;await w(300)`);
+    await sleep(7000); await kill();
+    const got = await state(await start(D('a.pdf')));
+    ok('Recovery: an edit made while the file was being saved comes back', J(got) === J([['SAVED', 'DURING'], '', true]), got);
+  });
   // NEXT PART
 } catch (e) { ok('test run', false, String(e && e.stack || e)); }
 finally {

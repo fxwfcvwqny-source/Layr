@@ -784,13 +784,16 @@ async function confirmClose(ctx) {
   ctx.closeAsk = false;
   return (await askRenderer(ctx, 'window.__wbSaveForClose()', 120000)) ? { discard: false } : null;
 }
-function finishClose(ctx, answer) {
-  if (answer.discard) { ctx.draftsClosed = true; for (const m of ctx.MDS.values()) if (!m.ro) draftDrop(m.p); }
+async function finishClose(ctx, answer) {
+  if (answer.discard) {
+    ctx.draftsClosed = true; for (const m of ctx.MDS.values()) if (!m.ro) draftDrop(m.p);
+    await askRenderer(ctx, 'window.__wbDiscard && window.__wbDiscard()', 1500);   // the page must not offer the discarded changes again
+  }
   ctx.allowClose = true; ctx.win.close();
 }
 async function handleClose(ctx) {
   if (ctx.closing) return; ctx.closing = true;
-  try { const a = await confirmClose(ctx); if (a) finishClose(ctx, a); }
+  try { const a = await confirmClose(ctx); if (a) await finishClose(ctx, a); }
   finally { ctx.closing = false; if (!ctx.allowClose) releaseClose(ctx); }
 }
 // after an update install: ask every window first and close only if none of them cancels
@@ -802,7 +805,7 @@ async function closeAll() {
   try {
     const answers = [];
     for (const x of all) { focusWin(x); const a = await confirmClose(x); if (!a) return; answers.push(a); }
-    all.forEach((x, i) => finishClose(x, answers[i]));
+    await Promise.all(all.map((x, i) => finishClose(x, answers[i])));
   } finally { for (const x of all) { x.closing = false; if (!x.allowClose) releaseClose(x); } }
 }
 
