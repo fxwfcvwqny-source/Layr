@@ -244,6 +244,16 @@ try {
     const r = await a.run(`flip(false);const k=storeKey()+':b';localStorage.setItem(k,'{"b":"old"}');add('X');await w(800);return [S.recB,localStorage.getItem(k),localStorage.getItem(storeKey())!=null]`);
     ok('Recovery: a snapshot of a file without Layr data keeps no base of an older version', J(r) === J(['', null, true]), r);
   });
+  await part('Recovery with full storage', async () => {
+    const a = await start(D('a.pdf'));
+    // 3.10 keys while nothing more can be stored; c.pdf: the snapshot of a look-alike with two pages
+    await a.run(`const len=S.bytes.length,o=n=>'pdfwerkbank:'+n+':'+len+':'+S.fpOld,pg=[{type:'text',x:20,y:20,text:'FROM 3.10',fs:14,color:'#000000',lw:0,orient:'h'}];
+      localStorage.setItem(o('b.pdf'),JSON.stringify([pg]));localStorage.setItem(o('b.pdf')+':notes','old note');localStorage.setItem(o('c.pdf'),JSON.stringify([pg,[]]));localStorage.setItem(o('c.pdf')+':notes','not mine');
+      Storage.prototype.setItem=()=>{throw new Error('full')}`);
+    const look = 'await w(1500);return [S.name,texts(),S.notes]';
+    await second(D('b.pdf')); const b = await a.run(look); await second(D('c.pdf')); const c = await a.run(look);
+    ok('Recovery: data under a 3.10 key is found even when the storage is full, not that of a look-alike', J(b) === J(['b.pdf', ['FROM 3.10'], 'old note']) && J(c) === J(['c.pdf', [], '']), [b, c]);
+  });
   // NEXT PART
 } catch (e) { ok('test run', false, String(e && e.stack || e)); }
 finally {
