@@ -3,6 +3,8 @@
 import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import http from 'node:http';
+import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -10,6 +12,9 @@ const exe = process.argv[2] && path.resolve(process.argv[2]); const PORT = 9343;
 if (!exe || !fs.existsSync(exe)) { console.error('Programmdatei fehlt: ' + exe); process.exit(2); }
 const profile = fs.mkdtempSync(os.tmpdir() + '/layr-win-'), dir = fs.mkdtempSync(os.tmpdir() + '/layr-win-files-');
 const env = { ...process.env, GTK_IM_MODULE: 'gtk-im-context-simple', XMODIFIERS: '@im=none', XDG_CONFIG_HOME: profile, APPDATA: profile, LAYR_MD_TEST_DIR: dir, LAYR_TEST_WINDOWS: '1', LAYR_MD_TEST_LINKS: '1' };
+// a model download that never ends (test hook, unpackaged only): the installation stays busy until it is cancelled
+const stall = http.createServer((q, res) => { res.writeHead(200, { 'content-length': '1000000' }); res.write(Buffer.alloc(100)); });
+await new Promise(r => stall.listen(0, '127.0.0.1', r)); env.LAYR_ASR_URL = `http://127.0.0.1:${stall.address().port}/asr.bin`;
 const D = n => path.join(dir, n), J = JSON.stringify, pick = n => fs.writeFileSync(D('pick.txt'), n);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0;
@@ -343,8 +348,36 @@ try {
   await q1.ev(`werkbank.winTest('open')`);
   const q4 = await attach(); await q4.run('await w(1500)');
   ok('Draft asked: once, about a file that is open nowhere', fs.existsSync(D('asked.txt')) && fs.readFileSync(D('asked.txt'), 'utf8').startsWith(D('other.md')) && tries('other.md') === 3 && tries('draft.md') === 2, [tries('other.md'), tries('draft.md')]);
+
+  // speech models: empty files of the right sizes stand in for installed ones (v3 in the layout before 3.12)
+  {
+  const { MODELS } = createRequire(import.meta.url)('../app/asr-models.js'), mdl = (id, f = '') => path.join(profile, 'PDF-Werkbank', 'models', MODELS[id].folder, f);
+  const put = (id, files) => { fs.mkdirSync(mdl(id), { recursive: true }); for (const [f, n] of Object.entries(files)) { fs.writeFileSync(mdl(id, f), ''); fs.truncateSync(mdl(id, f), n); } };
+  put('parakeet-v3', MODELS['parakeet-v3'].old[0]); put('parakeet-ultra', Object.fromEntries(Object.entries(MODELS['parakeet-ultra'].files).map(([f, [n]]) => [f, n])));
+  const stateOf = async w => { const s = await w.ev('werkbank.asrState()'); return [s.active, s.installed, s.models.map(m => (m.installed ? m.old ? 'old' : 'yes' : 'no')).join()]; };
+  const s0 = await stateOf(q1);
+  ok('Models: an earlier v3 package counts as installed and stays in use', J(s0) === J(['parakeet-v3', true, 'old,yes,no']), s0);
+  await q4.run('wrOpen(true);await w(500)');
+  const ui = await q4.run(`return [document.querySelector('#asrModels input:checked').value,asrSet.hidden,asrSet.textContent,asrDel.hidden]`);
+  ok('Models: the update of an earlier package is only offered', J(ui.slice(0, 2)) === J(['parakeet-v3', false]) && /aktualisieren|Update/.test(ui[2]) && ui[3] === false, ui);
+  const bad = await q1.ev(`Promise.all(['whisper-turbo','__proto__','../x'].map(x=>werkbank.asrSelect(x)))`);
+  ok('Models: a model that is not installed or unknown cannot be chosen', bad.every(r => r.error === 'missing') && (await stateOf(q1))[0] === 'parakeet-v3', bad);
+  const used = await q1.ev(`Promise.all([werkbank.asrStart(),werkbank.asrSelect('parakeet-ultra')]).then(r=>r[1])`);
+  const usedB = await q1.ev(`Promise.all([werkbank.asrStart(),werkbank.asrRemove('parakeet-v3')]).then(r=>r[1])`);
+  ok('Models: no change and no removal while a dictation starts', used?.error === 'inuse' && usedB?.error === 'inuse' && fs.existsSync(mdl('parakeet-v3', 'tokens.txt')), [used, usedB]);
+  const job = q1.ev(`werkbank.asrInstall('whisper-turbo')`); await sleep(1500);
+  const busyB = [await q4.ev(`werkbank.asrSelect('parakeet-ultra')`), await q4.ev(`werkbank.asrRemove('parakeet-ultra')`), await q4.ev(`werkbank.asrInstall('whisper-turbo')`), await q4.run(`await w(200);const r=[...document.querySelectorAll('#asrModels input')];return [r.every(i=>i.disabled),r.find(i=>i.checked).value]`)];
+  await q4.ev('werkbank.asrCancel()'); const ended = await job;
+  ok('Models: nothing can be changed in another window while one is being installed', busyB.slice(0, 3).every(r => r.error === 'busy') && J(busyB[3]) === J([true, 'whisper-turbo']) && ended?.error === 'canceled', [busyB, ended]);
+  await q1.ev(`werkbank.asrSelect('parakeet-ultra')`); await sleep(500);
+  const both = [(await stateOf(q4))[0], await q4.run(`return document.querySelector('#asrModels input:checked').value`), fs.readFileSync(path.join(profile, 'PDF-Werkbank', 'asr-model.txt'), 'utf8')];
+  ok('Models: the choice counts for every window and is kept', J(both) === J(['parakeet-ultra', 'parakeet-ultra', 'parakeet-ultra']), both);
+  const gone = [await q1.ev(`werkbank.asrRemove('parakeet-ultra')`), await stateOf(q4), fs.existsSync(mdl('parakeet-ultra'))];
+  ok('Models: after removing the model in use the other installed one is used', J(gone) === J([{ ok: true }, ['parakeet-v3', true, 'old,no,no'], false]), gone);
+  }
 } catch (e) { ok('test run', false, String(e && e.stack || e)); }
 finally {
+  stall.closeAllConnections(); stall.close();
   await kill();
   fs.rmSync(profile, { recursive: true, force: true }); fs.rmSync(dir, { recursive: true, force: true });
 }

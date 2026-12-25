@@ -115,7 +115,7 @@ const DLG_EN = { 'Ohne Speichern schließen': 'Close without saving', 'Abbrechen
   'Behalten': 'Keep', 'Löschen': 'Delete', 'Ein Markdown-Entwurf ließ sich zweimal nicht wiederherstellen.': 'A Markdown draft could not be restored twice.', 'Behalten: Er wird beim Öffnen der Datei wiederhergestellt.': 'Keep: it is restored when you open the file.',
   'Die Originaldatei gibt es nicht mehr. Behalten: Der Entwurf bleibt in diesem Ordner liegen:': 'The original file no longer exists. Keep: the draft stays in this folder:',
   'Diese Datei ist in einem anderen Tab geöffnet. Bitte einen anderen Namen wählen.': 'This file is open in another tab. Please choose a different name.', 'Überschreiben': 'Overwrite', 'Die Datei existiert bereits. Überschreiben?': 'The file already exists. Overwrite it?',
-  'Exportieren': 'Export', 'Modell aus Datei laden': 'Load model from file', 'Parakeet-Modellpaket': 'Parakeet model package', 'PNG-Bild': 'PNG image', 'JPEG-Bild': 'JPEG image', 'ZIP-Archiv': 'ZIP archive', 'CSV-Tabelle': 'CSV table', 'Markdown-Text': 'Markdown text', 'Word-Dokument': 'Word document',
+  'Exportieren': 'Export', 'Modell aus Datei laden': 'Load model from file', 'Modellpaket': 'Model package', 'PNG-Bild': 'PNG image', 'JPEG-Bild': 'JPEG image', 'ZIP-Archiv': 'ZIP archive', 'CSV-Tabelle': 'CSV table', 'Markdown-Text': 'Markdown text', 'Word-Dokument': 'Word document',
   'Öffnen': 'Open', 'Diesen Link im Systembrowser öffnen?': 'Open this link in your system browser?', 'Die Datei ist in einem anderen Programm geöffnet.': 'The file is open in another program.', 'Die Datei ist gesperrt oder es fehlt der Zugriff.': 'The file is locked or access is missing.', 'Im E-Mail-Programm öffnen?': 'Open in your email program?', 'Adresse': 'Address', 'Host (ASCII/Punycode)': 'Host (ASCII/Punycode)',
   'Datei wurde extern geändert – überschreiben?': 'The file was changed externally – overwrite?', 'Link zu': 'Link to', 'E-Mail an': 'Email to', 'Achtung: Adresse im lokalen Netz oder auf diesem Rechner (Loopback)': 'Warning: address on the local network or on this computer (loopback)' };
 const installLang = () => { try { const v = fs.readFileSync(path.join(process.resourcesPath, 'install-language.txt'), 'utf8').replace(/\0/g, '').trim(); return v === '1031' ? 'de' : v === '1033' ? 'en' : null; } catch (e) { return null; } };
@@ -1161,36 +1161,25 @@ app.on('will-quit', () => { if (installOnQuit && pending) { asrKill(); installNo
 
 
 // ---------- Diktieren (3.3) ----------
-// Spracherkennung NVIDIA Parakeet TDT 0.6B v3 (CC BY 4.0) über sherpa-onnx (Apache-2.0). Läuft komplett auf diesem Rechner.
-// Das Modellpaket kommt nur nach ausdrücklicher Zustimmung von der GitHub-Seite des sherpa-onnx-Projekts und wird gegen feste
-// Prüfsummen geprüft (Paket und jede einzelne Datei), bevor Layr es benutzt.
+// Spracherkennung mit einem von drei Modellen (NVIDIA Parakeet v3, Parakeet Ultra, OpenAI Whisper turbo) über sherpa-onnx (Apache-2.0).
+// Läuft komplett auf diesem Rechner. Ein Modellpaket kommt nur nach ausdrücklicher Zustimmung von der GitHub-Seite von Layr und wird gegen
+// feste Prüfsummen geprüft (Paket und jede einzelne Datei), bevor Layr es benutzt. Alle Adressen und Prüfsummen stehen in asr-models.js.
+const { MODELS: ASR_MODELS, DEFAULT: ASR_DEFAULT, isModel: asrIsModel, installedState: asrInstalledState } = require('./asr-models.js');
 const ASR_TEST = !app.isPackaged && /^http:\/\/(127\.0\.0\.1|localhost):\d+\/[\w./-]+$/.test(process.env.LAYR_ASR_URL || '') ? process.env.LAYR_ASR_URL : null;
-const ASR_PKG = {
-  url: ASR_TEST || 'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2',
-  size: 488343609, sha256: 'daf34ca320386195087cf4a8fe1080b50cc3da2a5648a6a06291f69be5ca18e8', // upstream re-uploaded this package (same name, new encoder) on 2026-11-07, 2026-12-14 and 2026-12-24; older: 488251891 / a2bc5086..., 487211443 / 1495e91b..., 487170055 / 5793d0fd...
-  dir: 'sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8',
-  files: {
-    'encoder.int8.onnx': [653312901, '75746d7d8c3c386eb12e4a853f97bc821c577f2635aba078777ed3466c5dfd2f'],
-    'decoder.int8.onnx': [11845274, '0222a86147299d4dee90edf95b6d13827edb42ad8b7c9cf0b2582f030937c0b5'],
-    'joiner.int8.onnx': [6355277, 'cbd02f3696e9944970111fb439d9c3fd365a80374565f13f2b9c7007d253fc98'],
-    'tokens.txt': [93939, 'd58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d'],
-  },
-};
 const ASR_ROOT = () => path.join(app.getPath('userData'), 'models');
-const ASR_DIR = () => path.join(ASR_ROOT(), 'parakeet-tdt-0.6b-v3');
-const ASR_UNPACKED = Object.values(ASR_PKG.files).reduce((a, f) => a + f[0], 0);
+const asrDir = id => path.join(ASR_ROOT(), ASR_MODELS[id].folder);
+const asrInstalled = id => asrInstalledState(id, f => fs.statSync(path.join(asrDir(id), f)).size);   // 'current', 'old' (earlier package, keeps working) or null
 let asrJob = null, asrW = null, asrReady = null, asrIdle = 0, asrSeq = 0;
+let asrSwap = false;   // the files of a model are being replaced or removed: no dictation may start
 const asrPend = new Map();
 const asrSend = (...a) => { try { sendAll('asr-progress', ...a); } catch (e) {} };
-function asrInstalled() {
-  // the upload of 2026-12-14 has the same file sizes as the pinned one (only the encoder bytes differ)
-  // models installed before 2026-12-14 (verified by hash when they were installed) keep working: accept the file sizes of the older uploads too
-  const OLD = [{ 'encoder.int8.onnx': 652184281, 'decoder.int8.onnx': 11845275 }, { 'encoder.int8.onnx': 652282294 }];
-  // all files of one upload together: never a mix
-  try { const sz = {}; for (const f of Object.keys(ASR_PKG.files)) sz[f] = fs.statSync(path.join(ASR_DIR(), f)).size;
-    const match = o => Object.entries(ASR_PKG.files).every(([f, [size]]) => sz[f] === (o[f] !== undefined ? o[f] : size));
-    return match({}) || OLD.some(match); } catch (e) { return false; }
-}
+// the chosen model, for all windows
+const asrFile = () => path.join(app.getPath('userData'), 'asr-model.txt');
+let asrSel = null;
+function asrActive() { if (!asrSel) { let id = ''; try { id = fs.readFileSync(asrFile(), 'utf8').trim(); } catch (e) {} asrSel = asrIsModel(id) ? id : ASR_DEFAULT; } return asrSel; }
+function asrSetActive(id) { if (id === asrActive()) return; fs.writeFileSync(asrFile(), id); asrSel = id; asrKill(); }   // the helper holds the previous model
+// some window is dictating, loading the model or waiting for text
+const asrInUse = () => [...CTX.values()].some(x => x.micArmed) || [...asrPend.keys()].some(k => k !== '_probe');
 const sha256File = f => new Promise((res, rej) => { const h = crypto.createHash('sha256'); fs.createReadStream(f).on('data', d => h.update(d)).on('error', rej).on('end', () => res(h.digest('hex'))); });
 function tarPath() {
   const c = process.platform === 'win32' ? [path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe')] : ['/usr/bin/tar', '/bin/tar'];
@@ -1198,47 +1187,65 @@ function tarPath() {
 }
 function freeBytes(dir) { try { const s = fs.statfsSync(dir); return s.bavail * s.bsize; } catch (e) { return Infinity; } }
 const ASR_IMPORT_TEST = !app.isPackaged && process.env.LAYR_ASR_IMPORT_FILE ? process.env.LAYR_ASR_IMPORT_FILE : null; // test hook (unpackaged only): skips the native dialog
-handle('asr-state', () => ({ installed: asrInstalled(), busy: !!asrJob, download: ASR_PKG.size, unpacked: ASR_UNPACKED, loaded: !!(asrW && asrReady), testImport: !!ASR_IMPORT_TEST }));
+handle('asr-state', () => {
+  const models = Object.entries(ASR_MODELS).map(([id, m]) => { const st = asrInstalled(id); return { id, installed: !!st, old: st === 'old', download: m.size, unpacked: m.unpacked }; }), cur = models.find(m => m.id === asrActive());
+  return { active: cur.id, installed: cur.installed, busy: !!asrJob, job: asrJob ? asrJob.id : null, loaded: !!(asrW && asrReady), testImport: !!ASR_IMPORT_TEST, models };
+});
+// Switch to another installed model. Refused while a window dictates or a model is being installed; the helper with the previous model ends.
+handle('asr-select', (_ctx, id) => {
+  if (!asrIsModel(id) || !asrInstalled(id)) return { error: 'missing' };
+  if (id === asrActive()) return { ok: true };
+  if (asrJob || asrSwap) return { error: 'busy' };
+  if (asrInUse()) return { error: 'inuse' };
+  try { asrSetActive(id); } catch (e) { return { error: 'write' }; }
+  asrSend('state'); return { ok: true };
+});
 // Common frame of "download" and "import from file": checks, job bookkeeping, error mapping and cleanup. `fill(job, part)` puts the package at `part` and returns { got, hex }.
-async function asrRunJob(fill, imp, owner) {
-  if (asrJob) return { error: 'busy' };
-  if (asrInstalled()) return { ok: true };
-  const job = asrJob = { ac: new AbortController(), child: null, canceled: false, owner };
+async function asrRunJob(id, fill, imp, owner) {
+  if (!asrIsModel(id)) return { error: 'missing' };
+  if (asrJob || asrSwap) return { error: 'busy' };
+  const before = asrInstalled(id), m = ASR_MODELS[id], need = m.size + m.unpacked;
+  if (before === 'current') return { ok: true };
+  if (before && id === asrActive() && asrInUse()) return { error: 'inuse' };   // an update replaces the model in use
+  const job = asrJob = { id, m, ac: new AbortController(), child: null, canceled: false, owner };
+  asrSend('state');   // every window shows that an installation runs
   const root = ASR_ROOT(), part = path.join(root, '.parakeet.download');
   try {
     fs.mkdirSync(root, { recursive: true, mode: 0o700 }); try { fs.chmodSync(root, 0o700); } catch (e) {}
-    if (freeBytes(root) < ASR_PKG.size + ASR_UNPACKED + 100e6) return { error: 'space', need: ASR_PKG.size + ASR_UNPACKED };
+    if (freeBytes(root) < need + 100e6) return { error: 'space', need };
     const tar = tarPath(); if (!tar) return { error: 'tar' };
     try { fs.rmSync(part, { force: true }); } catch (e) {}
     const pkg = await fill(job, part);
     await asrVerifyInstall(job, tar, root, part, pkg);
+    if (!before && !asrInUse()) { try { asrSetActive(id); } catch (e) {} }   // a newly installed model is used right away, unless a window dictates with another one
     return { ok: true };
   } catch (e) {
     if (job.canceled || (e && e.canceled)) return { error: 'canceled' };
-    const m = String((e && e.message) || e);
-    if (m === 'space' || (e && e.code === 'ENOSPC')) return { error: 'space', need: ASR_PKG.size + ASR_UNPACKED };   // the disk filled up while working
+    const msg = String((e && e.message) || e);
+    if (msg === 'space' || (e && e.code === 'ENOSPC')) return { error: 'space', need };   // the disk filled up while working
     if (imp) { // import: map by error code/name, never by matching text (messages can contain file paths)
       if (e && e.name === 'AbortError') return { error: 'canceled' };
       if (e && e.importRead || (e && typeof e.code === 'string' && /^(ENOENT|EACCES|EPERM|EISDIR|ENOTDIR|ELOOP|EIO|ENXIO|EMFILE|ENFILE|ENAMETOOLONG)$/.test(e.code))) return { error: 'import-read' };
-      if (m === 'hash' || m === 'size') return { error: 'import-bad' };
-      return { error: /^(space|tar|bzip2|unpack|busy)$/.test(m) ? m : 'unpack' };
+      if (msg === 'hash' || msg === 'size') return { error: 'import-bad' };
+      return { error: /^(space|tar|bzip2|unpack|busy)$/.test(msg) ? msg : 'unpack' };
     }
-    return { error: /abort/i.test(m) ? 'canceled' : m };
+    return { error: /abort/i.test(msg) ? 'canceled' : msg };
   } finally {
     try { fs.rmSync(part, { force: true }); } catch (e) {}
     if (asrJob === job) asrJob = null;
+    asrSend('state');
   }
 }
 // Everything after the package is on disk (same for download and import): package size + sha256, unpack the whitelisted members, per-file size + sha256, atomic rename.
 async function asrVerifyInstall(job, tar, root, part, { got, hex }) {
-  let tmp = null;
+  let tmp = null; const { id, m } = job;
   try {
-    if (got !== ASR_PKG.size || hex !== ASR_PKG.sha256) throw new Error('hash');
-    // 2) Entpacken (nur die vier benötigten Dateien) in einen privaten Hilfsordner
-    asrSend('unpack', 0, ASR_UNPACKED);
+    if (got !== m.size || hex !== m.sha256) throw new Error('hash');
+    // 2) Entpacken (nur die benötigten Dateien) in einen privaten Hilfsordner
+    asrSend('unpack', 0, m.unpacked);
     tmp = fs.mkdtempSync(path.join(root, '.unpack-')); try { fs.chmodSync(tmp, 0o700); } catch (e) {}
-    const members = Object.keys(ASR_PKG.files).map(f => ASR_PKG.dir + '/' + f);
-    const tick = setInterval(() => { let n = 0; for (const f of Object.keys(ASR_PKG.files)) { try { n += fs.statSync(path.join(tmp, ASR_PKG.dir, f)).size; } catch (e) {} } asrSend('unpack', n, ASR_UNPACKED); }, 400);
+    const members = Object.keys(m.files).map(f => m.dir + '/' + f);
+    const tick = setInterval(() => { let n = 0; for (const f of Object.keys(m.files)) { try { n += fs.statSync(path.join(tmp, m.dir, f)).size; } catch (e) {} } asrSend('unpack', n, m.unpacked); }, 400);
     let errText = '';
     const code = await new Promise(res => { try {
       const c = job.child = spawn(tar, ['-xjf', part, '-C', tmp, ...members], { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
@@ -1248,42 +1255,50 @@ async function asrVerifyInstall(job, tar, root, part, { got, hex }) {
     if (code !== 0) throw new Error(/no space left|not enough space/i.test(errText) ? 'space' : /bzip2/i.test(errText) ? 'bzip2' : 'unpack');
     // 3) Jede Datei prüfen, dann an ihren Platz
     asrSend('check', 0, 1);
-    for (const [f, [size, sum]] of Object.entries(ASR_PKG.files)) {
-      const p = path.join(tmp, ASR_PKG.dir, f), st = fs.lstatSync(p);
+    for (const [f, [size, sum]] of Object.entries(m.files)) {
+      const p = path.join(tmp, m.dir, f), st = fs.lstatSync(p);
       if (!st.isFile() || st.size !== size || (await sha256File(p)) !== sum) throw new Error('hash');
       if (job.canceled) throw new Error('canceled');   // hashing takes a while: a cancel during it must still stop the installation
     }
     if (job.canceled) throw new Error('canceled');
-    try { fs.rmSync(ASR_DIR(), { recursive: true, force: true }); } catch (e) {}
-    fs.renameSync(path.join(tmp, ASR_PKG.dir), ASR_DIR());
+    const dst = asrDir(id), bak = path.join(tmp, 'previous');
+    if (fs.existsSync(dst)) {   // update: only between dictations, and the previous files come back if the new ones cannot be put in place
+      while (id === asrActive() && asrInUse()) { if (job.canceled) throw new Error('canceled'); await new Promise(r => setTimeout(r, 300)); }
+      asrSwap = true;
+      if (id === asrActive()) await asrKillWait();
+      fs.renameSync(dst, bak);
+    }
+    try { fs.renameSync(path.join(tmp, m.dir), dst); } catch (e) { try { fs.renameSync(bak, dst); } catch (x) {} throw e; }
     asrSend('done', 1, 1);
   } finally {
+    asrSwap = false;
     if (tmp) { try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) {} }
   }
 }
-handle('asr-install', () => asrRunJob(async (job, part) => {
+handle('asr-install', (_ctx, id) => asrRunJob(id, async (job, part) => {
+  const { size, url } = job.m;
   // 1) Laden und dabei die Prüfsumme bilden (ohne Datenfluss für DL_IDLE_MS: Abbruch mit 'timeout')
   const g = idleGuard(job.ac);
   try {
     g.kick();
-    const r = await net.fetch(ASR_PKG.url, { headers: { 'User-Agent': 'Layr' }, signal: job.ac.signal });
+    const r = await net.fetch(ASR_TEST || url, { headers: { 'User-Agent': 'Layr' }, signal: job.ac.signal });
     if (!r.ok || !r.body) throw new Error('http ' + r.status);
     const h = crypto.createHash('sha256'), fd = fs.openSync(part, 'wx', 0o600); let got = 0, last = 0;
     try { const rd = r.body.getReader();
-      for (;;) { const { done, value } = await rd.read(); if (done) break; got += value.length; if (got > ASR_PKG.size) throw new Error('size');
+      for (;;) { const { done, value } = await rd.read(); if (done) break; got += value.length; if (got > size) throw new Error('size');
         h.update(value); fs.writeSync(fd, value); g.kick();
-        if (Date.now() - last > 200) { last = Date.now(); asrSend('dl', got, ASR_PKG.size); } }
+        if (Date.now() - last > 200) { last = Date.now(); asrSend('dl', got, size); } }
     } finally { fs.closeSync(fd); }
     return { got, hex: h.digest('hex') };
   } catch (e) { if (g.hit() && !job.canceled) throw new Error('timeout'); throw e; } finally { g.stop(); }
 }));
 // Offline import: the user picks a local .tar.bz2; it is copied (and hashed while copying) into the private part file, so nothing can change between check and unpacking.
-handle('asr-import', ctx => asrRunJob(async (job, part) => {
-  const { win } = ctx;
+handle('asr-import', (ctx, id) => asrRunJob(id, async (job, part) => {
+  const { win } = ctx, { size, file } = job.m;
   const bad = code => Object.assign(new Error(code), { importRead: code === 'read' });
   let src = ASR_IMPORT_TEST;
   if (!src) {
-    const r = await dialog.showOpenDialog(!win.isDestroyed() ? win : undefined, { title: T('Modell aus Datei laden'), properties: ['openFile'], filters: [{ name: T('Parakeet-Modellpaket') + ' (*.tar.bz2)', extensions: ['bz2'] }] });
+    const r = await dialog.showOpenDialog(!win.isDestroyed() ? win : undefined, { title: T('Modell aus Datei laden'), properties: ['openFile'], filters: [{ name: T('Modellpaket') + ' (' + file + ')', extensions: ['bz2'] }] });
     if (r.canceled || !r.filePaths || !r.filePaths[0]) throw Object.assign(new Error('canceled'), { canceled: true });
     src = r.filePaths[0];
   }
@@ -1293,24 +1308,38 @@ handle('asr-import', ctx => asrRunJob(async (job, part) => {
   try {
     const st = await sfh.stat();
     if (!st.isFile()) throw bad('read');
-    if (st.size !== ASR_PKG.size) throw new Error(st.size > ASR_PKG.size ? 'size' : 'hash');
+    if (st.size !== size) throw new Error(st.size > size ? 'size' : 'hash');
     const h = crypto.createHash('sha256'), dfh = await fs.promises.open(part, 'wx', 0o600), buf = Buffer.allocUnsafe(1 << 20); let got = 0, last = 0;
     try {
       for (;;) { if (job.canceled) throw Object.assign(new Error('canceled'), { canceled: true });
-        const { bytesRead: n } = await sfh.read(buf, 0, buf.length, null); if (n <= 0) break; got += n; if (got > ASR_PKG.size) throw new Error('size');
+        const { bytesRead: n } = await sfh.read(buf, 0, buf.length, null); if (n <= 0) break; got += n; if (got > size) throw new Error('size');
         const c = buf.subarray(0, n); h.update(c);
         for (let o = 0; o < n;) o += (await dfh.write(c, o, n - o)).bytesWritten;
-        if (Date.now() - last > 200) { last = Date.now(); asrSend('imp', got, ASR_PKG.size); } }
+        if (Date.now() - last > 200) { last = Date.now(); asrSend('imp', got, size); } }
     } finally { await dfh.close(); }
     return { got, hex: h.digest('hex') };
   } finally { await sfh.close(); }
 }, true, ctx));
 const asrCancel = () => { const j = asrJob; if (!j) return; j.canceled = true; try { j.ac.abort(); } catch (e) {} try { if (j.child) j.child.kill(); } catch (e) {} };
 listen('asr-cancel', asrCancel);
-handle('asr-remove', ctx => { if ([...CTX.values()].some(x => x !== ctx && x.micArmed)) return { error: 'busy' }; asrKill(); if (asrJob) return { error: 'busy' }; try { fs.rmSync(ASR_DIR(), { recursive: true, force: true }); return { ok: true }; } catch (e) { return { error: 'rm' }; } });
+handle('asr-remove', async (ctx, id) => {
+  if (!asrIsModel(id)) return { error: 'missing' };
+  if (asrJob || asrSwap) return { error: 'busy' };
+  const cur = id === asrActive();
+  if (cur && ([...CTX.values()].some(x => x !== ctx && x.micArmed) || [...asrPend.keys()].some(k => k !== '_probe'))) return { error: 'inuse' };
+  asrSwap = true;
+  try {
+    if (cur) await asrKillWait();
+    fs.rmSync(asrDir(id), { recursive: true, force: true });
+    if (cur) { const next = Object.keys(ASR_MODELS).find(k => asrInstalled(k)); try { asrSetActive(next || ASR_DEFAULT); } catch (e) {} }   // go on with another installed model
+    return { ok: true };
+  } catch (e) { return { error: 'rm' }; } finally { asrSwap = false; asrSend('state'); }
+});
 // Hilfsprozess: wird erst beim Diktieren gestartet und nach 5 Minuten ohne Diktat wieder beendet (gibt ca. 1 GB Speicher frei)
 function asrKill() { disarmMic(); const w = asrW; asrW = null; asrReady = null; clearTimeout(asrIdle);
   for (const [, p] of asrPend) p.rej(new Error('stopped')); asrPend.clear(); if (w) { try { w.kill(); } catch (e) {} } }
+// like asrKill, and waits until the process is gone (Windows cannot move or delete files it still has open)
+async function asrKillWait() { const w = asrW, gone = w && new Promise(r => { w.once('exit', r); setTimeout(r, 5000); }); asrKill(); await gone; }
 function asrTouch() { clearTimeout(asrIdle); asrIdle = setTimeout(() => { if (![...CTX.values()].some(x => x.micArmed)) asrKill(); }, 5 * 60e3); }
 function asrWorker() {
   if (asrW) return asrW;
@@ -1325,10 +1354,12 @@ function asrCall(key, msg, ms) { const w = asrWorker(); return new Promise((res,
   asrPend.set(key, { res: v => { clearTimeout(t); res(v); }, rej: e => { clearTimeout(t); rej(e); } }); w.postMessage({ ...msg, key }); }); }
 handle('asr-probe', async () => { try { const r = await asrCall('_probe', { t: 'probe' }, 30000); asrTouch(); return { ok: true, version: r.version, ort: r.ort }; } catch (e) { return { error: String(e.message || e) }; } });
 handle('asr-start', async ctx => {
-  if (!asrInstalled()) return { error: 'missing' };
+  const id = asrActive();
+  if (!asrInstalled(id)) return { error: 'missing' };
+  if (asrSwap) return { error: 'busy' };
   try {
     if (!asrReady) { const threads = Math.max(1, Math.min(8, (require('os').availableParallelism ? require('os').availableParallelism() : require('os').cpus().length) - 1));
-      asrReady = asrCall('_load', { t: 'load', dir: ASR_DIR(), threads }, 120000); }
+      asrReady = asrCall('_load', { t: 'load', kind: ASR_MODELS[id].kind, dir: asrDir(id), threads }, 120000); }
     await asrReady; ctx.micArmed = true; asrTouch(); return { ok: true };
   } catch (e) { asrKill(); return { error: String(e.message || e) }; }
 });
