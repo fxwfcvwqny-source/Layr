@@ -197,6 +197,14 @@ try {
     const left = await count(0);
     ok('Close all: closes once every answer holds', left === 0 && rd('two.md') === 'two.md original\n', left);
   });
+  await part('Closing a Markdown tab fails', async () => {
+    const a = await start(D('a.pdf')); await a.run('flip(false)'); await a.open('one.md');
+    await a.run(`type(md('one.md'),'typed\\n');await w(3300)`); const had = draftOf('one.md')?.text;
+    const r = await a.run(`const p=TABS.find(t=>t.kind!=='md'),b=p.snap.bytes;p.snap.bytes=new Uint8Array([1,2,3]);const t=md('one.md');await tabClose(t);await tabClose(t);await w(500);p.snap.bytes=b;return [TAB===t,t.md.dirty,t.md.ta.value]`);
+    ok('Markdown: a tab that stays because its neighbour cannot be loaded keeps its draft', had === 'typed\n' && J(r) === J([true, true, 'typed\n']) && draftOf('one.md')?.text === 'typed\n', [had, r, draftOf('one.md')?.text]);
+    await a.run(`await w(4500);const t=md('one.md');await tabClose(t);await tabClose(t);await w(500)`);
+    ok('Markdown: closing it for real removes the draft', !draftOf('one.md') && !(await a.run(`return !!md('one.md')`)));
+  });
   // NEXT PART
 } catch (e) { ok('test run', false, String(e && e.stack || e)); }
 finally {

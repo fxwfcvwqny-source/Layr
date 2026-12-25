@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-M5AU9b+77fVb3xXQ9NrnIPwrxKfO+Yl3Jl2EVoeGzys=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-0zzKCm2VUznyilX3ly/5ue8IGmLpHQ7Pz5k+a+jyIfo=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -8652,14 +8652,15 @@ async function tabMainDrop(t){const y=TABS.find(x=>x!==t&&x.kind!=='md');
   if(y){await tabMain(y.id);LASTPDF=y}else{LASTPDF=null;try{window.werkbank&&werkbank.newDoc&&werkbank.newDoc()}catch(e){}}
   tabMainClose(t.id)}
 async function mdClose(t,k){
-  if(t.md){clearTimeout(t.md.aT);if(window.werkbank&&werkbank.mdDraftDrop)werkbank.mdDraftDrop(t.id)}   // closed on purpose: a clean or discarded tab keeps no draft
+  if(t.md){clearTimeout(t.md.aT);t.md.aT=0}
+  const end=()=>{if(window.werkbank&&werkbank.mdDraftDrop)werkbank.mdDraftDrop(t.id);mdDrop(t);tabMainClose(t.id)};   // closed on purpose: a clean or discarded tab keeps no draft
   if(TABS.length===1){   // last tab: a new blank sheet takes its place (same as closing the last PDF tab)
-    TABS.splice(0,1);mdDrop(t);tabMainClose(t.id);const nt={id:tabNewId(),snap:null};TABS.push(nt);TAB=nt;LASTPDF=null;mdShow(null);await tabMain(nt.id);
+    TABS.splice(0,1);end();const nt={id:tabNewId(),snap:null};TABS.push(nt);TAB=nt;LASTPDF=null;mdShow(null);await tabMain(nt.id);
     tabSame=true;try{await openBlank()}finally{tabSame=false}return}
-  if(t!==TAB){TABS.splice(k,1);mdDrop(t);tabMainClose(t.id);tabRender();return}
-  const n=TABS[k+1]||TABS[k-1],gone=()=>{TABS.splice(TABS.indexOf(t),1);mdDrop(t);tabMainClose(t.id)};
+  if(t!==TAB){TABS.splice(k,1);end();tabRender();return}
+  const n=TABS[k+1]||TABS[k-1],gone=()=>{TABS.splice(TABS.indexOf(t),1);end()};
   if(n.kind==='md'){gone();TAB=n;mdShow(n);return}
-  const pdf=LASTPDF;TAB=n;mdShow(null);LASTPDF=null;await tabMain(n.id);if(await tabEnter(n,t,pdf))gone()}
+  const pdf=LASTPDF;TAB=n;mdShow(null);LASTPDF=null;await tabMain(n.id);if(await tabEnter(n,t,pdf))gone();else if(t.md.dirty)mdPlan(t)}   // the neighbour cannot be loaded: the tab stays, with its draft
 
 /* Opening: a File (file input, drop) or null (system dialog of the main process). Only names and text cross the bridge, never paths. */
 const MD_NAME=/\.(md|markdown)$/i;
