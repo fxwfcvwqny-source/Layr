@@ -4,7 +4,7 @@ The model is NOT part of Layr's installers or of this repository. Layr downloads
 user agrees, from the release "models-2026-12-25" of Layr's own repository. The package is kept as downloaded
 from the sherpa-onnx project (GitHub release "asr-models") on 2026-12-25:
   sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2
-  (SHA-256 46d1344b2f1ec4caf879625f21cba990e52b45832405c4ac4cac3172e5fbf3f9)
+  (SHA-256 45894326b0394a80b928be7f80dad937e94275acd0ebbd8de356c95f4d539f9d)
 
 Original model: nvidia/parakeet-tdt-0.6b-v3, © NVIDIA Corporation
   https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3

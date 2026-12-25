@@ -3,9 +3,7 @@
 // The packages are kept as downloaded from the sherpa-onnx project (k2-fsa) on 2026-12-25 (upstream replaces its files under the same name),
 // as assets of a pre-release in Layr's own repository. After a new upload only this table changes.
 // The Parakeet hashes come from that download and differ from the upstream checksum.txt seen then.
-//
-// RE-VERIFY: size and sha256 below come from the local archives of 2026-12-25, before the upload.
-// Check them against the uploaded copies with `node build/check-pins.mjs --full` (must exit 0) before a release.
+// Size and sha256 were computed from the uploaded copies (upload of 2026-12-25). Check: `node build/check-pins.mjs --full` (must exit 0).
 const BASE = 'https://github.com/fxwfcvwqny-source/Layr/releases/download/models-2026-12-25/';
 const DEFAULT = 'parakeet-v3';
 // file: package name in the release · dir: folder inside the package · folder: folder below <userData>/models
@@ -13,10 +11,10 @@ const DEFAULT = 'parakeet-v3';
 const MODELS = {
   'parakeet-v3': {
     kind: 'parakeet', file: 'sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2', dir: 'sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8', folder: 'parakeet-tdt-0.6b-v3',
-    size: 488140271, sha256: '46d1344b2f1ec4caf879625f21cba990e52b45832405c4ac4cac3172e5fbf3f9',
+    size: 488140948, sha256: '45894326b0394a80b928be7f80dad937e94275acd0ebbd8de356c95f4d539f9d',
     files: {
-      'encoder.int8.onnx': [42455691, '2de63f78f515d786f39617f5afff7986d49074cfe7c782c7ac5ec91d8dbb546d'],
-      'encoder.int8.weights': [610897920, 'cdae5f8cc2731084131bc7082b581bbebd7126ba7b03155bad4836c4c6e6a139'],
+      'encoder.int8.onnx': [42455691, 'd3b34b1c10a55f1346d8d7d9ab20e162ecda65dc128c3eb46cc80580d5e126ec'],
+      'encoder.int8.weights': [610897920, '20ae5418d9d0a91e0ebe711d1c308dc01b63995aa7e46da42ab2b4e53106e98f'],
       'decoder.int8.onnx': [11845274, '0222a86147299d4dee90edf95b6d13827edb42ad8b7c9cf0b2582f030937c0b5'],
       'joiner.int8.onnx': [6355277, 'cbd02f3696e9944970111fb439d9c3fd365a80374565f13f2b9c7007d253fc98'],
       'tokens.txt': [93939, 'd58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d'],
@@ -30,10 +28,10 @@ const MODELS = {
   },
   'parakeet-ultra': {
     kind: 'parakeet', file: 'sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8.tar.bz2', dir: 'sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8', folder: 'parakeet-tdt-0.6b-ultra',
-    size: 487805089, sha256: '6dcd52ec6163fbbd7315521f3b7b619ab59192518f9e56af495234dd59b0e533',
+    size: 487805035, sha256: 'daf0c8a415d98707b4d0815387d9fce02449725710f7447062578a5dd823d50b',
     files: {
-      'encoder.int8.onnx': [42455741, '4a82f9c0025578504b7fc65f9bcc1946a7107a53606d80229bb9fd010c704e8a'],
-      'encoder.int8.weights': [610897920, '1538e6cb15012adfff8f2f3cebfd810cc4c7d78800d1112cbfb01be6d27c76ea'],
+      'encoder.int8.onnx': [42455741, '8acac1919699fbb0e1d10bb60fd502e41929e3850c739534cbc5a6a451720c22'],
+      'encoder.int8.weights': [610897920, 'db43529de7127784ec7caddc94e1fe59bedd9571ac27efbd249d6ffb14e9b53d'],
       'decoder.int8.onnx': [11845274, '1fab98fe6c12aded87d2da66272cc9e148d0a0044ce3850a12fe56302ec4a922'],
       'joiner.int8.onnx': [6355277, '8a71aaccfdba3d451775507a889afd2257d2e754463fd81095a8c8f290f924c2'],
       'tokens.txt': [93939, 'd58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d'],

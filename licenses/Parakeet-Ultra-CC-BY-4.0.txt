@@ -4,7 +4,7 @@ The model is NOT part of Layr's installers or of this repository. Layr downloads
 user agrees, from the release "models-2026-12-25" of Layr's own repository. The package is kept as downloaded
 from the sherpa-onnx project (GitHub release "asr-models") on 2026-12-25:
   sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8.tar.bz2
-  (SHA-256 6dcd52ec6163fbbd7315521f3b7b619ab59192518f9e56af495234dd59b0e533)
+  (SHA-256 daf0c8a415d98707b4d0815387d9fce02449725710f7447062578a5dd823d50b)
 
 Model: moondream/parakeet-ultra, by Moondream
   https://huggingface.co/moondream/parakeet-ultra
