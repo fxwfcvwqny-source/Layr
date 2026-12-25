@@ -28,7 +28,7 @@ Layr itself is licensed under the GNU General Public License, version 3 or later
 
 The font names Arial, Times New Roman, Courier New, Calibri, Cambria, Georgia, Verdana and Comic Sans MS are only used to pick the matching installed system font. Those fonts are not included; when they are missing, Layr uses the open stand-ins listed above.
 
-**Dictation models:** Layr does not include a speech model. Only when you set up dictation and click *Download and install*, Layr downloads the model you chose. The packages are unchanged copies of the int8 ONNX packages published by the [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) project in its GitHub release *asr-models* (exported to ONNX and quantized to int8 by that project), kept in the release `models-2026-12-25` of Layr's own repository. The archive and every file used from it are checked against fixed SHA-256 checksums. The models are stored in Layr's settings folder and can be removed there at any time.
+**Dictation models:** Layr does not include a speech model. Only when you set up dictation and click *Download and install*, Layr downloads the model you chose. The packages are the int8 ONNX packages of the [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) project (exported to ONNX and quantized to int8 by that project), as downloaded from its GitHub release *asr-models* on 2026-12-25 and kept in the release `models-2026-12-25` of Layr's own repository. The archive and every file used from it are checked against fixed SHA-256 checksums. The models are stored in Layr's settings folder and can be removed there at any time.
 
 | Model | Author and license |
 |---|---|

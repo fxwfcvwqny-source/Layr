@@ -1,8 +1,8 @@
 Parakeet Ultra – speech recognition model that can be chosen for Layr's dictation feature
 
 The model is NOT part of Layr's installers or of this repository. Layr downloads it only when the
-user agrees, from the release "models-2026-12-25" of Layr's own repository. The package is an unchanged
-copy of the one in the sherpa-onnx project's GitHub release "asr-models":
+user agrees, from the release "models-2026-12-25" of Layr's own repository. The package is kept as downloaded
+from the sherpa-onnx project (GitHub release "asr-models") on 2026-12-25:
   sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8.tar.bz2
   (SHA-256 6dcd52ec6163fbbd7315521f3b7b619ab59192518f9e56af495234dd59b0e533)
 

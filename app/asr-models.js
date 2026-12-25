@@ -1,7 +1,8 @@
 'use strict';
 // The three speech models for dictation: the only table with download pins (used by app/main.js and build/check-pins.mjs).
-// The packages are unchanged copies of the k2-fsa/sherpa-onnx release packages (upstream replaces its files under the same name),
-// kept as assets of a pre-release in Layr's own repository. After a new upload only this table changes.
+// The packages are kept as downloaded from the sherpa-onnx project (k2-fsa) on 2026-12-25 (upstream replaces its files under the same name),
+// as assets of a pre-release in Layr's own repository. After a new upload only this table changes.
+// The Parakeet hashes come from that download and differ from the upstream checksum.txt seen then.
 //
 // RE-VERIFY: size and sha256 below come from the local archives of 2026-12-25, before the upload.
 // Check them against the uploaded copies with `node build/check-pins.mjs --full` (must exit 0) before a release.
