@@ -3,7 +3,7 @@
 // readDocx(buffer) returns {ok:true, parts:{name: xmlText}, images:[{ids, type, data}]} or {ok:false, error:'old'|'macro'|'bad'|'limit'} and never throws.
 // Only _rels/.rels and the XML parts in DOCX_PARTS are ever unpacked. The main document is the one _rels/.rels names; it is
 // always returned as word/document.xml (its relationships as word/_rels/document.xml.rels). parts has no prototype.
-// Besides these parts only pictures are unpacked: internal image relationships of the main document that lead to word/media/ and
+// Besides these parts only pictures are unpacked: internal image relationships of the main document that lead to word/media/ or media/ and
 // are PNG, JPEG or GIF by signature, within the limits below. A picture that fails a check is left out, the document still opens.
 const zlib = require('zlib');
 
@@ -207,6 +207,16 @@ function imageInfo(b) {
   return null;
 }
 
+// Part name a relationship target of the main document (in word/) leads to, or null when it climbs out of the package.
+function resolvePart(target) {
+  const out = target.startsWith('/') ? [] : ['word'];
+  for (const s of target.split('/')) {
+    if (s === '..') { if (!out.length) return null; out.pop(); }
+    else if (s && s !== '.') out.push(s);
+  }
+  return out.join('/');
+}
+
 // Pictures of the main document as [{ids: relationship ids, type, data}]. External targets are never looked at.
 function pictures(buffer, entries, rels) {
   const wanted = new Map();   // entry name -> relationship ids
@@ -215,9 +225,8 @@ function pictures(buffer, entries, rels) {
     if (!r.Id || used.has(r.Id) || r.TargetMode === 'External' || !(r.Type || '').endsWith('/image')) continue;
     let target = r.Target || '';
     try { target = decodeURIComponent(target); } catch (e) {}
-    const absolute = target.startsWith('/'), path = target.replace(/^\/?(\.\/)*/, '');
-    const name = names.get((absolute ? path : 'word/' + path).toLowerCase());
-    if (!name || !/^word\/media\/[^/]+$/i.test(name)) continue;
+    const path = resolvePart(target), name = path && names.get(path.toLowerCase());
+    if (!name || !/^(word\/)?media\/[^/]+$/i.test(name)) continue;   // some writers put the folder next to word/
     used.add(r.Id);
     if (wanted.has(name)) wanted.get(name).push(r.Id); else wanted.set(name, [r.Id]);
   }
