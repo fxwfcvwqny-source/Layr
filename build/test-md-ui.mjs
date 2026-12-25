@@ -155,8 +155,11 @@ try {
   fs.writeFileSync(D('s.md'), 'alt\n'); await run('flip(false)'); await open('s.md');
   await run(`type(TAB,'neu\\n');await w(3300)`); await kill(); fs.writeFileSync(D('s.md'), 'fremder Text\n'); await start(); await run(`$i('langDlg').hidden=true;await w(1000)`);
   const sg = await run(`const t=TABS.find(t=>t.md&&t.md.name==='s.md');if(!t)return null;if(t!==TAB)await tabSwitch(t);const r=[],auto=()=>werkbank.mdSave(t.id,t.md.ta.value,false,true);r.push(!!(await auto()).changed);
-    $i('mdDiscard').click();r.push(t.md.ta.value);$i('mdUndisc').click();r.push(t.md.ta.value,!!(await auto()).changed);$i('mdDiscard').click();flip(true);type(t,'getippt\\n');await w(3300);r.push(t.md.dirty);return r`);
-  ok('Recovered text, file changed outside: "discard" goes on from the new file (autosave works), "undo" keeps it protected', J(sg) === J([true, 'fremder Text\n', 'neu\n', true, false]) && rd('s.md') === 'getippt\n', [sg, rd('s.md')]);
+    $i('mdDiscard').click();r.push(t.md.ta.value);$i('mdUndisc').click();r.push(t.md.ta.value,!!(await auto()).changed);await w(300);r.push(t.md.hasDraft);return r`);
+  const kept = fs.readdirSync(profile, { recursive: true }).filter(f => /md-drafts.*\.json$/.test(f)).map(f => JSON.parse(fs.readFileSync(path.join(profile, f), 'utf8'))).find(d => d.p === D('s.md'));
+  ok('Recovered text: "undo" writes the draft again at once', kept?.text === 'neu\n', kept);
+  const sg2 = await run(`const t=TAB,r=[];$i('mdDiscard').click();r.push(/bis du weiterschreibst/.test($i('mdRestored').innerText));flip(true);type(t,'getippt\\n');await w(3300);r.push(t.md.dirty);return r`);
+  ok('Recovered text, file changed outside: "discard" goes on from the new file (autosave works), "undo" keeps it protected', J(sg) === J([true, 'fremder Text\n', 'neu\n', true, true]) && J(sg2) === '[true,false]' && rd('s.md') === 'getippt\n', [sg, sg2, rd('s.md')]);
 } catch (e) { ok('Lauf ohne Ausnahme', false, String(e && e.stack || e)); }
 await kill();
 for (const d of [profile, dir]) try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) {}

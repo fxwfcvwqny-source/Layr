@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Ps9pvOWKZvykcyVy2fsr+fbVuiqw9wuV1jb1U5L0LTA=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-ZX0L7y+iXbT5dOVOAT4KtPvTItYCDITTcg33KA57ZyE=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -1853,7 +1853,7 @@ body.md-ro #autoHdr{display:none}
       </div>
       <div class="md-note" id="mdNote" role="note" hidden>Diese Datei hat gemischte oder veraltete Zeilenenden (Windows, Linux, alter Mac). Beim Speichern werden sie vereinheitlicht.</div>
       <div class="md-note" id="mdLocked" role="note" hidden>Diese Datei ist schreibgeschützt. Änderungen sicherst du mit „Speichern unter“ als Kopie.</div>
-      <div class="md-note md-act" id="mdRestored" role="status" hidden><span id="mdResTx">Nicht gespeicherte Änderungen wurden wiederhergestellt. Automatisches Speichern pausiert, bis du einmal selbst speicherst.</span><button type="button" class="btn" id="mdDiscard" title="Den gespeicherten Stand der Datei zeigen">Verwerfen</button><span id="mdDiscTx" hidden>Die wiederhergestellten Änderungen wurden verworfen.</span><button type="button" class="btn" id="mdUndisc" hidden>Rückgängig</button></div>
+      <div class="md-note md-act" id="mdRestored" role="status" hidden><span id="mdResTx">Nicht gespeicherte Änderungen wurden wiederhergestellt. Automatisches Speichern pausiert, bis du einmal selbst speicherst.</span><button type="button" class="btn" id="mdDiscard" title="Den gespeicherten Stand der Datei zeigen">Verwerfen</button><span id="mdDiscTx" hidden>Die wiederhergestellten Änderungen wurden verworfen. Rückgängig geht, bis du weiterschreibst.</span><button type="button" class="btn" id="mdUndisc" hidden>Rückgängig</button></div>
       <div class="md-note" id="mdGone" role="note" hidden>Die Originaldatei gibt es nicht mehr. Beim Speichern wird sie neu angelegt.</div>
       <div class="md-note" id="mdUnread" role="note" hidden>Die Originaldatei lässt sich nicht lesen. Beim Speichern fragt Layr, ob sie überschrieben werden soll.</div>
       <div class="md-note" id="dxNote" role="note" hidden></div>
@@ -8703,7 +8703,7 @@ function mdDirtyCheck(t,now){const m=t&&t.md;if(!m||!m.ta)return;clearTimeout(m.
 /* recovered text: "discard" shows the saved text again, "undo" brings the recovered one back (until the next edit) */
 function mdPut(t,v,paused){const m=t.md;m.paused=paused;m.ta.value=v;if(m.view==='read')mdRenderRead(t);mdDirtyCheck(t,true);mdBar(t)}
 function mdDiscard(t){const m=t&&t.md;if(!m||!m.ta||!m.paused||m.force||m.busy)return;clearTimeout(m.aT);m.aT=m.aStart=0;m.disc=m.ta.value;werkbank.mdDraftBase(t.id,true);mdPut(t,m.base,false);$('#mdUndisc').focus()}
-function mdUndiscard(t){const m=t&&t.md;if(!m||!m.ta||m.disc==null||m.busy)return;const v=m.disc;m.disc=null;werkbank.mdDraftBase(t.id,false);mdPut(t,v,true);mdPlan(t);$('#mdDiscard').focus()}
+function mdUndiscard(t){const m=t&&t.md;if(!m||!m.ta||m.disc==null||m.busy)return;const v=m.disc;m.disc=null;werkbank.mdDraftBase(t.id,false);mdPut(t,v,true);if(m.dirty)mdKeep(t);$('#mdDiscard').focus()}   // the draft was dropped with "discard": write it again at once
 // text size of the Markdown and Word tabs, 50 % to 300 %, the same for all of them; the place in the text stays
 let mdZ=1;
 function mdZoom(z){const m=TAB&&TAB.md;if(!m||!m.rd)return;const sc=m.view==='read'?m.rd:m.ta,at=sc.scrollTop/Math.max(1,sc.scrollHeight);
@@ -8857,8 +8857,8 @@ async function mdAutoSave(t){const m=t.md,W=window.werkbank,text=m.ta.value;
       else why=r&&r.ro?'ro':r&&r.changed?'changed':r&&r.mixed?'mixed':'fail'}
     if(!later)mdTell(t,why);if(why==='fail')mdRetry(t)}
   // off, or not written: keep the text as a draft
-  mdDirtyCheck(t,true);if(!m.dirty)return;   // undone while the save ran: nothing to keep
-  m.hasDraft=true;let d=null;try{d=await W.mdDraft(t.id,m.ta.value)}catch(e){}
+  mdDirtyCheck(t,true);if(m.dirty)await mdKeep(t)}   // not dirty: undone while the save ran, nothing to keep
+async function mdKeep(t){const m=t.md,W=window.werkbank;m.hasDraft=true;let d=null;try{d=await W.mdDraft(t.id,m.ta.value)}catch(e){}
   if(d&&(d.ok||d.error==='closed'||d.error==='tab'))m.draftTold=false;
   else if(!m.draftTold){m.draftTold=true;toast(`Der Entwurf von „${m.name}“ konnte nicht gesichert werden. Bitte die Datei bald selbst speichern.`,1)}}
 // switching "Automatisch speichern" on plans the open unsaved tabs
@@ -8994,7 +8994,7 @@ Object.assign(I18N_EN,{
   'Speichern hat nicht geklappt. Bitte Ordner und Rechte prüfen.':'Saving did not work. Please check the folder and permissions.',
   'Speichern hat nicht geklappt.':'Saving did not work.','Die Datei konnte nicht geöffnet werden.':'The file could not be opened.',
   'Diese Datei ist schreibgeschützt. Änderungen sicherst du mit „Speichern unter“ als Kopie.':'This file is read only. Use “Save as” to keep your changes as a copy.',
-  'Die wiederhergestellten Änderungen wurden verworfen.':'The recovered changes were discarded.','Den gespeicherten Stand der Datei zeigen':'Show the saved state of the file',
+  'Die wiederhergestellten Änderungen wurden verworfen. Rückgängig geht, bis du weiterschreibst.':'The recovered changes were discarded. You can undo this until you continue typing.','Den gespeicherten Stand der Datei zeigen':'Show the saved state of the file',
   'Lesen':'Read','Formatierte Ansicht (Strg+E)':'Formatted view (Ctrl+E)','Den Text bearbeiten (Strg+E)':'Edit the text (Ctrl+E)','Markdown-Text bearbeiten':'Edit Markdown text','Markdown':'Markdown',
   'Speichern (Strg+S)':'Save (Ctrl+S)','Speichern unter (Strg+Umschalt+S)':'Save as (Ctrl+Shift+S)',
   'Diese Datei hat gemischte oder veraltete Zeilenenden (Windows, Linux, alter Mac). Beim Speichern werden sie vereinheitlicht.':'This file has mixed or outdated line endings (Windows, Linux, old Mac). They are made uniform when you save.',
