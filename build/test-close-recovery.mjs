@@ -206,7 +206,7 @@ try {
     ok('Markdown: closing it for real removes the draft', !draftOf('one.md') && !(await a.run(`return !!md('one.md')`)));
   });
   // blocks the page for a while, like a very large file does
-  const busy = (w, ms) => w.ev(`setTimeout(()=>{const t=Date.now();while(Date.now()-t<${ms});},50)`);
+  const busy = (w, ms) => w.send('Runtime.evaluate', { expression: `{const t=Date.now();while(Date.now()-t<${ms});}` });   // no timer: they run late in a covered window
   const asked = () => { try { return rd('close-asked.txt'); } catch (e) { return ''; } }, SAVE = /^(Speichern\|Nicht speichern\|Abbrechen|Save\|.*\|Cancel)$/;
   await part('Busy page is not a dead page', async () => {
     let a = await start(D('a.pdf')); await a.run(`flip(false);add('BUSY');await w(600)`);
