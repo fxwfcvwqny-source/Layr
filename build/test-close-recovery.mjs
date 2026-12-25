@@ -103,10 +103,10 @@ try {
     const a = await start(D('a.pdf')); await a.run('flip(false)'); await a.open('one.md');
     await a.run(`type(md('one.md'),'precious\\n');await w(3300)`);
     const had = draftOf('one.md')?.text; await breakPage(a);
-    answer('1'); await closeOutside(); await sleep(4000);
+    answer('1'); await closeOutside(); await sleep(8500);
     const kept = [(await count(1)), draftOf('one.md')?.text], asked = fs.existsSync(D('close-asked.txt')) && rd('close-asked.txt');
     ok(name + ': the question offers only close and cancel, "Cancel" keeps window and draft', had === 'precious\n' && J(kept) === J([1, 'precious\n']) && /^(Schließen\|Abbrechen|Close\|Cancel)$/.test(asked), [had, kept, asked]);
-    answer('0'); await closeOutside();
+    answer('0'); await closeOutside(); await sleep(6000);
     const left = await count(0); for (let i = 0; i < 25 && mine().length; i++) await sleep(200);
     ok(name + ': "Close" closes and keeps the draft', left === 0 && mine().length === 0 && draftOf('one.md')?.text === 'precious\n', [left, mine().length, draftOf('one.md')?.text]);
   });
@@ -204,6 +204,29 @@ try {
     ok('Markdown: a tab that stays because its neighbour cannot be loaded keeps its draft', had === 'typed\n' && J(r) === J([true, true, 'typed\n']) && draftOf('one.md')?.text === 'typed\n', [had, r, draftOf('one.md')?.text]);
     await a.run(`await w(4500);const t=md('one.md');await tabClose(t);await tabClose(t);await w(500)`);
     ok('Markdown: closing it for real removes the draft', !draftOf('one.md') && !(await a.run(`return !!md('one.md')`)));
+  });
+  // blocks the page for a while, like a very large file does
+  const busy = (w, ms) => w.ev(`setTimeout(()=>{const t=Date.now();while(Date.now()-t<${ms});},50)`);
+  const asked = () => { try { return rd('close-asked.txt'); } catch (e) { return ''; } }, SAVE = /^(Speichern\|Nicht speichern\|Abbrechen|Save\|.*\|Cancel)$/;
+  await part('Busy page is not a dead page', async () => {
+    let a = await start(D('a.pdf')); await a.run(`flip(false);add('BUSY');await w(600)`);
+    answer('2'); await busy(a, 4000); await sleep(200); await closeOutside(); await sleep(6000);
+    const one = [await count(1), asked()];
+    ok('Close: a page that is busy for a few seconds gets the normal question', one[0] === 1 && SAVE.test(one[1]), one);
+    fs.rmSync(D('close-asked.txt')); answer('0 8000'); await busy(a, 11000); await sleep(200); await closeOutside(); await sleep(9000); const dead = asked();
+    answer('2'); await sleep(9000);
+    const two = [await count(1), asked(), await a.run('return S.dirty')];
+    ok('Close: a page that comes back while "does not answer" is shown gets the normal question', /^(Schließen|Close)\|/.test(dead) && two[0] === 1 && SAVE.test(two[1]) && two[2] === true, [dead, two]);
+    await a.run('undo();S.dirty=false'); fs.rmSync(D('close-asked.txt')); await busy(a, 4000); await sleep(200); await closeOutside();
+    const left = await count(0); ok('Close: a busy page without changes closes without a question', left === 0 && !asked(), [left, asked()]);
+  });
+  await part('Closing all, dead page comes back', async () => {
+    const a = await start(D('a.pdf')); await a.run(`flip(false);add('BACK');await w(600)`);
+    const b = await another(a, D('b.pdf')); await b.run(`add('B');await w(600)`);
+    answer('0'); await busy(a, 13000); await sleep(200); await close(b, 'closeAll'); await sleep(7500); const dead = asked();
+    answer('1 7000'); await sleep(4000); answer('2'); await sleep(7000);
+    const n = await count(2), r = n === 2 && await a.run('return [S.dirty,texts()]');
+    ok('Close all: a window that did not answer is asked properly once it does', /^(Schließen|Close)\|/.test(dead) && n === 2 && J(r) === J([true, ['BACK']]) && SAVE.test(asked()), [dead, n, r, asked()]);
   });
   // NEXT PART
 } catch (e) { ok('test run', false, String(e && e.stack || e)); }

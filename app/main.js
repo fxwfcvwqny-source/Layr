@@ -766,7 +766,7 @@ function holdOpens(ctx, on) { const { win, opens } = ctx; ctx.held = on; opens.h
 // the window stays open after all: autosave and waiting files go on
 function releaseClose(ctx) { if (!ctx.closeAsk && !ctx.held) return; ctx.closeAsk = false; holdOpens(ctx, false); }
 // null: the page hangs or is gone (crashed twice)
-const pageState = ctx => ctx.dead ? null : askRenderer(ctx, CLOSE_HANG_TEST ? 'new Promise(() => {})' : '(window.__wbState ? window.__wbState() : { dirty: false })', CLOSE_HANG_TEST ? 300 : 1500);
+const pageState = (ctx, ms = 1500) => ctx.dead ? null : askRenderer(ctx, CLOSE_HANG_TEST ? 'new Promise(() => {})' : '(window.__wbState ? window.__wbState() : { dirty: false })', CLOSE_HANG_TEST ? 300 : ms);
 // test hook (unpackaged only): <LAYR_MD_TEST_DIR>/close.txt holds the answer of this dialog, optionally followed by a delay in ms; close-asked.txt gets its buttons
 async function closeDialog(win, o) {
   if (MD_TEST_DIR) { try { const [r, ms] = fs.readFileSync(path.join(MD_TEST_DIR, 'close.txt'), 'utf8').trim().split(' '); fs.writeFileSync(path.join(MD_TEST_DIR, 'close-asked.txt'), o.buttons.join('|')); await new Promise(res => setTimeout(res, +ms || 0)); return +r; } catch (e) {} }
@@ -777,12 +777,17 @@ async function confirmClose(ctx) {
   const { win } = ctx;
   // No answer (timeout/failure) must never count as "clean": ask the user instead of closing silently (S2-06).
   // CLOSE_HANG_TEST (unpackaged only) simulates a renderer that does not answer.
-  const st = await pageState(ctx);
+  let st = await pageState(ctx) || await pageState(ctx, 5000);   // busy with a large file is not dead: ask once more and wait longer
   if (st && !st.dirty) return { discard: false };
   ctx.closeAsk = true; holdOpens(ctx, true);   // a second start must not add a tab under the question
   // A page that hangs or crashed can neither save nor say what is unsaved: only close or cancel, and closing throws no draft away
-  if (!st) return (await closeDialog(win, { type: 'warning', buttons: [T('Schließen'), T('Abbrechen')], defaultId: 1, cancelId: 1, noLink: true,
-    message: T('Dieses Fenster antwortet nicht.'), detail: T('Beim Schließen können die letzten Änderungen verloren gehen. Bereits gesicherte Entwürfe bleiben erhalten.') })) === 0 ? { discard: false, noAnswer: true } : null;
+  if (!st) {
+    if ((await closeDialog(win, { type: 'warning', buttons: [T('Schließen'), T('Abbrechen')], defaultId: 1, cancelId: 1, noLink: true,
+    message: T('Dieses Fenster antwortet nicht.'), detail: T('Beim Schließen können die letzten Änderungen verloren gehen. Bereits gesicherte Entwürfe bleiben erhalten.') })) !== 0) return null;
+    st = await pageState(ctx);   // it may have come back while the question was open
+    if (!st) return { discard: false, noAnswer: true };
+    if (!st.dirty) return { discard: false };
+  }
   const c = await closeDialog(win, { type: 'question', buttons: [T('Speichern'), T('Nicht speichern'), T('Abbrechen')], defaultId: 0, cancelId: 2,
     message: T('Änderungen speichern?'), detail: T('Es gibt ungespeicherte Änderungen.') });
   if (c === 2) return null;
@@ -813,8 +818,9 @@ async function closeAll() {
     for (const x of all) { focusWin(x); const a = await confirmClose(x); if (!a) return; answers.push(a); }
     // while a later window was asked, one that was clean or saved may have been changed: ask again until every answer still holds
     for (;;) {
-      const st = await Promise.all(all.map((x, i) => answers[i].discard || answers[i].noAnswer ? null : pageState(x)));
-      const i = all.findIndex((x, k) => !answers[k].discard && !answers[k].noAnswer && (!st[k] || st[k].dirty));
+      const st = await Promise.all(all.map((x, i) => answers[i].discard ? null : pageState(x)));
+      // a page that did not answer before and does now can be asked properly
+      const i = all.findIndex((x, k) => answers[k].noAnswer ? st[k] : !answers[k].discard && (!st[k] || st[k].dirty));
       if (i < 0) break;
       focusWin(all[i]); const a = await confirmClose(all[i]); if (!a) return; answers[i] = a;
     }
