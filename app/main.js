@@ -43,9 +43,11 @@ function newContext(win, file) {
   // The queue holds only the path: the file may be saved while it waits (close question), so its bytes are read at delivery
   ctx.opens = openQueue(file => {
     if (win.isDestroyed()) return;
-    let data, sig; try { if (fs.statSync(file).size > 2e9) return; sig = mdStatSig(file); data = fs.readFileSync(file); } catch (e) { return; }
+    // Markdown and Word files are announced by name only; md-open-ticket reads them with the checks and limits of md-open
+    const doc = !/\.pdf$/i.test(file);
+    let data = null, sig = null; if (!doc) try { if (fs.statSync(file).size > 2e9) return; sig = mdStatSig(file); data = fs.readFileSync(file); } catch (e) { return; }
     const t = crypto.randomBytes(9).toString('hex');
-    ctx.TICKETS.set(t, { p: file, g: sig }); if (ctx.TICKETS.size > 20) ctx.TICKETS.delete(ctx.TICKETS.keys().next().value); win.webContents.send('open-file', path.basename(file), data, t);
+    ctx.TICKETS.set(t, { p: file, g: sig, doc }); if (ctx.TICKETS.size > 20) ctx.TICKETS.delete(ctx.TICKETS.keys().next().value); win.webContents.send('open-file', path.basename(file), data, t);
   });
   return ctx;
 }
@@ -124,7 +126,13 @@ const langFile = () => path.join(app.getPath('userData'), 'lang.txt');
 const getLang = () => { if (uiLang) return uiLang; try { const v = fs.readFileSync(langFile(), 'utf8').trim(); if (v === 'en' || v === 'de') return (uiLang = v); } catch (e) {} return (uiLang = installLang() || 'de'); };
 const T = s => (getLang() === 'en' && DLG_EN[s]) || s;
 // relative paths belong to the folder the (second) start was made in
-const pdfArg = (argv, cwd = process.cwd()) => argv.slice(1).filter(a => !a.startsWith('-')).map(a => path.resolve(cwd, a)).find(isPdfPath);
+// Linux file managers may pass file:// addresses (desktop entry: %U)
+const argPath = (a, cwd) => { if (process.platform === 'linux' && /^file:\/\//i.test(a)) { try { return fileURLToPath(a); } catch (e) { return ''; } } return path.resolve(cwd, a); };
+// Markdown and Word files; the other Word formats are taken too, so that md-open refuses them with its message instead of nothing happening.
+// Windows network paths are not touched here: md-open refuses them.
+const DOC_ARG = /\.(md|markdown|docx|docm|dotx|dotm|doc|odt|rtf)$/i;
+const isDocPath = p => { try { return DOC_ARG.test(p) && ((process.platform === 'win32' && mdWinPathBad(p)) || fs.statSync(p).isFile()); } catch (e) { return false; } };
+const fileArg = (argv, cwd = process.cwd()) => argv.slice(1).filter(a => !a.startsWith('-')).map(a => argPath(a, cwd)).find(p => isPdfPath(p) || isDocPath(p));
 const TAB_RX = /^[a-z0-9]{1,24}$/;
 const realOf = p => { try { return fs.realpathSync(p); } catch (e) { try { return path.join(fs.realpathSync(path.dirname(p)), path.basename(p)); } catch (e2) { return null; } } };
 const samePath = (a, b) => { if (!a || !b) return false; const win32 = process.platform === 'win32', eq = (x, y) => win32 ? x.toLowerCase() === y.toLowerCase() : x === y;
@@ -218,7 +226,7 @@ else {
     if (d.type === 'GPU' && d.reason !== 'clean-exit') { try { fs.writeFileSync(noGpuFlag(), 'GPU abgestürzt\n'); } catch (e) {} }
   });
   app.on('second-instance', (_e, argv, cwd) => {
-    const f = pdfArg(argv, cwd || undefined);
+    const f = fileArg(argv, cwd || undefined);
     const target = targetFor(f);
     if (f) { if (target) target.opens.push(f); else earlyOpens.push(f); }
     if (target) focusWin(target);
@@ -246,7 +254,9 @@ else {
     session.defaultSession.on('will-download', e => e.preventDefault());
     // Die Rechtschreibprüfung macht Layr selbst (Hunspell, lokal). Chromiums eigene Prüfung bleibt aus und lädt nichts von Google.
     try { session.defaultSession.setSpellCheckerEnabled(false); session.defaultSession.setSpellCheckerLanguages([]); session.defaultSession.setSpellCheckerDictionaryDownloadURL('https://127.0.0.1:9/'); } catch (e) {}
-    createWindow(pdfArg(process.argv) || null);
+    const f = fileArg(process.argv) || null, pdf = isPdfPath(f);
+    if (f && !pdf) earlyOpens.push(f);   // Markdown and Word: opened like a file of a second start, once the page is ready
+    createWindow(pdf ? f : null);
   });
 }
 
@@ -339,7 +349,7 @@ handle('tab-activate', (ctx, id) => {
 });
 listen('tab-close', (ctx, id) => { if (typeof id === 'string' && id !== ctx.activeTab) { if (ctx.MDS.has(id)) ctx.mdGen++; ctx.DOCS.delete(id); ctx.MDS.delete(id); } });
 handle('tab-claim', (ctx, t) => {
-  const k = typeof t === 'string' ? ctx.TICKETS.get(t) : null; if (!k) return null; ctx.TICKETS.delete(t); const p = k.p;
+  const k = typeof t === 'string' ? ctx.TICKETS.get(t) : null; if (!k || k.doc) return null; ctx.TICKETS.delete(t); const p = k.p;
   const dup = dupOf(ctx, p); if (dup) { showHolder(ctx, p); addRecent(p); return { dup }; }
   ctx.savedPath = null; ctx.currentFile = p; ctx.curSig = k.g; ctx.lastDir = path.dirname(p); addRecent(p); return { ok: true };
 });
@@ -550,12 +560,18 @@ const sigOrGone = f => { try { return mdSig(fs.statSync(f)); } catch (e) { if (e
 // by another program and is never overwritten without asking. A deleted file is simply written again, as a manual md-save does.
 const changedOutside = (f, sig) => { const now = sigOrGone(f); return !!now && !mdSigSame(sig, now); };
 // Word documents (.docx) open as read-only tabs: same path checks, the parts come from docx.js. A .docx is accepted only with kind 'docx', and that kind only takes .docx.
-handle('md-open', async (ctx, id, p, kind) => {
+handle('md-open', docOpen);
+// a file handed over by the start of the program (file manager, second start): the page has only its ticket, never the path
+handle('md-open-ticket', (ctx, id, t) => {
+  const k = typeof t === 'string' ? ctx.TICKETS.get(t) : null; if (!k || !k.doc) return null; ctx.TICKETS.delete(t);
+  return docOpen(ctx, id, k.p, MD_EXT.test(k.p) ? undefined : 'docx');
+});
+async function docOpen(ctx, id, p, kind) {
   if (kind !== 'docx') return mdOpen(ctx, id, p, kind);
   if (ctx.docxBusy) return { error: 'busy' };   // per window: an open dialog of one window does not block another
   ctx.docxBusy = true;
   try { return await mdOpen(ctx, id, p, kind); } finally { ctx.docxBusy = false; }
-});
+}
 async function mdOpen(ctx, id, p, kind) {
   const { win, DOCS, MDS } = ctx, gen = ctx.mdGen;
   if (typeof id !== 'string' || !TAB_RX.test(id) || id === ctx.activeTab || DOCS.has(id)) return { error: 'tab' };
