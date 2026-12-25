@@ -1,5 +1,5 @@
 // Checks that the pinned Parakeet model package (ASR_PKG in app/main.js) is still what upstream serves.
-// The upstream release asset is mutable (replaced silently on 2026-11-07 and 2026-12-14).
+// The upstream release asset is mutable (replaced silently on 2026-11-07, 2026-12-14 and 2026-12-24).
 // Default: HEAD request, compares Content-Length with the pinned size. --full: also streams the package and compares sha256.
 // Exit 0 = pin current, 1 = pin stale, 2 = network/parse error. Remote data is only printed as sanitized text.
 import fs from 'node:fs';
