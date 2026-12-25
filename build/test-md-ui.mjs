@@ -1,0 +1,93 @@
+// Word reader limits and numbering, and the surface of Markdown and Word tabs (zoom, notes, state, find).
+// Usage: node build/test-md-ui.mjs <path to layr wrapper/exe>   (needs a display; unpackaged runs only, uses the md test hook)
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { zip } from './docx-zip.mjs';
+
+const exe = process.argv[2] && path.resolve(process.argv[2]); const PORT = 9344;
+if (!exe || !fs.existsSync(exe)) { console.error('Programmdatei fehlt: ' + exe); process.exit(2); }
+const profile = fs.mkdtempSync(os.tmpdir() + '/layr-mdui-'), dir = fs.mkdtempSync(os.tmpdir() + '/layr-mdui-md-');
+const env = { ...process.env, GTK_IM_MODULE: 'gtk-im-context-simple', XMODIFIERS: '@im=none', XDG_CONFIG_HOME: profile, APPDATA: profile, LAYR_MD_TEST_DIR: dir, LAYR_MD_TEST_LINKS: '1' };
+const D = n => path.join(dir, n), rd = n => fs.readFileSync(D(n), 'utf8'), pick = n => fs.writeFileSync(D('pick.txt'), n);
+const sleep = ms => new Promise(r => setTimeout(r, ms)), J = JSON.stringify;
+let failed = 0;
+const ok = (name, cond, extra) => { console.log(`${cond ? 'OK  ' : 'FAIL'} ${name}${extra !== undefined ? ' ' + J(extra) : ''}`); if (!cond) failed++; };
+
+const pages = async () => { try { return (await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json()).filter(t => t.type === 'page'); } catch (e) { return null; } };
+// only processes of this run: they carry the debug port or the temporary profile in their command line
+const mine = () => process.platform !== 'linux' ? [] : fs.readdirSync('/proc').filter(n => /^\d+$/.test(n) && +n !== process.pid).filter(n => {
+  try { const c = fs.readFileSync(`/proc/${n}/cmdline`, 'utf8'); return c.includes(`--remote-debugging-port=${PORT}`) || c.includes(profile); } catch (e) { return false; } }).map(Number);
+let proc = null, ws = null, seq = 0; const waiting = new Map();
+const kill = async () => {
+  try { ws && ws.close(); } catch (e) {}
+  for (const p of [proc && proc.pid, ...mine()]) { if (p) try { process.kill(p, 'SIGKILL'); } catch (e) {} }
+  for (let i = 0; i < 50 && ((await pages()) || mine().length); i++) await sleep(200);
+};
+const cdp = (method, params) => new Promise((res, rej) => { const id = ++seq; const t = setTimeout(() => { waiting.delete(id); rej(new Error('timeout ' + method)); }, 30000);
+  waiting.set(id, v => { clearTimeout(t); res(v); }); ws.send(J({ id, method, params })); });
+const ev = async code => { const r = await cdp('Runtime.evaluate', { expression: code, awaitPromise: true, returnByValue: true });
+  if (r.result?.exceptionDetails) throw new Error(J(r.result.exceptionDetails).slice(0, 500)); return r.result?.result?.value; };
+const HELP = `const w=n=>new Promise(r=>setTimeout(r,n)),$i=i=>document.getElementById(i),shown=i=>$i(i).getClientRects().length>0,toastText=()=>(document.querySelector('.toast')||{}).textContent||'';
+  const type=(t,v)=>{t.md.ta.value=v;t.md.ta.dispatchEvent(new Event('input'))},flip=v=>{const c=$i('autoSave');c.checked=v;c.onchange({target:c})};
+  const key=(k,o)=>{const e=new KeyboardEvent('keydown',{key:k,bubbles:true,cancelable:true,...(o||{})});(document.activeElement||document.body).dispatchEvent(e);return e.defaultPrevented};`;
+const run = code => ev(`(async()=>{${HELP}${code}})()`);
+const start = async (...files) => {
+  if (await pages()) throw new Error(`port ${PORT} is already in use`);
+  proc = spawn(exe, [`--remote-debugging-port=${PORT}`, '--remote-debugging-address=127.0.0.1', '--no-sandbox', ...files], { env, stdio: 'ignore' });
+  let t = null; for (let i = 0; i < 60 && !t; i++) { await sleep(500); t = ((await pages()) || []).find(x => /index\.html/.test(x.url)); }
+  if (!t) throw new Error('app did not start');
+  ws = new WebSocket(t.webSocketDebuggerUrl); waiting.clear();
+  ws.onmessage = e => { const m = JSON.parse(e.data); const f = waiting.get(m.id); if (f) { waiting.delete(m.id); f(m); } };
+  await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
+  for (let i = 0; i < 60; i++) { if (await ev('typeof S==="object"&&!!S.bytes&&!tabBusy&&typeof mdAuto==="function"').catch(() => false)) break; await sleep(500); }
+  await sleep(1500);
+};
+const open = async (n, kind) => { pick(n); return await run(`return await mdOpenFile(null${kind ? ',' + J(kind) : ''})`); };
+
+// ---- Word documents from XML
+const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:a="urn:a" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+const T = t => `<w:r><w:t>${t}</w:t></w:r>`, P = (t, ppr = '') => `<w:p><w:pPr>${ppr}</w:pPr>${T(t)}</w:p>`;
+const docXml = body => `<w:document ${NS}><w:body>${body}</w:body></w:document>`;
+// renders in the page; expr builds the body there, so large documents need no large message
+const render = (body, parts = {}, ask = 'box.innerHTML') => run(`const t=performance.now(),d=docxRender({'word/document.xml':${J(docXml('@'))}.replace('@',()=>${body}),...${typeof parts === 'string' ? parts : J(parts)}},[]);
+  const box=document.createElement('div');box.appendChild(d.frag);return{ms:Math.round(performance.now()-t),cut:d.notes.some(n=>/gekürzt/.test(n)),got:${ask}}`);
+
+try {
+  await start();
+  // a packaged app has no test hooks: native dialogs would block the run
+  if ((await ev('werkbank.mdState()'))?.testHook !== true) { console.log('SKIP Markdown and Word surface: needs the main-process test hooks (unpackaged only)'); await kill(); fs.rmSync(profile, { recursive: true, force: true }); fs.rmSync(dir, { recursive: true, force: true }); process.exit(0); }
+  await run(`$i('langDlg').hidden=true;flip(false)`);
+
+  // ---- Word reader: limits
+  const blips = await render(`'<w:p><w:r><w:drawing><a:x>'+'<a:blip/>'.repeat(70000)+'</a:x></w:drawing></w:r></w:p>'`);
+  ok('Word: 70000 pictures in one drawing do not freeze the window, note "shortened"', blips.ms < 3000 && blips.cut && /Bild nicht angezeigt/.test(blips.got), blips);
+  const wide = await render(`'<w:tbl><w:tr>'+'<w:tc><w:tcPr><w:gridSpan w:val="63"/></w:tcPr></w:tc>'.repeat(8000)+'</w:tr>'+${J(`<w:tr><w:trPr><w:gridBefore w:val="63"/></w:trPr><w:tc>${P('x')}</w:tc><w:tc><w:tcPr><w:gridSpan w:val="63"/></w:tcPr>${P('y')}</w:tc><w:tc><w:tcPr><w:gridSpan w:val="2"/></w:tcPr>${P('z')}</w:tc></w:tr>`)}+'</w:tbl>'`, {}, `[...box.querySelectorAll('tr')].map(r=>[...r.children].reduce((n,c)=>n+c.colSpan,0))`);
+  ok('Word: a table row has at most 128 columns (with gridBefore), note "shortened"', wide.cut && J(wide.got) === '[126,127]', wide);
+  const bloat = await render(`${J(P('x', '<w:pStyle w:val="a"/>'))}.repeat(2000)`, `{'word/styles.xml':${J(`<w:styles ${NS}><w:style w:styleId="a"><w:basedOn w:val="a"/><w:rPr>@<w:b/></w:rPr></w:style></w:styles>`)}.replace('@','<w:x/>'.repeat(140000))}`, `[box.querySelectorAll('p').length,box.querySelectorAll('strong').length]`);
+  ok('Word: a huge style based on itself is read once', bloat.ms < 4000 && J(bloat.got) === '[2000,2000]', bloat);
+  const st = (id, name, base, ppr, rpr = '') => `<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${name}"/>${base ? `<w:basedOn w:val="${base}"/>` : ''}<w:pPr>${ppr}</w:pPr><w:rPr>${rpr}</w:rPr></w:style>`;
+  const inh = await render(J(P('a', '<w:pStyle w:val="C"/>') + P('b', '<w:pStyle w:val="D"/>') + P('c', '<w:pStyle w:val="E"/>') + P('d', '<w:pStyle w:val="A"/>')), { 'word/styles.xml': `<w:styles ${NS}>${st('A', 'A', 'B', '', '<w:b/>') + st('B', 'B', 'A', '', '<w:i/>') + st('C', 'C', 'A', '', '<w:b w:val="0"/>') + st('D', 'D', 'H', '') + st('H', 'heading 2', '', '') + st('E', 'E', 'H', '<w:outlineLvl w:val="9"/>')}</w:styles>` });
+  ok('Word: inherited styles: the nearest value wins, headings over basedOn, a cycle ends', inh.got === '<p><em>a</em></p><h2>b</h2><p>c</p><p><strong><em>d</em></strong></p>', inh.got);
+
+  // ---- Word reader: numbering
+  const num = (n, l = 0) => `<w:numPr><w:ilvl w:val="${l}"/><w:numId w:val="${n}"/></w:numPr>`;
+  const lvl = (i, f, text = '', more = '', start = 1) => `<w:lvl w:ilvl="${i}"><w:start w:val="${start}"/><w:numFmt w:val="${f}"/>${more}<w:lvlText w:val="${text}"/></w:lvl>`;
+  const numbering = { 'word/numbering.xml': `<w:numbering ${NS}><w:abstractNum w:abstractNumId="1"><w:numStyleLink w:val="L"/></w:abstractNum><w:abstractNum w:abstractNumId="2">${lvl(0, 'decimal', '%1.')}<w:styleLink w:val="L"/></w:abstractNum>`
+    + `<w:abstractNum w:abstractNumId="3">${lvl(0, 'upperRoman', '%1.') + lvl(1, 'lowerLetter', '%1.%2)') + lvl(2, 'decimal', '%1.%2.%3', '<w:isLgl/>') + lvl(3, 'bullet', 'o')}</w:abstractNum>`
+    + `<w:num w:numId="1"><w:abstractNumId w:val="1"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="2"/></w:num><w:num w:numId="3"><w:abstractNumId w:val="2"/><w:lvlOverride w:ilvl="0">${lvl(0, 'upperRoman', '', '', 4)}</w:lvlOverride></w:num><w:num w:numId="4"><w:abstractNumId w:val="3"/></w:num></w:numbering>` };
+  const link = await render(J(P('a', num(1)) + P('b', num(1))), numbering);
+  ok('Word: a list whose levels come from a list style (numStyleLink) is numbered', link.got === '<ol><li>a</li><li>b</li></ol>', link.got);
+  const over = await render(J(P('a', num(3)) + P('b', num(3))), numbering);
+  ok('Word: w:lvlOverride with its own level wins (format and start)', over.got === '<ol type="I" start="4"><li>a</li><li>b</li></ol>', over.got);
+  const H = (n, t, p = '') => P(t, `<w:pStyle w:val="H${n}"/>${p}`);
+  const heads = await render(J(H(2, 'früh') + H(1, 'Eins') + H(2, 'A') + H(2, 'B') + H(3, 'tief') + H(1, 'Zwei') + H(2, 'C') + H(1, 'ohne', '<w:numPr><w:numId w:val="0"/></w:numPr>') + H(4, 'Punkt')),
+    { ...numbering, 'word/styles.xml': `<w:styles ${NS}>${[1, 2, 3, 4].map(n => st('H' + n, 'heading ' + n, '', num(4, n - 1))).join('')}</w:styles>` }, `[...box.children].map(e=>e.tagName+' '+e.textContent)`);
+  ok('Word: numbered headings show their number as text', J(heads.got) === J(['H2 I.a) früh', 'H1 I. Eins', 'H2 I.a) A', 'H2 I.b) B', 'H3 1.2.1 tief', 'H1 II. Zwei', 'H2 II.a) C', 'H1 ohne', 'H4 Punkt']), heads.got);
+  //@@
+} catch (e) { ok('Lauf ohne Ausnahme', false, String(e && e.stack || e)); }
+await kill();
+for (const d of [profile, dir]) try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) {}
+console.log(failed ? `${failed} failed` : 'All checks passed.');
+process.exit(failed ? 1 : 0);

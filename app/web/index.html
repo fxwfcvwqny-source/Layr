@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Cca9x1z8bhzF/aWIYIGAW5sPmNolTiMY/gbp2QZeqPA=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-PukLd4FMEjvB01m5KKceJw9xFvdqxNL3XIJJg0RN+HU=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -2702,7 +2702,7 @@ const DX_MATH=new Set(['http://schemas.openxmlformats.org/officeDocument/2006/ma
 const DX_REL=['http://schemas.openxmlformats.org/officeDocument/2006/relationships','http://purl.oclc.org/ooxml/officeDocument/relationships'];
 const DX_TRACKED=new Set(['ins','del','moveFrom','moveTo','rPrChange','pPrChange','tblPrChange','trPrChange','tcPrChange','sectPrChange','cellIns','cellDel']);
 const DX_WRAP=new Set(['sdt','smartTag','customXml','ins','moveTo','dir','bdo','fldSimple']); // only their content is shown; del and moveFrom are never entered
-const DX_MAXDEPTH=12,DX_MAXEL=50000,DX_MAXMS=1500,DX_MAXIMG=100,DX_OLTYPE=Object.assign(Object.create(null),{lowerLetter:'a',upperLetter:'A',lowerRoman:'i',upperRoman:'I'});
+const DX_MAXDEPTH=12,DX_MAXEL=50000,DX_MAXMS=1500,DX_MAXIMG=100,DX_MAXCOL=128,DX_OLTYPE=Object.assign(Object.create(null),{lowerLetter:'a',upperLetter:'A',lowerRoman:'i',upperRoman:'I'});
 /* texts of ours inside the document (it is data-noi18n, so they are translated here, again on a language switch) */
 function dxRelabel(root){for(const e of root.querySelectorAll('[data-dx]'))e.textContent=tr(e.dataset.dx);
   for(const e of root.querySelectorAll('[data-dx-label]'))e.setAttribute('aria-label',tr(e.dataset.dxLabel)+' '+e.textContent);
@@ -2715,20 +2715,45 @@ function dxKid(e,name){if(e)for(let c=e.firstElementChild;c;c=c.nextElementSibli
 const dxAttr=(e,name)=>e?e.getAttributeNS(e.namespaceURI,name):null;
 const dxVal=(e,name)=>dxAttr(dxKid(e,name),'val');   // w:val of a child
 const dxInt=(v,min,max,d)=>{const n=parseInt(v,10);return Number.isFinite(n)?Math.min(max,Math.max(min,n)):d};
-function dxOn(pr,name){const e=dxKid(pr,name);if(!e)return null;const v=dxAttr(e,'val');return!(v==='0'||v==='false'||v==='off'||v==='none')}   // null = not set
-function dxStyles(root){const map=new Map();if(root)for(let c=root.firstElementChild;c;c=c.nextElementSibling)if(c.localName==='style')
-  map.set(dxAttr(c,'styleId'),{name:dxVal(c,'name')||'',base:dxVal(c,'basedOn'),ppr:dxKid(c,'pPr'),rpr:dxKid(c,'rPr')});return map}
-function dxChain(styles,id){const out=[];while(id&&out.length<DX_MAXDEPTH){const x=styles.get(id);if(!x)break;out.push(x);id=x.base}return out}
-function dxFlag(prs,name){for(const pr of prs){const v=dxOn(pr,name);if(v!==null)return v}return false}   // first of direct, character style, paragraph style
-/* heading level 1-6 or 0: outline level (direct or from the style) or the built-in style names (English in every Word language) */
-function dxHeading(ppr,chain){let o=dxVal(ppr,'outlineLvl');
-  if(o===null)for(const x of chain){const m=/^heading ([1-9])$/i.exec(x.name);if(m)return Math.min(6,+m[1]);if(/^title$/i.test(x.name))return 1;o=dxVal(x.ppr,'outlineLvl');if(o!==null)break}
-  const n=dxInt(o,0,9,9);return n<9?Math.min(6,n+1):0}
-function dxNumbering(root){const abs=new Map(),nums=new Map();if(root)for(let c=root.firstElementChild;c;c=c.nextElementSibling){
-  if(c.localName==='abstractNum'){const lv=new Map();for(let l=c.firstElementChild;l;l=l.nextElementSibling)if(l.localName==='lvl')lv.set(dxInt(dxAttr(l,'ilvl'),0,8,0),{fmt:dxVal(l,'numFmt')||'decimal',start:dxInt(dxVal(l,'start'),0,1e6,1)});abs.set(dxAttr(c,'abstractNumId'),lv)}
-  else if(c.localName==='num'){const over=new Map();for(let l=c.firstElementChild;l;l=l.nextElementSibling)if(l.localName==='lvlOverride'){const v=dxVal(l,'startOverride');if(v!==null)over.set(dxInt(dxAttr(l,'ilvl'),0,8,0),dxInt(v,0,1e6,1))}
-    nums.set(dxAttr(c,'numId'),{abs:dxVal(c,'abstractNumId'),over})}}
+const dxTrue=e=>!['0','false','off','none'].includes(dxAttr(e,'val'));   // an on/off element
+/* the properties we use from a w:pPr or w:rPr, read in one pass (first element of a name counts): on/off values as true/false, the others as text */
+const DX_NONE=Object.create(null),DX_ONOFF=new Set(['vanish','b','i','u','strike','dstrike','pageBreakBefore']),DX_TEXTPR=new Set(['pStyle','rStyle','outlineLvl','vertAlign']);
+function dxProps(pr){const o=Object.create(null);if(pr)for(let c=pr.firstElementChild;c;c=c.nextElementSibling){const k=c.localName;
+  if(k in o||!DX_W.has(c.namespaceURI))continue;
+  if(DX_ONOFF.has(k))o[k]=dxTrue(c);else if(DX_TEXTPR.has(k))o[k]=dxAttr(c,'val');
+  else if(k==='numPr'){o.numPr=true;o.numId=dxVal(c,'numId');o.ilvl=dxVal(c,'ilvl')}}
+  return o}
+function dxStyles(root){const map=new Map();if(root)for(let c=root.firstElementChild;c;c=c.nextElementSibling)if(c.localName==='style')map.set(dxAttr(c,'styleId'),c);
+  return{map,own:new Map(),done:new Map()}}
+/* a style with everything it inherits, worked out once per style: {p,r} = merged properties (the nearest wins), h = heading level.
+   Heading: outline level or the built-in style names (English in every Word language). A basedOn cycle ends the chain. */
+function dxStyle(styles,id){let s=styles.done.get(id);if(s)return s;
+  s={p:Object.create(null),r:Object.create(null),h:null};const seen=new Set();
+  for(let k=id,c;k&&seen.size<DX_MAXDEPTH&&!seen.has(k)&&(c=styles.map.get(k));){seen.add(k);
+    let x=styles.own.get(k);if(!x)styles.own.set(k,x={name:dxVal(c,'name')||'',base:dxVal(c,'basedOn'),p:dxProps(dxKid(c,'pPr')),r:dxProps(dxKid(c,'rPr'))});
+    for(const t of['p','r'])for(const n in x[t])if(s[t][n]==null)s[t][n]=x[t][n];
+    if(s.h===null){const m=/^heading ([1-9])$/i.exec(x.name);if(m)s.h=Math.min(6,+m[1]);else if(/^title$/i.test(x.name))s.h=1;else if(x.p.outlineLvl!=null)s.h=dxLevel(x.p.outlineLvl)}
+    k=x.base}
+  styles.done.set(id,s);return s}
+const dxLevel=v=>{const n=dxInt(v,0,9,9);return n<9?Math.min(6,n+1):0};   // outline level -> heading level 1-6 or 0
+const dxFlag=(prs,name)=>{for(const p of prs)if(p[name]!=null)return p[name];return false};   // first of direct, character style, paragraph style
+/* abs: abstractNumId -> levels, nums: numId -> {abs, over: start values, lvls: levels of its own (w:lvlOverride)} */
+function dxNumbering(root){const abs=new Map(),nums=new Map(),links=new Map(),byStyle=new Map();
+  const level=l=>({fmt:dxVal(l,'numFmt')||'decimal',start:dxInt(dxVal(l,'start'),0,1e6,1),text:(dxVal(l,'lvlText')||'').slice(0,50),legal:!!dxKid(l,'isLgl')&&dxTrue(dxKid(l,'isLgl'))});
+  const at=l=>dxInt(dxAttr(l,'ilvl'),0,8,0);
+  if(root)for(let c=root.firstElementChild;c;c=c.nextElementSibling){
+    if(c.localName==='abstractNum'){const id=dxAttr(c,'abstractNumId'),lv=new Map();for(let l=c.firstElementChild;l;l=l.nextElementSibling)if(l.localName==='lvl')lv.set(at(l),level(l));abs.set(id,lv);
+      const to=dxVal(c,'numStyleLink'),own=dxVal(c,'styleLink');if(to&&!lv.size)links.set(id,to);if(own)byStyle.set(own,lv)}
+    else if(c.localName==='num'){const over=new Map(),lvls=new Map();for(let l=c.firstElementChild;l;l=l.nextElementSibling)if(l.localName==='lvlOverride'){
+        const v=dxVal(l,'startOverride'),own=dxKid(l,'lvl');if(v!==null)over.set(at(l),dxInt(v,0,1e6,1));if(own)lvls.set(at(l),level(own))}
+      nums.set(dxAttr(c,'numId'),{abs:dxVal(c,'abstractNumId'),over,lvls})}}
+  for(const[id,to]of links)if(byStyle.has(to))abs.set(id,byStyle.get(to));   // the levels live in the list style's own definition (one step)
   return{abs,nums}}
+function dxRoman(n){let o='';for(const[v,c]of[[1000,'m'],[900,'cm'],[500,'d'],[400,'cd'],[100,'c'],[90,'xc'],[50,'l'],[40,'xl'],[10,'x'],[9,'ix'],[5,'v'],[4,'iv'],[1,'i']])while(n>=v){o+=c;n-=v}return o}
+/* a list number as text; letters go a..z, aa, bb ...; numbers too long for letters or Roman numerals stay decimal */
+function dxNumber(fmt,n){if(fmt==='none'||fmt==='bullet')return'';let s=String(n);
+  if(/Letter$/.test(fmt)&&n>0&&n<=260)s=String.fromCharCode(97+(n-1)%26).repeat(Math.ceil(n/26));else if(/Roman$/.test(fmt)&&n>0&&n<4000)s=dxRoman(n);else if(fmt==='decimalZero')s=s.padStart(2,'0');
+  return fmt.startsWith('upper')?s.toUpperCase():s}
 // one pass over a part, stops at the first tracked element
 function dxTracked(root){if(!root)return false;const w=root.ownerDocument.createTreeWalker(root,NodeFilter.SHOW_ELEMENT);
   for(let e=w.currentNode;e;e=w.nextNode())if(DX_TRACKED.has(e.localName)&&e.namespaceURI===root.namespaceURI)return true;return false}
@@ -2744,7 +2769,6 @@ function docxRender(parts,images){
     if(c.getAttribute('TargetMode')==='External'&&String(c.getAttribute('Type')).endsWith('/hyperlink'))links.set(c.getAttribute('Id'),c.getAttribute('Target'));
   const notesOf=(root,name)=>{const map=new Map();if(root)for(let c=root.firstElementChild;c;c=c.nextElementSibling)if(c.localName===name&&['normal',null,''].includes(dxAttr(c,'type')))map.set(dxAttr(c,'id'),c);return map};
   const kinds={footnoteReference:{title:'Fußnoten',label:'Fußnote',all:notesOf(footXml,'footnote'),used:new Map()},endnoteReference:{title:'Endnoten',label:'Endnote',all:notesOf(endXml,'endnote'),used:new Map(),roman:true}};
-  const roman=n=>{let o='';for(const[v,c]of[[1000,'m'],[900,'cm'],[500,'d'],[400,'cd'],[100,'c'],[90,'xc'],[50,'l'],[40,'xl'],[10,'x'],[9,'ix'],[5,'v'],[4,'iv'],[1,'i']])while(n>=v){o+=c;n-=v}return o};
   const fields=[];   // complex fields: true while in the instruction part (not shown), false in the result
   let inNote=false;
   let made=0,seen=0,stop=false,cut=false;const t0=performance.now();
@@ -2759,10 +2783,12 @@ function docxRender(parts,images){
     const blips=d.getElementsByTagNameNS('*','blip');if(!blips.length)return[object()];
     const got=[],extent=blips.length===1&&d.getElementsByTagNameNS('*','extent')[0],width=extent?Math.round(extent.getAttribute('cx')/9525):0;   // EMU to CSS pixels
     const pr=d.getElementsByTagNameNS('*','docPr')[0],alt=pr&&(pr.getAttribute('descr')||pr.getAttribute('title'));
-    let missing=false,cropped=false;
+    let missing=false,cropped=false,n=0;const crop=new Map();   // parent -> cropped, looked up once
     for(const b of blips){
+      if(!tick()||++n>DX_MAXIMG){cut=missing=true;break}
       // a cropped picture still holds what was cut away: it is not shown at all
-      if([...b.parentElement.children].some(x=>x.localName==='srcRect'&&['l','t','r','b'].some(k=>+x.getAttribute(k)!==0))){cropped=true;continue}
+      const box=b.parentElement;if(!crop.has(box))crop.set(box,[...box.children].some(x=>x.localName==='srcRect'&&['l','t','r','b'].some(k=>+x.getAttribute(k)!==0)));
+      if(crop.get(box)){cropped=true;continue}
       const i=inNote?undefined:pics.get(DX_REL.map(ns=>b.getAttributeNS(ns,'embed')).find(x=>x));   // ids in notes belong to their own .rels part
       if(i===undefined||shown>=DX_MAXIMG){missing=true;continue}
       shown++;const e=el('img','dx-img');e.dataset.dxImg=i;e.draggable=false;if(width>0)e.width=Math.min(width,2000);
@@ -2774,7 +2800,7 @@ function docxRender(parts,images){
   function noteRef(kind,id){
     if(inNote||!kind.all.has(id))return null;
     let no=kind.used.get(id);if(no===undefined)kind.used.set(id,no=kind.used.size+1);
-    const e=el('sup','dx-ref');e.textContent=kind.roman?roman(no):String(no);e.setAttribute('role','doc-noteref');e.dataset.dxLabel=kind.label;return e}
+    const e=el('sup','dx-ref');e.textContent=kind.roman?dxRoman(no):String(no);e.setAttribute('role','doc-noteref');e.dataset.dxLabel=kind.label;return e}
   // the child elements of node, content of wrappers (and of mc:AlternateContent) inlined
   function*each(node,depth){for(let c=node.firstElementChild;c&&tick();c=c.nextElementSibling){
     let inner=null;
@@ -2782,8 +2808,8 @@ function docxRender(parts,images){
     else if(DX_W.has(c.namespaceURI)&&DX_WRAP.has(c.localName))inner=c.localName==='sdt'?dxKid(c,'sdtContent'):c;
     else{yield c;continue}
     if(inner){if(depth>=DX_MAXDEPTH)cut=true;else yield*each(inner,depth+1)}}}
-  function run(r,out,chain){
-    const rpr=dxKid(r,'rPr'),prs=[rpr,...dxChain(styles,dxVal(rpr,'rStyle')).map(x=>x.rpr),...chain.map(x=>x.rpr)];
+  function run(r,out,base){   // base: run properties of the paragraph style
+    const rpr=dxProps(dxKid(r,'rPr')),prs=[rpr,dxStyle(styles,rpr.rStyle).r,base];
     if(dxFlag(prs,'vanish'))return;
     const got=[];
     for(let c=r.firstElementChild;c&&tick();c=c.nextElementSibling){
@@ -2805,36 +2831,38 @@ function docxRender(parts,images){
         case 'br':{const k=dxAttr(c,'type');got.push(el(k==='page'||k==='column'?'hr':'br'));break}
         case 'sym':{const n=parseInt(dxAttr(c,'char'),16);got.push(n>=32&&n<0xd800?String.fromCharCode(n):'\u25a1');break}}}   // symbol fonts use the private area
     if(!got.length)return;
-    const v=dxVal(rpr,'vertAlign');
+    const v=rpr.vertAlign;
     for(const[on,tag]of[[dxFlag(prs,'b'),'strong'],[dxFlag(prs,'i'),'em'],[dxFlag(prs,'u'),'u'],[dxFlag(prs,'strike')||dxFlag(prs,'dstrike'),'del'],[v==='superscript','sup'],[v==='subscript','sub']])
       if(on){const e=el(tag);out.appendChild(e);out=e}
     for(const x of got)if(typeof x==='string')add(out,x);else out.appendChild(x)}
-  function inline(node,out,depth,chain,inLink){for(const c of each(node,depth)){
+  function inline(node,out,depth,base,inLink){for(const c of each(node,depth)){
     if(DX_MATH.has(c.namespaceURI)&&(c.localName==='oMath'||c.localName==='oMathPara')){out.appendChild(object());continue}
     if(!DX_W.has(c.namespaceURI))continue;
-    if(c.localName==='r')run(c,out,chain);
+    if(c.localName==='r')run(c,out,base);
     else if(c.localName==='hyperlink'){
       if(depth>=DX_MAXDEPTH){cut=true;continue}
       // internal anchors and anything but https/http/mailto stay plain text
       const rid=DX_REL.map(ns=>c.getAttributeNS(ns,'id')).find(x=>x),url=inLink||inNote?null:mdSafeUrl(links.get(rid));   // ids in notes belong to their own .rels part, which is not read: no link there
-      if(!url){inline(c,out,depth+1,chain,inLink);continue}
-      const a=el('a','md-link');inline(c,a,depth+1,chain,true);if(!a.textContent&&!a.querySelector('img'))continue;
+      if(!url){inline(c,out,depth+1,base,inLink);continue}
+      const a=el('a','md-link');inline(c,a,depth+1,base,true);if(!a.textContent&&!a.querySelector('img'))continue;
       a.setAttribute('data-md-url',url);a.setAttribute('role','link');a.setAttribute('tabindex','0');a.title=url;out.appendChild(a)}}}
   function para(p,parent,depth,lists){
-    const ppr=dxKid(p,'pPr'),chain=dxChain(styles,dxVal(ppr,'pStyle')),h=dxHeading(ppr,chain);
-    let numId=null,lvl=null;
-    for(const pr of[ppr,...chain.map(x=>x.ppr)]){const n=dxKid(pr,'numPr');if(numId===null)numId=dxVal(n,'numId');if(lvl===null)lvl=dxVal(n,'ilvl')}
-    const num=h?undefined:numbering.nums.get(numId);lvl=dxInt(lvl,0,8,0);
+    const ppr=dxProps(dxKid(p,'pPr')),style=dxStyle(styles,ppr.pStyle),h=ppr.outlineLvl!=null?dxLevel(ppr.outlineLvl):style.h||0;
+    const numId=ppr.numId??style.p.numId,lvl=dxInt(ppr.ilvl??style.p.ilvl,0,8,0),num=numbering.nums.get(numId);
     const box=el(h?'h'+h:num?'li':'p');
-    inline(p,box,depth,h?[]:chain);   // a heading element is bold already
+    inline(p,box,depth,h?DX_NONE:style.r);   // a heading element is bold already
     fields.length=0;   // no field state reaches beyond its paragraph: a damaged field must not hide the rest
-    if(dxFlag([ppr,...chain.map(x=>x.ppr)],'pageBreakBefore')){lists.length=0;parent.appendChild(el('hr'))}
+    if(dxFlag([ppr,style.p],'pageBreakBefore')){lists.length=0;parent.appendChild(el('hr'))}
     if(!box.firstChild)return;   // empty paragraphs only make space in Word
     if([...box.childNodes].every(x=>x.nodeName==='HR')){lists.length=0;parent.append(...box.childNodes);return}
     if(!num){lists.length=0;parent.appendChild(box);return}
-    const def=(numbering.abs.get(num.abs)||new Map()).get(lvl)||{fmt:'bullet',start:1};
+    const level=l=>num.lvls.get(l)||(numbering.abs.get(num.abs)||num.lvls).get(l)||{fmt:'bullet',start:1,text:''},def=level(lvl),first=l=>num.over.has(l)?num.over.get(l):level(l).start;
     const key=num.over.size?'n'+numId:'a'+num.abs;let cnt=counters.get(key);if(!cnt)counters.set(key,cnt=[]);
-    const no=cnt[lvl]===undefined?(num.over.has(lvl)?num.over.get(lvl):def.start):cnt[lvl]+1;cnt[lvl]=no;cnt.length=lvl+1;
+    const no=cnt[lvl]===undefined?first(lvl):cnt[lvl]+1;cnt[lvl]=no;cnt.length=lvl+1;
+    if(h){lists.length=0;   // a heading keeps its number as text
+      const text=def.fmt==='bullet'?'':def.text.replace(/%([1-9])/g,(m,d)=>--d>lvl?'':dxNumber(def.legal?'decimal':level(d).fmt,cnt[d]??first(d))).trim();
+      if(text){made++;box.prepend(text+' ')}
+      parent.appendChild(box);return}
     while(lists.length){const top=lists[lists.length-1];if(top.lvl>lvl||top.lvl===lvl&&top.num!==numId)lists.pop();else break}
     let top=lists[lists.length-1];
     if(!top||top.lvl<lvl){const ordered=def.fmt!=='bullet'&&def.fmt!=='none',list=el(ordered?'ol':'ul',def.fmt==='none'?'dx-none':'');
@@ -2844,12 +2872,13 @@ function docxRender(parts,images){
   function table(tbl,parent,depth){
     const t=el('table'),head=el('thead'),body=el('tbody'),open=[];   // open[column]: the cell a vertical merge continues
     for(const tr of each(tbl,depth)){if(tr.localName!=='tr'||!DX_W.has(tr.namespaceURI))continue;
-      const trPr=dxKid(tr,'trPr'),isHead=dxOn(trPr,'tblHeader')===true&&!body.firstChild,group=isHead?head:body,row=el('tr');
+      const trPr=dxKid(tr,'trPr'),mark=dxKid(trPr,'tblHeader'),isHead=!!mark&&dxTrue(mark)&&!body.firstChild,group=isHead?head:body,row=el('tr');
       if(dxKid(trPr,'del'))continue;   // a deleted row (tracked change)
       let col=dxInt(dxVal(trPr,'gridBefore'),0,63,0);
       if(col){const e=el('td');e.colSpan=col;row.appendChild(e);open.fill(null,0,col)}   // a merge does not survive a row that skips its column
       for(const tc of each(tr,depth)){if(tc.localName!=='tc'||!DX_W.has(tc.namespaceURI))continue;
         const pr=dxKid(tc,'tcPr'),span=dxInt(dxVal(pr,'gridSpan'),1,63,1),vm=dxKid(pr,'vMerge'),above=open[col];
+        if(col+span>DX_MAXCOL){cut=true;break}   // Word allows 63 columns; thousands take the renderer down
         if(vm&&dxAttr(vm,'val')!=='restart'&&above&&above.group===group)above.cell.rowSpan++;
         else{const cell=el(isHead?'th':'td');if(isHead)cell.scope=span>1?'colgroup':'col';if(span>1)cell.colSpan=span;
           blocks(tc,cell,depth,[]);row.appendChild(cell);open[col]=vm?{cell,group}:null}

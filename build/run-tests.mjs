@@ -21,6 +21,7 @@ const steps = [
   ['Fingerprint check', ['build/fingerprint.mjs', bin, 'check', 'build/fingerprint-ref-3.10.0-main.json'], 5 * 60e3],
   ['Close timeout', ['build/test-close-timeout.mjs', bin], 5 * 60e3],
   ['Markdown drafts and recovery', ['build/test-md-recovery.mjs', bin], 5 * 60e3],
+  ['Markdown and Word surface', ['build/test-md-ui.mjs', bin], 5 * 60e3],
   ['Multiple windows', ['build/test-windows.mjs', bin], 5 * 60e3],
   ['Ensure draft', ['build/test-ensure-draft.mjs'], 5 * 60e3],
   ['Timeout kills process group', ['build/test-run-tests-timeout.mjs'], 2 * 60e3],
