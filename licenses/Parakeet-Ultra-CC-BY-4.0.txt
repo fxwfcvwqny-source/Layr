@@ -1,0 +1,18 @@
+Parakeet Ultra – speech recognition model that can be chosen for Layr's dictation feature
+
+The model is NOT part of Layr's installers or of this repository. Layr downloads it only when the
+user agrees, from the release "models-2026-12-25" of Layr's own repository. The package is an unchanged
+copy of the one in the sherpa-onnx project's GitHub release "asr-models":
+  sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8.tar.bz2
+  (SHA-256 6dcd52ec6163fbbd7315521f3b7b619ab59192518f9e56af495234dd59b0e533)
+
+Model: moondream/parakeet-ultra, by Moondream
+  https://huggingface.co/moondream/parakeet-ultra
+Based on: nvidia/parakeet-tdt-0.6b-v3, © NVIDIA Corporation
+  https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
+License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+  https://creativecommons.org/licenses/by/4.0/
+
+Changes: Moondream trained the weights further, starting from NVIDIA's model. The sherpa-onnx project
+(k2-fsa) exported the model to ONNX and quantized it to int8. Layr uses these files unchanged.
+Neither NVIDIA nor Moondream endorses the package or Layr.

@@ -1,0 +1,34 @@
+OpenAI Whisper (large-v3-turbo) – speech recognition model that can be chosen for Layr's dictation feature
+
+The model is NOT part of Layr's installers or of this repository. Layr downloads it only when the
+user agrees, from the release "models-2026-12-25" of Layr's own repository. The package is an unchanged
+copy of the one in the sherpa-onnx project's GitHub release "asr-models":
+  sherpa-onnx-whisper-turbo.tar.bz2
+  (SHA-256 b11acbbcd660b44a8e0df33724feb5aaa709cf65668f2823d59f656312544f22)
+
+Changes: the sherpa-onnx project (k2-fsa) exported the model to ONNX and quantized it to int8.
+Layr uses these files unchanged.
+
+License text from https://raw.githubusercontent.com/openai/whisper/main/LICENSE:
+
+MIT License
+
+Copyright (c) 2022 OpenAI
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
