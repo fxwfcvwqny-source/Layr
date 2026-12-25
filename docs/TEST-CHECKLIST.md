@@ -185,7 +185,7 @@ Windows-Skalierung: vorab notieren (Einstellungen, Anzeige) und möglichst bei 1
 - [ ] Gantt-Balken sind in einer älteren Layr-Version nur Umrisse (bekannte Grenze).
 
 ## 17. Tab in eigenes Fenster (3.12)
-- [ ] Zwei PDFs offen → Rechtsklick auf einen gespeicherten, unveränderten Tab → "In neuem Fenster öffnen": Tab verschwindet, neues Fenster zeigt dieselbe Datei. Bei nur einem Tab, bei ungespeicherten Änderungen, bei neuem Blatt und bei Markdown/Word fehlt der Punkt.
+- [ ] Zwei PDFs offen → Rechtsklick auf einen gespeicherten, unveränderten Tab → "In neuem Fenster öffnen": Tab verschwindet, neues Fenster zeigt dieselbe Datei. Bei ungespeicherten Änderungen und bei neuem Blatt ist der Punkt grau mit "Bitte zuerst speichern."; bei nur einem Tab und bei Markdown/Word fehlt er.
 - [ ] Eine Datei, die in Fenster 1 offen ist, in Fenster 2 öffnen (Öffnen, "Zuletzt geöffnet") → "Diese Datei ist schon geöffnet", Fenster 1 kommt nach vorn. "Speichern unter", Export und Umbenennen auf diese Datei werden abgelehnt.
 - [ ] Datei doppelklicken, während zwei Fenster offen sind → sie landet im Fenster, das sie schon offen hat, sonst im zuletzt benutzten.
 - [ ] Jedes Fenster fragt beim Schließen nur nach seinen eigenen Änderungen; "Abbrechen" lässt alle Fenster offen; das letzte Fenster beendet Layr.
@@ -194,6 +194,16 @@ Windows-Skalierung: vorab notieren (Einstellungen, Anzeige) und möglichst bei 1
 - [ ] Diktat in Fenster 1 läuft, in Fenster 2 "Sprachmodell entfernen" → wird abgelehnt. Fenster während "Modell aus Datei laden" schließen → Import bricht ab, erneuter Versuch geht.
 - [ ] Absturz einer Seite (falls beobachtet) lädt nur dieses Fenster neu.
 - [ ] [Windows] Zweites Fenster: Symbol in der Taskleiste, F11, Fenster nach vorn holen.
+
+## 18. Sicheres Speichern, Markdown und Word (3.12)
+- [ ] PDF in Layr öffnen, dieselbe Datei in einem anderen Programm ändern und speichern, danach in Layr etwas zeichnen → automatisches Speichern überschreibt sie nicht, Anzeige "Extern geändert"; "Speichern" fragt (Überschreiben / Speichern unter / Abbrechen), "Abbrechen" lässt die Datei unverändert.
+- [ ] Dasselbe mit einer .md-Datei → Hinweis "wurde außerhalb von Layr geändert", kein automatisches Speichern; "Speichern" fragt vor dem Überschreiben.
+- [ ] Dasselbe mit einer PDF, deren Tab vorher in ein eigenes Fenster verschoben wurde → gleiches Verhalten im neuen Fenster.
+- [ ] Datei sperren (Windows: in einem Programm öffnen, das sie sperrt; Linux: Ordner ohne Schreibrecht), in Layr ändern → Meldung, dass das automatische Speichern fehlgeschlagen ist, Änderungen bleiben. Sperre aufheben → Layr speichert von selbst (neuer Versuch nach 5 s, 15 s, 1 min, dann alle 5 min). Mit PDF und .md prüfen.
+- [ ] "Automatisch speichern" aus, .md ändern, 5 s warten, Layr hart beenden (Task-Manager bzw. `kill -9`), neu starten → Tab kommt mit dem Text zurück, Hinweis "wiederhergestellt", Datei unverändert. "Verwerfen" zeigt den gespeicherten Stand, "Rückgängig" holt den Text zurück; nach "Speichern" ist der Hinweis weg.
+- [ ] .docx öffnen → Text, Überschriften, Listen, Tabellen und Bilder lesbar, "Nur lesen", kein Speichern-Knopf; die Datei bleibt unverändert.
+- [ ] Strg+F in Markdown (Lesen und Bearbeiten) und Word → Suchleiste mit Trefferzahl, Enter / Umschalt+Enter springt, Esc schließt; beim Tabwechsel geht sie zu. In einer PDF öffnet Strg+F weiter die PDF-Suche.
+- [ ] Strg+Plus / Strg+Minus / Strg+0 in Markdown und Word → Text größer, kleiner, 100 %; in einer PDF ändert sich weiter der Seitenzoom.
 
 ## Bekannte Grenzen (bitte nicht melden)
 - Gedrehter Text hat achsenparallele Hervorhebung; Texthintergrund und Wortformatierung fehlen bei gestapeltem Text.
