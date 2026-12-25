@@ -30,10 +30,12 @@ function replaceFile(tmp, target, { platform = process.platform, fsx = fs, wait 
   }
 }
 // Files handed over by a second start wait here until the page listens (start, reload after a crash)
-function openQueue(deliver, max = 10) {
+// More than OPEN_MAX waiting: the first ones are kept, overflow() tells about every file that is left out
+const OPEN_MAX = 100;
+function openQueue(deliver, overflow = () => {}, max = OPEN_MAX) {
   const q = []; let ready = false, closed = false, held = false;
   const flush = () => { while (ready && !held && q.length) deliver(q.shift()); };
-  return { push(x) { if (closed) return; if (ready && !held) return deliver(x); q.push(x); if (q.length > max) q.shift(); },
+  return { push(x) { if (closed) return; if (ready && !held) return deliver(x); if (q.length >= max) return overflow(); q.push(x); },
     setReady(on) { ready = on; if (on) closed = false; flush(); },
     hold(on) { held = on; flush(); },   // the close question is open
     take() { return q.splice(0); },   // the window closes: what still waits goes elsewhere
@@ -57,4 +59,4 @@ function replaceDir(src, dst, { fsx = fs, wait = sleepSync, delays = [100, 300, 
   }
   try { drop(); } catch (e) {}
 }
-module.exports = { moveNoReplace, replaceFile, openQueue, restorePrevious, replaceDir };
+module.exports = { moveNoReplace, replaceFile, OPEN_MAX, openQueue, restorePrevious, replaceDir };

@@ -9,7 +9,7 @@ const REPO = 'fxwfcvwqny-source/Layr';   // öffentliche Seite für Downloads un
 const STORE = process.windowsStore === true || process.env.LAYR_STORE_TEST === '1' || (process.platform === 'linux' && require('fs').existsSync('/.flatpak-info')); // Flatpak: Updates kommen über Flathub
 const path = require('path');
 const fs = require('fs');
-const { moveNoReplace, replaceFile, openQueue, restorePrevious, replaceDir } = require('./mainutil.js');
+const { moveNoReplace, replaceFile, OPEN_MAX, openQueue, restorePrevious, replaceDir } = require('./mainutil.js');
 // Linux: Einstellungen und Zwischenspeicher immer im selben Ordner wie bisher (.deb und AppImage teilen sie sich)
 if (process.platform === 'linux') { try { app.setPath('userData', path.join(app.getPath('appData'), 'PDF-Werkbank')); } catch (e) {} }
 
@@ -47,9 +47,16 @@ function newContext(win, file) {
     const doc = !/\.pdf$/i.test(file);
     let data = null, sig = null; if (!doc) try { if (fs.statSync(file).size > 2e9) return; sig = mdStatSig(file); data = fs.readFileSync(file); } catch (e) { return; }
     const t = crypto.randomBytes(9).toString('hex');
-    ctx.TICKETS.set(t, { p: file, g: sig, doc }); if (ctx.TICKETS.size > 20) ctx.TICKETS.delete(ctx.TICKETS.keys().next().value); win.webContents.send('open-file', path.basename(file), data, t);
-  });
+    ctx.TICKETS.set(t, { p: file, g: sig, doc }); if (ctx.TICKETS.size > OPEN_MAX) { ctx.TICKETS.delete(ctx.TICKETS.keys().next().value); tooManyFiles(win); } win.webContents.send('open-file', path.basename(file), data, t);
+  }, () => tooManyFiles(win));
   return ctx;
+}
+// more files passed than can wait: say so, one message however many are left out
+let tooManyShown = false;
+function tooManyFiles(win) {
+  if (tooManyShown || win.isDestroyed()) return;
+  tooManyShown = true;
+  dialog.showMessageBox(win, { type: 'warning', buttons: ['OK'], message: T('Zu viele Dateien auf einmal (höchstens 100). Nicht alle wurden geöffnet.') }).finally(() => { tooManyShown = false; });
 }
 // Files of a second start that a window had not opened yet when it closed: waiting in its queue, or announced to the page (ticket not claimed)
 function handOver(ctx) {
@@ -118,7 +125,7 @@ const DLG_EN = { 'Ohne Speichern schließen': 'Close without saving', 'Abbrechen
   'Die Originaldatei gibt es nicht mehr. Behalten: Der Entwurf bleibt in diesem Ordner liegen:': 'The original file no longer exists. Keep: the draft stays in this folder:',
   'Diese Datei ist in einem anderen Tab geöffnet. Bitte einen anderen Namen wählen.': 'This file is open in another tab. Please choose a different name.', 'Überschreiben': 'Overwrite', 'Die Datei existiert bereits. Überschreiben?': 'The file already exists. Overwrite it?',
   'Exportieren': 'Export', 'Modell aus Datei laden': 'Load model from file', 'Modellpaket': 'Model package', 'PNG-Bild': 'PNG image', 'JPEG-Bild': 'JPEG image', 'ZIP-Archiv': 'ZIP archive', 'CSV-Tabelle': 'CSV table', 'Markdown-Text': 'Markdown text', 'Word-Dokument': 'Word document',
-  'Öffnen': 'Open', 'Diesen Link im Systembrowser öffnen?': 'Open this link in your system browser?', 'Die Datei ist in einem anderen Programm geöffnet.': 'The file is open in another program.', 'Die Datei ist gesperrt oder es fehlt der Zugriff.': 'The file is locked or access is missing.', 'Im E-Mail-Programm öffnen?': 'Open in your email program?', 'Adresse': 'Address', 'Host (ASCII/Punycode)': 'Host (ASCII/Punycode)',
+  'Öffnen': 'Open', 'Diesen Link im Systembrowser öffnen?': 'Open this link in your system browser?', 'Die Datei ist in einem anderen Programm geöffnet.': 'The file is open in another program.', 'Die Datei ist gesperrt oder es fehlt der Zugriff.': 'The file is locked or access is missing.', 'Im E-Mail-Programm öffnen?': 'Open in your email program?', 'Zu viele Dateien auf einmal (höchstens 100). Nicht alle wurden geöffnet.': 'Too many files at once (at most 100). Not all of them were opened.', 'Adresse': 'Address', 'Host (ASCII/Punycode)': 'Host (ASCII/Punycode)',
   'Datei wurde extern geändert – überschreiben?': 'The file was changed externally – overwrite?', 'Link zu': 'Link to', 'E-Mail an': 'Email to', 'Achtung: Adresse im lokalen Netz oder auf diesem Rechner (Loopback)': 'Warning: address on the local network or on this computer (loopback)' };
 const installLang = () => { try { const v = fs.readFileSync(path.join(process.resourcesPath, 'install-language.txt'), 'utf8').replace(/\0/g, '').trim(); return v === '1031' ? 'de' : v === '1033' ? 'en' : null; } catch (e) { return null; } };
 let uiLang = null;
