@@ -796,16 +796,19 @@ async function confirmClose(ctx) {
   ctx.closeAsk = false;
   return (await askRenderer(ctx, 'window.__wbSaveForClose()', 120000)) ? { discard: false } : null;
 }
+// false = the page changed since the answer, or did not confirm the discard in time: nothing was thrown away, ask again
 async function finishClose(ctx, answer) {
   if (answer.discard) {
+    // the page checks the revision itself and then drops its snapshots (it must not offer the discarded changes again); run too late, it does nothing
+    if (!await askRenderer(ctx, `window.__wbDiscard ? window.__wbDiscard(${Number(answer.rev)}, ${Date.now() + 5000}) : true`, 6500)) return false;
     ctx.draftsClosed = true; for (const m of ctx.MDS.values()) if (!m.ro) draftDrop(m.p);
-    await askRenderer(ctx, 'window.__wbDiscard && window.__wbDiscard()', 1500);   // the page must not offer the discarded changes again
-  }
+  } else if (!answer.noAnswer && (await pageState(ctx))?.dirty) return false;
   ctx.allowClose = true; ctx.win.close();
+  return true;
 }
 async function handleClose(ctx) {
   if (ctx.closing) return; ctx.closing = true;
-  try { const a = await confirmClose(ctx); if (a) await finishClose(ctx, a); }
+  try { let a = await confirmClose(ctx); while (a && !await finishClose(ctx, a)) a = await confirmClose(ctx); }
   finally { ctx.closing = false; if (!ctx.allowClose) releaseClose(ctx); }
 }
 // after an update install: ask every window first and close only if none of them cancels
@@ -818,15 +821,21 @@ async function closeAll() {
     const answers = [];
     for (const x of all) { focusWin(x); const a = await confirmClose(x); if (!a) return; answers.push(a); }
     // while a later window was asked, an earlier one may have been changed: ask again until every answer still holds
-    for (;;) {
+    let open = all.map((x, i) => ({ x, a: answers[i] })), slow = 0;
+    const ask = async o => { focusWin(o.x); return (o.a = await confirmClose(o.x)); };
+    while (open.length) {
       // a page whose changes are to be thrown away must confirm that nothing was added: ask it once more and wait longer
-      const st = await Promise.all(all.map(async (x, k) => await pageState(x) || (answers[k].discard ? await pageState(x, 5000) : null)));
+      let late = null;
+      const st = await Promise.all(open.map(async o => await pageState(o.x) || (o.a.discard ? (late = o, await pageState(o.x, 5000)) : null)));
       // a page that did not answer before and does now can be asked properly
-      const i = all.findIndex((x, k) => answers[k].noAnswer ? st[k] : answers[k].discard ? !st[k] || st[k].rev !== answers[k].rev : !st[k] || st[k].dirty);
-      if (i < 0) break;
-      focusWin(all[i]); const a = await confirmClose(all[i]); if (!a) return; answers[i] = a;
+      const i = open.findIndex(({ a }, k) => a.noAnswer ? st[k] : a.discard ? !st[k] || st[k].rev !== a.rev : !st[k] || st[k].dirty);
+      if (i >= 0) { if (!await ask(open[i])) return; continue; }
+      // waiting for a slow page gave the others time to change: poll all of them again, the third time ask the slow one
+      if (late && ++slow <= 3) { if (slow === 3 && !await ask(late)) return; continue; }
+      const done = await Promise.all(open.map(o => finishClose(o.x, o.a)));
+      open = open.filter((_, k) => !done[k]);
+      for (const o of open) if (!await ask(o)) return;
     }
-    await Promise.all(all.map((x, i) => finishClose(x, answers[i])));
   } finally { for (const x of all) { x.closing = false; if (!x.allowClose) releaseClose(x); } }
 }
 

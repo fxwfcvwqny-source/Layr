@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-CKv/xYMm0fR/EQSEaRZWyAKtTcN8KHxZz3Mt8ySHI/8=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-pFEe2a716dj4gnRyfsiCjpV649uGJC0ebFbKwHEwK3U=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -5186,7 +5186,8 @@ function recKeys(){return[storeKey(),...(S.pk&&S.fp?[storeKeyOld()+':'+S.fp]:[])
 const recUsed=()=>new Set(TABS.filter(t=>t!==TAB&&t.snap&&t.snap.bytes).map(t=>snapKey(t.snap)));
 // changes thrown away on purpose: without ':b' the snapshot is not offered over the saved file again
 function recUnbase(t){const d=t===TAB&&S.bytes?S:t.snap;if(!d||!d.bytes)return;try{for(const k of[snapKey(d),...(d.recOld||[])])localStorage.removeItem(k+':b')}catch(e){}}
-window.__wbDiscard=()=>{recOff=true;clearTimeout(saveT);saveT=0;TABS.forEach(recUnbase);return true};
+// rev: what the user agreed to throw away (see __wbState); refused when something was changed since, or when this runs after main stopped waiting (until)
+window.__wbDiscard=(rev,until)=>{if(Date.now()>until)return false;closeEditor();tkFlush();ntFlush();if((S.rev||0)+mdRev!==rev)return false;recOff=true;clearTimeout(saveT);saveT=0;TABS.forEach(recUnbase);return true};
 function recForget(){try{const k=storeKey();if(!recUsed().has(k)){localStorage.removeItem(k);localStorage.removeItem(k+':b')}}catch(e){}}
 function recDrop(keys){try{const used=recUsed();
   keys=keys.filter(k=>!used.has(k)); // another open tab still needs its own

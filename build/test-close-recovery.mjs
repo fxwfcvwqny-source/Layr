@@ -239,6 +239,20 @@ try {
     const left = await count(0);
     ok('Close all: "Don\'t save" for every window closes without asking twice', left === 0 && rd('one.md') === 'one.md original\n', left);
   });
+  await part('Closing all, change while a busy window is polled', async () => {
+    const a = await start(D('a.pdf')); await a.run('flip(false)'); await a.open('one.md'); await a.run(`type(md('one.md'),'throw away\\n');await w(3300)`);
+    const b = await another(a, D('b.pdf')); await b.run(`add('B');await w(600)`);
+    answer('1 2500'); await close(b, 'closeAll'); await sleep(1500); answer('1 4000'); await sleep(2000);
+    await busy(b, 7000); await sleep(4300); answer('2'); await a.run(`type(md('one.md'),'typed while waiting\\n')`); await sleep(7000);
+    const n = await count(2), text = n === 2 && await a.run(`return [md('one.md').md.ta.value,md('one.md').md.dirty]`);
+    ok('Close all: a window changed while a busy one was polled is asked again and keeps the text', n === 2 && J(text) === J(['typed while waiting\n', true]) && draftOf('one.md')?.text === 'typed while waiting\n', [n, text, draftOf('one.md')?.text]);
+  });
+  await part('Change after "Don\'t save"', async () => {
+    const a = await start(D('a.pdf')); await a.run('flip(false)'); await a.open('one.md'); await a.run(`type(md('one.md'),'throw away\\n');await w(3300)`);
+    answer('1 3000'); await close(a); await sleep(1500); answer('2'); await a.run(`type(md('one.md'),'typed after\\n')`); await sleep(5000);
+    const n = await count(1), text = n === 1 && await a.run(`return md('one.md').md.ta.value`);
+    ok('Close: the page refuses to discard what was typed after the answer, and it is asked again', n === 1 && text === 'typed after\n' && draftOf('one.md')?.text === 'typed after\n', [n, text, draftOf('one.md')?.text]);
+  });
   await part('Closing all, discarded window goes silent', async () => {
     const a = await start(D('a.pdf')); await a.run('flip(false)'); await a.open('one.md'); await a.run(`type(md('one.md'),'maybe more\\n');await w(3300)`);
     const b = await another(a, D('b.pdf')); await b.run(`add('B');await w(600)`);
