@@ -1,6 +1,6 @@
-// Unit test for app/mainutil.js (file and startup helpers of the main process). No Electron needed.  Usage: node build/test-mainutil.mjs
+// Unit test for app/mainutil.js (file and startup helpers of the main process) and app/asr-models.js (table of the speech models). No Electron needed.  Usage: node build/test-mainutil.mjs
 import { createRequire } from 'node:module';
-const u = createRequire(import.meta.url)('../app/mainutil.js');
+const require = createRequire(import.meta.url), u = require('../app/mainutil.js');
 let bad = 0;
 const t = (name, ok, extra) => { console.log((ok ? 'OK   ' : 'FAIL ') + name + (ok || extra === undefined ? '' : ' ' + JSON.stringify(extra))); if (!ok) bad++; };
 const err = code => Object.assign(new Error(code), { code });
@@ -30,4 +30,14 @@ const run = (fsx, platform) => { const waits = []; try { u.replaceFile('t', 'x',
   t('open queue: held while the close question is open', early === 0 && String(got) === '1', [early, got]); }
 { const got = [], q = u.openQueue(x => got.push(x)); q.setReady(true); q.hold(true); q.push(1); q.push(2); const taken = q.take(); q.hold(false);
   t('open queue: take() hands over what waits and leaves nothing behind', String(taken) === '1,2' && got.length === 0, [taken, got]); }
+// speech models: which package is installed, judged by the file sizes of one package together
+{ const { MODELS, DEFAULT, isModel, installedState } = require('../app/asr-models.js'), sizes = o => f => { if (!(f in o)) throw err('ENOENT'); return o[f]; };
+  const now = id => Object.fromEntries(Object.entries(MODELS[id].files).map(([f, [n]]) => [f, n])), v3 = MODELS['parakeet-v3'];
+  t('models: exactly three, v3 is the default', String(Object.keys(MODELS)) === 'parakeet-v3,parakeet-ultra,whisper-turbo' && DEFAULT === 'parakeet-v3');
+  t('models: every package and file is pinned, folders differ', Object.values(MODELS).every(m => m.url.startsWith('https://github.com/fxwfcvwqny-source/Layr/releases/download/') && m.size > 1e8 && /^[0-9a-f]{64}$/.test(m.sha256) && Object.values(m.files).every(([n, h]) => n > 0 && /^[0-9a-f]{64}$/.test(h))) && new Set(Object.values(MODELS).map(m => m.folder)).size === 3);
+  t('models: the pinned files count as current', Object.keys(MODELS).every(id => installedState(id, sizes(now(id))) === 'current'));
+  t('models: the earlier four-file packages of v3 stay installed', v3.old.length === 3 && v3.old.every(o => Object.keys(o).length === 4 && installedState('parakeet-v3', sizes(o)) === 'old'));
+  t('models: a missing file or a mix of packages is not installed', installedState('parakeet-v3', sizes({})) === null && installedState('parakeet-v3', sizes({ ...now('parakeet-v3'), 'encoder.int8.weights': 5 })) === null
+    && installedState('parakeet-v3', sizes({ ...v3.old[0], 'encoder.int8.onnx': now('parakeet-v3')['encoder.int8.onnx'] })) === null && installedState('parakeet-v3', sizes({ ...v3.old[1], 'encoder.int8.onnx': 652282294 })) === null);
+  t('models: unknown names are refused', !isModel('__proto__') && !isModel('../x') && !isModel(undefined) && isModel('whisper-turbo')); }
 process.exit(bad ? 1 : 0);

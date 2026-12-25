@@ -1,5 +1,5 @@
-# Prüft wöchentlich, ob das gepinnte Parakeet-Modell (ASR_PKG in app/main.js) noch zum Upstream-Download passt.
-# Der Upstream-Tag ist veränderlich und wurde schon zweimal still ersetzt. Bei Abweichung wird ein Issue angelegt.
+# Prüft wöchentlich, ob die drei gepinnten Sprachmodelle (app/asr-models.js) noch zu den Dateien im Modell-Release passen.
+# Ein Release-Asset lässt sich austauschen. Bei Abweichung wird ein Issue angelegt.
 name: Pin check
 
 on:
@@ -30,8 +30,8 @@ jobs:
       - name: Issue anlegen oder ergänzen (Pin veraltet)
         if: steps.check.outputs.code == '1'
         run: |
-          title='Parakeet model pin out of date'
-          body="$(printf 'The pinned Parakeet model no longer matches upstream. See docs/RELEASE-CHECKLIST.md.\n\nRun: %s/%s/actions/runs/%s\n\n```\n%s\n```' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$(cat pin-check.log)")"
+          title='Speech model pin out of date'
+          body="$(printf 'A pinned speech model no longer matches its download. See docs/RELEASE-CHECKLIST.md.\n\nRun: %s/%s/actions/runs/%s\n\n```\n%s\n```' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$(cat pin-check.log)")"
           num="$(gh issue list --state open --search "\"$title\" in:title" --json number,title --jq "map(select(.title == \"$title\")) | .[0].number // empty")"
           if [ -n "$num" ]; then gh issue comment "$num" --body "$body"; else gh issue create --title "$title" --body "$body"; fi
         env:
