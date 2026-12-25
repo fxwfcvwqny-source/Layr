@@ -13,7 +13,7 @@ Layr ist eine Desktop-App für PDF-Dateien. Layr hat kein Konto, keine Telemetri
 - **Mikrofon:** Layr nimmt nur auf, solange du das Diktieren selbst startest. Die Spracherkennung läuft lokal mit sherpa-onnx. Audio und erkannter Text verlassen das Gerät nicht.
 - **Netzzugriff:** Wenn du es auslöst, lädt Layr in zwei Fällen Dateien herunter:
   1. Deutsches Wörterbuch laden: von registry.npmjs.org (ca. 1 MB).
-  2. Sprachmodell laden: von github.com, Projekt fxwfcvwqny-source/Layr. Du wählst eines von drei Modellen und stimmst jedem einzeln zu: NVIDIA Parakeet v3 oder Parakeet Ultra (je ca. 490 MB) oder OpenAI Whisper turbo (ca. 560 MB). Alternativ lädst du das Modellpaket mit „Modell aus Datei laden“ von deinem Gerät, ohne Netzzugriff. Es wird mit denselben Prüfsummen geprüft.
+  2. Sprachmodell laden: von github.com, Projekt fxwfcvwqny-source/Layr. Du wählst eines von zwei Modellen und stimmst jedem einzeln zu: Parakeet Ultra (ca. 490 MB) oder OpenAI Whisper turbo (ca. 560 MB). Alternativ lädst du das Modellpaket mit „Modell aus Datei laden“ von deinem Gerät, ohne Netzzugriff. Es wird mit denselben Prüfsummen geprüft.
 
   Der Server sieht dabei deine IP-Adresse und die Kennung „Layr“ als User-Agent. Jede Datei wird vor der Nutzung mit einer Prüfsumme (SHA-512 bzw. SHA-256) geprüft.
 
@@ -36,7 +36,7 @@ Layr is a desktop app for PDF files. Layr has no account, no telemetry and no ad
 - **Microphone:** Layr records only while you start dictation yourself. Speech recognition runs locally with sherpa-onnx. Audio and recognised text never leave the device.
 - **Network access:** When you trigger it, Layr downloads files in two cases:
   1. Download the German dictionary: from registry.npmjs.org (about 1 MB).
-  2. Download the speech model: from github.com, project fxwfcvwqny-source/Layr. You choose one of three models and agree to each one separately: NVIDIA Parakeet v3 or Parakeet Ultra (about 490 MB each) or OpenAI Whisper turbo (about 560 MB). Alternatively, use “Load model from file” to install the model package from your device, without network access. It is checked against the same checksums.
+  2. Download the speech model: from github.com, project fxwfcvwqny-source/Layr. You choose one of two models and agree to each one separately: Parakeet Ultra (about 490 MB) or OpenAI Whisper turbo (about 560 MB). Alternatively, use “Load model from file” to install the model package from your device, without network access. It is checked against the same checksums.
 
   The server sees your IP address and the identifier “Layr” as user agent. Every file is checked against a checksum (SHA-512 or SHA-256) before use.
 

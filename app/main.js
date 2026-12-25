@@ -1161,10 +1161,10 @@ app.on('will-quit', () => { if (installOnQuit && pending) { asrKill(); installNo
 
 
 // ---------- Diktieren (3.3) ----------
-// Spracherkennung mit einem von drei Modellen (NVIDIA Parakeet v3, Parakeet Ultra, OpenAI Whisper turbo) über sherpa-onnx (Apache-2.0).
+// Spracherkennung mit Parakeet Ultra (Standard) oder OpenAI Whisper turbo über sherpa-onnx (Apache-2.0). Ein schon installiertes NVIDIA Parakeet v3 läuft weiter.
 // Läuft komplett auf diesem Rechner. Ein Modellpaket kommt nur nach ausdrücklicher Zustimmung von der GitHub-Seite von Layr und wird gegen
 // feste Prüfsummen geprüft (Paket und jede einzelne Datei), bevor Layr es benutzt. Alle Adressen und Prüfsummen stehen in asr-models.js.
-const { MODELS: ASR_MODELS, DEFAULT: ASR_DEFAULT, isModel: asrIsModel, installedState: asrInstalledState } = require('./asr-models.js');
+const { MODELS: ASR_MODELS, DEFAULT: ASR_DEFAULT, isModel: asrIsModel, installedState: asrInstalledState, pickModel: asrPickModel } = require('./asr-models.js');
 const ASR_TEST = !app.isPackaged && /^http:\/\/(127\.0\.0\.1|localhost):\d+\/[\w./-]+$/.test(process.env.LAYR_ASR_URL || '') ? process.env.LAYR_ASR_URL : null;
 const ASR_ROOT = () => path.join(app.getPath('userData'), 'models');
 const asrDir = id => path.join(ASR_ROOT(), ASR_MODELS[id].folder);
@@ -1180,7 +1180,7 @@ const asrSend = (...a) => { try { sendAll('asr-progress', ...a); } catch (e) {} 
 // the chosen model, for all windows
 const asrFile = () => path.join(app.getPath('userData'), 'asr-model.txt');
 let asrSel = null;
-function asrActive() { if (!asrSel) { let id = ''; try { id = fs.readFileSync(asrFile(), 'utf8').trim(); } catch (e) {} asrSel = asrIsModel(id) ? id : ASR_DEFAULT; } return asrSel; }
+function asrActive() { if (!asrSel || !(ASR_MODELS[asrSel].offered || asrInstalled(asrSel))) { let id = ''; try { id = fs.readFileSync(asrFile(), 'utf8').trim(); } catch (e) {} asrSel = asrPickModel(id, asrInstalled); } return asrSel; }
 function asrSetActive(id) { if (id === asrActive()) return; fs.writeFileSync(asrFile(), id); asrSel = id; asrKill(); }   // the helper holds the previous model
 // some window is dictating, loading the model or waiting for text
 const asrInUse = () => [...CTX.values()].some(x => x.micArmed) || [...asrPend.keys()].some(k => k !== '_probe');
@@ -1192,7 +1192,7 @@ function tarPath() {
 function freeBytes(dir) { try { const s = fs.statfsSync(dir); return s.bavail * s.bsize; } catch (e) { return Infinity; } }
 const ASR_IMPORT_TEST = !app.isPackaged && process.env.LAYR_ASR_IMPORT_FILE ? process.env.LAYR_ASR_IMPORT_FILE : null; // test hook (unpackaged only): skips the native dialog
 handle('asr-state', () => {
-  const models = Object.entries(ASR_MODELS).map(([id, m]) => { const st = asrInstalled(id); return { id, installed: !!st, old: st === 'old', download: m.size, unpacked: m.unpacked }; }), cur = models.find(m => m.id === asrActive());
+  const models = Object.entries(ASR_MODELS).map(([id, m]) => { const st = asrInstalled(id); return { id, installed: !!st, old: st === 'old' && m.offered, offered: m.offered, download: m.size || 0, unpacked: m.unpacked }; }), cur = models.find(m => m.id === asrActive());
   return { active: cur.id, installed: cur.installed, busy: !!asrJob, job: asrJob ? asrJob.id : null, loaded: !!(asrW && asrReady), testImport: !!ASR_IMPORT_TEST, models };
 });
 // Switch to another installed model. Refused while a window dictates or a model is being installed; the helper with the previous model ends.
@@ -1206,7 +1206,7 @@ handle('asr-select', (_ctx, id) => {
 });
 // Common frame of "download" and "import from file": checks, job bookkeeping, error mapping and cleanup. `fill(job, part)` puts the package at `part` and returns { got, hex }.
 async function asrRunJob(id, fill, imp, owner) {
-  if (!asrIsModel(id)) return { error: 'missing' };
+  if (!asrIsModel(id) || !ASR_MODELS[id].offered) return { error: 'missing' };
   if (asrJob || asrSwap) return { error: 'busy' };
   const before = asrInstalled(id), m = ASR_MODELS[id], need = m.size + m.unpacked;
   if (before === 'current') return { ok: true };

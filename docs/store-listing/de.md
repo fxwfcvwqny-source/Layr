@@ -14,7 +14,7 @@ Layr ist ein Programm für PDF-Dateien: beschriften, zeichnen, markieren, unters
 
 Layr hilft auch bei Technik-Unterlagen: Organigramme und Netzwerkpläne aus fertigen Vorlagen, Rechner für Subnetze und Zahlensysteme, Codeblöcke mit Syntaxfarben und ein Diagramm-Werkzeug.
 
-Das Diktieren funktioniert offline. Beim ersten Mal lädt Layr nach deiner Bestätigung einmalig das gewählte Sprachmodell (ca. 490 bis 560 MB) von github.com und prüft es. In den Einstellungen stehen drei Modelle zur Wahl: Parakeet v3 (Standard), Parakeet Ultra (Test) und Whisper turbo (mehr Sprachen, braucht mehr Speicher). Danach wird deine Sprache nur auf deinem Gerät erkannt. Audio und Text verlassen den Computer nicht.
+Das Diktieren funktioniert offline. Beim ersten Mal lädt Layr nach deiner Bestätigung einmalig das gewählte Sprachmodell (ca. 490 bis 560 MB) von github.com und prüft es. In den Einstellungen stehen zwei Modelle zur Wahl: Parakeet Ultra (Standard) und Whisper turbo (mehr Sprachen, braucht mehr Speicher). Danach wird deine Sprache nur auf deinem Gerät erkannt. Audio und Text verlassen den Computer nicht.
 
 Updates kommen über den Microsoft Store.
 
@@ -102,7 +102,7 @@ Kategorie: Produktivität / Dienstprogramme. Erwartete Einstufung: PEGI 3, USK 0
 
 - Kein Konto und kein Login nötig.
 - Testablauf: Datei > Öffnen, dann eine PDF wählen. Automatisches Speichern ist standardmäßig an und speichert Änderungen in die geöffnete Datei (in der Kopfleiste abschaltbar); der ursprüngliche Inhalt bleibt in der PDF eingebettet.
-- Diktieren: Strg+Umschalt+D oder das Mikrofon-Symbol. Beim ersten Mal fragt Layr, ob das gewählte Sprachmodell (ca. 490 bis 560 MB, github.com/fxwfcvwqny-source/Layr) geladen werden soll. In den Einstellungen stehen drei Modelle zur Wahl: Parakeet v3 (Standard), Parakeet Ultra (Test) und Whisper turbo. Der Download wird mit einer Prüfsumme geprüft. Danach Mikrofonzugriff erlauben. Die Erkennung läuft lokal.
+- Diktieren: Strg+Umschalt+D oder das Mikrofon-Symbol. Beim ersten Mal fragt Layr, ob das gewählte Sprachmodell (ca. 490 bis 560 MB, github.com/fxwfcvwqny-source/Layr) geladen werden soll. In den Einstellungen stehen zwei Modelle zur Wahl: Parakeet Ultra (Standard) und Whisper turbo. Der Download wird mit einer Prüfsumme geprüft. Danach Mikrofonzugriff erlauben. Die Erkennung läuft lokal.
 - Texterkennung (OCR) läuft offline und braucht keinen Download.
 - In der Store-Version gibt es keine eigene Update-Suche. Updates kommen über den Store.
 - Kein Netzzugriff außer dem Download des gewählten Sprachmodells (ca. 490 bis 560 MB, github.com) und des deutschen Wörterbuchs (ca. 1 MB, registry.npmjs.org, nur für die deutsche Rechtschreibprüfung).

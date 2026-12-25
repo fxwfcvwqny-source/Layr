@@ -31,10 +31,14 @@ const run = (fsx, platform) => { const waits = []; try { u.replaceFile('t', 'x',
 { const got = [], q = u.openQueue(x => got.push(x)); q.setReady(true); q.hold(true); q.push(1); q.push(2); const taken = q.take(); q.hold(false);
   t('open queue: take() hands over what waits and leaves nothing behind', String(taken) === '1,2' && got.length === 0, [taken, got]); }
 // speech models: which package is installed, judged by the file sizes of one package together
-{ const { MODELS, DEFAULT, isModel, installedState } = require('../app/asr-models.js'), sizes = o => f => { if (!(f in o)) throw err('ENOENT'); return o[f]; };
+{ const { MODELS, DEFAULT, isModel, installedState, pickModel } = require('../app/asr-models.js'), sizes = o => f => { if (!(f in o)) throw err('ENOENT'); return o[f]; };
   const now = id => Object.fromEntries(Object.entries(MODELS[id].files).map(([f, [n]]) => [f, n])), v3 = MODELS['parakeet-v3'];
-  t('models: exactly three, v3 is the default', String(Object.keys(MODELS)) === 'parakeet-v3,parakeet-ultra,whisper-turbo' && DEFAULT === 'parakeet-v3');
-  t('models: every package and file is pinned, folders differ', Object.values(MODELS).every(m => m.url.startsWith('https://github.com/fxwfcvwqny-source/Layr/releases/download/') && m.size > 1e8 && /^[0-9a-f]{64}$/.test(m.sha256) && Object.values(m.files).every(([n, h]) => n > 0 && /^[0-9a-f]{64}$/.test(h))) && new Set(Object.values(MODELS).map(m => m.folder)).size === 3);
+  const offered = Object.keys(MODELS).filter(id => MODELS[id].offered);
+  t('models: Ultra (default) and Whisper are offered, v3 is only known and has no download', String(offered) === 'parakeet-ultra,whisper-turbo' && String(Object.keys(MODELS)) === 'parakeet-ultra,parakeet-v3,whisper-turbo' && DEFAULT === 'parakeet-ultra' && !v3.url && !v3.sha256);
+  { const U = 'parakeet-ultra', V = 'parakeet-v3', W = 'whisper-turbo', pick = (saved, ...have) => pickModel(saved, id => have.includes(id));
+    const got = [pick(''), pick('', V), pick('', V, W), pick('', V, U), pick('', W), pick(V, V, U), pick(V), pick(V, W), pick(V, U), pick(W, V), pick('__proto__', V)];
+    t('models: v3 stays in use until Ultra is installed, a saved choice is kept, nobody is sent to a missing v3', String(got) === String([U, V, V, U, W, V, U, W, U, W, V]), got); }
+  t('models: every package and file is pinned, folders differ', offered.map(id => MODELS[id]).every(m => m.url.startsWith('https://github.com/fxwfcvwqny-source/Layr/releases/download/') && m.size > 1e8 && /^[0-9a-f]{64}$/.test(m.sha256)) && Object.values(MODELS).every(m => Object.values(m.files).every(([n, h]) => n > 0 && /^[0-9a-f]{64}$/.test(h))) && new Set(Object.values(MODELS).map(m => m.folder)).size === 3);
   t('models: the pinned files count as current', Object.keys(MODELS).every(id => installedState(id, sizes(now(id))) === 'current'));
   t('models: the earlier four-file packages of v3 stay installed', v3.old.length === 3 && v3.old.every(o => Object.keys(o).length === 4 && installedState('parakeet-v3', sizes(o)) === 'old'));
   t('models: a missing file or a mix of packages is not installed', installedState('parakeet-v3', sizes({})) === null && installedState('parakeet-v3', sizes({ ...now('parakeet-v3'), 'encoder.int8.weights': 5 })) === null

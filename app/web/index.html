@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-nQT+6KHNRxux+nwuDOx8PFsoIwGeEReaxXUxCEa9lL8=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-4JPZ6WoKUfUab8+eNN0YPWIrpsNdcHmDncwGFc/gF10=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -2105,7 +2105,7 @@ body.md-ro #autoHdr{display:none}
   <div class="card asrcard">
     <div class="ip-h"><h2 id="asrT">Diktieren einrichten</h2><button class="ib" id="asrX" title="Schließen (Esc)"><svg class="ph" aria-hidden="true"><use href="#ph-x"/></svg></button></div>
     <div id="asrAsk" class="asr-b">
-      <p>Zum Diktieren braucht Layr einmalig ein Spracherkennungs-Modell: <b id="asrName">NVIDIA Parakeet v3</b></p>
+      <p>Zum Diktieren braucht Layr einmalig ein Spracherkennungs-Modell: <b id="asrName">Parakeet Ultra</b></p>
       <p class="hint" id="asrNote"></p>
       <p><b id="asrQ">Soll es jetzt installiert werden?</b></p>
       <ul class="asr-facts">
@@ -2141,7 +2141,7 @@ body.md-ro #autoHdr{display:none}
     </section>
     <section class="wr-s"><h3>Schreiben</h3><div class="seg" id="dAutoCap"><button data-v="on">Satzanfang groß</button><button data-v="off">Aus</button></div><p class="hint">Der erste Buchstabe eines Satzes wird automatisch groß. Strg+Z direkt danach macht ihn wieder klein.</p></section>
     <section class="wr-s"><h3>Autokorrektur für Zeichen (→, –, …)</h3><div class="seg" id="dAutoChar"><button data-v="on">Zeichen ersetzen</button><button data-v="off">Aus</button></div><p class="hint">Beim Tippen werden ersetzt: -&gt; zu →, &lt;- zu ←, &lt;-&gt; zu ↔, =&gt; zu ⇒, -- (zwischen Leerzeichen) zu –, ... zu …, (c) zu ©, (r) zu ®, (tm) zu ™, +- zu ±, != zu ≠, <= zu ≤, >= zu ≥. Rückschritt oder Strg+Z direkt danach bringt die getippten Zeichen zurück. Nicht in Codeblöcken, Adress- und Rechnerfeldern. Sonderzeichen-Auswahl: Strg+Umschalt+K.</p></section>
-    <section class="wr-s" id="asrSec" hidden><h3>Diktieren</h3><div class="asr-ms" id="asrModels" role="radiogroup" aria-label="Sprachmodell"></div><p class="hint" id="asrInfo" role="status"></p><div class="ab-btns"><button class="btn" id="asrSet">Einrichten</button><button class="btn" id="asrDel" hidden>Sprachmodell entfernen</button></div><p class="hint" id="wrDictKey"></p><button class="btn" id="wrKeys" type="button" style="align-self:flex-start">Tastenkürzel ändern</button></section>
+    <section class="wr-s" id="asrSec" hidden><h3>Diktieren</h3><div class="asr-ms" id="asrModels" role="radiogroup" aria-label="Sprachmodell"></div><p class="hint" id="asrInfo" role="status"></p><div class="ab-btns"><button class="btn" id="asrSet">Einrichten</button><button class="btn" id="asrDel" hidden>Sprachmodell entfernen</button><button class="btn" id="asrDelV3" hidden>Parakeet v3 entfernen</button></div><p class="hint" id="wrDictKey"></p><button class="btn" id="wrKeys" type="button" style="align-self:flex-start">Tastenkürzel ändern</button></section>
     </div>
   </div>
 </div>
@@ -3286,7 +3286,11 @@ const I18N_EN={'12,5':'12.5','Passt nicht auf die Seite':'Does not fit on the pa
 'Für Deutsch fehlt ein Wörterbuch. Hier kann es geladen werden.':'The German dictionary is missing. You can download it here.','Diktat beenden':'Stop dictation','Diktieren':'Dictation','Notizen':'Notes','Diktieren ist eingerichtet. Einfach sprechen.':'Dictation is set up. Just speak.',
 // 3.12: three speech models
 'Anderes Modell wählen oder entfernen: Einstellungen → Schreiben & Rechtschreibung.':'Choose another model or remove it: Settings → Writing & spelling.','Sprachmodell':'Speech model','Arbeitsspeicher:':'Memory:','Arbeitsspeicher':'Memory',
-'Standard.':'Default.','Parakeet Ultra von Moondream, auf Basis von v3 (Test).':'Parakeet Ultra by Moondream, based on v3 (test).','Für weitere Sprachen; braucht mehr Arbeitsspeicher (über 2 GB) und ist langsamer. Werden Deutsch und Englisch in einem Atemzug gemischt, kann eine Sprache verloren gehen.':'For more languages; needs more memory (over 2 GB) and is slower. When German and English are mixed in one breath, one language may get lost.',
+'Standard. Von Moondream, auf Basis von NVIDIA Parakeet v3.':'Default. By Moondream, based on NVIDIA Parakeet v3.','Funktioniert weiter, wird aber nicht mehr zum Download angeboten.':'Keeps working, but is no longer offered for download.',
+'Empfohlen wird jetzt Parakeet Ultra':'Parakeet Ultra is recommended now',' (schon installiert).':' (already installed).',' (Download: ':' (download: ','Zu Parakeet Ultra wechseln':'Switch to Parakeet Ultra','Parakeet v3 entfernen':'Remove Parakeet v3',
+'Soll Parakeet Ultra jetzt installiert werden? Parakeet v3 funktioniert bis dahin weiter und kann danach entfernt werden.':'Install Parakeet Ultra now? Parakeet v3 keeps working until then and can be removed afterwards.',
+'Parakeet Ultra ist eingerichtet. Parakeet v3 kann in den Einstellungen beim Diktieren entfernt werden.':'Parakeet Ultra is set up. Parakeet v3 can be removed in the settings under Dictation.',
+'Neu: Parakeet Ultra löst Parakeet v3 ab. Wechseln: Einstellungen → Schreiben & Rechtschreibung.':'New: Parakeet Ultra replaces Parakeet v3. To switch: Settings → Writing & spelling.','Für weitere Sprachen; braucht mehr Arbeitsspeicher (über 2 GB) und ist langsamer. Werden Deutsch und Englisch in einem Atemzug gemischt, kann eine Sprache verloren gehen.':'For more languages; needs more memory (over 2 GB) and is slower. When German and English are mixed in one breath, one language may get lost.',
 'ca. 1 GB':'about 1 GB','über 2 GB':'over 2 GB','Rund 100 Sprachen, automatisch erkannt, mit Satzzeichen.':'About 100 languages, detected automatically, with punctuation.',
 'Modell: NVIDIA, Lizenz CC BY 4.0.':'Model: NVIDIA, licence CC BY 4.0.','Modell: Moondream, auf Grundlage von NVIDIA Parakeet v3, Lizenz CC BY 4.0.':'Model: Moondream, based on NVIDIA Parakeet v3, licence CC BY 4.0.','Modell: OpenAI, Lizenz MIT.':'Model: OpenAI, MIT licence.',
 'In Benutzung':'In use','In Benutzung (ältere Fassung)':'In use (earlier version)','Installiert':'Installed','Installiert (ältere Fassung)':'Installed (earlier version)','Nicht installiert':'Not installed',
@@ -9166,7 +9170,9 @@ async function dictStart(){
     toast(e&&e.name==='NotAllowedError'?tr('Layr darf das Mikrofon nicht benutzen. Bitte in den Datenschutz-Einstellungen des Systems erlauben.'):e&&(e.name==='NotFoundError'||e.name==='NotReadableError'||e.name==='OverconstrainedError')?tr('Kein Mikrofon gefunden.'):tr('Das Mikrofon ließ sich nicht öffnen.'));return}
   if(stale())return;
   const T=dictTarget();if(!T){DICT.busy=false;dictCleanup();try{ASR.asrStop()}catch(e){}dictUI();toast(tr('Erst in ein Textfeld, eine Tabellenzelle oder die Notizen klicken, dann diktieren.'));return}
-  Object.assign(DICT,{tgt:T,on:true,busy:false,seg:null,pre:[],sil:0,voiced:0,quiet:0,nf:.004,lv:0});dictUI();dictMeter()}
+  Object.assign(DICT,{tgt:T,on:true,busy:false,seg:null,pre:[],sil:0,voiced:0,quiet:0,nf:.004,lv:0});dictUI();dictMeter();
+  // Parakeet v3 is no longer offered: name its successor once
+  if(st.active==='parakeet-v3'&&!localStorage.getItem('pdfwerkbank:asrUltra')){try{localStorage.setItem('pdfwerkbank:asrUltra','1')}catch(e){}toast(tr('Neu: Parakeet Ultra löst Parakeet v3 ab. Wechseln: Einstellungen → Schreiben & Rechtschreibung.'))}}
 function dictToggle(){if(DICT.on||DICT.busy)dictStop();else dictStart()}
 function dictMeter(){cancelAnimationFrame(DICT.raf);const bars=document.querySelectorAll('#dictBar .dict-lv i');
   const step=()=>{if(!DICT.on){bars.forEach(b=>b.style.transform='');return}
@@ -9187,12 +9193,12 @@ function dictUI(){const b=document.getElementById('bMic'),bar=document.getElemen
  const s=document.getElementById('dictStop');if(s){s.addEventListener('mousedown',e=>e.preventDefault());s.onclick=()=>dictStop()}}
 
 /* Einrichten: erst fragen, dann laden (nur nach Klick auf „Herunterladen und einrichten“) */
-// the three models of app/asr-models.js: what the settings and the consent dialog say about them
+// the models of app/asr-models.js: what the settings and the consent dialog say about them
 const ASR_TXT={
-  'parakeet-v3':{name:'NVIDIA Parakeet v3',note:'Standard.',ram:'ca. 1 GB',lang:'Deutsch, Englisch und 23 weitere europäische Sprachen, automatisch erkannt, mit Satzzeichen.',lic:'Modell: NVIDIA, Lizenz CC BY 4.0.'},
-  'parakeet-ultra':{name:'Parakeet Ultra',note:'Parakeet Ultra von Moondream, auf Basis von v3 (Test).',ram:'ca. 1 GB',lang:'Deutsch, Englisch und 23 weitere europäische Sprachen, automatisch erkannt, mit Satzzeichen.',lic:'Modell: Moondream, auf Grundlage von NVIDIA Parakeet v3, Lizenz CC BY 4.0.'},
+  'parakeet-v3':{name:'NVIDIA Parakeet v3',note:'Funktioniert weiter, wird aber nicht mehr zum Download angeboten.',ram:'ca. 1 GB',lang:'Deutsch, Englisch und 23 weitere europäische Sprachen, automatisch erkannt, mit Satzzeichen.',lic:'Modell: NVIDIA, Lizenz CC BY 4.0.'},
+  'parakeet-ultra':{name:'Parakeet Ultra',note:'Standard. Von Moondream, auf Basis von NVIDIA Parakeet v3.',ram:'ca. 1 GB',lang:'Deutsch, Englisch und 23 weitere europäische Sprachen, automatisch erkannt, mit Satzzeichen.',lic:'Modell: Moondream, auf Grundlage von NVIDIA Parakeet v3, Lizenz CC BY 4.0.'},
   'whisper-turbo':{name:'OpenAI Whisper turbo',note:'Für weitere Sprachen; braucht mehr Arbeitsspeicher (über 2 GB) und ist langsamer. Werden Deutsch und Englisch in einem Atemzug gemischt, kann eine Sprache verloren gehen.',ram:'über 2 GB',lang:'Rund 100 Sprachen, automatisch erkannt, mit Satzzeichen.',lic:'Modell: OpenAI, Lizenz MIT.'}};
-let asrDlgId='parakeet-v3',asrView=null; // model of the consent dialog; model picked in the settings (null: the one in use)
+let asrDlgId='parakeet-ultra',asrView=null; // model of the consent dialog; model picked in the settings (null: the one in use)
 let asrBusy=false,asrDelArm='',asrDelT=0;
 function asrErrText(r){const e=String(r&&r.error||'');
   return e==='space'?tr('Nicht genug freier Speicherplatz. Benötigt werden etwa ')+asrMB(r.need||1.2e9)+'.'
@@ -9210,20 +9216,21 @@ function asrErrText(r){const e=String(r&&r.error||'');
     :tr('Der Download hat nicht geklappt. Keine Verbindung. Bitte Internet prüfen.')}
 function asrDlgOpen(v,auto,id){const d=document.getElementById('asrDlg');if(!d)return;
   if(v){DICT.after=auto!==false;$('#asrAsk').hidden=asrBusy;$('#asrRun').hidden=!asrBusy;$('#asrErr').hidden=true;
-    if(!asrBusy){const t=ASR_TXT[asrDlgId=ASR_TXT[id]?id:'parakeet-v3'],q=tr('Soll es jetzt installiert werden?');
+    if(!asrBusy){const t=ASR_TXT[asrDlgId=ASR_TXT[id]&&id!=='parakeet-v3'?id:'parakeet-ultra'],q=tr('Soll es jetzt installiert werden?');
       for(const[k,x]of[['asrName',t.name],['asrNote',t.note],['asrRam',t.ram],['asrLang',t.lang],['asrLic',t.lic]])$('#'+k).textContent=tr(x);
       $('#asrQ').textContent=q;$('#asrSz').textContent=$('#asrSz2').textContent='…';const want=asrDlgId;
       werkbank.asrState().then(st=>{const m=st&&st.models.find(m=>m.id===want);if(!m||asrDlgId!==want)return;$('#asrSz').textContent=asrMB(m.download);$('#asrSz2').textContent=asrMB(m.unpacked);
-        if(m.old)$('#asrQ').textContent=tr('Soll die neue Fassung jetzt installiert werden? Die ältere funktioniert auch ohne Aktualisierung weiter.')}).catch(()=>{})}
+        if(m.old)$('#asrQ').textContent=tr('Soll die neue Fassung jetzt installiert werden? Die ältere funktioniert auch ohne Aktualisierung weiter.');
+        else if(want==='parakeet-ultra'&&st.models.some(m=>m.id==='parakeet-v3'&&m.installed))$('#asrQ').textContent=tr('Soll Parakeet Ultra jetzt installiert werden? Parakeet v3 funktioniert bis dahin weiter und kann danach entfernt werden.')}).catch(()=>{})}
     showEl(d);setTimeout(()=>(asrBusy?$('#asrCancel'):$('#asrYes')).focus(),0)}
   else animHide(d)}
 function asrProg(ph,got,total){const p=total>0?Math.max(0,Math.min(1,got/total)):0;{const b=$('#asrSet');if(b&&asrBusy){const pc=Math.round(p*100)+' %';btnProg(b,ph==='dl'?tr('Lädt …')+' '+pc:ph==='imp'?tr('Installiert …')+' '+pc:ph==='unpack'?tr('Entpackt …'):tr('Prüft …'),ph==='dl'||ph==='imp'?p:null)}}
   $('#asrBar').style.width=(ph==='check'?100:p*100).toFixed(1)+'%';
   $('#asrPh').textContent=ph==='dl'?tr('Lädt das Sprachmodell herunter …'):ph==='imp'?tr('Prüft und installiert das Sprachmodell …'):ph==='unpack'?tr('Entpackt (kann eine Minute dauern) …'):ph==='check'?tr('Prüft die Dateien …'):tr('Fertig.');
   $('#asrN').textContent=ph==='dl'||ph==='imp'||ph==='unpack'?asrMB(got)+' / '+asrMB(total):''}
-async function asrInstall(fromFile){if(asrBusy)return;asrBusy=true;const id=asrDlgId;let upd=false;$('#asrAsk').hidden=true;$('#asrRun').hidden=false;$('#asrErr').hidden=true;asrProg(fromFile===true?'imp':'dl',0,1);
-  let r=null;try{const st=await werkbank.asrState();upd=st.models.some(m=>m.id===id&&m.installed);r=await (fromFile===true?werkbank.asrImport(id):werkbank.asrInstall(id))}catch(e){r={error:'ipc'}}asrBusy=false;btnProgEnd($('#asrSet'));if(r&&r.ok)asrView=null;asrSecUpd();
-  if(r&&r.ok){const d=$('#asrDlg'),vis=!d.hidden&&!d._ah;asrDlgOpen(false);toast(upd?tr('Sprachmodell aktualisiert.'):tr('Diktieren ist eingerichtet. Einfach sprechen.'));if(vis&&DICT.after&&dictTarget())dictStart();return}
+async function asrInstall(fromFile){if(asrBusy)return;asrBusy=true;const id=asrDlgId;let upd=false,v3=false;$('#asrAsk').hidden=true;$('#asrRun').hidden=false;$('#asrErr').hidden=true;asrProg(fromFile===true?'imp':'dl',0,1);
+  let r=null;try{const st=await werkbank.asrState();upd=st.models.some(m=>m.id===id&&m.installed);v3=id==='parakeet-ultra'&&st.models.some(m=>m.id==='parakeet-v3'&&m.installed);r=await (fromFile===true?werkbank.asrImport(id):werkbank.asrInstall(id))}catch(e){r={error:'ipc'}}asrBusy=false;btnProgEnd($('#asrSet'));if(r&&r.ok)asrView=null;asrSecUpd();
+  if(r&&r.ok){const d=$('#asrDlg'),vis=!d.hidden&&!d._ah;asrDlgOpen(false);toast(upd?tr('Sprachmodell aktualisiert.'):v3?tr('Parakeet Ultra ist eingerichtet. Parakeet v3 kann in den Einstellungen beim Diktieren entfernt werden.'):tr('Diktieren ist eingerichtet. Einfach sprechen.'));if(vis&&DICT.after&&dictTarget())dictStart();return}
   $('#asrRun').hidden=true;$('#asrAsk').hidden=false;
   if(r&&r.error==='canceled')return;$('#asrErr').textContent=asrErrText(r);$('#asrErr').hidden=false}
 async function asrSecUpd(){const sec=document.getElementById('asrSec');if(!sec)return;sec.hidden=!asrOK();if(sec.hidden)return;
@@ -9232,12 +9239,14 @@ async function asrSecUpd(){const sec=document.getElementById('asrSec');if(!sec)r
   if(!box.childElementCount)for(const[id,t]of Object.entries(ASR_TXT)){const l=document.createElement('label'),i=document.createElement('input'),d=document.createElement('div'),h=document.createElement('div'),b=document.createElement('b'),s=document.createElement('span'),n=document.createElement('span'),z=document.createElement('span');
     l.className='asr-m';i.type='radio';i.name='asrModel';i.value=id;i.onchange=()=>asrPick(id);h.className='asr-mh';b.textContent=t.name;h.append(b,s);n.className=z.className='hint';d.append(h,n,z);l.append(i,d);box.append(l)}
   const view=st.busy?st.job:asrView||st.active,m=st.models.find(m=>m.id===view);if(!m)return;
-  box.querySelectorAll('.asr-m').forEach(l=>{const i=l.querySelector('input'),q=st.models.find(m=>m.id===i.value),t=ASR_TXT[q.id],[s,n,z]=l.querySelectorAll('span');i.checked=q.id===view;i.disabled=st.busy;
+  box.querySelectorAll('.asr-m').forEach(l=>{const i=l.querySelector('input'),q=st.models.find(m=>m.id===i.value),t=ASR_TXT[q.id],[s,n,z]=l.querySelectorAll('span');l.hidden=!q.offered&&!q.installed;i.checked=q.id===view;i.disabled=st.busy;
     s.textContent=st.busy&&st.job===q.id?tr('Wird gerade eingerichtet …'):!q.installed?tr('Nicht installiert'):q.id===st.active?tr(q.old?'In Benutzung (ältere Fassung)':'In Benutzung'):tr(q.old?'Installiert (ältere Fassung)':'Installiert');
-    n.textContent=tr(t.note);z.textContent='Download: '+asrMB(q.download)+' · '+tr('Arbeitsspeicher')+': '+tr(t.ram)});
-  $('#asrInfo').textContent=st.busy?tr('Wird gerade eingerichtet …'):!m.installed?tr('Noch nicht eingerichtet. Einmaliger Download: ')+asrMB(m.download)+'.'
+    n.textContent=tr(t.note);z.textContent=(q.offered?'Download: '+asrMB(q.download)+' · ':'')+tr('Arbeitsspeicher')+': '+tr(t.ram)});
+  const ul=st.models.find(m=>m.id==='parakeet-ultra');
+  $('#asrInfo').textContent=st.busy?tr('Wird gerade eingerichtet …'):!m.offered?tr('Empfohlen wird jetzt Parakeet Ultra')+(ul.installed?tr(' (schon installiert).'):tr(' (Download: ')+asrMB(ul.download)+').'):!m.installed?tr('Noch nicht eingerichtet. Einmaliger Download: ')+asrMB(m.download)+'.'
     :m.old?tr('Die ältere Fassung funktioniert weiter. Aktualisieren ist freiwillig, Download: ')+asrMB(m.download)+'.':tr('Auf dem Rechner: ')+asrMB(m.unpacked)+tr('. Erkannt wird nur auf diesem Rechner.');
-  const set=$('#asrSet');set.hidden=m.installed&&!m.old;$('#asrDel').hidden=!m.installed||st.busy;if(!set.hasAttribute('aria-busy')){set.textContent=m.old?tr('Modell aktualisieren'):tr('Einrichten');set.disabled=!!st.busy}}
+  const set=$('#asrSet');set.hidden=m.installed&&!m.old&&m.offered;$('#asrDel').hidden=!m.installed||st.busy;if(!set.hasAttribute('aria-busy')){set.textContent=!m.offered?tr('Zu Parakeet Ultra wechseln'):m.old?tr('Modell aktualisieren'):tr('Einrichten');set.disabled=!!st.busy}
+  $('#asrDelV3').hidden=st.busy||!st.installed||st.active==='parakeet-v3'||!st.models.some(m=>m.id==='parakeet-v3'&&m.installed)}
 // an installed model is used at once, any other one is only shown until it is installed
 async function asrPick(id){asrView=id;let st=null;try{st=await werkbank.asrState()}catch(e){}const m=st&&st.models.find(m=>m.id===id);
   if(m&&m.installed&&id!==st.active){let r=null;if(DICT.on||DICT.busy||DICT.pending)r={error:'inuse'};else try{r=await werkbank.asrSelect(id)}catch(e){}
@@ -9248,10 +9257,13 @@ if(asrOK()){
   const d=$('#asrDlg');$('#asrX').onclick=()=>asrDlgOpen(false);$('#asrNo').onclick=()=>asrDlgOpen(false);$('#asrYes').onclick=()=>asrInstall();$('#asrFile').onclick=()=>asrInstall(true);
   $('#asrCancel').onclick=()=>{try{werkbank.asrCancel()}catch(e){}};
   d.addEventListener('pointerdown',e=>{if(e.target===d&&!asrBusy)asrDlgOpen(false)});d.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();asrDlgOpen(false)}});
-  $('#asrSet').onclick=()=>{const c=document.querySelector('#asrModels input:checked');wrOpen(false);asrDlgOpen(true,false,c?c.value:undefined)};
-  $('#asrDel').onclick=async()=>{const c=document.querySelector('#asrModels input:checked'),id=c?c.value:'';if(asrDelArm!==id||Date.now()-asrDelT>4000){asrDelArm=id;asrDelT=Date.now();toast(tr('Noch einmal klicken, um das Sprachmodell zu entfernen.'));return}asrDelArm='';
+  $('#asrSet').onclick=async()=>{const c=document.querySelector('#asrModels input:checked');
+    if(c&&c.value==='parakeet-v3'){let st=null;try{st=await werkbank.asrState()}catch(e){}if(st&&st.models.some(m=>m.id==='parakeet-ultra'&&m.installed)){asrPick('parakeet-ultra');return}}
+    wrOpen(false);asrDlgOpen(true,false,c?c.value:undefined)};
+  const del=async id=>{if(asrDelArm!==id||Date.now()-asrDelT>4000){asrDelArm=id;asrDelT=Date.now();toast(tr('Noch einmal klicken, um das Sprachmodell zu entfernen.'));return}asrDelArm='';
     let r=null;try{const st=await werkbank.asrState();if(st.active===id){dictStop();await DICT.q}r=await werkbank.asrRemove(id)}catch(e){}
     if(r&&r.ok)asrView=null;toast(r&&r.ok?tr('Sprachmodell entfernt.'):r&&/^(busy|inuse)$/.test(r.error)?asrErrText(r):tr('Entfernen hat nicht geklappt.'));asrSecUpd()};
+  $('#asrDel').onclick=()=>{const c=document.querySelector('#asrModels input:checked');del(c?c.value:'')};$('#asrDelV3').onclick=()=>del('parakeet-v3');
   $('#bInfo').addEventListener('click',()=>setTimeout(asrSecUpd,0));asrSecUpd()}
 
 // Personalisieren-Fenster öffnen/schließen

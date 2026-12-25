@@ -14,7 +14,7 @@ Layr is a program for PDF files: annotate, draw, highlight, sign, fill in forms 
 
 Layr also helps with technical documents: organisation charts and network diagrams from ready-made templates, calculators for subnets and number systems, code blocks with syntax colours and a diagram tool.
 
-Dictation works offline. The first time, Layr asks for your confirmation and then downloads the chosen speech model (about 490 to 560 MB) once from github.com and checks it. You can choose one of three models in the settings: Parakeet v3 (default), Parakeet Ultra (test) and Whisper turbo (more languages, needs more memory). After that, your speech is recognised only on your device. Audio and text never leave the computer.
+Dictation works offline. The first time, Layr asks for your confirmation and then downloads the chosen speech model (about 490 to 560 MB) once from github.com and checks it. You can choose one of two models in the settings: Parakeet Ultra (default) and Whisper turbo (more languages, needs more memory). After that, your speech is recognised only on your device. Audio and text never leave the computer.
 
 Updates come through the Microsoft Store.
 
@@ -102,7 +102,7 @@ Category: Productivity / Utilities. Expected rating: PEGI 3, USK 0.
 
 - No account or login needed.
 - Test steps: File > Open, then pick any PDF. Auto-save is on by default and saves changes to the opened file (switch it off in the header); the original content stays embedded in the PDF.
-- Dictation: Ctrl+Shift+D or the microphone button. The first time, Layr asks whether to download the chosen speech model (about 490 to 560 MB, github.com/fxwfcvwqny-source/Layr). Three models can be chosen in the settings: Parakeet v3 (default), Parakeet Ultra (test) and Whisper turbo. The download is checked with a checksum. Then allow microphone access. Recognition runs locally.
+- Dictation: Ctrl+Shift+D or the microphone button. The first time, Layr asks whether to download the chosen speech model (about 490 to 560 MB, github.com/fxwfcvwqny-source/Layr). Two models can be chosen in the settings: Parakeet Ultra (default) and Whisper turbo. The download is checked with a checksum. Then allow microphone access. Recognition runs locally.
 - Text recognition (OCR) runs offline and needs no download.
 - The Store version has no in-app update check. Updates come through the Store.
 - No network access apart from downloading the chosen speech model (about 490 to 560 MB, github.com) and the German dictionary (about 1 MB, registry.npmjs.org, only for German spell checking).
