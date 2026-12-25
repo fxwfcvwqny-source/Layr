@@ -276,6 +276,14 @@ try {
     const z = await (await start(put('m5', orig))).run('return texts()');
     ok('Recovery: with two lost originals nothing is taken over', J(z) === '[]', z);
   });
+  await part('Rename while the tab is left', async () => {
+    fs.rmSync(D('ren2.pdf'), { force: true });
+    const a = await start(D('a.pdf')); await a.run('flip(false)'); await a.open('one.md');
+    const r = await a.run(`const p=TABS.find(t=>t.kind!=='md'),m=md('one.md');await tabSwitch(p);add('LEFT');await w(800);
+      const f=tabSwitch_;fnStart();const i=document.querySelector('.fname-in');i.value='ren2';i.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}));f(m);
+      await w(1000);const r=[document.getElementById('fname').textContent,p.snap&&p.snap.name];await tabSwitch(p);await w(500);r.push(S.name,texts(),S.pk===await werkbank.docKey(),JSON.parse(localStorage.getItem(storeKey())||'[[]]')[0].length);return r`);
+    ok('Rename: a tab that was left meanwhile gets the new name and keeps its snapshot, the tab in front keeps its own', J(r) === J(['one.md', 'ren2.pdf', 'ren2.pdf', ['LEFT'], true, 1]) && fs.existsSync(D('ren2.pdf')), r);
+  });
   // NEXT PART
 } catch (e) { ok('test run', false, String(e && e.stack || e)); }
 finally {

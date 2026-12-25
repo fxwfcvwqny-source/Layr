@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-39e+Li5+6nBHNyCx8u41SQJAZYdE5ED9JTPZxTUT9m0=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-ksaA+qHTHOaVcXYw8R11nxvHhtBm+pY18GDuZzQoMYM=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -7566,11 +7566,15 @@ function fnStart(){if(fnEdit||saveLock||!S.bytes||S.sample)return;closeEditor();
     const oldKey=storeKey();let name=v+'.pdf',r=null;
     if(window.werkbank&&werkbank.renameFile){try{r=await werkbank.renameFile(v)}catch(e){r={error:'fs'}}
       if(!r||r.error){close();toast(r&&r.error==='exists'?(LANG==='en'?`A file named “${name}” already exists in this folder.`:`Im Ordner gibt es schon eine Datei „${name}“.`):tr('Umbenennen hat nicht geklappt.'));return}
-      name=r.name||name;if(r.disk)S.pk=await docPk()}
-    S.name=name;fnEl.textContent=name;fnEl.title=name;
+      name=r.name||name}
+    // the tab may have been left while the file was renamed: then its captured state gets the new name, not the document in front
+    const here=TAB===tab&&storeKey()===oldKey,d=here?S:tab.snap;
+    if(d){d.name=name;if(r&&r.disk)d.pk=r.key||''}
+    if(here){fnEl.textContent=name;fnEl.title=name}
     // Zwischenspeicher der Beschriftungen mitnehmen
-    try{const nk=storeKey();for(const suf of REC_SUF){const v2=localStorage.getItem(oldKey+suf);if(v2!=null){localStorage.setItem(nk+suf,v2);localStorage.removeItem(oldKey+suf)}}}catch(e){}recKeep();
-    close();popEl(fnEl);
+    if(d&&d.bytes)try{const nk=snapKey(d);for(const suf of REC_SUF){const v2=localStorage.getItem(oldKey+suf);if(v2!=null){localStorage.setItem(nk+suf,v2);localStorage.removeItem(oldKey+suf)}}
+      if(d.pk&&localStorage.getItem(nk)!=null)werkbank.docKeep(d.pk)}catch(e){}
+    close();if(here)popEl(fnEl);else tabRender();
     toast(r&&r.disk?(LANG==='en'?`Renamed to “${name}”.`:`Umbenannt in „${name}“.`):(LANG==='en'?`The sheet is now called “${name}” and will be saved under this name.`:`Das Blatt heißt jetzt „${name}“ und wird unter diesem Namen gespeichert.`))};
   inp.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();fin(true)}else if(e.key==='Escape'){e.preventDefault();fin(false)}});
   inp.addEventListener('blur',()=>fin(true))}

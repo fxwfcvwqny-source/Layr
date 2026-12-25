@@ -890,7 +890,7 @@ handle('rename-file', (ctx, base) => {
   const src = ctx.savedPath || ctx.currentFile;
   if (!src) return { ok: true, disk: false, name: base + '.pdf' };
   const target = path.join(path.dirname(src), base + '.pdf');
-  if (path.resolve(target) === path.resolve(src)) return { ok: true, disk: true, name: path.basename(target) };
+  if (path.resolve(target) === path.resolve(src)) return { ok: true, disk: true, name: path.basename(target), key: pathKey(target) };
   let ss; try { ss = fs.statSync(src, { bigint: true }); } catch (e) { return { ok: true, disk: false, name: base + '.pdf' }; }
   let ts = null; try { ts = fs.statSync(target, { bigint: true }); } catch (e) {}
   const same = !!ts && ts.ino === ss.ino && ts.dev === ss.dev;   // dieselbe Datei, nur andere Schreibweise (Windows)
@@ -904,7 +904,7 @@ handle('rename-file', (ctx, base) => {
   if (ctx.currentFile && path.resolve(ctx.currentFile) === path.resolve(src)) ctx.currentFile = target;
   if (unchanged) ctx.curSig = mdStatSig(target);
   const r = recentLoad(), from = path.resolve(src); r.items = r.items.filter(x => x.p === from || !samePath(x.p, target)).map(x => x.p === from ? { p: target, t: Date.now() } : x); recentSave();
-  return { ok: true, disk: true, name: path.basename(target) };
+  return { ok: true, disk: true, name: path.basename(target), key: pathKey(target) };
 });
 
 // ---------- Rechtschreibprüfung: Wörterbücher ----------
