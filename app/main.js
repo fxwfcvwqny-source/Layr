@@ -819,9 +819,10 @@ async function closeAll() {
     for (const x of all) { focusWin(x); const a = await confirmClose(x); if (!a) return; answers.push(a); }
     // while a later window was asked, an earlier one may have been changed: ask again until every answer still holds
     for (;;) {
-      const st = await Promise.all(all.map(x => pageState(x)));
+      // a page whose changes are to be thrown away must confirm that nothing was added: ask it once more and wait longer
+      const st = await Promise.all(all.map(async (x, k) => await pageState(x) || (answers[k].discard ? await pageState(x, 5000) : null)));
       // a page that did not answer before and does now can be asked properly
-      const i = all.findIndex((x, k) => answers[k].noAnswer ? st[k] : answers[k].discard ? st[k] && st[k].rev !== answers[k].rev : !st[k] || st[k].dirty);
+      const i = all.findIndex((x, k) => answers[k].noAnswer ? st[k] : answers[k].discard ? !st[k] || st[k].rev !== answers[k].rev : !st[k] || st[k].dirty);
       if (i < 0) break;
       focusWin(all[i]); const a = await confirmClose(all[i]); if (!a) return; answers[i] = a;
     }

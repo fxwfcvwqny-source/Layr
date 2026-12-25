@@ -239,6 +239,17 @@ try {
     const left = await count(0);
     ok('Close all: "Don\'t save" for every window closes without asking twice', left === 0 && rd('one.md') === 'one.md original\n', left);
   });
+  await part('Closing all, discarded window goes silent', async () => {
+    const a = await start(D('a.pdf')); await a.run('flip(false)'); await a.open('one.md'); await a.run(`type(md('one.md'),'maybe more\\n');await w(3300)`);
+    const b = await another(a, D('b.pdf')); await b.run(`add('B');await w(600)`);
+    answer('1 2500'); await close(b, 'closeAll'); await sleep(1500); answer('1 4000'); await sleep(2500);
+    await busy(a, 25000); await sleep(200); answer('1'); await sleep(20000);
+    const n = await count(2), q = asked(), text = await a.run(`return md('one.md').md.ta.value`);
+    ok('Close all: a window that goes silent after "Don\'t save" is asked again and keeps its draft', n === 2 && /^(Schließen|Close)\|/.test(q) && text === 'maybe more\n' && draftOf('one.md')?.text === 'maybe more\n', [n, q, text, draftOf('one.md')?.text]);
+    answer('1 2500'); await close(b, 'closeAll'); await sleep(3500); await busy(a, 5500);
+    const left = await count(0);
+    ok('Close all: a window that is only busy for a few seconds closes without another question', left === 0 && SAVE.test(asked()) && !draftOf('one.md'), [left, asked()]);
+  });
   await part('Recovery, stale base', async () => {
     const a = await start(D('a.pdf'));
     const r = await a.run(`flip(false);const k=storeKey()+':b';localStorage.setItem(k,'{"b":"old"}');add('X');await w(800);return [S.recB,localStorage.getItem(k),localStorage.getItem(storeKey())!=null]`);
