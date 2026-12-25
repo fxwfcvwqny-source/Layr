@@ -110,6 +110,8 @@ const DLG_EN = { 'Ohne Speichern schließen': 'Close without saving', 'Abbrechen
   'Word-Dateien werden nie überschrieben.': 'Word files are never overwritten.',
   'Speichern unter': 'Save as', 'Speichern': 'Save', 'Nicht speichern': "Don't save", 'Änderungen speichern?': 'Save changes?',
   'Es gibt ungespeicherte Änderungen.': 'There are unsaved changes.',
+  'Schließen': 'Close', 'Dieses Fenster antwortet nicht.': 'This window is not responding.',
+  'Beim Schließen können die letzten Änderungen verloren gehen. Bereits gesicherte Entwürfe bleiben erhalten.': 'Closing may lose the latest changes. Drafts that are already stored are kept.',
   'Behalten': 'Keep', 'Löschen': 'Delete', 'Ein Markdown-Entwurf ließ sich zweimal nicht wiederherstellen.': 'A Markdown draft could not be restored twice.', 'Behalten: Er wird beim Öffnen der Datei wiederhergestellt.': 'Keep: it is restored when you open the file.',
   'Die Originaldatei gibt es nicht mehr. Behalten: Der Entwurf bleibt in diesem Ordner liegen:': 'The original file no longer exists. Keep: the draft stays in this folder:',
   'Diese Datei ist in einem anderen Tab geöffnet. Bitte einen anderen Namen wählen.': 'This file is open in another tab. Please choose a different name.', 'Überschreiben': 'Overwrite', 'Die Datei existiert bereits. Überschreiben?': 'The file already exists. Overwrite it?',
@@ -757,25 +759,30 @@ const CLOSE_HANG_TEST = !app.isPackaged && process.env.LAYR_CLOSE_HANG_TEST === 
 function holdOpens(ctx, on) { const { win, opens } = ctx; ctx.held = on; opens.hold(on); if (!win.isDestroyed()) win.webContents.send('close-ask', on); }
 // the window stays open after all: autosave and waiting files go on
 function releaseClose(ctx) { if (!ctx.closeAsk && !ctx.held) return; ctx.closeAsk = false; holdOpens(ctx, false); }
+// null: the page hangs or is gone (crashed twice)
+const pageState = ctx => ctx.dead ? null : askRenderer(ctx, CLOSE_HANG_TEST ? 'new Promise(() => {})' : '(window.__wbState ? window.__wbState() : { dirty: false })', CLOSE_HANG_TEST ? 300 : 1500);
+// test hook (unpackaged only): <LAYR_MD_TEST_DIR>/close.txt holds the answer of this dialog, optionally followed by a delay in ms; close-asked.txt gets its buttons
+async function closeDialog(win, o) {
+  if (MD_TEST_DIR) { try { const [r, ms] = fs.readFileSync(path.join(MD_TEST_DIR, 'close.txt'), 'utf8').trim().split(' '); fs.writeFileSync(path.join(MD_TEST_DIR, 'close-asked.txt'), o.buttons.join('|')); await new Promise(res => setTimeout(res, +ms || 0)); return +r; } catch (e) {} }
+  return (await dialog.showMessageBox(win, o)).response;
+}
 // asks the user if needed; null = keep the window open. Nothing is thrown away here, that happens in finishClose.
 async function confirmClose(ctx) {
   const { win } = ctx;
   // No answer (timeout/failure) must never count as "clean": ask the user instead of closing silently (S2-06).
   // CLOSE_HANG_TEST (unpackaged only) simulates a renderer that does not answer.
-  const st = await askRenderer(ctx, CLOSE_HANG_TEST ? 'new Promise(() => {})' : '(window.__wbState ? window.__wbState() : { dirty: false })', CLOSE_HANG_TEST ? 300 : 1500);
-  if (!st || st.dirty) {
-    {
-      ctx.closeAsk = true; holdOpens(ctx, true);   // a second start must not add a tab under the question
-      // test hook (unpackaged only): <LAYR_MD_TEST_DIR>/close.txt holds the answer of this dialog, optionally followed by a delay in ms
-      let c = null; if (MD_TEST_DIR) { try { const [r, ms] = fs.readFileSync(path.join(MD_TEST_DIR, 'close.txt'), 'utf8').trim().split(' '); await new Promise(res => setTimeout(res, +ms || 0)); c = { response: +r }; } catch (e) {} }
-      if (!c) c = await dialog.showMessageBox(win, { type: 'question', buttons: [T('Speichern'), T('Nicht speichern'), T('Abbrechen')], defaultId: 0, cancelId: 2,
-        message: T('Änderungen speichern?'), detail: T('Es gibt ungespeicherte Änderungen.') });
-      if (c.response === 2) return null;
-      if (c.response === 1) return { discard: true };
-      if (c.response === 0) { ctx.closeAsk = false; if (!(await askRenderer(ctx, 'window.__wbSaveForClose()', 120000))) return null; }
-    }
-  }
-  return { discard: false };
+  const st = await pageState(ctx);
+  if (st && !st.dirty) return { discard: false };
+  ctx.closeAsk = true; holdOpens(ctx, true);   // a second start must not add a tab under the question
+  // A page that hangs or crashed can neither save nor say what is unsaved: only close or cancel, and closing throws no draft away
+  if (!st) return (await closeDialog(win, { type: 'warning', buttons: [T('Schließen'), T('Abbrechen')], defaultId: 1, cancelId: 1, noLink: true,
+    message: T('Dieses Fenster antwortet nicht.'), detail: T('Beim Schließen können die letzten Änderungen verloren gehen. Bereits gesicherte Entwürfe bleiben erhalten.') })) === 0 ? { discard: false, noAnswer: true } : null;
+  const c = await closeDialog(win, { type: 'question', buttons: [T('Speichern'), T('Nicht speichern'), T('Abbrechen')], defaultId: 0, cancelId: 2,
+    message: T('Änderungen speichern?'), detail: T('Es gibt ungespeicherte Änderungen.') });
+  if (c === 2) return null;
+  if (c === 1) return { discard: true };
+  ctx.closeAsk = false;
+  return (await askRenderer(ctx, 'window.__wbSaveForClose()', 120000)) ? { discard: false } : null;
 }
 function finishClose(ctx, answer) {
   if (answer.discard) { ctx.draftsClosed = true; for (const m of ctx.MDS.values()) if (!m.ro) draftDrop(m.p); }

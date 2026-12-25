@@ -37,7 +37,7 @@ const attach = async () => {
   const ev = code => new Promise((res, rej) => { const id = ++seq; const timer = setTimeout(() => { waiting.delete(id); rej(new Error('timeout ' + code.slice(-80))); }, 30000);
     waiting.set(id, m => { clearTimeout(timer); if (m.result?.exceptionDetails) rej(new Error(J(m.result.exceptionDetails).slice(0, 500))); else res(m.result?.result?.value); });
     ws.send(J({ id, method: 'Runtime.evaluate', params: { expression: code, awaitPromise: true, returnByValue: true } })); });
-  for (let i = 0; i < 60; i++) { if (await ev('typeof S==="object"&&!!S.bytes&&!tabBusy&&typeof mdAuto==="function"').catch(() => false)) break; await sleep(500); }
+  for (let i = 0; i < 60; i++) { if (await ev('typeof S==="object"&&(!!S.bytes||TAB?.kind==="md")&&!tabBusy&&typeof mdAuto==="function"').catch(() => false)) break; await sleep(500); }
   await sleep(1500);
   const run = c => ev(`(async()=>{${HELP}${c}})()`);
   return { id: t.id, ev, run, send: (method, params) => ws.send(J({ id: ++seq, method, params })), open: async n => { fs.writeFileSync(D('pick.txt'), n); return await run('return await mdOpenFile(null)'); } };
@@ -99,6 +99,19 @@ try {
     const b = await start(D('a.pdf')), again = await b.run('return texts()');
     ok('Close: "Save" writes the text of the open editor', left === 0 && J(again) === J(['BASE SAVED']), [left, again]);
   });
+  const noAnswer = async (name, breakPage) => part(name, async () => {
+    const a = await start(D('a.pdf')); await a.run('flip(false)'); await a.open('one.md');
+    await a.run(`type(md('one.md'),'precious\\n');await w(3300)`);
+    const had = draftOf('one.md')?.text; await breakPage(a);
+    answer('1'); await closeOutside(); await sleep(4000);
+    const kept = [(await count(1)), draftOf('one.md')?.text], asked = fs.existsSync(D('close-asked.txt')) && rd('close-asked.txt');
+    ok(name + ': the question offers only close and cancel, "Cancel" keeps window and draft', had === 'precious\n' && J(kept) === J([1, 'precious\n']) && /^(Schließen\|Abbrechen|Close\|Cancel)$/.test(asked), [had, kept, asked]);
+    answer('0'); await closeOutside();
+    const left = await count(0); for (let i = 0; i < 25 && mine().length; i++) await sleep(200);
+    ok(name + ': "Close" closes and keeps the draft', left === 0 && mine().length === 0 && draftOf('one.md')?.text === 'precious\n', [left, mine().length, draftOf('one.md')?.text]);
+  });
+  await noAnswer('Page hangs', async a => { a.send('Runtime.evaluate', { expression: 'for(;;);' }); await sleep(500); });
+  await noAnswer('Page crashed twice', async a => { a.send('Page.crash', {}); await sleep(3000); known.delete(a.id); (await attach()).send('Page.crash', {}); await sleep(2000); });
   // NEXT PART
 } catch (e) { ok('test run', false, String(e && e.stack || e)); }
 finally {
