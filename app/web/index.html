@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-7k6+ONbzXqwMYvI8psVEf1ey50cdzRBpFTlsbdVRshk=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-VJhkPcf1MIQpj7GQefp4MP0iy5rSa0IiuLl6vkCzGxA=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -1719,7 +1719,7 @@ input[type=range]{height:24px}
 /* Markdown tabs (3.11): while a Markdown tab is active the PDF workspace is hidden and #mdArea takes its place */
 body.md-on :is(.tools,.thumbs,.panel){display:none!important}
 body.md-on .viewwrap>:not(#mdArea):not(#drop):not(#ldBar){display:none!important}
-body.md-on :is(#bUndo,#bRedo,#bZoomOut,#bFit,#bZoomIn,#bFind,#bSplit,#bNew,#bMerge,#bPages,#bRecent,#bSave,#bThumbs,#bTglTools,#bTglSide,#bViewMenu,#bMic,#bNotes,#bPanel,#hdrSave,#hdrForm,#hdrLock),body.md-on header .sep{display:none!important}
+body.md-on :is(#bUndo,#bRedo,#bZoomOut,#bFit,#bZoomIn,#bSplit,#bNew,#bMerge,#bPages,#bRecent,#bSave,#bThumbs,#bTglTools,#bTglSide,#bViewMenu,#bMic,#bNotes,#bPanel,#hdrSave,#hdrForm,#hdrLock),body.md-on header .sep{display:none!important}
 body.md-ro #autoHdr{display:none}
 #mdArea{position:absolute;inset:0;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--desk)}
 .md-bar{flex:none;display:flex;align-items:center;gap:8px;padding:6px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
@@ -1736,6 +1736,12 @@ body.md-ro #autoHdr{display:none}
 .dx-ro{color:var(--muted);font-size:13px}
 .md-note{flex:none;padding:8px 14px;background:var(--accent-soft);border-bottom:1px solid var(--line);color:var(--ink);line-height:1.4}
 .md-stack{position:relative;flex:1;min-height:0}
+/* find: hits are painted with the Highlight API, the document stays untouched. A text field cannot be painted, so in the edit view a
+   copy of the text with invisible letters lies exactly under it (.md-mir) and carries the marks */
+::highlight(md-find){background-color:rgba(255,214,10,.42)}
+::highlight(md-find-cur){background-color:rgba(255,128,0,.5);text-decoration:underline 2px rgb(230,95,0)}
+.md-doc::highlight(md-find),.md-doc::highlight(md-find-cur){color:var(--ink)}
+.md-ta.md-mir{overflow:hidden;color:transparent;pointer-events:none}.md-mir+.md-ta{background:transparent}
 .md-pane{position:absolute;inset:0}
 .md-read{position:absolute;inset:0;overflow:auto;padding:24px 20px 60px}
 .md-read:focus-visible{outline-offset:-3px}
@@ -1777,6 +1783,11 @@ body.md-ro #autoHdr{display:none}
 .md-ta:focus-visible{outline:2px solid Highlight;outline-offset:-3px}
 .tabbar .td{forced-color-adjust:none;background:CanvasText}
 .toast:not(:empty){border:1px solid CanvasText}
+.md-doc{forced-color-adjust:none;background:Canvas;color:CanvasText;box-shadow:none}   /* forced colours would paint every find mark alike, so the system colours are set here by hand */
+.md-doc :is(h6,.md-img,.dx-ref){color:CanvasText}.md-doc .dx-notes{border-color:CanvasText}.md-doc li.md-task>input{accent-color:auto}
+.md-ta.md-mir{z-index:1;background:none;forced-color-adjust:none}
+::highlight(md-find),.md-doc::highlight(md-find){background-color:Mark;color:MarkText}
+::highlight(md-find-cur),.md-doc::highlight(md-find-cur){background-color:Highlight;color:HighlightText;text-decoration:underline 2px HighlightText}
 .md-doc,.md-doc :is(th,td),.md-doc pre.md-code{border-color:CanvasText}
 .md-doc blockquote{border-left-color:CanvasText;background:transparent;color:CanvasText}
 .md-doc :is(h1,h2),.md-doc hr{border-color:CanvasText}
@@ -1846,7 +1857,16 @@ body.md-ro #autoHdr{display:none}
       <div class="md-note" id="mdGone" role="note" hidden>Die Originaldatei gibt es nicht mehr. Beim Speichern wird sie neu angelegt.</div>
       <div class="md-note" id="mdUnread" role="note" hidden>Die Originaldatei lässt sich nicht lesen. Beim Speichern fragt Layr, ob sie überschrieben werden soll.</div>
       <div class="md-note" id="dxNote" role="note" hidden></div>
-      <div class="md-stack" id="mdStack"></div>
+      <div class="md-stack" id="mdStack">
+        <div class="findbar" id="mdFind" role="search" aria-label="Suchen" hidden>
+          <svg class="ph" aria-hidden="true"><use href="#ph-magnifying-glass"/></svg>
+          <input id="mdFindIn" type="text" placeholder="Im Dokument suchen" aria-label="Im Dokument suchen" maxlength="200" spellcheck="false" autocomplete="off">
+          <span class="fcount" id="mdFindCnt" aria-live="polite"></span><span class="fsep"></span>
+          <button type="button" class="ib" id="mdFindPrev" title="Vorheriger Treffer (Umschalt+Enter)" disabled><svg class="ph" aria-hidden="true"><use href="#ph-caret-up"/></svg></button>
+          <button type="button" class="ib" id="mdFindNext" title="Nächster Treffer (Enter)" disabled><svg class="ph" aria-hidden="true"><use href="#ph-caret-down"/></svg></button>
+          <button type="button" class="ib" id="mdFindX" title="Schließen (Esc)"><svg class="ph" aria-hidden="true"><use href="#ph-x"/></svg></button>
+        </div>
+      </div>
     </div>
     <div class="findbar" id="findBar" role="search" hidden>
       <svg class="ph" aria-hidden="true"><use href="#ph-magnifying-glass"/></svg>
@@ -6794,7 +6814,7 @@ function findStep(d){if(!FD.hits.length){if(FD.open)runFind();return}FD.cur=(FD.
 // Search expand: the bar grows out of the search button in the header (transform-origin at the button centre, relative to the bar's layout box)
 function findOrigin(b){const t=$('#bFind'),p=b.offsetParent;if(!t||!p||!t.offsetWidth){b.style.transformOrigin='';return}const q=t.getBoundingClientRect(),pr=p.getBoundingClientRect();
   b.style.transformOrigin=`${q.left+q.width/2-(pr.left+p.clientLeft-p.scrollLeft+b.offsetLeft)}px ${q.top+q.height/2-(pr.top+p.clientTop-p.scrollTop+b.offsetTop)}px`}
-function openFind(){if(!S.doc&&!FN.on)return;closeEditor();const b=$('#findBar');if(!FD.open){FD.open=true;showEl(b);findOrigin(b);$('#bFind').setAttribute('aria-pressed','true')}
+function openFind(){if(MDON()){mdFindOpen();return}if(!S.doc&&!FN.on)return;closeEditor();const b=$('#findBar');if(!FD.open){FD.open=true;showEl(b);findOrigin(b);$('#bFind').setAttribute('aria-pressed','true')}
   const inp=$('#findIn');setTimeout(()=>{inp.focus();inp.select()},20);if(S.doc)findIndex();if(inp.value.trim()){if(S.doc)runFind();fnRender()}}
 function closeFind(){if(!FD.open)return;FD.open=false;try{fnBox().hidden=true}catch(e){}clearTimeout(FD.T);animHide($('#findBar'));$('#bFind').setAttribute('aria-pressed','false');FD.hits=[];FD.cur=-1;redrawAll()}
 {const inp=$('#findIn');
@@ -6806,7 +6826,7 @@ function closeFind(){if(!FD.open)return;FD.open=false;try{fnBox().hidden=true}ca
     else if((e.ctrlKey||e.metaKey)&&k.toLowerCase()==='f'){e.preventDefault();inp.select()}});
   $('#findNext').onclick=()=>findStep(1);$('#findPrev').onclick=()=>findStep(-1);$('#findX').onclick=closeFind;
   const an=$('#findAnn');an.setAttribute('aria-pressed',FD.ann);an.onclick=()=>{FD.ann=!FD.ann;an.setAttribute('aria-pressed',FD.ann);try{localStorage.setItem('pdfwerkbank:findAnn',FD.ann?'1':'0')}catch(e){}if(FD.q)runFind(true);inp.focus()};
-  $('#bFind').onclick=()=>FD.open?closeFind():openFind()}
+  $('#bFind').onclick=()=>MDON()&&MF.open?mdFindClose():FD.open?closeFind():openFind()}
 
 /* ---------- Bilder ----------
    Bilddaten liegen einmal in S.imgs (Kennung -> data:-URL), die Objekte verweisen nur per Kennung darauf.
@@ -8613,13 +8633,14 @@ function mdBar(t){t=t||TAB;if(!t||t!==TAB||t.kind!=='md'||!t.md||!t.md.rd)return
   $('#dxRo').hidden=!m.ro;$('#mdBar').setAttribute('aria-label',m.ro?'Word-Dokument':'Markdown');
   const notes=$('#dxNote');notes.replaceChildren(...(m.ro?m.notes:[]).map(s=>{const d=mdEl('div');d.textContent=s;return d}));notes.hidden=!notes.firstChild;
   const f=$('#fname');if(f.textContent!==m.name){f.textContent=m.name;f.title=m.name}}
-function mdShow(t){const on=!!t&&t.kind==='md';const wasHidden=on&&!!t.md.pane&&t.md.pane.hidden;document.body.classList.toggle('md-on',on);document.body.classList.toggle('md-ro',on&&!!t.md.ro);$('#mdArea').hidden=!on;
+function mdShow(t){if(MF.open&&MF.t!==t)mdFindClose(true);const on=!!t&&t.kind==='md';const wasHidden=on&&!!t.md.pane&&t.md.pane.hidden;document.body.classList.toggle('md-on',on);document.body.classList.toggle('md-ro',on&&!!t.md.ro);$('#mdArea').hidden=!on;
   for(const x of TABS)if(x.kind==='md'&&x.md&&x.md.pane){const hide=!(on&&x===t);if(hide&&x.md.pane.contains(document.activeElement))document.activeElement.blur();x.md.pane.hidden=hide}   // never leave the focus in a hidden text field
   if(on){const f=$('#fname');f.textContent=t.md.name;f.title=t.md.name;mdView(t,t.md.view,false,wasHidden)}
   tabRender()}
 function mdRenderRead(t){const m=t.md;if(m.ro)return;const v=m.ta.value;if(m.rtext===v)return;m.rtext=v;m.doc.replaceChildren(mdRender(v));
   for(const a of m.doc.querySelectorAll('a[data-md-url]'))a.title=a.getAttribute('data-md-url');
-  if(!m.locked)for(const c of m.doc.querySelectorAll('input[data-md-line]'))c.disabled=false}
+  if(!m.locked)for(const c of m.doc.querySelectorAll('input[data-md-line]'))c.disabled=false;
+  if(MF.t===t)mfSoon(true)}
 /* a task box clicked in the reading view: flip exactly the one character between the brackets in the text */
 function mdTaskSet(m,cb){const ta=m.ta,v=ta&&ta.value;if(m.ro||m.locked||!ta||v!==m.rtext)return false;
   let s=0;for(let k=+cb.getAttribute('data-md-line');k>0;k--){s=v.indexOf('\n',s)+1;if(!s)return false}
@@ -8634,14 +8655,14 @@ function mdTaskClick(t,e){const cb=e.target;if(!cb||!cb.matches||!cb.matches('in
   cb.focus({preventScroll:true,focusVisible:e.detail===0});mdDirtyCheck(t);mdPlan(t)}
 function mdView(t,v,focus,fresh){const m=t.md;if(!m||!m.rd)return;if(m.ro)v='read';if(!fresh)mdLeave(t);   // fresh: the pane was just unhidden, its scrollTop reads 0 and must not overwrite the remembered position
   if(v==='read')mdRenderRead(t);m.view=v;m.rd.hidden=v!=='read';if(m.ta)m.ta.hidden=v==='read';
-  const sc=v==='read'?m.rd:m.ta;sc.scrollTop=v==='read'?m.sRead:m.sEdit;if(focus)sc.focus({preventScroll:true});mdBar(t)}
+  const sc=v==='read'?m.rd:m.ta;sc.scrollTop=v==='read'?m.sRead:m.sEdit;if(focus)sc.focus({preventScroll:true});mdBar(t);if(MF.t===t){MF.cur=-1;mfRun(true)}}
 const dxRegion=(rd,m)=>rd.setAttribute('aria-label',m.name+', '+tr('Word-Dokument, nur lesen'));
 function mdBuild(t){const m=t.md,pane=document.createElement('div');pane.className='md-pane';pane.hidden=true;pane.dataset.id=t.id;
   const rd=document.createElement('div');rd.className='md-read';rd.tabIndex=0;rd.setAttribute('data-noi18n','');rd.setAttribute('role','region');rd.setAttribute('aria-label',m.name);   // the document is user content: never translated
   const doc=document.createElement('div');doc.className=m.ro?'md-doc dx-doc':'md-doc';rd.appendChild(doc);
   let ta=null;if(!m.ro){ta=document.createElement('textarea');ta.className='md-ta';ta.hidden=true;ta.spellcheck=false;ta.setAttribute('autocomplete','off');ta.setAttribute('autocapitalize','off');ta.setAttribute('aria-label','Markdown-Text bearbeiten');ta.value=m.draft??m.base;m.draft=null}
   else{doc.appendChild(m.frag);m.frag=null;dxImages(m,doc);dxRegion(rd,m)}
-  pane.append(rd);if(ta){pane.append(ta);ta.addEventListener('input',()=>{if(m.disc!=null){m.disc=null;mdBar(t)}mdDirtyCheck(t);mdPlan(t)})}$('#mdStack').appendChild(pane);Object.assign(m,{pane,rd,doc,ta});
+  pane.append(rd);if(ta){pane.append(ta);ta.addEventListener('input',()=>{if(m.disc!=null){m.disc=null;mdBar(t)}mdDirtyCheck(t);mdPlan(t);if(MF.t===t)mfSoon(true)});ta.addEventListener('scroll',()=>{if(MF.t===t&&MF.mir)MF.mir.scrollTop=ta.scrollTop})}$('#mdStack').appendChild(pane);Object.assign(m,{pane,rd,doc,ta});
   doc.addEventListener('click',mdLinkClick);doc.addEventListener('auxclick',mdLinkAux);doc.addEventListener('keydown',mdLinkKey);
   if(ta)doc.addEventListener('click',e=>mdTaskClick(t,e))}
 // Large text of the same length as the saved one is compared debounced (150 ms), not on every input; now=true forces the exact answer (save, tab state, quit)
@@ -8666,7 +8687,7 @@ function mdEnterNew(id,r,dx){const from=TAB;mdLeavePdf();
   if(dx)Object.assign(t.md,{ro:true,fmt:'docx',base:'',frag:dx.frag,notes:dx.notes,images:dx.images});
   TABS.splice(from?TABS.indexOf(from)+1:TABS.length,0,t);TAB=t;mdBuild(t);mdShow(t);
   if(t.md.paused){mdDirtyCheck(t,true);mdBar(t);werkbank.mdDraftShown(id)}return t}
-function mdDrop(t){const m=t.md;if(!m)return;clearTimeout(m.dT);m.dT=0;clearTimeout(m.aT);m.aT=0;try{m.pane&&m.pane.remove()}catch(e){}
+function mdDrop(t){const m=t.md;if(!m)return;clearTimeout(m.dT);m.dT=0;clearTimeout(m.aT);m.aT=0;if(MF.t===t)mdFindClose(true);try{m.pane&&m.pane.remove()}catch(e){}
   if(m.urls){for(const u of m.urls)u&&URL.revokeObjectURL(u);m.urls=null}
   m.pane=m.rd=m.doc=m.ta=null}
 // the main process must forget a PDF tab it still holds as its active one (a Markdown tab is in front): hand over to another PDF tab, or reset
@@ -8814,11 +8835,69 @@ async function mdAutoSave(t){const m=t.md,W=window.werkbank,text=m.ta.value;
 {const c=$('#autoSave'),ch=c.onchange;c.onchange=e=>{ch(e);if(S.autoSave)for(const t of TABS)if(t.md&&t.md.ta){mdDirtyCheck(t,true);if(t.md.dirty)mdPlan(t)}}}
 // all windows share the autosave setting: follow a change made in another one
 addEventListener('storage',e=>{if(e.key!=='pdfwerkbank:autosave')return;const c=$('#autoSave'),on=e.newValue!=='0';if(c.checked!==on){c.checked=on;c.onchange({target:c,remote:true})}});   // remote: the other window has stored it already
+/* ---------- Find in Markdown and Word tabs (Ctrl+F) ----------
+   Own bar in the look of the PDF search. MF.t = the tab that is searched (null: closed), hits = [start,end] in the text collected by mfText.
+   Case does not matter, any white space matches any other, soft hyphens in the document are skipped. At most MF_MAX hits are marked. */
+const MF={open:false,t:null,q:'',hits:[],cur:-1,more:false,T:0,txt:null,mir:null,ro:null},MF_MAX=5000,MF_BLOCK='p,li,h1,h2,h3,h4,h5,h6,th,td,pre,blockquote,section,div';
+function mfText(root){const parts=[],nodes=[],at=[];let len=0,last=null;const put=s=>{parts.push(s);len+=s.length};
+  const w=document.createTreeWalker(root,NodeFilter.SHOW_ELEMENT|NodeFilter.SHOW_TEXT);
+  for(let n=w.nextNode();n;n=w.nextNode()){if(n.nodeType===1){if(n.localName==='br'||n.localName==='hr')put('\n');continue}
+    const b=n.parentElement.closest(MF_BLOCK);if(b!==last&&len)put('\0');last=b;   // no hit reaches from one block into the next
+    nodes.push(n);at.push(len);put(n.data)}
+  return{s:parts.join(''),nodes,at}}
+function mfPos(i){const a=MF.txt.at;let lo=0,hi=a.length-1;while(lo<hi){const k=(lo+hi+1)>>1;if(a[k]<=i)lo=k;else hi=k-1}return[MF.txt.nodes[lo],i-a[lo]]}
+function mfRange(h,live){const[n,o]=mfPos(h[0]),[n2,o2]=mfPos(h[1]-1);
+  if(!live)return new StaticRange({startContainer:n,startOffset:o,endContainer:n2,endOffset:o2+1});
+  const r=document.createRange();r.setStart(n,o);r.setEnd(n2,o2+1);return r}
+function mfMirror(m){let d=MF.mir;if(!d){d=MF.mir=mdEl('div','md-ta md-mir');d.dataset.noi18n='';d.setAttribute('aria-hidden','true')}
+  d.textContent=m.ta.value+' ';if(d.parentNode!==m.pane)m.ta.before(d);
+  const fit=()=>{d.style.width=m.ta.clientWidth+'px';d.scrollTop=m.ta.scrollTop};fit();
+  if(MF.ro)MF.ro.disconnect();MF.ro=new ResizeObserver(fit);MF.ro.observe(m.ta);return d}   // without the scroll bar, so both break lines alike
+function mfMirrorOff(){if(MF.ro)MF.ro.disconnect();if(MF.mir)MF.mir.remove();MF.ro=MF.mir=null}
+const mfScroller=()=>MF.t.md.view==='edit'?MF.t.md.ta:MF.t.md.rd;
+// keep: the text or the view changed, not the query: stay near the current hit and do not scroll
+function mfRun(keep){if(!MF.open)return;clearTimeout(MF.T);const m=MF.t.md,old=MF.hits[MF.cur],q=$('#mdFindIn').value.trim();
+  MF.q=q;MF.hits=[];MF.cur=-1;MF.more=false;MF.txt=null;
+  if(!q||m.view!=='edit')mfMirrorOff();
+  if(q){MF.txt=mfText(m.view==='edit'?mfMirror(m):m.doc);
+    const rx=new RegExp(q.split(/\s+/).map(x=>Array.from(x,c=>c.replace(/[\\^$.*+?()[\]{}|/]/,'\\$&')).join('\u00ad?')).join('\\s+'),'giu');
+    for(let r;(r=rx.exec(MF.txt.s));){if(MF.hits.length>=MF_MAX){MF.more=true;break}MF.hits.push([r.index,r.index+r[0].length])}
+    if(MF.hits.length){let k=-1;if(keep&&old)k=MF.hits.findIndex(h=>h[0]>=old[0]);
+      if(k<0){const top=mfScroller().getBoundingClientRect().top;let lo=0,hi=MF.hits.length;while(lo<hi){const c=(lo+hi)>>1;if(mfRange(MF.hits[c],true).getBoundingClientRect().bottom>top)hi=c;else lo=c+1}k=lo}   // first one in view or below
+      MF.cur=k<MF.hits.length?k:0}}
+  mfPaint();if(!keep)mfReveal()}
+function mfSoon(keep){clearTimeout(MF.T);MF.T=setTimeout(()=>mfRun(keep),130)}
+function mfPaint(){const n=MF.hits.length,c=$('#mdFindCnt');CSS.highlights.delete('md-find');CSS.highlights.delete('md-find-cur');
+  if(n){CSS.highlights.set('md-find',new Highlight(...MF.hits.map(h=>mfRange(h))));mfCur()}
+  else c.textContent=MF.q?(LANG==='en'?'No matches':'Keine Treffer'):'';
+  c.classList.toggle('none',!!MF.q&&!n);$('#mdFindPrev').disabled=$('#mdFindNext').disabled=!n}
+function mfCur(){const h=new Highlight(mfRange(MF.hits[MF.cur]));h.priority=1;CSS.highlights.set('md-find-cur',h);
+  $('#mdFindCnt').textContent=`${MF.cur+1} ${LANG==='en'?'of':'von'} ${MF.hits.length}${MF.more?'+':''}`}
+function mfReveal(){const h=MF.hits[MF.cur];if(!h)return;const r=mfRange(h,true),sc=mfScroller(),wide=r.startContainer.parentElement.closest('.md-tablewrap,pre');
+  if(wide){const a=r.getBoundingClientRect(),b=wide.getBoundingClientRect();if(a.left<b.left)wide.scrollLeft+=a.left-b.left-20;else if(a.right>b.right)wide.scrollLeft+=a.right-b.right+20}
+  const a=r.getBoundingClientRect(),b=sc.getBoundingClientRect();   // the bar covers the top 60 px
+  if(a.top<b.top+60||a.bottom>b.bottom-30)sc.scrollTo({top:sc.scrollTop+a.top-b.top-sc.clientHeight/3,behavior:motionOff()?'auto':'smooth'})}
+function mfStep(d){if($('#mdFindIn').value.trim()!==MF.q){mfRun();return}const n=MF.hits.length;if(!n)return;MF.cur=(MF.cur+d+n)%n;mfCur();mfReveal()}
+function mdFindOpen(){if(!TAB||!TAB.md||!TAB.md.rd)return;const b=$('#mdFind');
+  if(!MF.open){MF.open=true;MF.t=TAB;showEl(b);findOrigin(b);$('#bFind').setAttribute('aria-pressed','true');mfRun()}
+  const i=$('#mdFindIn');i.focus({preventScroll:true});i.select()}
+// quiet: the tab goes away, the focus is not ours
+function mdFindClose(quiet){if(!MF.open)return;const m=MF.t.md,h=MF.hits[MF.cur],edit=m.view==='edit';clearTimeout(MF.T);
+  MF.open=false;MF.t=MF.txt=null;MF.hits=[];MF.cur=-1;MF.q='';mfPaint();mfMirrorOff();animHide($('#mdFind'));$('#bFind').setAttribute('aria-pressed','false');
+  if(quiet||!m.rd)return;if(edit&&h)m.ta.setSelectionRange(h[0],h[1]);(edit?m.ta:m.rd).focus({preventScroll:true})}
+$('#mdFindIn').addEventListener('input',()=>mfSoon());
+$('#mdFindIn').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();mfStep(e.shiftKey?-1:1)}});
+$('#mdFindPrev').onclick=()=>mfStep(-1);$('#mdFindNext').onclick=()=>mfStep(1);$('#mdFindX').onclick=()=>mdFindClose();
 // Keys while a Markdown tab is shown (also called from the global handler when focus is outside the area). Returns true when handled.
-// Everything else (Delete, tool letters, Ctrl+F, Ctrl+Z outside the text field ...) never reaches the PDF handler.
-function mdKey(e){if(e.isComposing)return false;const mod=e.ctrlKey||e.metaKey;if(!mod||e.altKey)return false;const k=String(latKey(e)).toLowerCase();
+// Everything else (Delete, tool letters, Ctrl+Z outside the text field ...) never reaches the PDF handler.
+function mdKey(e){if(e.isComposing)return false;
+  if(MF.open&&(e.target===document.body||$('#mdArea').contains(e.target))){
+    if(e.key==='Escape'){e.preventDefault();mdFindClose();return true}
+    if(e.key==='F3'){e.preventDefault();mfStep(e.shiftKey?-1:1);return true}}
+  const mod=e.ctrlKey||e.metaKey;if(!mod||e.altKey)return false;const k=String(latKey(e)).toLowerCase();
   if((k==='z'||k==='y')&&!kbTyping(e.target)){e.preventDefault();return true}   // outside a text field the browser would undo in the hidden Markdown text
   if(k==='s'){e.preventDefault();mdSaveCur(e.shiftKey);return true}
+  if(k==='f'&&!e.shiftKey){e.preventDefault();mdFindOpen();return true}
   if(k==='+'||k==='='){e.preventDefault();mdZoom(mdZ+.1);return true}
   if(k==='-'){e.preventDefault();mdZoom(mdZ-.1);return true}
   if(k==='0'||e.code==='Digit0'){e.preventDefault();mdZoom(1);return true}
@@ -8833,7 +8912,7 @@ $('#mdBtnRead').onclick=()=>{if(TAB&&TAB.kind==='md')mdView(TAB,'read',true)};
 $('#mdBtnEdit').onclick=()=>{if(TAB&&TAB.kind==='md')mdView(TAB,'edit',true)};
 $('#mdDiscard').onclick=()=>mdDiscard(TAB);$('#mdUndisc').onclick=()=>mdUndiscard(TAB);
 $('#mdSave').onclick=()=>mdSaveCur(false);$('#mdSaveAs').onclick=()=>mdSaveCur(true);
-{const sl=setLang;setLang=function(l){sl(l);for(const t of TABS)if(t.md&&t.md.ro&&t.md.doc){dxRelabel(t.md.doc);dxRegion(t.md.rd,t.md)}}}
+{const sl=setLang;setLang=function(l){sl(l);for(const t of TABS)if(t.md&&t.md.ro&&t.md.doc){dxRelabel(t.md.doc);dxRegion(t.md.rd,t.md)}mfRun(true)}}
 Object.assign(I18N_EN,{
   'Auf Seite verschieben':'Move to page','Auf nächste Seite verschieben':'Move to next page','Auf vorherige Seite verschieben':'Move to previous page','Tabellenzeile markieren':'Mark table row','Tabellenspalte markieren':'Mark table column','Auswahl löschen':'Delete selection','Diese Taste ist fest vergeben.':'This key is fixed.','Die Datei wird nach der Texterkennung geöffnet.':'The file opens after text recognition.','Dateien aus Netzwerkordnern öffnet Layr nicht. Bitte die Datei zuerst auf diesen Computer kopieren.':'Layr does not open files from network folders. Please copy the file to this computer first.','Tasten mit AltGr gehen nicht als Kürzel. Bitte eine andere wählen.':'Keys with AltGr cannot be used as shortcuts. Please choose another one.',
   'Word öffnen':'Open Word','Word-Dokument (.docx), nur lesen':'Word document (.docx), read only','Word-Dokument':'Word document','Nur lesen':'Read only','Word-Dokument, nur lesen':'Word document, read only',
@@ -9651,7 +9730,7 @@ addEventListener('keydown',e=>{
     if(kbTyping(e.target)&&!a.text)return;   // typing in the Markdown text field: only text-safe actions (save) may fire
     const md=a.id==='save'||a.id==='saveAs';
     const zoom={zoomIn:.1,zoomOut:-.1}[a.id];
-    if(md||zoom||['tabNext','tabPrev','tabClose','open','recent'].includes(a.id)){e.preventDefault();e.stopImmediatePropagation();if(md)mdSaveCur(a.id==='saveAs');else if(zoom)mdZoom(mdZ+zoom);else a.run()}
+    if(md||zoom||['tabNext','tabPrev','tabClose','open','recent','find'].includes(a.id)){e.preventDefault();e.stopImmediatePropagation();if(md)mdSaveCur(a.id==='saveAs');else if(zoom)mdZoom(mdZ+zoom);else a.run()}
     return}
   if(e.key==='Escape'&&(ctx.hidden||ctx._ah)){const vis=id=>{const d=document.getElementById(id);return d&&!d.hidden&&!d._ah};
     if(vis('kbDlg')){e.preventDefault();e.stopImmediatePropagation();kbOpen(false);return}if(vis('wrDlg')&&!vis('asrDlg')){e.preventDefault();e.stopImmediatePropagation();wrOpen(false);return}}

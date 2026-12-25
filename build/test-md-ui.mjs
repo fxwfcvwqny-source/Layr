@@ -110,6 +110,30 @@ try {
   ok('Forced colors: unsaved dot in the tab, toast border and text field focus are visible', J(fc) === J({ dot: true, toast: '1pxsolid', ta: 'solid', doc: true }), fc);
   await media();
 
+  // ---- find
+  const find = (q, more = '') => run(`$i('mdFindIn').value=${J(q)};mfRun();${more};return{n:MF.hits.length,cur:MF.cur,count:$i('mdFindCnt').textContent,marks:(CSS.highlights.get('md-find')||{size:0}).size}`);
+  const f1 = await run(`const m=TAB.md;m.rd.scrollTop=0;m.rd.focus();const r={p:key('f',{ctrlKey:true})};await w(50);r.focus=document.activeElement.id;r.open=shown('mdFind');r.pdf=FD.open;return r`);
+  ok('Find: Ctrl+F opens the bar with the focus in the field, not the PDF search', J(f1) === J({ p: true, focus: 'mdFindIn', open: true, pdf: false }), f1);
+  const f2 = [await find('WORT'), await find('fetter  wort'), await find('Titel Ein'), await find('.*'), await find('gibt es nicht')];
+  ok('Find: case and spaces do not matter, across bold text, not across paragraphs, no pattern characters', J(f2.map(r => [r.n, r.count, r.marks])) === J([[3, '1 von 3', 3], [1, '1 von 1', 1], [0, 'Keine Treffer', 0], [0, 'Keine Treffer', 0], [0, 'Keine Treffer', 0]]), f2);
+  const f3 = await run(`const m=TAB.md,c=()=>$i('mdFindCnt').textContent,r=[],seen=()=>{const a=mfRange(MF.hits[MF.cur],true).getBoundingClientRect(),b=mfScroller().getBoundingClientRect();return a.top>=b.top&&a.bottom<=b.bottom};
+    document.documentElement.dataset.motion='off';$i('mdFindIn').value='wort';$i('mdFindIn').focus();key('Enter');r.push(c());key('Enter');r.push(c());key('F3');await w(100);r.push(c(),seen(),m.rd.scrollTop>500);key('Enter');r.push(c());key('Enter',{shiftKey:true});r.push(c());return r`);
+  ok('Find: Enter, Shift+Enter and F3 step around the hits, the hit is scrolled into view', J(f3) === J(['1 von 3', '2 von 3', '3 von 3', true, true, '1 von 3', '3 von 3']), f3);
+  const f4 = await run(`const m=TAB.md,r={};m.ta.scrollTop=0;m.sEdit=0;key('e',{ctrlKey:true});await w(100);const mir=m.pane.querySelector('.md-mir');r.count=MF.hits.length;r.same=[mir.scrollHeight===m.ta.scrollHeight,mir.clientWidth===m.ta.clientWidth];
+    $i('mdFindIn').focus();MF.cur=1;key('Enter');await w(150);r.scroll=m.ta.scrollTop>500&&mir.scrollTop===m.ta.scrollTop;
+    type(TAB,m.ta.value+'noch ein Wort');await w(300);r.live=[MF.hits.length,MF.cur];key('Escape');await w(50);r.sel=m.ta.value.slice(m.ta.selectionStart,m.ta.selectionEnd);r.focus=document.activeElement===m.ta;r.closed=!MF.open&&!CSS.highlights.size&&!m.pane.querySelector('.md-mir');
+    type(TAB,m.base);mdView(TAB,'read');return r`);
+  ok('Find: edit view marks through a copy that lines up with the text field, follows typing, Esc selects the hit', J(f4) === J({ count: 3, same: [true, true], scroll: true, live: [4, 2], sel: 'Wort', focus: true, closed: true }), f4);
+  const big = await run(`const m=TAB.md;type(TAB,'ab '.repeat(300000));mdView(TAB,'read');m.rd.scrollTop=0;mdFindOpen();$i('mdFindIn').value='ab';const t=performance.now();mfRun();const ms=performance.now()-t,r=[$i('mdFindCnt').textContent,ms<3000];mdFindClose();type(TAB,m.base);mdView(TAB,'edit');mdView(TAB,'read');return r`);
+  ok('Find: at most 5000 hits are marked in a large text', J(big) === J(['1 von 5000+', true]), big);
+
+  // ---- Word tab
+  fs.writeFileSync(D('w.docx'), zip([{ name: 'word/document.xml', data: docXml(P('Do\u00adku eins') + `<w:p>${T('Zeile')}<w:r><w:br/></w:r>${T('zwei')}</w:p>`) }]));
+  await run('mdFindOpen()'); await open('w.docx', 'docx');
+  const wd = await run(`const r={closed:!MF.open&&!shown('mdFind'),auto:shown('autoHdr'),seg:shown('mdSeg'),state:$i('mdState').textContent,e:[key('e',{ctrlKey:true}),TAB.md.view]};key('f',{ctrlKey:true});const n=q=>{$i('mdFindIn').value=q;mfRun();return MF.hits.length};
+    r.n=[n('doku'),n('zeilezwei'),n('zeile zwei')];key('Escape');r.focus=document.activeElement===TAB.md.rd;key('+',{ctrlKey:true});r.fs=parseFloat(getComputedStyle(TAB.md.doc).fontSize);key('0',{ctrlKey:true});return r`);
+  ok('Word tab: find (soft hyphen skipped, line break is a space) and zoom work, no autosave switch, no edit view; the search of the other tab was closed', J(wd) === J({ closed: true, auto: false, seg: false, state: '', e: [true, 'read'], n: [1, 0, 1], focus: true, fs: 16.5 }), wd);
+
   // ---- read-only file
   fs.writeFileSync(D('ro.md'), 'fest\n'); fs.chmodSync(D('ro.md'), 0o444); await open('ro.md');
   const lock = await run(`const r=[TAB.md.locked,shown('mdLocked'),/Speichern unter/.test($i('mdLocked').textContent)];await tabClose(TAB);r.push(shown('mdLocked'));return r`);
