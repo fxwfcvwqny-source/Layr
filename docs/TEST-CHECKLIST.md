@@ -4,10 +4,10 @@ Installiere den Entwurf 3.12.0 (Windows: `Layr-Setup-3.12.0.exe`, Linux: `.deb`/
 Format je Zeile: Was tun, dann "→" was du sehen sollst. [Linux] / [Windows] = nur dort prüfen. Alle Schalter stehen im Menü Einstellungen (Zahnrad) bzw. unter "Design anpassen" / "Schreiben & Rechtschreibung".
 Windows-Skalierung: vorab notieren (Einstellungen, Anzeige) und möglichst bei 100 %, 125 % und 150 % prüfen (Layr danach neu starten). Schwerpunkt dort: scharfe Symbole, Icons, Speicheranzeige, Zahlen unten, Objektleiste.
 
-## 1. Installation und Update von 3.9.0
-- [ ] Über eine vorhandene 3.9.0 installieren → Einstellungen (Design, Leiste, Tastenkürzel) wie vorher.
-- [ ] Datei öffnen, die in 3.9.0 ungespeichert bearbeitet und nicht gespeichert wurde → Wiederherstellung bietet die Anmerkungen weiter an.
-- [ ] Alte, in 3.9.0 gespeicherte PDF öffnen → sieht unverändert aus, Objekte bearbeitbar.
+## 1. Installation und Update von 3.10.0
+- [ ] Über eine vorhandene 3.10.0 installieren → Einstellungen (Design, Leiste, Tastenkürzel) wie vorher.
+- [ ] Datei öffnen, die in 3.10.0 ungespeichert bearbeitet und nicht gespeichert wurde → Wiederherstellung bietet die Anmerkungen weiter an.
+- [ ] Alte, in 3.10.0 gespeicherte PDF öffnen → sieht unverändert aus, Objekte bearbeitbar.
 - [ ] [Windows] Fenster-, Taskleisten- und Exe-Symbol → transparenter Hintergrund, kein schwarzes Quadrat (Installer darf es haben).
 - [ ] [Linux] Fenstersymbol unter GNOME/Wayland bleibt schwarz → bekannte Grenze.
 

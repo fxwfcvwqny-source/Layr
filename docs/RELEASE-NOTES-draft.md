@@ -1,5 +1,15 @@
 # Layr 3.12.0 (unreleased)
 
+## Highlights
+
+- Safer saving: files changed by another program are not silently overwritten.
+- Pen strokes are no longer cut off by a resting palm.
+- Markdown: read, edit, autosave. Word (.docx): read only.
+- Network plan and Gantt chart with critical path.
+- Move a PDF tab into its own window.
+- Move objects between pages; delete table rows and columns.
+- Dictation: three models to choose from.
+
 Versions 3.10.1 to 3.11.0 were not published; everything since 3.10.0 is listed here.
 
 ## Data safety fixes
@@ -30,7 +40,7 @@ Versions 3.10.1 to 3.11.0 were not published; everything since 3.10.0 is listed 
 - Objects can be dragged across a page boundary onto another page (the target page is outlined, Esc cancels, one undo step).
 - Tables: mark columns (handle above the column, menu, or Alt+Arrow left/right) and delete them with Del or Backspace.
 - Dictation: three speech models to choose from under *Settings → Writing & spelling → Dictation*: NVIDIA Parakeet v3 (default), Parakeet Ultra (by Moondream, based on v3, test) and OpenAI Whisper turbo (more languages; needs over 2 GB of memory and is slower; when German and English are mixed in one breath, one language may get lost). Each one is downloaded only after you agree. An installed Parakeet v3 keeps working; updating it is optional.
-- Dictation: the models are downloaded from Layr's own repository (the sherpa-onnx packages, as downloaded on 2026-12-25), failures show clear messages, and "Load model from file" installs it offline with the same checks. The release workflow checks the pinned models and stops if a file was replaced; a weekly scheduled check is included and only runs once it is on the main branch.
+- Dictation: the models are downloaded from Layr's own repository (the sherpa-onnx packages, as downloaded on 2026-12-25), failures show clear messages, and "Load model from file" installs it offline with the same checks.
 
 ## Interface and transitions
 
