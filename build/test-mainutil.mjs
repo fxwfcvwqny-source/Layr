@@ -50,6 +50,9 @@ const run = (fsx, platform) => { const waits = []; try { u.replaceFile('t', 'x',
   const runs = async (heard, langs, last, text = 'x') => { const used = []; const r = await decodeInLangs(async l => { used.push(l || 'auto'); return { text, lang: l || heard }; }, langs, last); return used.join('+') + '=' + r.lang; };
   const got = [await runs('en', []), await runs('en', ['tr']), await runs('en', ['de', 'en']), await runs('nl', ['de', 'en']), await runs('nl', ['de', 'en'], 'en'), await runs('nl', ['de', 'en'], 'tr'), await runs('', ['de', 'en']), await runs('nl', ['de', 'en'], '', '')];
   t('languages: none = automatic, one = always that one, several = a second pass only for another language', String(got) === 'auto=en,tr=tr,auto=en,auto+de=de,auto+en=en,auto+de=de,auto=,auto=nl', got);
+  const kept = async second => (await decodeInLangs(async l => l ? second() : { text: 'first', lang: 'nl' }, ['de', 'en'], '')).text;
+  const back = [await kept(() => ({ text: '', lang: 'de' })), await kept(() => { throw new Error('x'); })];
+  t('languages: a second pass that fails or gives nothing keeps the first result', String(back) === 'first,first', back);
   // the helper itself, with a stand-in for sherpa-onnx that "hears" the languages in `heard`
   const { EventEmitter } = require('node:events'), log = [], heard = ['en', 'nl', 'nl', 'de'], out = new Map(), port = new EventEmitter(); let lang = null, busy = 0, overlap = false;
   class Rec { static async createAsync(c) { log.push('load:' + (c.modelConfig.whisper ? c.modelConfig.whisper.task : 'parakeet')); lang = c.modelConfig.whisper?.language; return new Rec(); }

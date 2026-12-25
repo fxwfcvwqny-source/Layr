@@ -72,6 +72,8 @@ const cleanLangs = v => [...new Set(Array.isArray(v) ? v : [])].filter(l => LANG
 async function decodeInLangs(run, langs, last) {
   if (langs.length === 1) return run(langs[0]);
   const r = await run('');
-  return !langs.length || !r.text || !r.lang || langs.includes(r.lang) ? r : run(langs.includes(last) ? last : langs[0]);
+  if (!langs.length || !r.text || !r.lang || langs.includes(r.lang)) return r;
+  // a second pass that fails or gives nothing must not lose what the first one heard
+  try { const again = await run(langs.includes(last) ? last : langs[0]); return again.text ? again : r; } catch (e) { return r; }
 }
 module.exports = { MODELS, DEFAULT, isModel, installedState, pickModel, LANGS, cleanLangs, decodeInLangs };
