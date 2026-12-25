@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-WNNiksUr9fuqnQUPk8jgXV9kNT14rxqrJiYqFQe/ygw=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-yHVeE0Qukmzs5Ig+w5OFZZhsGGKBj8wABWz87ZdE9f4=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -8919,10 +8919,10 @@ function mfStep(d){if($('#mdFindIn').value.trim()!==MF.q){mfRun();return}const n
 function mdFindOpen(){if(!TAB||!TAB.md||!TAB.md.rd)return;const b=$('#mdFind');
   if(!MF.open){MF.open=true;MF.t=TAB;showEl(b);findOrigin(b);$('#bFind').setAttribute('aria-pressed','true');mfRun()}
   const i=$('#mdFindIn');i.focus({preventScroll:true});i.select()}
-// quiet: the tab goes away, the focus is not ours
-function mdFindClose(quiet){if(!MF.open)return;const m=MF.t.md,h=MF.hits[MF.cur],edit=m.view==='edit';clearTimeout(MF.T);
+// quiet: the tab goes away, the focus is not ours. The hit is selected only if the caret is not in use and the text is still the one that was searched
+function mdFindClose(quiet){if(!MF.open)return;const m=MF.t.md,h=MF.hits[MF.cur],edit=m.view==='edit',sel=edit&&h&&document.activeElement!==m.ta&&MF.txt.s===m.ta.value+' ';clearTimeout(MF.T);
   MF.open=false;MF.t=MF.txt=null;MF.hits=[];MF.cur=-1;MF.q='';mfPaint();mfMirrorOff();animHide($('#mdFind'));$('#bFind').setAttribute('aria-pressed','false');
-  if(quiet||!m.rd)return;if(edit&&h)m.ta.setSelectionRange(h[0],h[1]);(edit?m.ta:m.rd).focus({preventScroll:true})}
+  if(quiet||!m.rd)return;if(sel)m.ta.setSelectionRange(h[0],h[1]);(edit?m.ta:m.rd).focus({preventScroll:true})}
 $('#mdFindIn').addEventListener('input',()=>mfSoon());
 $('#mdFindIn').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();mfStep(e.shiftKey?-1:1)}});
 $('#mdFindPrev').onclick=()=>mfStep(-1);$('#mdFindNext').onclick=()=>mfStep(1);$('#mdFindX').onclick=()=>mdFindClose();

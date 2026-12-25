@@ -124,6 +124,9 @@ try {
     type(TAB,m.ta.value+'noch ein Wort');await w(300);r.live=[MF.hits.length,MF.cur];key('Escape');await w(50);r.sel=m.ta.value.slice(m.ta.selectionStart,m.ta.selectionEnd);r.focus=document.activeElement===m.ta;r.closed=!MF.open&&!CSS.highlights.size&&!m.pane.querySelector('.md-mir');
     type(TAB,m.base);mdView(TAB,'read');return r`);
   ok('Find: edit view marks through a copy that lines up with the text field, follows typing, Esc selects the hit', J(f4) === J({ count: 3, same: [true, true], scroll: true, live: [4, 2], sel: 'Wort', focus: true, closed: true }), f4);
+  const caret = await run(`const m=TAB.md,r=[],at=()=>[m.ta.selectionStart,m.ta.selectionEnd];mdView(TAB,'edit');mdFindOpen();$i('mdFindIn').value='wort';mfRun();m.ta.focus();m.ta.setSelectionRange(3,3);key('Escape');r.push(at(),!MF.open);
+    mdFindOpen();$i('mdFindIn').value='wort';mfRun();m.ta.setSelectionRange(0,0);type(TAB,'neu '+m.ta.value);m.ta.setSelectionRange(4,4);$i('mdFindX').focus();$i('mdFindX').click();r.push(at(),document.activeElement===m.ta);type(TAB,m.base);mdView(TAB,'read');return r`);
+  ok('Find: closing leaves the caret alone while typing in the text, and when the text changed since the search', J(caret) === '[[3,3],true,[4,4],true]', caret);
   const big = await run(`const m=TAB.md;type(TAB,'ab '.repeat(300000));mdView(TAB,'read');m.rd.scrollTop=0;mdFindOpen();$i('mdFindIn').value='ab';const t=performance.now();mfRun();const ms=performance.now()-t,r=[$i('mdFindCnt').textContent,ms<3000];mdFindClose();type(TAB,m.base);mdView(TAB,'edit');mdView(TAB,'read');return r`);
   ok('Find: at most 5000 hits are marked in a large text', J(big) === J(['1 von 5000+', true]), big);
 
