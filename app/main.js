@@ -227,7 +227,8 @@ else {
   });
   app.on('second-instance', (_e, argv, cwd) => {
     const f = fileArg(argv, cwd || undefined);
-    const target = targetFor(f);
+    // a Windows path md-open refuses is not compared with the open files: realpath would go to the network
+    const target = targetFor(process.platform === 'win32' && f && !isPdfPath(f) && mdWinPathBad(f) ? null : f);
     if (f) { if (target) target.opens.push(f); else earlyOpens.push(f); }
     if (target) focusWin(target);
   });
