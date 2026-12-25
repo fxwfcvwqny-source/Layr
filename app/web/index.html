@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-FaG+l+SzAQZyIIosyABc8e4nOnirWYfbxOTPeCPX7ww=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-nQT+6KHNRxux+nwuDOx8PFsoIwGeEReaxXUxCEa9lL8=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -8649,9 +8649,9 @@ try{new MutationObserver(()=>tabRender()).observe($('#fname'),{childList:true,ch
 // Text still being typed (open editor, task or note field) belongs to the document before it says whether it is clean
 window.__wbState=()=>{const st=()=>(closeEditor(),tkFlush(),ntFlush(),{dirty:rbBusy||dsBusy||TABS.some(tabDirty)||!!(S.dirty&&!S.sample&&S.bytes),auto:!!S.autoSave,rev:(S.rev||0)+mdRev});   // rev: counts every change, so a later question can tell whether something was changed since
   const run=TABS.map(t=>t.md&&t.md.saving).filter(Boolean);return run.length?Promise.all(run).then(st):st()};   // wait for a running Markdown autosave
-window.__wbSaveForClose=async()=>{const stay=m=>{toast(tr(m),1);return false};
-  for(let n=0;(tabBusy||rbBusy||dsBusy)&&$('#pwDlg').hidden&&n<TAB_WAIT;n++)await tabSleep(25);   // a tab is still loading: save only when S belongs to TAB again
-  if(!$('#pwDlg').hidden)return stay('Bitte zuerst die Passwortabfrage beenden.');if(tabBusy||rbBusy||dsBusy)return stay('Bitte kurz warten, es läuft noch eine Seitenänderung.');
+window.__wbSaveForClose=async()=>{const stay=m=>{toast(tr(m),1);return false},pwOpen=()=>{const d=$('#pwDlg');return!d.hidden&&!d._ah};   // _ah: answered, only fading out
+  for(let n=0;(tabBusy||rbBusy||dsBusy)&&!pwOpen()&&n<TAB_WAIT;n++)await tabSleep(25);   // a tab is still loading: save only when S belongs to TAB again
+  if(pwOpen())return stay('Bitte zuerst die Passwortabfrage beenden.');if(tabBusy||rbBusy||dsBusy)return stay('Bitte kurz warten, es läuft noch eine Seitenänderung.');
   closeEditor();ntFlush();
   const saveCur=async()=>{if(!(S.dirty&&!S.sample&&S.bytes))return true;if(S.autoSave){if(await autoSaveNow())return true}return save()};
   if(!await saveCur())return false;   // the tab in front first: the loop below leaves it and skips whatever is in front

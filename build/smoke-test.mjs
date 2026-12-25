@@ -5632,6 +5632,13 @@ else {
         for(const [set,run] of[[v=>rbBusy=v,()=>window.__wbSaveForClose()],[v=>dsBusy=v,()=>window.__wbSaveForClose()],[v=>dsBusy=v,()=>flushAuto()]]){S.autoSave=true;markDirty();set(true);let freed=false;setTimeout(()=>{freed=true;set(false)},800);const r=await run();out.push({r:r!==false,waited:freed,dirty:S.dirty});set(false)}
         S.autoSave=false;clearTimeout(autoT);return out})()`, 60000);
       ok('Closing the app and the flush before an update wait for a page rebuild or undo, then save', !!wt && wt.every(w => w.r && w.waited && !w.dirty) && String(untouched()) === 'false,true', { wt, same: untouched() });
+      // a password question that was just answered is still fading out: it is no longer open and must not refuse the close (motionOff: the fade also runs with reduced motion)
+      await setup(['fx-raceA.pdf']);
+      const pf = await ev(`(async()=>{const out=[],d=$('#pwDlg'),mo=motionOff;motionOff=()=>false;S.autoSave=true;
+        try{for(const busy of[false,true]){const q=pwAsk('x.pdf',false);$('#pwNo').click();await q;markDirty();let freed=!busy;if(busy){rbBusy=true;setTimeout(()=>{freed=true;rbBusy=false},800)}
+          const fading=!d.hidden&&!!d._ah,r=await window.__wbSaveForClose();out.push({fading,r,waited:freed,dirty:S.dirty});rbBusy=false;await __fx.wait(400)}}
+        finally{motionOff=mo;S.autoSave=false;clearTimeout(autoT);S.dirty=false}return out})()`, 60000);
+      ok('Closing the app right after the password question was answered: saved, not refused while the question fades out', Array.isArray(pf) && pf.length === 2 && pf.every(p => p.fading && p.r === true && p.waited && !p.dirty) && String(untouched()) === 'false,true', { pf, same: untouched() });
       // real page rebuild (a page is deleted), real undo, real pointer events: no edit gets lost and nothing stale is written
       await ev(`(()=>{window.__g={in:false,
         open:async name=>{await __fx.open(await __fx.pdf(name,3),name)},
