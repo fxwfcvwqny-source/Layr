@@ -29,7 +29,8 @@ Versions 3.10.1 to 3.11.0 were not published; everything since 3.10.0 is listed 
 - Objects can be moved to another page (context menu, Alt+Shift+PageUp/PageDown). The stacking order is kept, groups move as a whole, a group with a locked member stays, and moving onto a duplicated page gives the moved objects fresh ids. Toasts explain when nothing moved or when a redaction went along.
 - Objects can be dragged across a page boundary onto another page (the target page is outlined, Esc cancels, one undo step).
 - Tables: mark columns (handle above the column, menu, or Alt+Arrow left/right) and delete them with Del or Backspace.
-- Dictation: the model download uses the new upstream package (the upstream file was replaced again on 2026-12-24), failures show clear messages, and "Load model from file" installs it offline with the same checks. The release workflow checks the pinned model and stops if the upstream file was replaced; a weekly scheduled check is included and only runs once it is on the main branch.
+- Dictation: three speech models to choose from under *Settings → Writing & spelling → Dictation*: NVIDIA Parakeet v3 (default), Parakeet Ultra (successor of v3, test) and OpenAI Whisper turbo (more languages; needs over 2 GB of memory and is slower). Each one is downloaded only after you agree. An installed Parakeet v3 keeps working; updating it is optional.
+- Dictation: the models are downloaded from Layr's own repository (unchanged copies of the sherpa-onnx packages), failures show clear messages, and "Load model from file" installs it offline with the same checks. The release workflow checks the pinned models and stops if a file was replaced; a weekly scheduled check is included and only runs once it is on the main branch.
 
 ## Interface and transitions
 

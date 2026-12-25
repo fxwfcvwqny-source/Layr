@@ -192,6 +192,7 @@ Windows-Skalierung: vorab notieren (Einstellungen, Anzeige) und möglichst bei 1
 - [ ] "Automatisch speichern" in einem Fenster umschalten → der Schalter im anderen folgt.
 - [ ] Update "Neu starten" bzw. Terminal-Installation mit zwei Fenstern → Meldung "Bitte zuerst alle anderen Layr-Fenster schließen"; mit einem Fenster wie bisher.
 - [ ] Diktat in Fenster 1 läuft, in Fenster 2 "Sprachmodell entfernen" → wird abgelehnt. Fenster während "Modell aus Datei laden" schließen → Import bricht ab, erneuter Versuch geht.
+- [ ] Sprachmodell: Einstellungen → Diktieren zeigt drei Modelle; ein installiertes Modell lässt sich wählen (während eines Diktats oder einer Einrichtung abgelehnt), das andere Fenster zeigt die neue Wahl. Ein vor 3.12 installiertes Parakeet v3 diktiert ohne neuen Download weiter und bietet "Modell aktualisieren" nur an.
 - [ ] Absturz einer Seite (falls beobachtet) lädt nur dieses Fenster neu.
 - [ ] [Windows] Zweites Fenster: Symbol in der Taskleiste, F11, Fenster nach vorn holen.
 

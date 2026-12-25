@@ -12,13 +12,13 @@ Kennzeichnung: **[auto]** lässt sich in der Cloud mit Electron, Xvfb und CDP pr
 - [ ] CSP-Hash stimmt (`node build/update-csp-hash.mjs` meldet "already current") [auto].
 - [ ] `npm audit --package-lock-only` ohne High/Critical (Electron zählt als Laufzeit!) [auto].
 - [ ] Prüfsummen der Symbol-Bibliothek (IT/UML) unverändert zu 3.8.0 [auto].
-- [ ] Pin-Check grün: `node build/check-pins.mjs --full` (Exit 0). Der Release-Workflow bricht sonst ab; bei Exit 1 das Modell neu pinnen (`ASR_PKG` in `app/main.js`) [auto].
+- [ ] Pin-Check grün: `node build/check-pins.mjs --full` (Exit 0). Der Release-Workflow bricht sonst ab; bei Exit 1 das Modell neu pinnen (nur die Tabelle in `app/asr-models.js`) [auto].
 
 **Externe Quellen und Pins**
 
 | Quelle | Woher | Veränderlich | Pin | Prüfung | Plan B |
 |---|---|---|---|---|---|
-| Modell Parakeet (Diktat) | GitHub-Release-Asset `k2-fsa/sherpa-onnx`, Tag `asr-models` | ja (dreimal still ersetzt: 2026-11-07, 2026-12-14, 2026-12-24) | `ASR_PKG` in `app/main.js`: URL, Größe, sha256, Einzeldateien | `build/check-pins.mjs` (wöchentlich per `pin-check.yml`, `--full` im Release) | Eigenes Release-Asset im Layr-Repo oder Offline-Import aus Datei |
+| Modelle Parakeet v3, Parakeet Ultra, Whisper turbo (Diktat) | Eigenes Vorab-Release `models-2026-12-25` im Layr-Repo (Kopien der Pakete aus `k2-fsa/sherpa-onnx`, Tag `asr-models`; dort werden die Parakeet-Pakete unter gleichem Namen ersetzt). Als Vorabversion markieren, damit `releases/latest` die App-Version bleibt | nur von Hand (Asset nicht austauschen, sonst neuer Tag) | `app/asr-models.js`: Adresse, Größe, sha256, Einzeldateien. Nach jedem Hochladen mit `--full` gegen die hochgeladenen Dateien prüfen | `build/check-pins.mjs` (wöchentlich per `pin-check.yml`, `--full` im Release) | Offline-Import aus Datei |
 | Updater (nur GitHub-Version) | Eigene GitHub-Releases | nein (Entwurf, erst per Klick veröffentlicht) | Ed25519-Signatur der `latest*.yml` plus SHA-512 der Installer | `build/sign-update.mjs` im Release-Workflow | Update-Seite im Browser öffnen |
 | Deutsches Wörterbuch | npm `dictionary-de@3.0.0` (`registry.npmjs.org`), nur nach Klick | nein (npm-Versionen unveränderlich) | SHA-512 des Pakets, der `.aff` und der `.dic` in `DE_PKG` | Hash-Prüfung beim Laden | Systemwörterbuch (Linux) oder LibreOffice (Windows) |
 | OCR-Sprachdaten `deu`, `eng` | Mitgeliefert in `app/web/ocr/` (kein Download) | nein | Dateien im Repo, siehe `THIRD_PARTY_NOTICES.md` | entfällt | entfällt |
