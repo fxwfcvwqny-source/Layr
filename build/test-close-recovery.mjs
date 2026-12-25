@@ -305,10 +305,10 @@ try {
     const late = await a.run(`const f=tkFlush;tkFlush=()=>{const t=Date.now();while(Date.now()-t<300);f()};const r=__wbDiscard((S.rev||0)+mdRev,Date.now()+100);tkFlush=f;return [r,recOff]`);
     ok('Close: a discard that runs out of time while flushing does nothing', J(late) === J([false, false]), late);
     // the page discards, but main gets no confirmation: it asks again, and that question is cancelled
-    await a.run(`const f=__wbDiscard;__wbDiscard=(r,u)=>{window.__off=f(r,u)&&recOff;return false}`);
+    await a.run(`S.recB='[]';saveRun();const f=__wbDiscard,b=()=>localStorage.getItem(storeKey()+':b')!==null;window.__b=[b()];__wbDiscard=(r,u)=>{window.__off=f(r,u)&&recOff;__b.push(b());return false}`);
     answer('1 2000'); await close(a); await sleep(1000); answer('2'); await sleep(4000);
-    const r = [await count(1), await a.run('return [window.__off,recOff]')];
-    ok('Close: a window that stays open after a discard writes recovery snapshots again', J(r) === J([1, [true, false]]), r);
+    const r = [await count(1), await a.run(`return [window.__off,recOff,__b[0],__b[1],localStorage.getItem(storeKey()+':b')!==null]`)];
+    ok('Close: a window that stays open after a discard writes recovery snapshots again', J(r) === J([1, [true, false, true, false, true]]), r);
   });
   // NEXT PART
 } catch (e) { ok('test run', false, String(e && e.stack || e)); }

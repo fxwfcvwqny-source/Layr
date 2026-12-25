@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-oiZH5HaCUAwF7H9X0HO5SztdfL8uDAeaYP+iyYW1ng8=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-aP5HA08dqMY4vgavJJCUIEKDIAccmgq65XhimTl9pqc=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -11994,7 +11994,7 @@ addEventListener('afterprint',()=>{if(document.documentElement.classList.contain
 
 // files handed over by a second start open one after the other, however long a running load takes
 let openChain=Promise.resolve(),closeAsked=false; // closeAsked: main shows the "save changes?" question
-if(window.werkbank&&werkbank.onCloseAsk)werkbank.onCloseAsk(v=>{closeAsked=v;if(!v)recOff=false});   // false: the window stays open
+if(window.werkbank&&werkbank.onCloseAsk)werkbank.onCloseAsk(v=>{closeAsked=v;if(!v){recOff=false;if(S.dirty)saveRun()}});   // false: the window stays open; a cancelled discard has already dropped the ':b' entry of the snapshot
 function openSecond(name,bytes,ticket){return openChain=openChain.then(async()=>{
   // a refused gate (busy, or a save that does not finish) keeps the file in the queue
   for(let ran=false,told=false;!ran;){while(tabBusy||rbBusy||dsBusy||OCR.busy||closeAsked){   // text recognition would give up on a tab switch: wait for it
