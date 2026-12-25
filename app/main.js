@@ -808,6 +808,13 @@ async function closeAll() {
   try {
     const answers = [];
     for (const x of all) { focusWin(x); const a = await confirmClose(x); if (!a) return; answers.push(a); }
+    // while a later window was asked, one that was clean or saved may have been changed: ask again until every answer still holds
+    for (;;) {
+      const st = await Promise.all(all.map((x, i) => answers[i].discard || answers[i].noAnswer ? null : pageState(x)));
+      const i = all.findIndex((x, k) => !answers[k].discard && !answers[k].noAnswer && (!st[k] || st[k].dirty));
+      if (i < 0) break;
+      focusWin(all[i]); const a = await confirmClose(all[i]); if (!a) return; answers[i] = a;
+    }
     await Promise.all(all.map((x, i) => finishClose(x, answers[i])));
   } finally { for (const x of all) { x.closing = false; if (!x.allowClose) releaseClose(x); } }
 }

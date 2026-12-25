@@ -186,6 +186,17 @@ try {
     const s = await a.run(`return [await mdSaveTab(md('mac.md'),false),await mdSaveTab(md('mac.md'),false)]`);
     ok('Markdown: a file with only old Mac line endings is not rewritten silently', J(r) === J([true, true, true]) && disk === 'a\rb\r' && J(s) === J([false, true]) && rd('mac.md') === 'a\nb\nc', [r, disk, s, rd('mac.md')]);
   });
+  await part('Closing all, change while another window is asked', async () => {
+    const a = await start(D('a.pdf')); await a.run('flip(false)'); await a.open('one.md');
+    const b = await another(a, D('b.pdf')); await b.open('two.md'); await b.run(`type(md('two.md'),'thrown away\\n')`);
+    answer('1 5000'); await close(a, 'closeAll'); await sleep(2500);
+    answer('2'); await a.run(`type(md('one.md'),'typed late\\n')`); await sleep(5000);
+    const n = await count(2), text = n === 2 && await a.run(`return [md('one.md').md.ta.value,md('one.md').md.dirty,closeAsked]`);
+    ok('Close all: a window changed while another one was asked is asked itself', n === 2 && J(text) === J(['typed late\n', true, false]), [n, text]);
+    answer('1'); await close(a, 'closeAll');
+    const left = await count(0);
+    ok('Close all: closes once every answer holds', left === 0 && rd('two.md') === 'two.md original\n', left);
+  });
   // NEXT PART
 } catch (e) { ok('test run', false, String(e && e.stack || e)); }
 finally {
