@@ -1,0 +1,154 @@
+// Word reader limits and numbering, and the surface of Markdown and Word tabs (zoom, notes, state, find).
+// Usage: node build/test-md-ui.mjs <path to layr wrapper/exe>   (needs a display; unpackaged runs only, uses the md test hook)
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { zip } from './docx-zip.mjs';
+
+const exe = process.argv[2] && path.resolve(process.argv[2]); const PORT = 9344;
+if (!exe || !fs.existsSync(exe)) { console.error('Programmdatei fehlt: ' + exe); process.exit(2); }
+const profile = fs.mkdtempSync(os.tmpdir() + '/layr-mdui-'), dir = fs.mkdtempSync(os.tmpdir() + '/layr-mdui-md-');
+const env = { ...process.env, GTK_IM_MODULE: 'gtk-im-context-simple', XMODIFIERS: '@im=none', XDG_CONFIG_HOME: profile, APPDATA: profile, LAYR_MD_TEST_DIR: dir, LAYR_MD_TEST_LINKS: '1' };
+const D = n => path.join(dir, n), rd = n => fs.readFileSync(D(n), 'utf8'), pick = n => fs.writeFileSync(D('pick.txt'), n);
+const sleep = ms => new Promise(r => setTimeout(r, ms)), J = JSON.stringify;
+let failed = 0;
+const ok = (name, cond, extra) => { console.log(`${cond ? 'OK  ' : 'FAIL'} ${name}${extra !== undefined ? ' ' + J(extra) : ''}`); if (!cond) failed++; };
+
+const pages = async () => { try { return (await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json()).filter(t => t.type === 'page'); } catch (e) { return null; } };
+// only processes of this run: they carry the debug port or the temporary profile in their command line
+const mine = () => process.platform !== 'linux' ? [] : fs.readdirSync('/proc').filter(n => /^\d+$/.test(n) && +n !== process.pid).filter(n => {
+  try { const c = fs.readFileSync(`/proc/${n}/cmdline`, 'utf8'); return c.includes(`--remote-debugging-port=${PORT}`) || c.includes(profile); } catch (e) { return false; } }).map(Number);
+let proc = null, ws = null, seq = 0; const waiting = new Map();
+const kill = async () => {
+  try { ws && ws.close(); } catch (e) {}
+  for (const p of [proc && proc.pid, ...mine()]) { if (p) try { process.kill(p, 'SIGKILL'); } catch (e) {} }
+  for (let i = 0; i < 50 && ((await pages()) || mine().length); i++) await sleep(200);
+};
+const cdp = (method, params) => new Promise((res, rej) => { const id = ++seq; const t = setTimeout(() => { waiting.delete(id); rej(new Error('timeout ' + method)); }, 30000);
+  waiting.set(id, v => { clearTimeout(t); res(v); }); ws.send(J({ id, method, params })); });
+const ev = async code => { const r = await cdp('Runtime.evaluate', { expression: code, awaitPromise: true, returnByValue: true });
+  if (r.result?.exceptionDetails) throw new Error(J(r.result.exceptionDetails).slice(0, 500)); return r.result?.result?.value; };
+const HELP = `const w=n=>new Promise(r=>setTimeout(r,n)),$i=i=>document.getElementById(i),shown=i=>$i(i).getClientRects().length>0,toastText=()=>(document.querySelector('.toast')||{}).textContent||'';
+  const type=(t,v)=>{t.md.ta.value=v;t.md.ta.dispatchEvent(new Event('input'))},flip=v=>{const c=$i('autoSave');c.checked=v;c.onchange({target:c})};
+  const key=(k,o)=>{const e=new KeyboardEvent('keydown',{key:k,bubbles:true,cancelable:true,...(o||{})});(document.activeElement||document.body).dispatchEvent(e);return e.defaultPrevented};`;
+const run = code => ev(`(async()=>{${HELP}${code}})()`);
+const start = async (...files) => {
+  if (await pages()) throw new Error(`port ${PORT} is already in use`);
+  proc = spawn(exe, [`--remote-debugging-port=${PORT}`, '--remote-debugging-address=127.0.0.1', '--no-sandbox', ...files], { env, stdio: 'ignore' });
+  let t = null; for (let i = 0; i < 60 && !t; i++) { await sleep(500); t = ((await pages()) || []).find(x => /index\.html/.test(x.url)); }
+  if (!t) throw new Error('app did not start');
+  ws = new WebSocket(t.webSocketDebuggerUrl); waiting.clear();
+  ws.onmessage = e => { const m = JSON.parse(e.data); const f = waiting.get(m.id); if (f) { waiting.delete(m.id); f(m); } };
+  await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
+  for (let i = 0; i < 60; i++) { if (await ev('typeof S==="object"&&!!S.bytes&&!tabBusy&&typeof mdAuto==="function"').catch(() => false)) break; await sleep(500); }
+  await sleep(1500);
+};
+const open = async (n, kind) => { pick(n); return await run(`return await mdOpenFile(null${kind ? ',' + J(kind) : ''})`); };
+
+// ---- Word documents from XML
+const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:a="urn:a" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+const T = t => `<w:r><w:t>${t}</w:t></w:r>`, P = (t, ppr = '') => `<w:p><w:pPr>${ppr}</w:pPr>${T(t)}</w:p>`;
+const docXml = body => `<w:document ${NS}><w:body>${body}</w:body></w:document>`;
+// renders in the page; expr builds the body there, so large documents need no large message
+const render = (body, parts = {}, ask = 'box.innerHTML') => run(`const t=performance.now(),d=docxRender({'word/document.xml':${J(docXml('@'))}.replace('@',()=>${body}),...${typeof parts === 'string' ? parts : J(parts)}},[]);
+  const box=document.createElement('div');box.appendChild(d.frag);return{ms:Math.round(performance.now()-t),cut:d.notes.some(n=>/gekürzt/.test(n)),got:${ask}}`);
+
+try {
+  await start();
+  // a packaged app has no test hooks: native dialogs would block the run
+  if ((await ev('werkbank.mdState()'))?.testHook !== true) { console.log('SKIP Markdown and Word surface: needs the main-process test hooks (unpackaged only)'); await kill(); fs.rmSync(profile, { recursive: true, force: true }); fs.rmSync(dir, { recursive: true, force: true }); process.exit(0); }
+  await run(`$i('langDlg').hidden=true;flip(false)`);
+
+  // ---- Word reader: limits
+  const blips = await render(`'<w:p><w:r><w:drawing><a:x>'+'<a:blip/>'.repeat(70000)+'</a:x></w:drawing></w:r></w:p>'`);
+  ok('Word: 70000 pictures in one drawing do not freeze the window, note "shortened"', blips.ms < 3000 && blips.cut && /Bild nicht angezeigt/.test(blips.got), blips);
+  const wide = await render(`'<w:tbl><w:tr>'+'<w:tc><w:tcPr><w:gridSpan w:val="63"/></w:tcPr></w:tc>'.repeat(8000)+'</w:tr>'+${J(`<w:tr><w:trPr><w:gridBefore w:val="63"/></w:trPr><w:tc>${P('x')}</w:tc><w:tc><w:tcPr><w:gridSpan w:val="63"/></w:tcPr>${P('y')}</w:tc><w:tc><w:tcPr><w:gridSpan w:val="2"/></w:tcPr>${P('z')}</w:tc></w:tr>`)}+'</w:tbl>'`, {}, `[...box.querySelectorAll('tr')].map(r=>[...r.children].reduce((n,c)=>n+c.colSpan,0))`);
+  ok('Word: a table row has at most 128 columns (with gridBefore), note "shortened"', wide.cut && J(wide.got) === '[126,127]', wide);
+  const bloat = await render(`${J(P('x', '<w:pStyle w:val="a"/>'))}.repeat(2000)`, `{'word/styles.xml':${J(`<w:styles ${NS}><w:style w:styleId="a"><w:basedOn w:val="a"/><w:rPr>@<w:b/></w:rPr></w:style></w:styles>`)}.replace('@','<w:x/>'.repeat(140000))}`, `[box.querySelectorAll('p').length,box.querySelectorAll('strong').length]`);
+  ok('Word: a huge style based on itself is read once', bloat.ms < 4000 && J(bloat.got) === '[2000,2000]', bloat);
+  const st = (id, name, base, ppr, rpr = '') => `<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${name}"/>${base ? `<w:basedOn w:val="${base}"/>` : ''}<w:pPr>${ppr}</w:pPr><w:rPr>${rpr}</w:rPr></w:style>`;
+  const inh = await render(J(P('a', '<w:pStyle w:val="C"/>') + P('b', '<w:pStyle w:val="D"/>') + P('c', '<w:pStyle w:val="E"/>') + P('d', '<w:pStyle w:val="A"/>')), { 'word/styles.xml': `<w:styles ${NS}>${st('A', 'A', 'B', '', '<w:b/>') + st('B', 'B', 'A', '', '<w:i/>') + st('C', 'C', 'A', '', '<w:b w:val="0"/>') + st('D', 'D', 'H', '') + st('H', 'heading 2', '', '') + st('E', 'E', 'H', '<w:outlineLvl w:val="9"/>')}</w:styles>` });
+  ok('Word: inherited styles: the nearest value wins, headings over basedOn, a cycle ends', inh.got === '<p><em>a</em></p><h2>b</h2><p>c</p><p><strong><em>d</em></strong></p>', inh.got);
+
+  // ---- Word reader: numbering
+  const num = (n, l = 0) => `<w:numPr><w:ilvl w:val="${l}"/><w:numId w:val="${n}"/></w:numPr>`;
+  const lvl = (i, f, text = '', more = '', start = 1) => `<w:lvl w:ilvl="${i}"><w:start w:val="${start}"/><w:numFmt w:val="${f}"/>${more}<w:lvlText w:val="${text}"/></w:lvl>`;
+  const numbering = { 'word/numbering.xml': `<w:numbering ${NS}><w:abstractNum w:abstractNumId="1"><w:numStyleLink w:val="L"/></w:abstractNum><w:abstractNum w:abstractNumId="2">${lvl(0, 'decimal', '%1.')}<w:styleLink w:val="L"/></w:abstractNum>`
+    + `<w:abstractNum w:abstractNumId="3">${lvl(0, 'upperRoman', '%1.') + lvl(1, 'lowerLetter', '%1.%2)') + lvl(2, 'decimal', '%1.%2.%3', '<w:isLgl/>') + lvl(3, 'bullet', 'o')}</w:abstractNum>`
+    + `<w:num w:numId="1"><w:abstractNumId w:val="1"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="2"/></w:num><w:num w:numId="3"><w:abstractNumId w:val="2"/><w:lvlOverride w:ilvl="0">${lvl(0, 'upperRoman', '', '', 4)}</w:lvlOverride></w:num><w:num w:numId="4"><w:abstractNumId w:val="3"/></w:num></w:numbering>` };
+  const link = await render(J(P('a', num(1)) + P('b', num(1))), numbering);
+  ok('Word: a list whose levels come from a list style (numStyleLink) is numbered', link.got === '<ol><li>a</li><li>b</li></ol>', link.got);
+  const over = await render(J(P('a', num(3)) + P('b', num(3))), numbering);
+  ok('Word: w:lvlOverride with its own level wins (format and start)', over.got === '<ol type="I" start="4"><li>a</li><li>b</li></ol>', over.got);
+  const H = (n, t, p = '') => P(t, `<w:pStyle w:val="H${n}"/>${p}`);
+  const heads = await render(J(H(2, 'früh') + H(1, 'Eins') + H(2, 'A') + H(2, 'B') + H(3, 'tief') + H(1, 'Zwei') + H(2, 'C') + H(1, 'ohne', '<w:numPr><w:numId w:val="0"/></w:numPr>') + H(4, 'Punkt')),
+    { ...numbering, 'word/styles.xml': `<w:styles ${NS}>${[1, 2, 3, 4].map(n => st('H' + n, 'heading ' + n, '', num(4, n - 1))).join('')}</w:styles>` }, `[...box.children].map(e=>e.tagName+' '+e.textContent)`);
+  ok('Word: numbered headings show their number as text', J(heads.got) === J(['H2 I.a) früh', 'H1 I. Eins', 'H2 I.a) A', 'H2 I.b) B', 'H3 1.2.1 tief', 'H1 II. Zwei', 'H2 II.a) C', 'H1 ohne', 'H4 Punkt']), heads.got);
+
+  // ---- surface of a Markdown tab
+  const size = (width, height = 800) => cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+  const media = (...f) => cdp('Emulation.setEmulatedMedia', { features: f.map(([name, value]) => ({ name, value })) });
+  await size(1300);
+  const text = '# Titel\n\nEin **fet**ter Wort und noch ein wort.\n\n' + Array.from({ length: 80 }, (_, i) => `Absatz ${i} mit etwas Text\n`).join('\n') + '\nletztes Wort\n';
+  fs.writeFileSync(D('a.md'), text); await open('a.md');
+  const z = await run(`const m=TAB.md,fs=e=>parseFloat(getComputedStyle(e).fontSize),r={};m.rd.focus();r.p=[key('+',{ctrlKey:true}),key('=',{ctrlKey:true})];r.up=[fs(m.doc),fs(m.ta)];
+    key('0',{ctrlKey:true});r.zero=[fs(m.doc),fs(m.ta)];for(let i=0;i<9;i++)key('-',{ctrlKey:true});r.min=fs(m.doc);r.toast=toastText();key('0',{ctrlKey:true});return r`);
+  ok('Zoom: Ctrl +/-/0 sizes the text of both views, 50 % is the smallest', J(z) === J({ p: [true, true], up: [18, 16.8], zero: [15, 14], min: 7.5, toast: 'Zoom 50 %' }), z);
+  const seg = await run(`const m=TAB.md,r=[];m.rd.focus();const s=()=>r.push([m.view,$i('mdBtnRead').getAttribute('aria-pressed'),$i('mdBtnEdit').getAttribute('aria-pressed'),(document.activeElement===m.ta)+'']);
+    key('e',{ctrlKey:true});s();key('у',{ctrlKey:true,code:'KeyE'});s();await w(400);const i=document.querySelector('#mdSeg .seg-ind').getBoundingClientRect(),b=$i('mdBtnRead').getBoundingClientRect();return{r,glide:Math.abs(i.left-b.left)<2&&Math.abs(i.width-b.width)<2}`);
+  ok('Read/edit: one segmented control, Ctrl+E switches (also on a Cyrillic layout), the highlight follows', J(seg.r) === J([['edit', 'false', 'true', 'true'], ['read', 'true', 'false', 'false']]) && seg.glide, seg);
+  const state = await run(`const t=TAB,r=[],s=()=>r.push([$i('mdState').textContent,shown('mdDot')]);s();type(t,t.md.base+'x');s();await mdSaveTab(t,false,true);s();setLang('en');await w(50);s();setLang('de');await w(50);s();return{r,auto:shown('autoHdr'),role:$i('mdState').getAttribute('role')}`);
+  ok('State next to the name (de/en), autosave switch visible', J(state) === J({ r: [['Gespeichert', false], ['Nicht gespeichert', true], ['Gespeichert', false], ['Saved', false], ['Gespeichert', false]], auto: true, role: 'status' }), state);
+  const narrow = [];
+  for (const w of [860, 420]) { await size(w); narrow.push(await run(`type(TAB,TAB.md.base+'y');await w(200);const y=[...$i('mdBar').querySelectorAll('button')].map(b=>b.getBoundingClientRect());const r={row:y.every(b=>Math.abs(b.top+b.height/2-y[0].top-y[0].height/2)<2),fits:y.every(b=>b.right<=innerWidth&&b.width>=24),label:$i('mdBtnRead').getAttribute('aria-label'),text:shown('mdBtnRead')&&$i('mdBtnRead').querySelector('span').getClientRects().length,pill:document.querySelector('#mdSeg .seg-ind').getClientRects().length};type(TAB,TAB.md.base);return r`)); }
+  ok('Narrow window (860 and 420 px): one row, read/edit as icons with a name', narrow.every(r => r.row && r.fits && r.label === 'Lesen' && r.text === 0 && r.pill === 1), narrow);
+  await size(1300);
+  await media(['forced-colors', 'active']);
+  const fc = await run(`const m=TAB.md;type(TAB,m.base+'z');key('e',{ctrlKey:true});toast('Hallo');await w(400);const cs=e=>getComputedStyle(e),td=cs(document.querySelector('.tab.on .td')),t=cs(document.querySelector('.toast'));
+    const r={dot:td.backgroundColor!==cs(document.querySelector('.tab.on')).backgroundColor,toast:t.borderTopWidth+t.borderTopStyle,ta:cs(m.ta).outlineStyle};mdView(TAB,'read');const probe=document.createElement('i');probe.style.cssText='forced-color-adjust:none;color:CanvasText;background:Canvas';document.body.append(probe);r.doc=cs(m.doc).backgroundColor===cs(probe).backgroundColor&&cs(m.doc).color===cs(probe).color;probe.remove();type(TAB,m.base);mdView(TAB,'read');return r`);
+  ok('Forced colors: unsaved dot in the tab, toast border and text field focus are visible', J(fc) === J({ dot: true, toast: '1pxsolid', ta: 'solid', doc: true }), fc);
+  await media();
+
+  // ---- find
+  const find = (q, more = '') => run(`$i('mdFindIn').value=${J(q)};mfRun();${more};return{n:MF.hits.length,cur:MF.cur,count:$i('mdFindCnt').textContent,marks:(CSS.highlights.get('md-find')||{size:0}).size}`);
+  const f1 = await run(`const m=TAB.md;m.rd.scrollTop=0;m.rd.focus();const r={p:key('f',{ctrlKey:true})};await w(50);r.focus=document.activeElement.id;r.open=shown('mdFind');r.pdf=FD.open;return r`);
+  ok('Find: Ctrl+F opens the bar with the focus in the field, not the PDF search', J(f1) === J({ p: true, focus: 'mdFindIn', open: true, pdf: false }), f1);
+  const f2 = [await find('WORT'), await find('fetter  wort'), await find('Titel Ein'), await find('.*'), await find('gibt es nicht')];
+  ok('Find: case and spaces do not matter, across bold text, not across paragraphs, no pattern characters', J(f2.map(r => [r.n, r.count, r.marks])) === J([[3, '1 von 3', 3], [1, '1 von 1', 1], [0, 'Keine Treffer', 0], [0, 'Keine Treffer', 0], [0, 'Keine Treffer', 0]]), f2);
+  const f3 = await run(`const m=TAB.md,c=()=>$i('mdFindCnt').textContent,r=[],seen=()=>{const a=mfRange(MF.hits[MF.cur],true).getBoundingClientRect(),b=mfScroller().getBoundingClientRect();return a.top>=b.top&&a.bottom<=b.bottom};
+    document.documentElement.dataset.motion='off';$i('mdFindIn').value='wort';$i('mdFindIn').focus();key('Enter');r.push(c());key('Enter');r.push(c());key('F3');await w(100);r.push(c(),seen(),m.rd.scrollTop>500);key('Enter');r.push(c());key('Enter',{shiftKey:true});r.push(c());return r`);
+  ok('Find: Enter, Shift+Enter and F3 step around the hits, the hit is scrolled into view', J(f3) === J(['1 von 3', '2 von 3', '3 von 3', true, true, '1 von 3', '3 von 3']), f3);
+  const f4 = await run(`const m=TAB.md,r={};m.ta.scrollTop=0;m.sEdit=0;key('e',{ctrlKey:true});await w(100);const mir=m.pane.querySelector('.md-mir');r.count=MF.hits.length;r.same=[mir.scrollHeight===m.ta.scrollHeight,mir.clientWidth===m.ta.clientWidth];
+    $i('mdFindIn').focus();MF.cur=1;key('Enter');await w(150);r.scroll=m.ta.scrollTop>500&&mir.scrollTop===m.ta.scrollTop;
+    type(TAB,m.ta.value+'noch ein Wort');await w(300);r.live=[MF.hits.length,MF.cur];key('Escape');await w(50);r.sel=m.ta.value.slice(m.ta.selectionStart,m.ta.selectionEnd);r.focus=document.activeElement===m.ta;r.closed=!MF.open&&!CSS.highlights.size&&!m.pane.querySelector('.md-mir');
+    type(TAB,m.base);mdView(TAB,'read');return r`);
+  ok('Find: edit view marks through a copy that lines up with the text field, follows typing, Esc selects the hit', J(f4) === J({ count: 3, same: [true, true], scroll: true, live: [4, 2], sel: 'Wort', focus: true, closed: true }), f4);
+  const big = await run(`const m=TAB.md;type(TAB,'ab '.repeat(300000));mdView(TAB,'read');m.rd.scrollTop=0;mdFindOpen();$i('mdFindIn').value='ab';const t=performance.now();mfRun();const ms=performance.now()-t,r=[$i('mdFindCnt').textContent,ms<3000];mdFindClose();type(TAB,m.base);mdView(TAB,'edit');mdView(TAB,'read');return r`);
+  ok('Find: at most 5000 hits are marked in a large text', J(big) === J(['1 von 5000+', true]), big);
+
+  // ---- Word tab
+  fs.writeFileSync(D('w.docx'), zip([{ name: 'word/document.xml', data: docXml(P('Do\u00adku eins') + `<w:p>${T('Zeile')}<w:r><w:br/></w:r>${T('zwei')}</w:p>`) }]));
+  await run('mdFindOpen()'); await open('w.docx', 'docx');
+  const wd = await run(`const r={closed:!MF.open&&!shown('mdFind'),auto:shown('autoHdr'),seg:shown('mdSeg'),state:$i('mdState').textContent,e:[key('e',{ctrlKey:true}),TAB.md.view]};key('f',{ctrlKey:true});const n=q=>{$i('mdFindIn').value=q;mfRun();return MF.hits.length};
+    r.n=[n('doku'),n('zeilezwei'),n('zeile zwei')];key('Escape');r.focus=document.activeElement===TAB.md.rd;key('+',{ctrlKey:true});r.fs=parseFloat(getComputedStyle(TAB.md.doc).fontSize);key('0',{ctrlKey:true});return r`);
+  ok('Word tab: find (soft hyphen skipped, line break is a space) and zoom work, no autosave switch, no edit view; the search of the other tab was closed', J(wd) === J({ closed: true, auto: false, seg: false, state: '', e: [true, 'read'], n: [1, 0, 1], focus: true, fs: 16.5 }), wd);
+
+  // ---- read-only file
+  fs.writeFileSync(D('ro.md'), 'fest\n'); fs.chmodSync(D('ro.md'), 0o444); await open('ro.md');
+  const lock = await run(`const r=[TAB.md.locked,shown('mdLocked'),/Speichern unter/.test($i('mdLocked').textContent)];await tabClose(TAB);r.push(shown('mdLocked'));return r`);
+  ok('Read-only .md: visible note with "save as", gone with the tab', J(lock) === '[true,true,true,false]', lock);
+
+  // ---- recovered text: discard and undo
+  fs.writeFileSync(D('r.md'), 'alt\n'); await open('r.md');
+  await run(`type(TAB,'neu\\n');await w(3300)`); await kill(); await start(); await run(`$i('langDlg').hidden=true;await w(1000)`);
+  const bar = `[shown('mdRestored'),shown('mdDiscard'),shown('mdUndisc'),TAB.md.ta.value,TAB.md.dirty,TAB.md.paused,document.activeElement.id]`;
+  const rec = await run(`const t=TABS.find(t=>t.md&&t.md.name==='r.md');if(!t)return null;if(t!==TAB)await tabSwitch(t);flip(true);const r=[$i('mdRestored').getAttribute('role'),${bar}];$i('mdDiscard').click();r.push(${bar},TAB.md.doc.textContent);$i('mdUndisc').click();r.push(${bar});await w(3300);return r`);
+  ok('Recovered text: "discard" shows the saved text, "undo" brings it back unsaved and still paused', J(rec) === J(['status', [true, true, false, 'neu\n', true, true, rec?.[1]?.[6]], [true, false, true, 'alt\n', false, false, 'mdUndisc'], 'alt', [true, true, false, 'neu\n', true, true, 'mdDiscard']]) && rd('r.md') === 'alt\n', rec);
+  const rec2 = await run(`$i('mdDiscard').click();type(TAB,'getippt\\n');const r=[shown('mdRestored')];await w(3300);r.push(TAB.md.dirty);return r`);
+  ok('Recovered text: after "discard" typing goes on as usual, autosave included', J(rec2) === '[false,false]' && rd('r.md') === 'getippt\n', rec2);
+} catch (e) { ok('Lauf ohne Ausnahme', false, String(e && e.stack || e)); }
+await kill();
+for (const d of [profile, dir]) try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) {}
+console.log(failed ? `${failed} failed` : 'All checks passed.');
+process.exit(failed ? 1 : 0);

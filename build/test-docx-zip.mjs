@@ -191,7 +191,7 @@ is('ratio over 200', std({ data: Buffer.alloc(2e6, 'a') }), 'limit');
 }
 is('2001 entries', zip([doc(), ...Array.from({ length: 2000 }, (_, i) => ({ name: 'x/' + i, method: 0 }))]), 'limit');
 
-{ // pictures: only internal image relationships into word/media/, PNG/JPEG/GIF by signature, within the limits
+{ // pictures: only internal image relationships into word/media/ or media/, PNG/JPEG/GIF by signature, within the limits
   const png = (w, h, size = 40) => { const b = Buffer.alloc(size); b.write('89504e470d0a1a0a0000000d49484452', 'hex'); b.writeUInt32BE(w, 16); b.writeUInt32BE(h, 20); return b; };
   const jpeg = (w, h, head = []) => Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 4, 1, 2, ...head, 0xff, 0xc0, 0, 11, 8, h >> 8, h & 255, w >> 8, w & 255, 1, 1, 0x11, 0]);
   const gif = (w, h, frames = [[w, h]]) => Buffer.concat([Buffer.from('GIF89a'), Buffer.from([w & 255, w >> 8, h & 255, h >> 8, 0x80, 0, 0, 0, 0, 0, 255, 255, 255]),
@@ -205,8 +205,10 @@ is('2001 entries', zip([doc(), ...Array.from({ length: 2000 }, (_, i) => ({ name
     [{ name: 'word/media/1.bin', data: png(2, 3) }, { name: 'word/media/2.png', data: jpeg(4, 5) }, { name: 'word/media/3', data: gif(6, 7), method: 0 }]) === 'a:image/png,b:image/jpeg,c:image/gif');
   { const data = png(1, 1), r = read([img('a', 'media/x'), img('b', 'media/x'), img('a', 'media/y')], [{ name: 'word/media/x', data, method: 0 }, { name: 'word/media/y', data }]);
     t('pictures: one copy per entry with all ids, the first of a double id counts, own buffer', r.images.length === 1 && r.images[0].ids.join() === 'a,b' && data.equals(r.images[0].data) && r.images[0].data.buffer.byteLength === data.length); }
-  t('pictures: external, other type, outside word/media/, missing entry', got([img('a', 'media/x', ' TargetMode="External"'), img('b', 'media/x', '', 'oleObject'), img('c', '../word/media/x'), img('d', 'x.png'),
+  t('pictures: external, other type, outside word/media/, missing entry', got([img('a', 'media/x', ' TargetMode="External"'), img('b', 'media/x', '', 'oleObject'), img('c', '../../word/media/x'), img('d', 'x.png'),
     img('e', 'http://example.org/x.png'), img('f', 'media/no'), img('g', 'media/sub/x'), img('h', '/media/x')], [{ name: 'word/media/x', data: png(1, 1) }, { name: 'word/x.png', data: png(1, 1) }, { name: 'word/media/sub/x', data: png(1, 1) }]) === '');
+  t('pictures: media folder next to word/, targets with ".." and "/"', got([img('a', '/media/x'), img('b', '../media/y'), img('c', '../word/media/z'), img('d', '../../media/x'), img('e', '/../media/x'), img('f', '..%2F..%2Fmedia/x'), img('g', '../media/sub/x'), img('h', '../other/x')],
+    [{ name: 'media/x', data: png(1, 1) }, { name: 'media/y', data: png(1, 1) }, { name: 'word/media/z', data: png(1, 1) }, { name: 'media/sub/x', data: png(1, 1) }, { name: 'other/x', data: png(1, 1) }]) === 'a:image/png,b:image/png,c:image/png');
   t('pictures: SVG, BMP, EMF, text, empty, cut header are left out', ['<svg xmlns="http://www.w3.org/2000/svg"/>', 'BM123456789012345678901234', Buffer.from([1, 0, 0, 0, 108, 0, 0, 0]), 'hello', '', png(1, 1).subarray(0, 20), Buffer.from([0xff, 0xd8, 0xff])].every(d => one(d) === ''));
   t('pictures: wrong CRC leaves out the picture, not the document', one(png(1, 1), { crc: 1 }) === '');
   t('pictures: 5 MB per picture', one(png(1, 1, 5 * 1024 * 1024), { method: 0 }) === 'a:image/png' && one(png(1, 1, 5 * 1024 * 1024 + 1), { method: 0 }) === '');
@@ -230,7 +232,7 @@ is('2001 entries', zip([doc(), ...Array.from({ length: 2000 }, (_, i) => ({ name
     t('pictures: GIF and APNG at most 200 megapixels over all frames', one(gif(1000, 1000, Array(200).fill([1, 1]))) === 'a:image/gif' && one(gif(1000, 1000, Array(201).fill([1, 1]))) === ''
       && one(apng(200, 200)) === 'a:image/png' && one(apng(201)) === '' && one(apng(1, 201)) === '' && one(apng(0xffffffff)) === ''); }
   t('pictures: no side over 16384 pixels', one(png(16384, 1)) === 'a:image/png' && [png(16385, 1), png(1, 16385), jpeg(16385, 1), gif(1, 16385)].every(d => one(d) === ''));
-  t('pictures: target percent-encoded, with ./ and in other case', got([img('a', './media/My%20Pic.png'), img('b', 'MEDIA/y.PNG'), img('c', '/Word/Media/z'), img('d', 'media/100%'), img('e', 'media/sub%2Fx'), img('f', '%2E%2E/word/media/z')],
+  t('pictures: target percent-encoded, with ./ and in other case', got([img('a', './media/My%20Pic.png'), img('b', 'MEDIA/y.PNG'), img('c', '/Word/Media/z'), img('d', 'media/100%'), img('e', 'media/sub%2Fx'), img('f', '%2E%2E/word/media/Q')],
     [{ name: 'word/media/My Pic.png', data: png(1, 1) }, { name: 'word/media/y.png', data: png(1, 1) }, { name: 'word/media/Z', data: png(1, 1) }, { name: 'word/media/100%', data: png(1, 1) }, { name: 'word/media/sub/x', data: png(1, 1) }]) === 'a:image/png,b:image/png,c:image/png,d:image/png');
   t('pictures: GIF without trailer byte is fine, with a cut frame not', one(gif(2, 2).subarray(0, -1)) === 'a:image/gif' && one(gif(2, 2).subarray(0, -2)) === '' && one(gif(2, 2).subarray(0, -4)) === '');
   t('pictures: JPEG fill bytes are fine, junk or a restart marker before the frame header is not', one(jpeg(2, 2, [0xff])) === 'a:image/jpeg' && one(jpeg(2, 2, [0])) === '' && one(jpeg(2, 2, [0xff, 0xd0])) === '' && one(jpeg(2, 2, [0xff, 0xda, 0, 2])) === '');
