@@ -215,8 +215,8 @@ else {
         o.dlg=[$('#asrName').textContent,$('#asrNote').textContent,$('#asrLic').textContent,$('#asrSz').textContent,$('#asrDlg').hidden];asrDlgOpen(false);await w(400)}
       LANG=L0;wrOpen(true);await w(300);out.back=document.querySelector('#asrModels input:checked').value;wrOpen(false);await w(300);return out})()`, 30000);
     const d = m && m.de, e = m && m.en;
-    ok('Diktiermodelle: drei zur Wahl, Parakeet v3 ist Standard, Hinweise und Größe stehen dabei (de/en)', d && String(d.ids) === 'parakeet-v3,parakeet-ultra,whisper-turbo' && d.on === 0 && e.on === 0 && /Nachfolger von v3 \(Test\)/.test(d.txt[1]) && /488 MB/.test(d.txt[0]) && d.txt.every(t => /Nicht installiert/.test(t))
-      && /über 2 GB/.test(d.txt[2]) && /langsamer/.test(d.txt[2]) && /Successor of v3 \(test\)/.test(e.txt[1]) && /over 2 GB/.test(e.txt[2]) && !/[äöüß]/.test(e.txt.join('')), m);
+    ok('Diktiermodelle: drei zur Wahl, Parakeet v3 ist Standard, Hinweise und Größe stehen dabei (de/en)', d && String(d.ids) === 'parakeet-v3,parakeet-ultra,whisper-turbo' && d.on === 0 && e.on === 0 && /Parakeet Ultra von Moondream, auf Basis von v3 \(Test\)/.test(d.txt[1]) && /488 MB/.test(d.txt[0]) && d.txt.every(t => /Nicht installiert/.test(t))
+      && /über 2 GB/.test(d.txt[2]) && /langsamer/.test(d.txt[2]) && /Parakeet Ultra by Moondream, based on v3 \(test\)/.test(e.txt[1]) && /over 2 GB/.test(e.txt[2]) && !/[äöüß]/.test(e.txt.join('')), m);
     ok('Diktiermodelle: Zustimmung gilt für das gewählte Modell, gewechselt wird erst nach der Installation', d && [d, e].every(o => o.active === 'parakeet-v3' && o.del && /564/.test(o.info) && o.dlg[0] === 'OpenAI Whisper turbo' && /MIT/.test(o.dlg[2]) && /564/.test(o.dlg[3]) && !o.dlg[4]) && m.back === 'parakeet-v3', m); }
   { const st = await ev('werkbank.asrState()');
     if (st && st.testImport) { const r = await ev(`werkbank.asrImport('parakeet-v3')`, 60000); const left = []; const walk = d => { for (const f of fs.readdirSync(d, { withFileTypes: true })) { if (/^\.(parakeet\.download|unpack-)/.test(f.name)) left.push(f.name); if (f.isDirectory()) walk(d + '/' + f.name); } }; try { walk(profile); } catch (e) {}

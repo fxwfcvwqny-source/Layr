@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-pjgxTiu+1txiW1AJVjLk2PXFSCbLhaurveKzJ7SfNaQ=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-FaG+l+SzAQZyIIosyABc8e4nOnirWYfbxOTPeCPX7ww=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -3286,7 +3286,7 @@ const I18N_EN={'12,5':'12.5','Passt nicht auf die Seite':'Does not fit on the pa
 'Für Deutsch fehlt ein Wörterbuch. Hier kann es geladen werden.':'The German dictionary is missing. You can download it here.','Diktat beenden':'Stop dictation','Diktieren':'Dictation','Notizen':'Notes','Diktieren ist eingerichtet. Einfach sprechen.':'Dictation is set up. Just speak.',
 // 3.12: three speech models
 'Anderes Modell wählen oder entfernen: Einstellungen → Schreiben & Rechtschreibung.':'Choose another model or remove it: Settings → Writing & spelling.','Sprachmodell':'Speech model','Arbeitsspeicher:':'Memory:','Arbeitsspeicher':'Memory',
-'Standard.':'Default.','Nachfolger von v3 (Test).':'Successor of v3 (test).','Für weitere Sprachen; braucht mehr Arbeitsspeicher (über 2 GB) und ist langsamer.':'For more languages; needs more memory (over 2 GB) and is slower.',
+'Standard.':'Default.','Parakeet Ultra von Moondream, auf Basis von v3 (Test).':'Parakeet Ultra by Moondream, based on v3 (test).','Für weitere Sprachen; braucht mehr Arbeitsspeicher (über 2 GB) und ist langsamer. Werden Deutsch und Englisch in einem Atemzug gemischt, kann eine Sprache verloren gehen.':'For more languages; needs more memory (over 2 GB) and is slower. When German and English are mixed in one breath, one language may get lost.',
 'ca. 1 GB':'about 1 GB','über 2 GB':'over 2 GB','Rund 100 Sprachen, automatisch erkannt, mit Satzzeichen.':'About 100 languages, detected automatically, with punctuation.',
 'Modell: NVIDIA, Lizenz CC BY 4.0.':'Model: NVIDIA, licence CC BY 4.0.','Modell: Moondream, auf Grundlage von NVIDIA Parakeet v3, Lizenz CC BY 4.0.':'Model: Moondream, based on NVIDIA Parakeet v3, licence CC BY 4.0.','Modell: OpenAI, Lizenz MIT.':'Model: OpenAI, MIT licence.',
 'In Benutzung':'In use','In Benutzung (ältere Fassung)':'In use (earlier version)','Installiert':'Installed','Installiert (ältere Fassung)':'Installed (earlier version)','Nicht installiert':'Not installed',
@@ -9190,8 +9190,8 @@ function dictUI(){const b=document.getElementById('bMic'),bar=document.getElemen
 // the three models of app/asr-models.js: what the settings and the consent dialog say about them
 const ASR_TXT={
   'parakeet-v3':{name:'NVIDIA Parakeet v3',note:'Standard.',ram:'ca. 1 GB',lang:'Deutsch, Englisch und 23 weitere europäische Sprachen, automatisch erkannt, mit Satzzeichen.',lic:'Modell: NVIDIA, Lizenz CC BY 4.0.'},
-  'parakeet-ultra':{name:'Parakeet Ultra',note:'Nachfolger von v3 (Test).',ram:'ca. 1 GB',lang:'Deutsch, Englisch und 23 weitere europäische Sprachen, automatisch erkannt, mit Satzzeichen.',lic:'Modell: Moondream, auf Grundlage von NVIDIA Parakeet v3, Lizenz CC BY 4.0.'},
-  'whisper-turbo':{name:'OpenAI Whisper turbo',note:'Für weitere Sprachen; braucht mehr Arbeitsspeicher (über 2 GB) und ist langsamer.',ram:'über 2 GB',lang:'Rund 100 Sprachen, automatisch erkannt, mit Satzzeichen.',lic:'Modell: OpenAI, Lizenz MIT.'}};
+  'parakeet-ultra':{name:'Parakeet Ultra',note:'Parakeet Ultra von Moondream, auf Basis von v3 (Test).',ram:'ca. 1 GB',lang:'Deutsch, Englisch und 23 weitere europäische Sprachen, automatisch erkannt, mit Satzzeichen.',lic:'Modell: Moondream, auf Grundlage von NVIDIA Parakeet v3, Lizenz CC BY 4.0.'},
+  'whisper-turbo':{name:'OpenAI Whisper turbo',note:'Für weitere Sprachen; braucht mehr Arbeitsspeicher (über 2 GB) und ist langsamer. Werden Deutsch und Englisch in einem Atemzug gemischt, kann eine Sprache verloren gehen.',ram:'über 2 GB',lang:'Rund 100 Sprachen, automatisch erkannt, mit Satzzeichen.',lic:'Modell: OpenAI, Lizenz MIT.'}};
 let asrDlgId='parakeet-v3',asrView=null; // model of the consent dialog; model picked in the settings (null: the one in use)
 let asrBusy=false,asrDelArm='',asrDelT=0;
 function asrErrText(r){const e=String(r&&r.error||'');
