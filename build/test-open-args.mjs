@@ -39,7 +39,7 @@ const start = async (...files) => {
     ws.send(J({ id, method: 'Runtime.evaluate', params: { expression: code, awaitPromise: true, returnByValue: true } })); });
 };
 // a second start hands its file to the running one and ends
-const second = (file, cwd = dir) => new Promise(res => { const p = spawn(exe, ['--no-sandbox', file], { env, cwd, stdio: 'ignore' });
+const second = (...files) => new Promise(res => { const p = spawn(exe, ['--no-sandbox', ...files], { env, cwd: dir, stdio: 'ignore' });
   const t = setTimeout(() => { try { p.kill('SIGKILL'); } catch (e) {} }, 20000); p.on('exit', () => { clearTimeout(t); res(); }); });
 const until = async code => { let v; for (let i = 0; i < 60; i++) { v = await ev(code).catch(() => false); if (v) return v; await sleep(250); } return v; };
 // the tab in front once nothing is running any more
@@ -109,6 +109,13 @@ try {
     await second(pathToFileURL(D('p.pdf')).href);
     ok('Second start (Linux): a file:// address of a PDF opens', !!(await until(`!tabBusy&&!TAB.md&&/^p(\\.pdf)?$/.test(S.name)`)));
   }
+  // several files at once (multi-select, %U): every supported one gets its tab
+  const has = names => until(`!tabBusy&&${J(names)}.every(n=>TABS.some(t=>String(t.md?t.md.name:t===TAB?S.name:t.snap&&t.snap.name).replace(/\\.pdf$/,'')===n))`);
+  await start(D('p.pdf'), D('missing.md'), D('w.docx'), D('zwei ä.markdown'));
+  ok('First start: several files open, a missing one is left out', !!(await has(['p', 'w.docx', 'zwei ä.markdown'])));
+  fs.copyFileSync(D('p.pdf'), D('q.pdf'));
+  await second(D('x.docx'), D('q.pdf'));
+  ok('Second start: several files open', !!(await has(['x.docx', 'q'])));
   await start(D('p.pdf'));   // the restored draft may be in front of it
   ok('First start: a PDF still opens', !!(await until(`!tabBusy&&TABS.some(t=>!t.md&&/^p(\\.pdf)?$/.test(t===TAB?S.name:t.snap&&t.snap.name))`)));
 } catch (e) { ok('test run', false, String(e && e.stack || e)); }

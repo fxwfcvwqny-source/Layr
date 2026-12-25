@@ -132,7 +132,7 @@ const argPath = (a, cwd) => { if (process.platform === 'linux' && /^file:\/\//i.
 // Windows network paths are not touched here: md-open refuses them.
 const DOC_ARG = /\.(md|markdown|docx|docm|dotx|dotm|doc|odt|rtf)$/i;
 const isDocPath = p => { try { return DOC_ARG.test(p) && ((process.platform === 'win32' && mdWinPathBad(p)) || fs.statSync(p).isFile()); } catch (e) { return false; } };
-const fileArg = (argv, cwd = process.cwd()) => argv.slice(1).filter(a => !a.startsWith('-')).map(a => argPath(a, cwd)).find(p => isPdfPath(p) || isDocPath(p));
+const fileArgs = (argv, cwd = process.cwd()) => argv.slice(1).filter(a => !a.startsWith('-')).map(a => argPath(a, cwd)).filter(p => isPdfPath(p) || isDocPath(p));   // all of them: multi-select, %U
 const TAB_RX = /^[a-z0-9]{1,24}$/;
 const realOf = p => { try { return fs.realpathSync(p); } catch (e) { try { return path.join(fs.realpathSync(path.dirname(p)), path.basename(p)); } catch (e2) { return null; } } };
 const samePath = (a, b) => { if (!a || !b) return false; const win32 = process.platform === 'win32', eq = (x, y) => win32 ? x.toLowerCase() === y.toLowerCase() : x === y;
@@ -226,10 +226,13 @@ else {
     if (d.type === 'GPU' && d.reason !== 'clean-exit') { try { fs.writeFileSync(noGpuFlag(), 'GPU abgestürzt\n'); } catch (e) {} }
   });
   app.on('second-instance', (_e, argv, cwd) => {
-    const f = fileArg(argv, cwd || undefined);
-    // a Windows path md-open refuses is not compared with the open files: realpath would go to the network
-    const target = targetFor(process.platform === 'win32' && f && !isPdfPath(f) && mdWinPathBad(f) ? null : f);
-    if (f) { if (target) target.opens.push(f); else earlyOpens.push(f); }
+    const files = fileArgs(argv, cwd || undefined);
+    let target = files.length ? null : targetFor(null);
+    for (const f of files) {
+      // a Windows path md-open refuses is not compared with the open files: realpath would go to the network
+      target = targetFor(process.platform === 'win32' && !isPdfPath(f) && mdWinPathBad(f) ? null : f);
+      if (target) target.opens.push(f); else earlyOpens.push(f);
+    }
     if (target) focusWin(target);
   });
 
@@ -255,9 +258,9 @@ else {
     session.defaultSession.on('will-download', e => e.preventDefault());
     // Die Rechtschreibprüfung macht Layr selbst (Hunspell, lokal). Chromiums eigene Prüfung bleibt aus und lädt nichts von Google.
     try { session.defaultSession.setSpellCheckerEnabled(false); session.defaultSession.setSpellCheckerLanguages([]); session.defaultSession.setSpellCheckerDictionaryDownloadURL('https://127.0.0.1:9/'); } catch (e) {}
-    const f = fileArg(process.argv) || null, pdf = isPdfPath(f);
-    if (f && !pdf) earlyOpens.push(f);   // Markdown and Word: opened like a file of a second start, once the page is ready
-    createWindow(pdf ? f : null);
+    const files = fileArgs(process.argv), pdf = isPdfPath(files[0]);
+    earlyOpens.push(...files.slice(pdf ? 1 : 0));   // all but a leading PDF: opened like files of a second start, once the page is ready
+    createWindow(pdf ? files[0] : null);
   });
 }
 
