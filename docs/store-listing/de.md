@@ -49,7 +49,7 @@ PDF, PDF bearbeiten, Unterschrift, Notizen, Diktieren, Diagramm, Subnetz
 
 ## Neuerungen 3.12.0
 
-• Einen Tab in ein eigenes Fenster verschieben (Rechtsklick auf den Tab).
+• Eine gespeicherte PDF aus ihrem Tab in ein eigenes Fenster verschieben (Rechtsklick auf den Tab).
 • Netzplan und Gantt-Diagramm: Vorgänge eingeben, Layr berechnet Termine, Puffer und den kritischen Pfad.
 • Markdown: .md-Dateien lesen, bearbeiten und speichern, mit automatischem Speichern und lokalem Entwurf, falls das Speichern scheitert.
 • Word: .docx-Dateien nur lesend öffnen. Layr ändert sie nie.

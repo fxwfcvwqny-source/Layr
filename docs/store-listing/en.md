@@ -49,7 +49,7 @@ PDF, annotate PDF, sign PDF, notes, dictation, diagram, subnet
 
 ## What's new in 3.12.0
 
-• Move a tab into its own window (right-click the tab).
+• Move a saved PDF from its tab into its own window (right-click the tab).
 • Network plan and Gantt chart: enter activities, Layr calculates dates, float and the critical path.
 • Markdown: read, edit and save .md files, with automatic saving and a local draft if saving fails.
 • Word: open .docx files read only. Layr never changes them.
