@@ -254,27 +254,18 @@ try {
     await second(D('b.pdf')); const b = await a.run(look); await second(D('c.pdf')); const c = await a.run(look);
     ok('Recovery: data under a 3.10 key is found even when the storage is full, not that of a look-alike', J(b) === J(['b.pdf', ['FROM 3.10'], 'old note']) && J(c) === J(['c.pdf', [], '']), [b, c]);
   });
-  await part('Recovery after the folder was moved', async () => {
+  await part('Recovery while the folder is gone', async () => {
     const put = (n, b) => { fs.mkdirSync(D(n), { recursive: true }); fs.writeFileSync(path.join(D(n), 'sheet.pdf'), b); return path.join(D(n), 'sheet.pdf'); };
-    for (const n of ['m1', 'm2', 'm3', 'm4', 'm5']) fs.rmSync(D(n), { recursive: true, force: true });
-    const paths = () => { try { return Object.values(JSON.parse(fs.readFileSync(path.join(profile, 'PDF-Werkbank', 'recovery-paths.json'), 'utf8'))); } catch (e) { return []; } };
-    const a = await start(put('m1', orig)); await unsaved(a); await kill(); const had = paths();
-    const file = fs.readFileSync(path.join(D('m1'), 'sheet.pdf')), copy = await start(put('m2', file)), c = await state(copy); await sleep(3000); await kill();
-    ok('Recovery: a copy does not take the changes of a file that is still there', had.length === 1 && had[0] === path.join(D('m1'), 'sheet.pdf') && J(c) === J([['SAVED'], '', false]), [had, c]);
-    fs.renameSync(D('m1'), D('m3'));
-    const m = await start(path.join(D('m3'), 'sheet.pdf')), got = await state(m); await sleep(7000); await kill();
-    ok('Recovery: changes are found again after the folder was moved', J(got) === J([['SAVED', 'UNSAVED'], 'note', true]), got);
-    fs.renameSync(D('m3'), D('m4'));
-    const again = await start(path.join(D('m4'), 'sheet.pdf')), twice = await state(again);
-    await again.run('await save(false);await w(500)'); await sleep(7000); await kill();
-    const last = await start(path.join(D('m4'), 'sheet.pdf')), end = await state(last); await sleep(500);
-    ok('Recovery: also after moving it again; once saved the paths are forgotten at the next start', J(twice) === J(got) && J(end) === J([['SAVED', 'UNSAVED'], 'note', false]) && !paths().some(p => /m[13]/.test(p)), [twice, end, paths()]);
-    await kill();
-    // two lost originals: nobody can say which one belongs here
-    const x = await start(put('m1', orig)), y = await another(x, put('m2', orig)); await x.run(`flip(false);add('ONE');await w(800)`); await y.run(`add('TWO');await w(800)`); await sleep(7000); await kill();
-    fs.rmSync(D('m1'), { recursive: true }); fs.rmSync(D('m2'), { recursive: true });
-    const z = await (await start(put('m5', orig))).run('return texts()');
-    ok('Recovery: with two lost originals nothing is taken over', J(z) === '[]', z);
+    for (const n of ['m1', 'm2', 'away']) fs.rmSync(D(n), { recursive: true, force: true });
+    const f = put('m1', orig), list = path.join(profile, 'PDF-Werkbank', 'recovery-paths.json');
+    await unsaved(await start(f)); await kill();
+    const saved = fs.readFileSync(f); fs.writeFileSync(list, '{}'); fs.renameSync(D('m1'), D('away'));
+    const copy = await start(put('m2', saved)), c = await state(copy), listed = fs.existsSync(list);
+    await copy.run(`flip(false);add('COPY');await w(800);await save(false);await w(500)`); await sleep(7000); await kill();
+    fs.renameSync(D('away'), D('m1'));
+    const back = await state(await start(f));
+    ok('Recovery: a copy opened while the folder of the original is gone leaves the changes of the original alone', J(c) === J([['SAVED'], '', false]) && J(back) === J([['SAVED', 'UNSAVED'], 'note', true]), [c, back]);
+    ok('Recovery: the path list of an earlier build is deleted at the start', !listed);
   });
   await part('Rename while the tab is left', async () => {
     fs.rmSync(D('ren2.pdf'), { force: true });

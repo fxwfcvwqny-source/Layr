@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-ksaA+qHTHOaVcXYw8R11nxvHhtBm+pY18GDuZzQoMYM=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-CKv/xYMm0fR/EQSEaRZWyAKtTcN8KHxZz3Mt8ySHI/8=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -5152,16 +5152,8 @@ const recId=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-2
 function recNewer(f){try{if(crNoStore()||!S.recB)return null;const js=localStorage.getItem(storeKey()),m=JSON.parse(localStorage.getItem(storeKey()+':b')||'null');if(!js||js.length>=64e6||!snapFits(js)||!m||m.b!==S.recB)return null;
   const n=S.pages.length,r={objs:sanPages(JSON.parse(js),n),notes:typeof m.notes==='string'?m.notes.slice(0,5e6):'',tasks:tasksCap(m.tasks)},k=x=>JSON.stringify([sanPages(x.objs,n),x.notes,x.tasks]);
   return k(r)===k(f)?null:r}catch(e){return null}}
-const PK_RX=/^([0-9a-f]{20})(:notes|:tasks|:b)?$/;
-const recKeep=()=>{try{if(S.pk&&localStorage.getItem(storeKey())!=null)werkbank.docKeep(S.pk)}catch(e){}};   // the main process remembers the path behind the id
-// The file (or its folder) was moved: the key of the same document under a path that no longer exists. Only if this path has no data yet and exactly one fits; never the key of a copy that is still there
-async function recMoved(name,len,fp,pk){try{if(!pk||!fp||!werkbank.docGone)return'';const k='pdfwerkbank:'+name+':'+len+':'+fp+':';if(REC_SUF.some(s=>localStorage.getItem(k+pk+s)!=null))return'';
-  const ids=new Set();for(let i=0;i<localStorage.length;i++){const x=localStorage.key(i),m=x.startsWith(k)&&PK_RX.exec(x.slice(k.length));if(m)ids.add(m[1])}
-  if(!ids.size)return'';const gone=await werkbank.docGone([...ids]);return gone.length===1?k+gone[0]:''}catch(e){return''}}
-// at start: forget the paths of documents that have no data any more
-try{if(window.werkbank&&werkbank.docKeepOnly)werkbank.docKeepOnly(Object.keys(localStorage).filter(k=>k.startsWith('pdfwerkbank:')).map(k=>/:([0-9a-f]{20})(:notes|:tasks|:b)?$/.exec(k)).filter(Boolean).map(m=>m[1]))}catch(e){}
 // other keys the data of this document may lie under, best first; the first ones carry a fingerprint
-const recAlt=()=>{const k=storeKeyOld();return[S.recMv,S.pk&&k+':'+S.fp,S.fpOld&&k+':'+S.fpOld,k].filter(Boolean)};
+const recAlt=()=>{const k=storeKeyOld();return[S.pk&&k+':'+S.fp,S.fpOld&&k+':'+S.fpOld,k].filter(Boolean)};
 // a key with a fingerprint counts only if its snapshot, when there is one, has this document's page count (3.10 keys may belong to a look-alike file)
 const recAltFits=o=>{if(o===storeKeyOld())return true;const s=localStorage.getItem(o);return s==null||snapFits(s)};
 // Reads fall back to the other keys when adoption failed (e.g. storage full)
@@ -5172,10 +5164,10 @@ const storeGet=suf=>{const v=localStorage.getItem(storeKey()+suf);if(v!=null||!S
 const snapFits=v=>{try{const a=JSON.parse(v);return Array.isArray(a)&&a.length===S.pages.length}catch(e){return false}};
 function storeAdopt(){if(!S.fp)return;try{const n=storeKey();for(const o of recAlt()){if(!recAltFits(o))continue;
   for(const suf of REC_SUF){const v=localStorage.getItem(o+suf);if(v!=null&&localStorage.getItem(n+suf)==null){localStorage.setItem(n+suf,v);if(localStorage.getItem(n+suf)===v)localStorage.removeItem(o+suf)}}
-  const I=JSON.parse(localStorage.getItem('pdfwerkbank:cardsdue')||'{}');if(I&&I[o]&&!I[n]){I[n]=I[o];localStorage.setItem('pdfwerkbank:cardsdue',JSON.stringify(I));delete I[o];localStorage.setItem('pdfwerkbank:cardsdue',JSON.stringify(I))}}}catch(e){}recKeep()}
+  const I=JSON.parse(localStorage.getItem('pdfwerkbank:cardsdue')||'{}');if(I&&I[o]&&!I[n]){I[n]=I[o];localStorage.setItem('pdfwerkbank:cardsdue',JSON.stringify(I));delete I[o];localStorage.setItem('pdfwerkbank:cardsdue',JSON.stringify(I))}}}catch(e){}}
 let saveT=0,recOff=false;   // recOff: the window closes with "Don't save"
 function markDirty(){try{spvDocChanged()}catch(e){}try{rdBar()}catch(e){}try{if(FD.open&&FD.q)findSoon(true)}catch(e){}S.dirty=true;S.rev=(S.rev||0)+1;refreshThumbs();scheduleAutoSave();setSaveState();clearTimeout(saveT);saveT=setTimeout(saveRun,400)}
-function saveRun(){saveT=0;if(S.sample||crNoStore()||recOff)return;try{const k=storeKey();localStorage.setItem(k,snapshot());if(S.pk)werkbank.docKeep(S.pk);if(S.recB)localStorage.setItem(k+':b',JSON.stringify({b:S.recB,notes:S.notes||'',tasks:S.tasks||[]}));else localStorage.removeItem(k+':b')}catch(e){}}   // a ':b' of an earlier saved version does not belong to this snapshot
+function saveRun(){saveT=0;if(S.sample||crNoStore()||recOff)return;try{const k=storeKey();localStorage.setItem(k,snapshot());if(S.recB)localStorage.setItem(k+':b',JSON.stringify({b:S.recB,notes:S.notes||'',tasks:S.tasks||[]}));else localStorage.removeItem(k+':b')}catch(e){}}   // a ':b' of an earlier saved version does not belong to this snapshot
 function saveFlush(){if(saveT){clearTimeout(saveT);saveRun()}}   // run the pending recovery-snapshot write now (before S is parked or replaced)
 
 // A successful save makes the local recovery snapshot obsolete (it may belong to a file that was saved elsewhere); edits made during the save keep theirs
@@ -5189,7 +5181,7 @@ function recSaved(rev,name,pk){if((name&&name!==S.name)||(pk&&pk!==S.pk)){const 
   if(S.recOld&&S.recOld.length){try{const I=lkIdxGet(),n=storeKey(),o=S.recOld.filter(k=>I[k]).pop();if(o&&!I[n]){I[n]=I[o];localStorage.setItem('pdfwerkbank:cardsdue',JSON.stringify(I))}}catch(e){}recDrop(S.recOld);S.recOld=[]}
   imgLsSweep()}
 // every recovery key of the open document; the bare name:length key is shared by look-alike files and only counts when its snapshot fits
-function recKeys(){return[storeKey(),...(S.recMv?[S.recMv]:[]),...(S.pk&&S.fp?[storeKeyOld()+':'+S.fp]:[]),...(S.fpOld?[storeKeyOld()+':'+S.fpOld]:[]),...(S.recOld||[]),...(S.fp&&snapFits(localStorage.getItem(storeKeyOld()))?[storeKeyOld()]:[])]}
+function recKeys(){return[storeKey(),...(S.pk&&S.fp?[storeKeyOld()+':'+S.fp]:[]),...(S.fpOld?[storeKeyOld()+':'+S.fpOld]:[]),...(S.recOld||[]),...(S.fp&&snapFits(localStorage.getItem(storeKeyOld()))?[storeKeyOld()]:[])]}
 // keys of the other open tabs: a tab with the same file shares its recovery snapshot
 const recUsed=()=>new Set(TABS.filter(t=>t!==TAB&&t.snap&&t.snap.bytes).map(t=>snapKey(t.snap)));
 // changes thrown away on purpose: without ':b' the snapshot is not offered over the saved file again
@@ -6236,9 +6228,8 @@ async function openPdf(bytes,name,opt={}){
       pdfClose(doc);doc=d2;bytes=ob;imgsLoad(data.imgs);opt={...opt,form:data.form&&typeof data.form==='object'?data.form:null,objs:sanPages(data.objs,d2.numPages),notes:typeof data.notes==='string'?data.notes.slice(0,5e6):'',tasks:tasksCap(data.tasks),cards:lkSan(data.cards)};fromLayr=true;recB=await recId(jc);dbg('Layr-Anhang geladen: '+opt.objs.reduce((n,p)=>n+p.length,0)+' Objekte')}}
   catch(e){dbg('Anhang nicht lesbar: '+e)}}
   const fp=await docFp(bytes),fpOld=await docFp(bytes,1),pk=opt.restore?opt.pk||'':opt.keepHist?S.pk||'':await docPk();
-  const mv=opt.restore||opt.keepHist||opt.isNew||opt.sample?'':await recMoved(name,bytes.length,fp,pk);
   const prevKey=opt.keepHist&&!opt.restore&&S.bytes?storeKey():null; // same document with new bytes (pages, OCR, image, field, undo)
-  if(S.doc)pdfClose(S.doc);renderGen++;S.doc=doc;S.bytes=bytes;S.fp=fp;S.fpOld=fpOld;S.pk=pk;S.recMv=mv;S.crypt=crypt;crBadge();if(opt.isNew&&/^(Neues Blatt|New sheet)\.pdf$/.test(name))name=docBase()+'.pdf';S.name=name;S.sample=!!opt.sample;S.isNew=!!opt.isNew;S.bg=opt.bg||'blank';S.paper=opt.paper||'white';S.sel=null;S.trow=S.tcol=null;S.draft=null;S.num=1;if(!opt.keepHist){H.u=[];H.r=[];S.savedName=null}S.roTold=0;updUndo();
+  if(S.doc)pdfClose(S.doc);renderGen++;S.doc=doc;S.bytes=bytes;S.fp=fp;S.fpOld=fpOld;S.pk=pk;S.crypt=crypt;crBadge();if(opt.isNew&&/^(Neues Blatt|New sheet)\.pdf$/.test(name))name=docBase()+'.pdf';S.name=name;S.sample=!!opt.sample;S.isNew=!!opt.isNew;S.bg=opt.bg||'blank';S.paper=opt.paper||'white';S.sel=null;S.trow=S.tcol=null;S.draft=null;S.num=1;if(!opt.keepHist){H.u=[];H.r=[];S.savedName=null}S.roTold=0;updUndo();
   if(!opt.keepHist){S.rdPurge=false;if(TAB){TAB.autoFail=0;TAB.extPaused=false}}
   // recovery keys of earlier bytes of this document: kept until the next save (the file on disk may still be that version), then removed
   S.recOld=!opt.keepHist?[]:opt.restore?opt.recOld||[]:[...new Set([...(S.recOld||[]),...(prevKey?[prevKey]:[])])].filter(k=>k!==storeKey());
@@ -7572,8 +7563,7 @@ function fnStart(){if(fnEdit||saveLock||!S.bytes||S.sample)return;closeEditor();
     if(d){d.name=name;if(r&&r.disk)d.pk=r.key||''}
     if(here){fnEl.textContent=name;fnEl.title=name}
     // Zwischenspeicher der Beschriftungen mitnehmen
-    if(d&&d.bytes)try{const nk=snapKey(d);for(const suf of REC_SUF){const v2=localStorage.getItem(oldKey+suf);if(v2!=null){localStorage.setItem(nk+suf,v2);localStorage.removeItem(oldKey+suf)}}
-      if(d.pk&&localStorage.getItem(nk)!=null)werkbank.docKeep(d.pk)}catch(e){}
+    if(d&&d.bytes)try{const nk=snapKey(d);for(const suf of REC_SUF){const v2=localStorage.getItem(oldKey+suf);if(v2!=null){localStorage.setItem(nk+suf,v2);localStorage.removeItem(oldKey+suf)}}}catch(e){}
     close();if(here)popEl(fnEl);else tabRender();
     toast(r&&r.disk?(LANG==='en'?`Renamed to “${name}”.`:`Umbenannt in „${name}“.`):(LANG==='en'?`The sheet is now called “${name}” and will be saved under this name.`:`Das Blatt heißt jetzt „${name}“ und wird unter diesem Namen gespeichert.`))};
   inp.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();fin(true)}else if(e.key==='Escape'){e.preventDefault();fin(false)}});
