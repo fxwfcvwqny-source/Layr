@@ -8,7 +8,8 @@
 - Network plan and Gantt chart with critical path.
 - Move a PDF tab into its own window.
 - Move objects between pages; delete table rows and columns.
-- Dictation: three models to choose from.
+- Dictation: Parakeet Ultra is the new default, Whisper turbo the other choice, with preferred languages.
+- Open Markdown and Word files with Layr from the file manager.
 
 Versions 3.10.1 to 3.11.0 were not published; everything since 3.10.0 is listed here.
 

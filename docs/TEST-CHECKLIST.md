@@ -212,7 +212,7 @@ Windows-Skalierung: vorab notieren (Einstellungen, Anzeige) und möglichst bei 1
 - [ ] [Windows] Eine .doc über "Öffnen mit" → "App auf dem PC auswählen" mit Layr.exe öffnen → Meldung, dass Layr nur .docx liest.
 - [ ] [Windows] Layr deinstallieren → "Öffnen mit" zeigt Layr bei .md, .markdown und .docx nicht mehr, .docx geht wieder mit Word auf (oder Windows fragt). In `regedit` gibt es unter `HKEY_CURRENT_USER\Software\Classes` weder `Layr.Markdown` noch `Layr.Docx`.
 - [ ] [Windows, Store-Version] "Öffnen mit" zeigt Layr PDF bei .md, .markdown und .docx, das Standardprogramm bleibt.
-- [ ] [Linux] .deb installieren, .md und .docx im Dateimanager über "Öffnen mit" → Layr wird angeboten und öffnet die Datei, auch wenn Layr schon läuft.
+- [ ] [Linux] .deb installieren, .md und .docx im Dateimanager über "Öffnen mit" → Layr wird angeboten und öffnet die Datei, auch wenn Layr schon läuft. Auch mehrere Dateien markieren und zusammen öffnen → jede bekommt ihren Tab.
 
 ## Bekannte Grenzen (bitte nicht melden)
 - Gedrehter Text hat achsenparallele Hervorhebung; Texthintergrund und Wortformatierung fehlen bei gestapeltem Text.
