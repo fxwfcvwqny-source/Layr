@@ -239,6 +239,11 @@ try {
     const left = await count(0);
     ok('Close all: "Don\'t save" for every window closes without asking twice', left === 0 && rd('one.md') === 'one.md original\n', left);
   });
+  await part('Recovery, stale base', async () => {
+    const a = await start(D('a.pdf'));
+    const r = await a.run(`flip(false);const k=storeKey()+':b';localStorage.setItem(k,'{"b":"old"}');add('X');await w(800);return [S.recB,localStorage.getItem(k),localStorage.getItem(storeKey())!=null]`);
+    ok('Recovery: a snapshot of a file without Layr data keeps no base of an older version', J(r) === J(['', null, true]), r);
+  });
   // NEXT PART
 } catch (e) { ok('test run', false, String(e && e.stack || e)); }
 finally {

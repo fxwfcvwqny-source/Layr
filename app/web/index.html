@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-jIagcPb8QvSPDb83z0f+Hi457OJKIZG5jFpIJe1De70=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-B0vDx6VkgOZItvhD5DA6QXhXe+37OfRIcMNeb/D8ELw=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -5162,7 +5162,7 @@ function storeAdopt(){if(!S.fp)return;try{const k=storeKeyOld(),n=storeKey();for
   const I=JSON.parse(localStorage.getItem('pdfwerkbank:cardsdue')||'{}');if(I&&I[o]&&!I[n]){I[n]=I[o];localStorage.setItem('pdfwerkbank:cardsdue',JSON.stringify(I));delete I[o];localStorage.setItem('pdfwerkbank:cardsdue',JSON.stringify(I))}}}catch(e){}}
 let saveT=0,recOff=false;   // recOff: the window closes with "Don't save"
 function markDirty(){try{spvDocChanged()}catch(e){}try{rdBar()}catch(e){}try{if(FD.open&&FD.q)findSoon(true)}catch(e){}S.dirty=true;S.rev=(S.rev||0)+1;refreshThumbs();scheduleAutoSave();setSaveState();clearTimeout(saveT);saveT=setTimeout(saveRun,400)}
-function saveRun(){saveT=0;if(S.sample||crNoStore()||recOff)return;try{localStorage.setItem(storeKey(),snapshot());if(S.recB)localStorage.setItem(storeKey()+':b',JSON.stringify({b:S.recB,notes:S.notes||'',tasks:S.tasks||[]}))}catch(e){}}
+function saveRun(){saveT=0;if(S.sample||crNoStore()||recOff)return;try{const k=storeKey();localStorage.setItem(k,snapshot());if(S.recB)localStorage.setItem(k+':b',JSON.stringify({b:S.recB,notes:S.notes||'',tasks:S.tasks||[]}));else localStorage.removeItem(k+':b')}catch(e){}}   // a ':b' of an earlier saved version does not belong to this snapshot
 function saveFlush(){if(saveT){clearTimeout(saveT);saveRun()}}   // run the pending recovery-snapshot write now (before S is parked or replaced)
 
 // A successful save makes the local recovery snapshot obsolete (it may belong to a file that was saved elsewhere); edits made during the save keep theirs
