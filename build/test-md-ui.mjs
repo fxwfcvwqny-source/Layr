@@ -57,7 +57,7 @@ const render = (body, parts = {}, ask = 'box.innerHTML') => run(`const t=perform
 try {
   await start();
   // a packaged app has no test hooks: native dialogs would block the run
-  if ((await ev('werkbank.mdState()'))?.testHook !== true) { console.log('SKIP Markdown and Word surface: needs the main-process test hooks (unpackaged only)'); await kill(); fs.rmSync(profile, { recursive: true, force: true }); fs.rmSync(dir, { recursive: true, force: true }); process.exit(0); }
+  if ((await ev('werkbank.mdState()'))?.testHook !== true) { console.log('SKIP Markdown and Word surface: needs the main-process test hooks (unpackaged only)'); await kill(); fs.rmSync(profile, { recursive: true, force: true }); fs.rmSync(dir, { recursive: true, force: true }); process.exit(77); }
   await run(`$i('langDlg').hidden=true;flip(false)`);
 
   // ---- Word reader: limits

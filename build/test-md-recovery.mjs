@@ -54,7 +54,7 @@ try {
   for (const n of ['a.md', 'b.md', 'c.md']) fs.writeFileSync(D(n), n + ' original\n');
   await start();
   // a packaged app has no test hooks: native dialogs would block the run
-  if ((await ev('werkbank.mdState()'))?.testHook !== true) { console.log('SKIP Markdown drafts and recovery: needs the main-process test hooks (unpackaged only)'); await kill(); fs.rmSync(profile, { recursive: true, force: true }); fs.rmSync(dir, { recursive: true, force: true }); process.exit(0); }
+  if ((await ev('werkbank.mdState()'))?.testHook !== true) { console.log('SKIP Markdown drafts and recovery: needs the main-process test hooks (unpackaged only)'); await kill(); fs.rmSync(profile, { recursive: true, force: true }); fs.rmSync(dir, { recursive: true, force: true }); process.exit(77); }
   await run('flip(false)');
   await open('a.md'); await open('b.md');
   await run(`type(md('a.md'),'a unsaved\\n');await w(3300)`);

@@ -12,6 +12,7 @@ if (!bin) { console.error('LAYR_BIN is not set. Example: LAYR_BIN=/path/to/layr 
 try { fs.accessSync(bin, fs.constants.X_OK); if (!fs.statSync(bin).isFile()) throw new Error('not a file'); }
 catch (e) { console.error(`LAYR_BIN is not an executable file: ${bin}`); process.exit(2); }
 
+const SKIPPED = 77;   // exit code of a test file that could not run here (needs an unpackaged Layr)
 // [name, args, timeout in ms]
 const steps = [
   ['Markdown link check', ['build/test-md-link.mjs'], 60e3],
@@ -48,7 +49,8 @@ for (const [name, args, ms] of steps) {
   const r = await runStep(args.map(a => a.startsWith('build/') ? rel(a) : a), ms);
   const timedOut = r.timedOut;
   if (timedOut) console.error(`\n"${name}" timed out after ${ms >= 60e3 ? ms / 60e3 + ' min' : ms / 1e3 + ' s'} and was killed (with its child processes).`);
-  const ok = r.status === 0; results.push(`${ok ? 'OK  ' : 'FAIL'} ${name} (${Math.round((Date.now() - t) / 1000)} s)`);
+  const skip = r.status === SKIPPED, ok = r.status === 0 || skip; results.push(`${skip ? 'SKIP' : ok ? 'OK  ' : 'FAIL'} ${name} (${Math.round((Date.now() - t) / 1000)} s)`);
   if (!ok) { console.log('\n' + results.join('\n') + `\nStopped at the first failure: ${name}`); process.exit(r.status || 1); }
 }
-console.log('\n' + results.join('\n') + '\nAll tests passed.');
+const skipped = results.filter(x => x.startsWith('SKIP')).length;
+console.log('\n' + results.join('\n') + (skipped ? `\nNo failures, ${skipped} skipped.` : '\nAll tests passed.'));

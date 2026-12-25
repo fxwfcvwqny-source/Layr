@@ -75,7 +75,7 @@ const part = async (name, fn) => {
 try {
   const first = await start();
   // a packaged app has no test hooks: native dialogs would block the run
-  if ((await first.ev('werkbank.mdState()'))?.testHook !== true) { console.log('SKIP Closing and recovery: needs the main-process test hooks (unpackaged only)'); await kill(); fs.rmSync(profile, { recursive: true, force: true }); fs.rmSync(dir, { recursive: true, force: true }); process.exit(0); }
+  if ((await first.ev('werkbank.mdState()'))?.testHook !== true) { console.log('SKIP Closing and recovery: needs the main-process test hooks (unpackaged only)'); await kill(); fs.rmSync(profile, { recursive: true, force: true }); fs.rmSync(dir, { recursive: true, force: true }); process.exit(77); }
   orig = Buffer.from(await first.ev('(async()=>{const d=await PDFLib.PDFDocument.create();d.addPage([300,300]);return Array.from(await d.save())})()'));
   await kill();
 

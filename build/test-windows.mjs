@@ -57,7 +57,7 @@ const drafts = () => { try { return fs.readdirSync(draftDir).filter(n => n.endsW
 try {
   const first = await start();
   // a packaged app has no test hooks: native dialogs would block the run
-  if ((await first.ev('werkbank.mdState()'))?.testHook !== true) { console.log('SKIP Multiple windows: needs the main-process test hooks (unpackaged only)'); await kill(); fs.rmSync(profile, { recursive: true, force: true }); fs.rmSync(dir, { recursive: true, force: true }); process.exit(0); }
+  if ((await first.ev('werkbank.mdState()'))?.testHook !== true) { console.log('SKIP Multiple windows: needs the main-process test hooks (unpackaged only)'); await kill(); fs.rmSync(profile, { recursive: true, force: true }); fs.rmSync(dir, { recursive: true, force: true }); process.exit(77); }
   const bytes = await first.ev('(async()=>{const d=await PDFLib.PDFDocument.create();d.addPage([300,300]);return Array.from(await d.save())})()');
   await kill();
   const orig = Buffer.from(bytes);
