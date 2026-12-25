@@ -47,6 +47,18 @@ Datenschutz: siehe PRIVACY.md im Projekt (Link im Eintrag).
 
 PDF, PDF bearbeiten, Unterschrift, Notizen, Diktieren, Diagramm, Subnetz
 
+## Neuerungen 3.12.0
+
+• Einen Tab in ein eigenes Fenster verschieben (Rechtsklick auf den Tab).
+• Netzplan und Gantt-Diagramm: Vorgänge eingeben, Layr berechnet Termine, Puffer und den kritischen Pfad.
+• Markdown: .md-Dateien lesen, bearbeiten und speichern, mit automatischem Speichern und lokalem Entwurf, falls das Speichern scheitert.
+• Word: .docx-Dateien nur lesend öffnen. Layr ändert sie nie.
+• Objekte auf eine andere Seite verschieben oder ziehen; markierte Tabellenzeilen und -spalten löschen.
+• Sichereres Speichern: Layr fragt, bevor es eine von einem anderen Programm geänderte Datei überschreibt, und versucht fehlgeschlagenes automatisches Speichern erneut.
+• Stiftstriche brechen nicht mehr ab, wenn die Hand aufliegt.
+• Besser in kleinen Fenstern, bei hohem Kontrast und reduzierter Bewegung.
+• Viele Korrekturen, unter anderem bei Schwärzen, Wiederherstellung und „Speichern unter“.
+
 ## Neuerungen 3.10.0
 
 • Vorlagen und Symbole setzt du per Klick aufs Blatt; Vorlagen sind Gruppen und lassen sich als Ganzes verschieben und skalieren.
@@ -83,7 +95,7 @@ Kategorie: Produktivität / Dienstprogramme. Erwartete Einstufung: PEGI 3, USK 0
 - Nutzer können miteinander interagieren oder Inhalte austauschen: nein
 - Standort wird verwendet: nein
 - Käufe im Programm: nein
-- Zugriff auf das offene Internet (Browser, Suche): nein. Layr hat keinen Browser. Es lädt nur zwei feste Dateien, und nur nach Bestätigung durch den Nutzer. Links in Markdown-Dateien öffnen im Systembrowser oder Mailprogramm, erst nachdem der Nutzer die vollständige Adresse bestätigt hat.
+- Zugriff auf das offene Internet (Browser, Suche): nein. Layr hat keinen Browser. Es lädt nur zwei feste Dateien, und nur nach Bestätigung durch den Nutzer. Links in Markdown- und Word-Dateien öffnen im Systembrowser oder Mailprogramm, erst nachdem der Nutzer die vollständige Adresse bestätigt hat.
 - Persönliche Daten werden erfasst: nein
 
 ## Hinweise für die Prüfung (Zertifizierung)
@@ -97,7 +109,7 @@ Kategorie: Produktivität / Dienstprogramme. Erwartete Einstufung: PEGI 3, USK 0
 
 ## Begründung für runFullTrust
 
-Electron desktop app (Win32) that reads and writes user-chosen PDF files, runs a local speech-recognition helper process and extracts the speech model with the built-in Windows tar.exe.
+Electron desktop app (Win32) that reads and writes user-chosen PDF and Markdown files, opens Word files read only, runs a local speech-recognition helper process and extracts the speech model with the built-in Windows tar.exe.
 
 (Die Begründung ist englisch, weil das Partner-Center-Formular englisch ist.)
 

@@ -47,6 +47,18 @@ Privacy: see PRIVACY.md in the project (linked in the listing).
 
 PDF, annotate PDF, sign PDF, notes, dictation, diagram, subnet
 
+## What's new in 3.12.0
+
+• Move a tab into its own window (right-click the tab).
+• Network plan and Gantt chart: enter activities, Layr calculates dates, float and the critical path.
+• Markdown: read, edit and save .md files, with automatic saving and a local draft if saving fails.
+• Word: open .docx files read only. Layr never changes them.
+• Move or drag objects to another page; delete marked table rows and columns.
+• Safer saving: Layr asks before overwriting a file that another program has changed and retries a failed automatic save.
+• Pen strokes are no longer cut off by a resting palm.
+• Better on small windows, with high contrast and with reduced motion.
+• Many fixes, including redaction, recovery and "Save as".
+
 ## What's new in 3.10.0
 
 • Place templates and symbols by clicking on the sheet; templates are groups that move and scale as a whole.
@@ -83,7 +95,7 @@ Category: Productivity / Utilities. Expected rating: PEGI 3, USK 0.
 - Users can interact or exchange content with each other: no
 - Location is used: no
 - In-app purchases: no
-- Access to the open internet (browser, search): no. Layr has no browser. It only downloads two fixed files, and only after the user confirms. Links in Markdown files open in the system browser or mail program, only after the user confirms the full address.
+- Access to the open internet (browser, search): no. Layr has no browser. It only downloads two fixed files, and only after the user confirms. Links in Markdown and Word files open in the system browser or mail program, only after the user confirms the full address.
 - Personal data is collected: no
 
 ## Notes for certification
@@ -97,7 +109,7 @@ Category: Productivity / Utilities. Expected rating: PEGI 3, USK 0.
 
 ## runFullTrust justification
 
-Electron desktop app (Win32) that reads and writes user-chosen PDF files, runs a local speech-recognition helper process and extracts the speech model with the built-in Windows tar.exe.
+Electron desktop app (Win32) that reads and writes user-chosen PDF and Markdown files, opens Word files read only, runs a local speech-recognition helper process and extracts the speech model with the built-in Windows tar.exe.
 
 ## Licence
 
