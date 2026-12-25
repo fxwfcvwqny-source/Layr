@@ -180,6 +180,12 @@ try {
     await b.run(`spRemove(['Wort1']);await w(500)`);
     ok('Windows: a word removed in one window does not come back from the other', J(await a.run(`spAdd('Wort3');await w(300);return JSON.parse(localStorage.getItem('pdfwerkbank:dict'))`)) === J(['Wort2', 'Wort3']));
   });
+  await part('Old Mac line endings', async () => {
+    fs.writeFileSync(D('mac.md'), 'a\rb\r'); const a = await start(D('a.pdf')); await a.run('flip(true)'); await a.open('mac.md');
+    const r = await a.run(`const t=md('mac.md'),note=!document.getElementById('mdNote').hidden;type(t,t.md.ta.value+'c');await w(3500);return [note,t.md.mixed,t.md.dirty]`), disk = rd('mac.md');
+    const s = await a.run(`return [await mdSaveTab(md('mac.md'),false),await mdSaveTab(md('mac.md'),false)]`);
+    ok('Markdown: a file with only old Mac line endings is not rewritten silently', J(r) === J([true, true, true]) && disk === 'a\rb\r' && J(s) === J([false, true]) && rd('mac.md') === 'a\nb\nc', [r, disk, s, rd('mac.md')]);
+  });
   // NEXT PART
 } catch (e) { ok('test run', false, String(e && e.stack || e)); }
 finally {

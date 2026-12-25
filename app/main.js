@@ -597,7 +597,7 @@ async function mdOpen(ctx, id, p, kind) {
   for (let i = 0; i < text.length; i++) { const c = text.charCodeAt(i); if (c === 13) { if (text.charCodeAt(i + 1) === 10) { crlf++; i++; } else cr++; } else if (c === 10) lf++; }
   if (crlf || cr) text = text.replace(/\r\n?/g, '\n');
   const eol = crlf > lf + cr ? 'crlf' : 'lf';
-  const mixed = (crlf > 0) + (lf > 0) + (cr > 0) > 1;
+  const mixed = (crlf > 0 && lf > 0) || cr > 0;   // a lone CR (old Mac) is always rewritten on save, so it counts as mixed even when it is the only style
   if (stale()) return { error: 'tab' };
   // unsaved text from an earlier run: it comes with the signature it was based on, so a later save notices a changed file
   let draft; const d = draftLoad(draftFile(p));

@@ -4851,7 +4851,7 @@ else {
             document.getElementById('mdBtnEdit').click();m.ta.value=m.ta.value+'d';m.ta.dispatchEvent(new Event('input'));
             const r1=await mdSaveCur(false);r.first={r:r1,toast:${toastTx},dirty:m.dirty};r.firstDisk=window.__ms.mixPath||null;return r})()`, 60000);
           const mixOnDisk1 = rd('smmix.md').toString('latin1');
-          ok('Markdown-UI: gemischte Zeilenenden zeigen einen Hinweis und vor dem ersten Speichern eine Meldung, es wird noch nichts geschrieben', s8 && s8.mixed === true && s8.note === true && s8.first && s8.first.r === false && /gemischte Zeilenenden|mixed line endings/.test(s8.first.toast) && s8.first.dirty === true && mixOnDisk1 === 'a\r\nb\r\nc\n', [s8, mixOnDisk1]);
+          ok('Markdown-UI: gemischte Zeilenenden zeigen einen Hinweis und vor dem ersten Speichern eine Meldung, es wird noch nichts geschrieben', s8 && s8.mixed === true && s8.note === true && s8.first && s8.first.r === false && /veraltete Zeilenenden|outdated line endings/.test(s8.first.toast) && s8.first.dirty === true && mixOnDisk1 === 'a\r\nb\r\nc\n', [s8, mixOnDisk1]);
           const s9 = await ev(`(async()=>{const t=TAB,m=t.md;const r2=await mdSaveCur(false);return{r:r2,toast:${toastTx},dirty:m.dirty,note:!document.getElementById('mdNote').hidden}})()`, 30000);
           ok('Markdown-UI: zweites Speichern schreibt im Mehrheitsstil, meldet die Vereinheitlichung, der Hinweis verschwindet', s9 && s9.r === true && /vereinheitlicht|uniform/.test(s9.toast) && s9.dirty === false && s9.note === false && rd('smmix.md').toString('latin1') === 'a\r\nb\r\nc\r\nd', [s9, rd('smmix.md').toString('latin1')]);
           // close handling: dirty Markdown tab asks (second click), app close state and save-for-close include Markdown tabs

@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-rfqC3Z3K22VfWIB2Yw6jufaVk0NmXrqxYOa4sryz3As=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-M5AU9b+77fVb3xXQ9NrnIPwrxKfO+Yl3Jl2EVoeGzys=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -1830,7 +1830,7 @@ body.md-on :is(#bUndo,#bRedo,#bZoomOut,#bFit,#bZoomIn,#bFind,#bSplit,#bNew,#bMer
         <button type="button" class="btn primary" id="mdSave" title="Speichern (Strg+S)"><svg class="ph" aria-hidden="true"><use href="#ph-floppy-disk"/></svg><span>Speichern</span></button>
         <button type="button" class="btn" id="mdSaveAs" title="Speichern unter (Strg+Umschalt+S)"><span>Speichern unter</span></button>
       </div>
-      <div class="md-note" id="mdNote" role="note" hidden>Diese Datei hat gemischte Zeilenenden (Windows und Linux). Beim Speichern werden sie vereinheitlicht.</div>
+      <div class="md-note" id="mdNote" role="note" hidden>Diese Datei hat gemischte oder veraltete Zeilenenden (Windows, Linux, alter Mac). Beim Speichern werden sie vereinheitlicht.</div>
       <div class="md-note" id="mdRestored" role="note" hidden>Nicht gespeicherte Änderungen wurden wiederhergestellt. Automatisches Speichern pausiert, bis du einmal selbst speicherst.</div>
       <div class="md-note" id="mdGone" role="note" hidden>Die Originaldatei gibt es nicht mehr. Beim Speichern wird sie neu angelegt.</div>
       <div class="md-note" id="mdUnread" role="note" hidden>Die Originaldatei lässt sich nicht lesen. Beim Speichern fragt Layr, ob sie überschrieben werden soll.</div>
@@ -3431,7 +3431,7 @@ const I18N_RX=[
   [/^„(.+)“ ist angelegt\. Gespeichert wird unter diesem Namen\.$/,'“$1” has been created and will be saved under this name.'],
   [/^„(.+)“ lässt sich nicht lesen und wurde übersprungen\.$/,'“$1” can’t be read and was skipped.'],
   [/^„(.+)“ wurde außerhalb von Layr geändert oder entfernt und wird nicht automatisch gespeichert\. Zum Überschreiben bitte manuell speichern\.$/,'“$1” was changed or removed outside Layr and is not saved automatically. Save manually to overwrite it.'],
-  [/^„(.+)“ hat gemischte Zeilenenden und wird nicht automatisch gespeichert\. Bitte einmal manuell speichern\.$/,'“$1” has mixed line endings and is not saved automatically. Please save it manually once.'],
+  [/^„(.+)“ hat gemischte oder veraltete Zeilenenden und wird nicht automatisch gespeichert\. Bitte einmal manuell speichern\.$/,'“$1” has mixed or outdated line endings and is not saved automatically. Please save it manually once.'],
   [/^„(.+)“ ist schreibgeschützt und wird nicht automatisch gespeichert\. Mit „Speichern unter“ sicherst du eine Kopie\.$/,'“$1” is read-only and is not saved automatically. Use “Save as” to keep a copy.'],
   [/^„(.+)“ ist jetzt leer\. Einen leeren Text speichert Layr nicht automatisch\.$/,'“$1” is now empty. Layr does not save an empty text automatically.'],
   [/^Der Entwurf von „(.+)“ konnte nicht gesichert werden\. Bitte die Datei bald selbst speichern\.$/,'The draft of “$1” could not be kept. Please save the file yourself soon.'],
@@ -8745,7 +8745,7 @@ function mdLinkKey(e){const a=e.target;if((e.key==='Enter'||e.key===' ')&&a&&a.m
 async function mdSaveTab(t,saveAs,quiet){const m=t&&t.md,W=window.werkbank;if(m&&m.saving)await m.saving;if(m&&m.ro){if(!quiet)toast('Word-Dateien werden nur gelesen.');return false}if(!m||!m.ta||!W||!W.mdSave||m.busy)return false;
   mdDirtyCheck(t,true);
   if(!saveAs&&!m.dirty){if(m.paused){m.paused=false;mdBar(t)}if(!quiet)toast('Keine Änderungen zu speichern.');return true}
-  if(!quiet&&m.mixed&&!m.warned){m.warned=true;toast('Diese Datei hat gemischte Zeilenenden. Beim Speichern werden sie vereinheitlicht. Zum Speichern noch einmal auf Speichern klicken.');return false}
+  if(!quiet&&m.mixed&&!m.warned){m.warned=true;toast('Diese Datei hat gemischte oder veraltete Zeilenenden. Beim Speichern werden sie vereinheitlicht. Zum Speichern noch einmal auf Speichern klicken.');return false}
   const text=m.ta.value;m.busy=true;let r=null;
   try{r=await W.mdSave(t.id,text,!!saveAs)}catch(e){r=null}finally{m.busy=false}
   if(!r)return false;                                  // dialog cancelled
@@ -8763,7 +8763,7 @@ const MD_IDLE=2500,MD_CAP=10000;
 function mdPlan(t){const m=t&&t.md;if(!m||!m.ta)return;const now=Date.now();if(!m.aStart)m.aStart=now;clearTimeout(m.aT);m.aT=setTimeout(()=>mdAuto(t),Math.max(0,Math.min(MD_IDLE,m.aStart+MD_CAP-now)))}
 function mdTell(t,why){const m=t.md;if(m.told===why)return;m.told=why;const n=`„${m.name}“`;
   toast(why==='changed'?`${n} wurde außerhalb von Layr geändert oder entfernt und wird nicht automatisch gespeichert. Zum Überschreiben bitte manuell speichern.`
-    :why==='mixed'?`${n} hat gemischte Zeilenenden und wird nicht automatisch gespeichert. Bitte einmal manuell speichern.`
+    :why==='mixed'?`${n} hat gemischte oder veraltete Zeilenenden und wird nicht automatisch gespeichert. Bitte einmal manuell speichern.`
     :why==='ro'?`${n} ist schreibgeschützt und wird nicht automatisch gespeichert. Mit „Speichern unter“ sicherst du eine Kopie.`
     :why==='empty'?`${n} ist jetzt leer. Einen leeren Text speichert Layr nicht automatisch.`
     :`${n} konnte nicht automatisch gespeichert werden. Layr versucht es erneut.`,1)}
@@ -8859,8 +8859,8 @@ Object.assign(I18N_EN,{
   'Speichern hat nicht geklappt.':'Saving did not work.','Die Datei konnte nicht geöffnet werden.':'The file could not be opened.',
   'Lesen':'Read','Formatierte Ansicht':'Formatted view','Den Text bearbeiten':'Edit the text','Markdown-Text bearbeiten':'Edit Markdown text','Markdown':'Markdown',
   'Speichern (Strg+S)':'Save (Ctrl+S)','Speichern unter (Strg+Umschalt+S)':'Save as (Ctrl+Shift+S)',
-  'Diese Datei hat gemischte Zeilenenden (Windows und Linux). Beim Speichern werden sie vereinheitlicht.':'This file has mixed line endings (Windows and Linux). They are made uniform when you save.',
-  'Diese Datei hat gemischte Zeilenenden. Beim Speichern werden sie vereinheitlicht. Zum Speichern noch einmal auf Speichern klicken.':'This file has mixed line endings. They are made uniform when you save. Click Save once more to save.',
+  'Diese Datei hat gemischte oder veraltete Zeilenenden (Windows, Linux, alter Mac). Beim Speichern werden sie vereinheitlicht.':'This file has mixed or outdated line endings (Windows, Linux, old Mac). They are made uniform when you save.',
+  'Diese Datei hat gemischte oder veraltete Zeilenenden. Beim Speichern werden sie vereinheitlicht. Zum Speichern noch einmal auf Speichern klicken.':'This file has mixed or outdated line endings. They are made uniform when you save. Click Save once more to save.',
   'Keine Änderungen zu speichern.':'No changes to save.','Die Adresse konnte nicht kopiert werden.':'The address could not be copied.'});
 I18N_RX.push([/^Adresse kopiert: (.+)$/,'Address copied: $1'],[/^Gespeichert in „(.+)“\. Die Zeilenenden wurden vereinheitlicht\.$/,'Saved to “$1”. The line endings were made uniform.']);
 
