@@ -192,6 +192,7 @@ Windows-Skalierung: vorab notieren (Einstellungen, Anzeige) und möglichst bei 1
 - [ ] "Automatisch speichern" in einem Fenster umschalten → der Schalter im anderen folgt.
 - [ ] Update "Neu starten" bzw. Terminal-Installation mit zwei Fenstern → Meldung "Bitte zuerst alle anderen Layr-Fenster schließen"; mit einem Fenster wie bisher.
 - [ ] Diktat in Fenster 1 läuft, in Fenster 2 "Sprachmodell entfernen" → wird abgelehnt. Fenster während "Modell aus Datei laden" schließen → Import bricht ab, erneuter Versuch geht.
+- [ ] Whisper-Sprachen: nur bei Whisper sichtbar. Nur Türkisch angekreuzt, türkisch sprechen → türkischer Text, keine englische Übersetzung. Deutsch und Türkisch angekreuzt, abwechselnd sprechen (mit Pausen) → jeder Teil in seiner Sprache. Wahl gilt ohne Neustart, auch im zweiten Fenster, und bleibt nach dem Neustart.
 - [ ] Sprachmodell: Einstellungen → Diktieren zeigt Parakeet Ultra (Standard) und Whisper, Parakeet v3 nur, wenn es installiert ist; ein installiertes Modell lässt sich wählen (während eines Diktats oder einer Einrichtung abgelehnt), das andere Fenster zeigt die neue Wahl. Ein vor 3.12 installiertes Parakeet v3 diktiert ohne neuen Download weiter und bietet "Zu Parakeet Ultra wechseln" nur an. Nach dem Wechsel liegt v3 noch auf dem Rechner und lässt sich mit "Parakeet v3 entfernen" löschen.
 - [ ] Absturz einer Seite (falls beobachtet) lädt nur dieses Fenster neu.
 - [ ] [Windows] Zweites Fenster: Symbol in der Taskleiste, F11, Fenster nach vorn holen.

@@ -64,4 +64,14 @@ function pickModel(saved, installed) {
   if (isModel(saved) && (MODELS[saved].offered || installed(saved))) return saved;
   return installed(DEFAULT) ? DEFAULT : Object.keys(MODELS).find(installed) || DEFAULT;
 }
-module.exports = { MODELS, DEFAULT, isModel, installedState, pickModel };
+// Languages that can be preferred for Whisper, by its own codes. Only these reach sherpa-onnx.
+const LANGS = ['de', 'en', 'tr', 'es', 'it', 'fr', 'zh', 'ja', 'pt', 'nl', 'pl', 'ru', 'ar', 'ko', 'uk'];
+const cleanLangs = v => [...new Set(Array.isArray(v) ? v : [])].filter(l => LANGS.includes(l));
+// One part spoken for Whisper: run(lang) recognizes it ('' = detect) and gives { text, lang }. One preferred language is always used. With several,
+// a part detected as another one is recognized again in the preferred language that was found last (`last`), else in the first one ticked.
+async function decodeInLangs(run, langs, last) {
+  if (langs.length === 1) return run(langs[0]);
+  const r = await run('');
+  return !langs.length || !r.text || !r.lang || langs.includes(r.lang) ? r : run(langs.includes(last) ? last : langs[0]);
+}
+module.exports = { MODELS, DEFAULT, isModel, installedState, pickModel, LANGS, cleanLangs, decodeInLangs };

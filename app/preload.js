@@ -46,6 +46,7 @@ contextBridge.exposeInMainWorld('werkbank', {
   onUpdProgress: cb => ipcRenderer.on('upd-progress', (_e, got, total) => cb(+got || 0, +total || 0)),
   asrState: () => ipcRenderer.invoke('asr-state'),
   asrSelect: id => ipcRenderer.invoke('asr-select', String(id)),
+  asrLang: (l, on) => ipcRenderer.invoke('asr-lang', String(l), !!on),
   asrInstall: id => ipcRenderer.invoke('asr-install', String(id)),
   asrImport: id => ipcRenderer.invoke('asr-import', String(id)),
   asrCancel: () => ipcRenderer.send('asr-cancel'),

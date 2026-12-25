@@ -383,6 +383,10 @@ try {
   putNow('parakeet-ultra'); await q1.ev(`werkbank.asrSelect('parakeet-ultra')`); await sleep(500);
   const v3gone = [await q4.run(`asrDelV3.click();await w(100);asrDelV3.click();await w(800);return [asrDelV3.hidden,[...document.querySelectorAll('#asrModels .asr-m')].filter(r=>!r.hidden).length]`), await stateOf(q1), fs.existsSync(mdl('parakeet-v3'))];
   ok('Models: removing v3 needs a second click, leaves Ultra in use and drops v3 from the list', J(v3gone) === J([[true, 2], ['parakeet-ultra', true, 'yes,no,no'], false]), v3gone);
+  const langFile = () => fs.readFileSync(path.join(profile, 'PDF-Werkbank', 'asr-langs.txt'), 'utf8');
+  await q4.run(`document.querySelector('#asrModels input[value=whisper-turbo]').click();await w(400);for(const c of ['tr','de']){document.querySelector('#asrLgs input[value='+c+']').click();await w(300)}`);
+  const lg = [await q1.ev(`werkbank.asrState().then(s=>s.langs)`), langFile(), await q1.ev(`werkbank.asrLang('xx',true)`), await q1.ev(`werkbank.asrLang('tr',false)`), await q4.run(`await w(300);return [...document.querySelectorAll('#asrLgs input:checked')].map(i=>i.value)`), langFile()];
+  ok('Languages: the choice counts for every window and is kept', J(lg) === J([['tr', 'de'], 'tr,de', { error: 'missing' }, { ok: true }, ['de'], 'de']), lg);
   }
 } catch (e) { ok('test run', false, String(e && e.stack || e)); }
 finally {

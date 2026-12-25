@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-4JPZ6WoKUfUab8+eNN0YPWIrpsNdcHmDncwGFc/gF10=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Grr8rrzV5qRPEZlxbptRb4MJGlHIkyXJAD0FmNMeeYg=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -1113,6 +1113,8 @@ select.fm{padding:0 .1em;background-color:rgba(66,133,244,.11)}
 .asr-m input{flex:none;margin:2px 0 0;accent-color:var(--accent)}
 .asr-m>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .asr-mh{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px}
+.asr-ls{display:flex;flex-direction:column;gap:8px}.asr-ls>b{font-size:13px}
+.asr-lg{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:4px 12px}.asr-lg input{accent-color:var(--accent)}
 .asr-mh b{font-size:14px}.asr-mh span{font-size:12px;color:var(--muted)}
 @media (prefers-reduced-motion:reduce){#bMic.rec,#bMic.load svg{animation:none}}
 /* 3.3.1: Menüs in der Kopfleiste, Schreiben & Rechtschreibung, Tastenkürzel */
@@ -2141,7 +2143,7 @@ body.md-ro #autoHdr{display:none}
     </section>
     <section class="wr-s"><h3>Schreiben</h3><div class="seg" id="dAutoCap"><button data-v="on">Satzanfang groß</button><button data-v="off">Aus</button></div><p class="hint">Der erste Buchstabe eines Satzes wird automatisch groß. Strg+Z direkt danach macht ihn wieder klein.</p></section>
     <section class="wr-s"><h3>Autokorrektur für Zeichen (→, –, …)</h3><div class="seg" id="dAutoChar"><button data-v="on">Zeichen ersetzen</button><button data-v="off">Aus</button></div><p class="hint">Beim Tippen werden ersetzt: -&gt; zu →, &lt;- zu ←, &lt;-&gt; zu ↔, =&gt; zu ⇒, -- (zwischen Leerzeichen) zu –, ... zu …, (c) zu ©, (r) zu ®, (tm) zu ™, +- zu ±, != zu ≠, <= zu ≤, >= zu ≥. Rückschritt oder Strg+Z direkt danach bringt die getippten Zeichen zurück. Nicht in Codeblöcken, Adress- und Rechnerfeldern. Sonderzeichen-Auswahl: Strg+Umschalt+K.</p></section>
-    <section class="wr-s" id="asrSec" hidden><h3>Diktieren</h3><div class="asr-ms" id="asrModels" role="radiogroup" aria-label="Sprachmodell"></div><p class="hint" id="asrInfo" role="status"></p><div class="ab-btns"><button class="btn" id="asrSet">Einrichten</button><button class="btn" id="asrDel" hidden>Sprachmodell entfernen</button><button class="btn" id="asrDelV3" hidden>Parakeet v3 entfernen</button></div><p class="hint" id="wrDictKey"></p><button class="btn" id="wrKeys" type="button" style="align-self:flex-start">Tastenkürzel ändern</button></section>
+    <section class="wr-s" id="asrSec" hidden><h3>Diktieren</h3><div class="asr-ms" id="asrModels" role="radiogroup" aria-label="Sprachmodell"></div><p class="hint" id="asrInfo" role="status"></p><div class="ab-btns"><button class="btn" id="asrSet">Einrichten</button><button class="btn" id="asrDel" hidden>Sprachmodell entfernen</button><button class="btn" id="asrDelV3" hidden>Parakeet v3 entfernen</button></div><div class="asr-ls" id="asrLangs" role="group" aria-labelledby="asrLsT" hidden><b id="asrLsT">Bevorzugte Sprachen</b><div class="asr-lg" id="asrLgs"></div><p class="hint" id="asrLsN" role="status"></p><p class="hint">Nur eine Sprache anzukreuzen hilft am besten gegen ungewollte Übersetzungen. Was in einer nicht angekreuzten Sprache gesprochen wird, kann falsch oder übersetzt ankommen. Mehrere Sprachen in einem Satz bleiben geraten.</p></div><p class="hint" id="wrDictKey"></p><button class="btn" id="wrKeys" type="button" style="align-self:flex-start">Tastenkürzel ändern</button></section>
     </div>
   </div>
 </div>
@@ -3287,6 +3289,8 @@ const I18N_EN={'12,5':'12.5','Passt nicht auf die Seite':'Does not fit on the pa
 // 3.12: three speech models
 'Anderes Modell wählen oder entfernen: Einstellungen → Schreiben & Rechtschreibung.':'Choose another model or remove it: Settings → Writing & spelling.','Sprachmodell':'Speech model','Arbeitsspeicher:':'Memory:','Arbeitsspeicher':'Memory',
 'Standard. Von Moondream, auf Basis von NVIDIA Parakeet v3.':'Default. By Moondream, based on NVIDIA Parakeet v3.','Funktioniert weiter, wird aber nicht mehr zum Download angeboten.':'Keeps working, but is no longer offered for download.',
+'Bevorzugte Sprachen':'Preferred languages','Nur eine Sprache anzukreuzen hilft am besten gegen ungewollte Übersetzungen. Was in einer nicht angekreuzten Sprache gesprochen wird, kann falsch oder übersetzt ankommen. Mehrere Sprachen in einem Satz bleiben geraten.':'Ticking just one language helps best against unwanted translation. Speech in a language that is not ticked may come out wrong or translated. Several languages within one sentence remain a guess.',
+'Nichts angekreuzt: Die Sprache wird automatisch erkannt.':'Nothing ticked: the language is detected automatically.','Erkannt wird immer: ':'Always recognized as: ','Die Sprache wird automatisch erkannt, aber nur unter den angekreuzten.':'The language is detected automatically, but only among the ticked ones.','Die Sprachwahl ließ sich nicht speichern.':'The language choice could not be saved.',
 'Empfohlen wird jetzt Parakeet Ultra':'Parakeet Ultra is recommended now',' (schon installiert).':' (already installed).',' (Download: ':' (download: ','Zu Parakeet Ultra wechseln':'Switch to Parakeet Ultra','Parakeet v3 entfernen':'Remove Parakeet v3',
 'Soll Parakeet Ultra jetzt installiert werden? Parakeet v3 funktioniert bis dahin weiter und kann danach entfernt werden.':'Install Parakeet Ultra now? Parakeet v3 keeps working until then and can be removed afterwards.',
 'Parakeet Ultra ist eingerichtet. Parakeet v3 kann in den Einstellungen beim Diktieren entfernt werden.':'Parakeet Ultra is set up. Parakeet v3 can be removed in the settings under Dictation.',
@@ -9233,6 +9237,13 @@ async function asrInstall(fromFile){if(asrBusy)return;asrBusy=true;const id=asrD
   if(r&&r.ok){const d=$('#asrDlg'),vis=!d.hidden&&!d._ah;asrDlgOpen(false);toast(upd?tr('Sprachmodell aktualisiert.'):v3?tr('Parakeet Ultra ist eingerichtet. Parakeet v3 kann in den Einstellungen beim Diktieren entfernt werden.'):tr('Diktieren ist eingerichtet. Einfach sprechen.'));if(vis&&DICT.after&&dictTarget())dictStart();return}
   $('#asrRun').hidden=true;$('#asrAsk').hidden=false;
   if(r&&r.error==='canceled')return;$('#asrErr').textContent=asrErrText(r);$('#asrErr').hidden=false}
+// preferred languages for Whisper: own name plus the name in the language of the interface
+const asrLangName=c=>{const n=l=>{try{const s=new Intl.DisplayNames([l],{type:'language'}).of(c);return s.charAt(0).toLocaleUpperCase(l)+s.slice(1)}catch(e){return c}},own=n(c),ui=n(LANG);return own===ui?own:own+' ('+ui+')'};
+function asrLangUI(st){const box=$('#asrLgs');
+  if(!box.childElementCount)for(const c of st.allLangs){const l=document.createElement('label'),i=document.createElement('input');l.className='chk';i.type='checkbox';i.value=c;l.append(i,document.createElement('span'));box.append(l);
+    i.onchange=async()=>{let r=null;try{r=await werkbank.asrLang(c,i.checked)}catch(e){}if(!r||!r.ok){toast(tr('Die Sprachwahl ließ sich nicht speichern.'));asrSecUpd()}}}
+  box.querySelectorAll('input').forEach(i=>{i.checked=st.langs.includes(i.value);i.nextSibling.textContent=asrLangName(i.value)});
+  $('#asrLsN').textContent=!st.langs.length?tr('Nichts angekreuzt: Die Sprache wird automatisch erkannt.'):st.langs.length===1?tr('Erkannt wird immer: ')+asrLangName(st.langs[0])+'.':tr('Die Sprache wird automatisch erkannt, aber nur unter den angekreuzten.')}
 async function asrSecUpd(){const sec=document.getElementById('asrSec');if(!sec)return;sec.hidden=!asrOK();if(sec.hidden)return;
   let st=null;try{st=await werkbank.asrState()}catch(e){}if(!st)return;
   const box=$('#asrModels');
@@ -9246,6 +9257,7 @@ async function asrSecUpd(){const sec=document.getElementById('asrSec');if(!sec)r
   $('#asrInfo').textContent=st.busy?tr('Wird gerade eingerichtet …'):!m.offered?tr('Empfohlen wird jetzt Parakeet Ultra')+(ul.installed?tr(' (schon installiert).'):tr(' (Download: ')+asrMB(ul.download)+').'):!m.installed?tr('Noch nicht eingerichtet. Einmaliger Download: ')+asrMB(m.download)+'.'
     :m.old?tr('Die ältere Fassung funktioniert weiter. Aktualisieren ist freiwillig, Download: ')+asrMB(m.download)+'.':tr('Auf dem Rechner: ')+asrMB(m.unpacked)+tr('. Erkannt wird nur auf diesem Rechner.');
   const set=$('#asrSet');set.hidden=m.installed&&!m.old&&m.offered;$('#asrDel').hidden=!m.installed||st.busy;if(!set.hasAttribute('aria-busy')){set.textContent=!m.offered?tr('Zu Parakeet Ultra wechseln'):m.old?tr('Modell aktualisieren'):tr('Einrichten');set.disabled=!!st.busy}
+  $('#asrLangs').hidden=view!=='whisper-turbo';if(view==='whisper-turbo')asrLangUI(st);
   $('#asrDelV3').hidden=st.busy||!st.installed||st.active==='parakeet-v3'||!st.models.some(m=>m.id==='parakeet-v3'&&m.installed)}
 // an installed model is used at once, any other one is only shown until it is installed
 async function asrPick(id){asrView=id;let st=null;try{st=await werkbank.asrState()}catch(e){}const m=st&&st.models.find(m=>m.id===id);

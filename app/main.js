@@ -1164,7 +1164,7 @@ app.on('will-quit', () => { if (installOnQuit && pending) { asrKill(); installNo
 // Spracherkennung mit Parakeet Ultra (Standard) oder OpenAI Whisper turbo über sherpa-onnx (Apache-2.0). Ein schon installiertes NVIDIA Parakeet v3 läuft weiter.
 // Läuft komplett auf diesem Rechner. Ein Modellpaket kommt nur nach ausdrücklicher Zustimmung von der GitHub-Seite von Layr und wird gegen
 // feste Prüfsummen geprüft (Paket und jede einzelne Datei), bevor Layr es benutzt. Alle Adressen und Prüfsummen stehen in asr-models.js.
-const { MODELS: ASR_MODELS, DEFAULT: ASR_DEFAULT, isModel: asrIsModel, installedState: asrInstalledState, pickModel: asrPickModel } = require('./asr-models.js');
+const { MODELS: ASR_MODELS, DEFAULT: ASR_DEFAULT, isModel: asrIsModel, installedState: asrInstalledState, pickModel: asrPickModel, LANGS: ASR_LANGS, cleanLangs: asrCleanLangs } = require('./asr-models.js');
 const ASR_TEST = !app.isPackaged && /^http:\/\/(127\.0\.0\.1|localhost):\d+\/[\w./-]+$/.test(process.env.LAYR_ASR_URL || '') ? process.env.LAYR_ASR_URL : null;
 const ASR_ROOT = () => path.join(app.getPath('userData'), 'models');
 const asrDir = id => path.join(ASR_ROOT(), ASR_MODELS[id].folder);
@@ -1182,6 +1182,10 @@ const asrFile = () => path.join(app.getPath('userData'), 'asr-model.txt');
 let asrSel = null;
 function asrActive() { if (!asrSel || !(ASR_MODELS[asrSel].offered || asrInstalled(asrSel))) { let id = ''; try { id = fs.readFileSync(asrFile(), 'utf8').trim(); } catch (e) {} asrSel = asrPickModel(id, asrInstalled); } return asrSel; }
 function asrSetActive(id) { if (id === asrActive()) return; fs.writeFileSync(asrFile(), id); asrSel = id; asrKill(); }   // the helper holds the previous model
+// preferred languages for Whisper in the order they were ticked, for all windows (none: detected automatically). Sent along with every part.
+const asrLangFile = () => path.join(app.getPath('userData'), 'asr-langs.txt');
+let asrLangSel = null;
+function asrLangs() { if (!asrLangSel) { let s = ''; try { s = fs.readFileSync(asrLangFile(), 'utf8'); } catch (e) {} asrLangSel = asrCleanLangs(s.trim().split(',')); } return asrLangSel; }
 // some window is dictating, loading the model or waiting for text
 const asrInUse = () => [...CTX.values()].some(x => x.micArmed) || [...asrPend.keys()].some(k => k !== '_probe');
 const sha256File = f => new Promise((res, rej) => { const h = crypto.createHash('sha256'); fs.createReadStream(f).on('data', d => h.update(d)).on('error', rej).on('end', () => res(h.digest('hex'))); });
@@ -1193,7 +1197,14 @@ function freeBytes(dir) { try { const s = fs.statfsSync(dir); return s.bavail * 
 const ASR_IMPORT_TEST = !app.isPackaged && process.env.LAYR_ASR_IMPORT_FILE ? process.env.LAYR_ASR_IMPORT_FILE : null; // test hook (unpackaged only): skips the native dialog
 handle('asr-state', () => {
   const models = Object.entries(ASR_MODELS).map(([id, m]) => { const st = asrInstalled(id); return { id, installed: !!st, old: st === 'old' && m.offered, offered: m.offered, download: m.size || 0, unpacked: m.unpacked }; }), cur = models.find(m => m.id === asrActive());
-  return { active: cur.id, installed: cur.installed, busy: !!asrJob, job: asrJob ? asrJob.id : null, loaded: !!(asrW && asrReady), testImport: !!ASR_IMPORT_TEST, models };
+  return { active: cur.id, installed: cur.installed, busy: !!asrJob, job: asrJob ? asrJob.id : null, loaded: !!(asrW && asrReady), testImport: !!ASR_IMPORT_TEST, models, langs: asrLangs(), allLangs: ASR_LANGS };
+});
+// tick or untick one preferred language; counts from the next part on
+handle('asr-lang', (_ctx, lang, on) => {
+  if (!ASR_LANGS.includes(lang)) return { error: 'missing' };
+  const next = asrLangs().filter(l => l !== lang); if (on) next.push(lang);
+  try { fs.writeFileSync(asrLangFile(), next.join(',')); } catch (e) { return { error: 'write' }; }
+  asrLangSel = next; asrSend('state'); return { ok: true };
 });
 // Switch to another installed model. Refused while a window dictates or a model is being installed; the helper with the previous model ends.
 handle('asr-select', (_ctx, id) => {
@@ -1371,7 +1382,7 @@ listen('asr-stop', ctx => { ctx.micArmed = false; asrTouch(); });
 handle('asr-decode', async (_e, samples) => {
   if (!(samples instanceof Float32Array) || samples.length < 1600 || samples.length > 16000 * 40) return { error: 'samples' };
   if (!asrW || !asrReady) return { error: 'notready' };
-  try { await asrReady; const id = 'd' + (++asrSeq); const r = await asrCall(id, { t: 'dec', id, samples }, 120000); asrTouch(); return { text: String(r.text || '').slice(0, 20000) }; }
+  try { await asrReady; const id = 'd' + (++asrSeq); const r = await asrCall(id, { t: 'dec', id, samples, langs: asrLangs() }, 120000); asrTouch(); return { text: String(r.text || '').slice(0, 20000) }; }
   catch (e) { return { error: String(e.message || e) }; }
 });
 app.on('will-quit', () => asrKill());

@@ -44,6 +44,27 @@ const run = (fsx, platform) => { const waits = []; try { u.replaceFile('t', 'x',
   t('models: a missing file or a mix of packages is not installed', installedState('parakeet-v3', sizes({})) === null && installedState('parakeet-v3', sizes({ ...now('parakeet-v3'), 'encoder.int8.weights': 5 })) === null
     && installedState('parakeet-v3', sizes({ ...v3.old[0], 'encoder.int8.onnx': now('parakeet-v3')['encoder.int8.onnx'] })) === null && installedState('parakeet-v3', sizes({ ...v3.old[1], 'encoder.int8.onnx': 652282294 })) === null);
   t('models: unknown names are refused', !isModel('__proto__') && !isModel('../x') && !isModel(undefined) && isModel('whisper-turbo')); }
+// preferred languages for Whisper: which language each part is recognized in, and that the helper switches it without loading the model again
+{ const { LANGS, cleanLangs, decodeInLangs } = require('../app/asr-models.js');
+  t('languages: only known codes, each once, in the order they were ticked', String(cleanLangs(['tr', 'xx', 'de', 'tr', '__proto__', 5])) === 'tr,de' && !cleanLangs('de').length && LANGS.length === 15);
+  const runs = async (heard, langs, last, text = 'x') => { const used = []; const r = await decodeInLangs(async l => { used.push(l || 'auto'); return { text, lang: l || heard }; }, langs, last); return used.join('+') + '=' + r.lang; };
+  const got = [await runs('en', []), await runs('en', ['tr']), await runs('en', ['de', 'en']), await runs('nl', ['de', 'en']), await runs('nl', ['de', 'en'], 'en'), await runs('nl', ['de', 'en'], 'tr'), await runs('', ['de', 'en']), await runs('nl', ['de', 'en'], '', '')];
+  t('languages: none = automatic, one = always that one, several = a second pass only for another language', String(got) === 'auto=en,tr=tr,auto=en,auto+de=de,auto+en=en,auto+de=de,auto=,auto=nl', got);
+  // the helper itself, with a stand-in for sherpa-onnx that "hears" the languages in `heard`
+  const { EventEmitter } = require('node:events'), log = [], heard = ['en', 'nl', 'nl', 'de'], out = new Map(), port = new EventEmitter(); let lang = null, busy = 0, overlap = false;
+  class Rec { static async createAsync(c) { log.push('load:' + (c.modelConfig.whisper ? c.modelConfig.whisper.task : 'parakeet')); lang = c.modelConfig.whisper?.language; return new Rec(); }
+    setConfig(c) { if (busy) overlap = true; lang = c.modelConfig.whisper.language; log.push('set:' + lang + ':' + c.modelConfig.whisper.task); }
+    createStream() { return { acceptWaveform() {} }; }
+    async decodeAsync() { if (busy++) overlap = true; await new Promise(r => setTimeout(r, 5)); busy--; const l = lang || heard.shift(); log.push('dec:' + l); return { text: ' ' + l + ' ', lang: l }; } }
+  const file = require.resolve('sherpa-onnx-node'); require.cache[file] = { id: file, filename: file, loaded: true, exports: { OfflineRecognizer: Rec } };
+  port.postMessage = m => { out.get(m.key)(m); }; process.parentPort = port; require('../app/asr-worker.js');
+  const call = (key, m) => new Promise(r => { out.set(key, r); port.emit('message', { data: { ...m, key } }); }), dec = (key, langs) => call(key, { t: 'dec', samples: new Float32Array(1600), langs });
+  await call('l', { t: 'load', kind: 'whisper', dir: '/nowhere', threads: 1 });
+  const res = (await Promise.all([dec('a', ['de', 'en']), dec('b', ['de', 'en']), dec('c', ['tr']), dec('d', ['de', 'en']), dec('e', [])])).map(m => m.text);
+  t('helper: transcribes, loads once, keeps to the preferred languages, one part after the other', String(res) === 'en,en,tr,de,de' && !overlap && String(log) === 'load:transcribe,dec:en,dec:nl,set:en:transcribe,dec:en,set:tr:transcribe,dec:tr,set::transcribe,dec:nl,set:de:transcribe,dec:de,set::transcribe,dec:de', [res, log, overlap]);
+  log.length = 0; await call('l2', { t: 'load', kind: 'parakeet', dir: '/nowhere', threads: 1 }); lang = 'de'; await dec('p', ['tr']);
+  t('helper: Parakeet is not asked for a language', String(log) === 'load:parakeet,dec:de', log);
+  delete process.parentPort; }
 // replacing a folder: the backup next to it survives a failed swap (real file system, renames made to fail)
 { const fs = require('node:fs'), path = require('node:path'), root = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'layr-swap-'));
   const dst = path.join(root, 'model'), src = path.join(root, '.unpack-x'), bak = dst + '.previous', read = d => fs.existsSync(d) ? fs.readFileSync(path.join(d, 'f'), 'utf8') : null;
