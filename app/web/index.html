@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-8/q343Z+ogQqXBYYEXA3XNyUVq/219aKX9mWTFmPORU=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-/RQwS4CWUKg/1pTlu3GWqvLeyhKgA9CfxXnlbRoui5o=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -5208,7 +5208,8 @@ function storeAdopt(){if(!S.fp)return;try{const n=storeKey();for(const o of recA
   const I=JSON.parse(localStorage.getItem('pdfwerkbank:cardsdue')||'{}');if(I&&I[o]&&!I[n]){I[n]=I[o];localStorage.setItem('pdfwerkbank:cardsdue',JSON.stringify(I));delete I[o];localStorage.setItem('pdfwerkbank:cardsdue',JSON.stringify(I))}}}catch(e){}}
 let saveT=0,recOff=false;   // recOff: the window closes with "Don't save"
 function markDirty(){try{spvDocChanged()}catch(e){}try{rdBar()}catch(e){}try{if(FD.open&&FD.q)findSoon(true)}catch(e){}S.dirty=true;S.rev=(S.rev||0)+1;refreshThumbs();scheduleAutoSave();setSaveState();clearTimeout(saveT);saveT=setTimeout(saveRun,400)}
-function saveRun(){saveT=0;if(S.sample||crNoStore()||recOff)return;try{const k=storeKey();localStorage.setItem(k,snapshot());if(S.recB)localStorage.setItem(k+':b',JSON.stringify({b:S.recB,notes:S.notes||'',tasks:S.tasks||[]}));else localStorage.removeItem(k+':b')}catch(e){}}   // a ':b' of an earlier saved version does not belong to this snapshot
+function saveRun(){saveT=0;if(S.sample||crNoStore()||recOff)return;try{recWrite(S,snapshot())}catch(e){}}
+function recWrite(d,js){const k=snapKey(d);localStorage.setItem(k,js);if(d.recB)localStorage.setItem(k+':b',JSON.stringify({b:d.recB,notes:d.notes||'',tasks:d.tasks||[]}));else localStorage.removeItem(k+':b')}   // a ':b' of an earlier saved version does not belong to this snapshot
 function saveFlush(){if(saveT){clearTimeout(saveT);saveRun()}}   // run the pending recovery-snapshot write now (before S is parked or replaced)
 
 // A successful save makes the local recovery snapshot obsolete (it may belong to a file that was saved elsewhere); edits made during the save keep theirs
@@ -5224,11 +5225,15 @@ function recSaved(rev,name,pk){if((name&&name!==S.name)||(pk&&pk!==S.pk)){const 
 // every recovery key of the open document; the bare name:length key is shared by look-alike files and only counts when its snapshot fits
 function recKeys(){return[storeKey(),...(S.pk&&S.fp?[storeKeyOld()+':'+S.fp]:[]),...(S.fpOld?[storeKeyOld()+':'+S.fpOld]:[]),...(S.recOld||[]),...(S.fp&&snapFits(localStorage.getItem(storeKeyOld()))?[storeKeyOld()]:[])]}
 // keys of the other open tabs: a tab with the same file shares its recovery snapshot
-const recUsed=()=>new Set(TABS.filter(t=>t!==TAB&&t.snap&&t.snap.bytes).map(t=>snapKey(t.snap)));
-// changes thrown away on purpose: without ':b' the snapshot is not offered over the saved file again
-function recUnbase(t){const d=t===TAB&&S.bytes?S:t.snap;if(!d||!d.bytes)return;try{for(const k of[snapKey(d),...(d.recOld||[])])localStorage.removeItem(k+':b')}catch(e){}}
+const recUsed=(t=TAB)=>new Set(TABS.filter(x=>x!==t).map(x=>x===TAB&&S.bytes?S:x.snap).filter(d=>d&&d.bytes).map(d=>snapKey(d)));
+// changes thrown away on purpose: the snapshot must not come back over the file. d: S or the captured state of a tab, used: keys other tabs still need
+function recDiscard(d,used){try{for(const k of[snapKey(d),...(d.recOld||[])])if(!used||!used.has(k)){localStorage.removeItem(k);localStorage.removeItem(k+':b')}}catch(e){}}
+// every open document with unsaved changes, the one in front last
+const recDirty=()=>[...TABS.map(t=>t.snap),S].filter(d=>d&&d.bytes&&d.dirty&&!d.sample&&!(d.crypt&&d.crypt.pw));
+// a discard that did not close everything: what is still open and unsaved gets its snapshot (back)
+function recPut(){for(const d of recDirty())if(d===S)saveRun();else try{recWrite(d,JSON.stringify(d.objs))}catch(e){}}
 // rev: what the user agreed to throw away (see __wbState); refused when something was changed since, or when this runs after main stopped waiting (until)
-window.__wbDiscard=(rev,until)=>{if(Date.now()>until)return false;closeEditor();tkFlush();ntFlush();if(Date.now()>until||(S.rev||0)+mdRev!==rev)return false;recOff=true;clearTimeout(saveT);saveT=0;TABS.forEach(recUnbase);return true};
+window.__wbDiscard=(rev,until)=>{if(Date.now()>until)return false;closeEditor();tkFlush();ntFlush();if(Date.now()>until||(S.rev||0)+mdRev!==rev)return false;recOff=true;clearTimeout(saveT);saveT=0;[...recDirty(),...(S.bytes&&(rbBusy||dsBusy)?[S]:[])].forEach(d=>recDiscard(d));return true};
 function recForget(){try{const k=storeKey();if(!recUsed().has(k)){localStorage.removeItem(k);localStorage.removeItem(k+':b')}}catch(e){}}
 function recDrop(keys){try{const used=recUsed();
   keys=keys.filter(k=>!used.has(k)); // another open tab still needs its own
@@ -8618,11 +8623,11 @@ function tabStep(d){if(TABS.length<2)return;const k=TABS.indexOf(TAB);tabSwitch(
 function tabClose(t){if(!t)return;return tabGate(async()=>{armOff();lnPreOff();
   if(t.md&&t.md.saving)await t.md.saving;   // a running Markdown autosave ends first, then the tab may be clean
   if(tabDirty(t)&&tabArm!==t){tabArm=t;setTimeout(()=>{if(tabArm===t)tabArm=null},4000);toast(tr('Nicht gespeichert. Zum Schließen ohne Speichern noch einmal auf × klicken.'));return}
-  const disc=t===TAB&&t.kind!=='md'&&tabDirty(t);tabArm=null;const k=TABS.indexOf(t);if(k<0)return;
+  const lost=t.kind!=='md'&&tabDirty(t),disc=lost&&t===TAB;tabArm=null;const k=TABS.indexOf(t);if(k<0)return;
   if(disc&&S.bytes){clearTimeout(saveT);saveT=0;recForget();recDrop(S.recOld||[])}   // discarded on purpose: no recovery snapshot of this tab stays behind
-  else if(t.kind!=='md'&&tabDirty(t))recUnbase(t);
+  else if(lost)recDiscard(t.snap,recUsed(t));
   if(t.kind==='md')return mdClose(t,k);
-  return tabRemove_(t,k)})}
+  const r=await tabRemove_(t,k);if(lost)recPut();return r})}   // recPut: the tab stays when its neighbour cannot be loaded, or another tab shares the snapshot
 // remove the PDF tab at index k (inside a tabGate)
 async function tabRemove_(t,k){
   if(TABS.length===1){tabSame=true;try{await openBlank()}finally{tabSame=false}return}
@@ -12156,7 +12161,7 @@ addEventListener('afterprint',()=>{if(document.documentElement.classList.contain
 // files handed over by a second start open one after the other, however long a running load takes
 // The first one waits until the start is through (blank sheet, restored drafts), so it ends up in front
 let startDone,openChain=new Promise(r=>{startDone=r}),closeAsked=false; // closeAsked: main shows the "save changes?" question
-if(window.werkbank&&werkbank.onCloseAsk)werkbank.onCloseAsk(v=>{closeAsked=v;if(!v){recOff=false;if(S.dirty)saveRun()}});   // false: the window stays open; a cancelled discard has already dropped the ':b' entry of the snapshot
+if(window.werkbank&&werkbank.onCloseAsk)werkbank.onCloseAsk(v=>{closeAsked=v;if(!v){recOff=false;recPut()}});   // false: the window stays open; a cancelled discard has already dropped the snapshots
 function openSecond(name,bytes,ticket){return openChain=openChain.then(async()=>{
   // a refused gate (busy, or a save that does not finish) keeps the file in the queue
   for(let ran=false,told=false;!ran;){while(tabBusy||rbBusy||dsBusy||OCR.busy||closeAsked){   // text recognition would give up on a tab switch: wait for it

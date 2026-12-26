@@ -317,6 +317,43 @@ try {
     const empty = await (await start(D('a.pdf'))).run('return [texts(),S.dirty]');
     ok('Recovery: objects that the file lacks come back unsaved, an empty snapshot changes nothing', J(got) === J([['WORK'], true, true]) && J(empty) === J([[], false]) && fs.readFileSync(D('a.pdf')).equals(orig), [got, empty]);
   });
+  await part('Discard of PDFs without Layr data', async () => {
+    let a = await start(D('a.pdf')); await a.run(`flip(false);add('GONE A');await w(600)`);
+    for (const n of ['b', 'c']) { await second(D(n + '.pdf')); await a.run(`add('GONE ${n.toUpperCase()}');await w(600)`); }
+    const had = await a.run(`return [S.name,...TABS.map(t=>localStorage.getItem(snapKey(t===TAB?S:t.snap))!==null)]`);
+    await sleep(7000);
+    const tab = await a.run(`const t=TABS.find(t=>t.snap&&t.snap.name==='b.pdf'),k=snapKey(t.snap);await tabClose(t);await tabClose(t);return [TABS.length,localStorage.getItem(k)]`);
+    answer('1'); await close(a); const left = await count(0); await kill();
+    a = await start(D('a.pdf')); await a.run('flip(true)'); const got = [];
+    for (const n of ['a', 'b', 'c']) { if (n !== 'a') await second(D(n + '.pdf')); got.push(await a.run('const r=[S.name,texts(),S.dirty];await w(4000);return r')); }
+    const same = ['a.pdf', 'b.pdf', 'c.pdf'].map(n => fs.readFileSync(D(n)).equals(orig));
+    ok('Discard: closing a tab in the background, or the window with several tabs, brings nothing back and autosave leaves the files alone',
+      J([had, tab, left]) === J([['c.pdf', true, true, true], [2, null], 0]) && J(got) === J([['a.pdf', [], false], ['b.pdf', [], false], ['c.pdf', [], false]]) && J(same) === J([true, true, true]), [had, tab, left, got, same]);
+  });
+  await part('Cancelled discard, then a crash', async () => {
+    let a = await start(D('a.pdf')); await a.run(`flip(false);add('KEEP A');await w(600)`);
+    await second(D('b.pdf')); await a.run(`add('KEEP B');await w(600);const f=__wbDiscard;__wbDiscard=(r,u)=>{f(r,u);window.__n=TABS.filter(t=>localStorage.getItem(snapKey(t===TAB?S:t.snap))!==null).length;return false}`);
+    answer('1 2000'); await close(a); await sleep(1000); answer('2'); await sleep(4000);
+    const n = [await count(1), await a.run('return window.__n')]; await sleep(7000); await kill();
+    a = await start(D('a.pdf')); const got = [await a.run('flip(false);return [texts(),S.dirty]')]; await second(D('b.pdf')); got.push(await a.run('return [texts(),S.dirty]'));
+    ok('Discard: when the window stays open after all, a later crash still restores every tab', J(n) === J([1, 0]) && J(got) === J([[['KEEP A'], true], [['KEEP B'], true]]), [n, got]);
+  });
+  await part('Discard next to the same document', async () => {
+    const a = await start(D('a.pdf'));
+    const r = await a.run(`flip(false);const b=S.bytes.slice(),two=()=>tabGate(()=>tabOpenWith(()=>{werkbank.newDoc();return tabLoad(b.slice(),'same.pdf')},true)),kept=()=>JSON.parse(localStorage.getItem(k)||'[[]]')[0].map(o=>o.text),r=[];
+      await two();add('MINE');await w(600);const k=storeKey(),first=TAB;await two();S.pages[0].objs=[];add('OTHER');await w(600);const t=TAB;r.push(storeKey()===k,kept());
+      await tabSwitch(first);await tabClose(t);await tabClose(t);r.push(TABS.includes(t),kept());
+      await two();S.pages[0].objs=[];add('OTHER');await w(600);const u=TAB;await tabClose(u);await tabClose(u);r.push(TABS.includes(u),kept());return r`);
+    ok('Discard: another tab with the same document keeps the snapshot of its own changes', J(r) === J([true, ['OTHER'], false, ['MINE'], false, ['MINE']]), r);
+  });
+  await part('Discard in one of two folders', async () => {
+    const put = n => { fs.mkdirSync(D(n), { recursive: true }); const f = path.join(D(n), 'twin.pdf'); fs.writeFileSync(f, orig); return f; }, f1 = put('t1'), f2 = put('t2');
+    let a = await start(f1); await a.run(`flip(false);add('ONE');await w(600)`);
+    const b = await another(a, f2); await b.run(`flip(false);add('TWO');await w(600)`);
+    answer('1'); await close(a); const left = await count(1); await sleep(7000); await kill();
+    const got = []; for (const f of [f1, f2]) { a = await start(f); got.push(await a.run('flip(false);return texts()')); await kill(); }
+    ok('Discard: an equal file from another folder in another window still comes back after a crash', left === 1 && J(got) === J([[], ['TWO']]), [left, got]);
+  });
   // NEXT PART
 } catch (e) { ok('test run', false, String(e && e.stack || e)); }
 finally {
