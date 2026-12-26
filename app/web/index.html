@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-9HlBldPNA/+tHLUGx8Hm299ssQFccI2xXvXwG5SQ3XQ=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-JLd4nRF4ASrZbgt9alBjEPPTvmNR2JWaTWfX1/yDsKc=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -3241,7 +3241,7 @@ const I18N_EN={'12,5':'12.5','Passt nicht auf die Seite':'Does not fit on the pa
 'Zeile löschen':'Delete row','Zeile markieren':'Mark row','Auf nächste Seite verschieben (Alt+Umschalt+Bild ab)':'Move to next page (Alt+Shift+Page Down)','Auf vorherige Seite verschieben (Alt+Umschalt+Bild auf)':'Move to previous page (Alt+Shift+Page Up)','Auf Seite verschieben …':'Move to page …','Schwärzung mitverschoben.':'Redaction moved along.','Gesperrte blieben.':'Locked ones stayed.','Alle Zeilen markiert – Tabelle mit Rechtsklick löschen.':'All rows are marked – delete the table with a right-click.','Keine weitere Seite in dieser Richtung.':'There is no further page in this direction.','Die Auswahl ist schon auf dieser Seite.':'The selection is already on this page.','Verbindungslinien lassen sich nur zusammen mit ihren Kästen verschieben.':'Connector lines can only be moved together with their boxes.','Zielseite':'Target page','Verschieben':'Move','Zeile markiert. Entf löscht sie, Pfeil hoch/runter wechselt, Umschalt erweitert.':'Row marked. Delete removes it, Up/Down switches, Shift extends.','Spalte löschen':'Delete column','Spalte markieren':'Mark column','Alle Spalten markiert – Tabelle mit Rechtsklick löschen.':'All columns are marked – delete the table with a right-click.','Spalte markiert. Entf löscht sie, Pfeil links/rechts wechselt, Umschalt erweitert.':'Column marked. Delete removes it, Left/Right switches, Shift extends.','Zelleninhalt leeren':'Clear cell',
 'Tabelle anklicken, dann in eine Zelle klicken zum Schreiben; Tab springt zur nächsten. Rechtsklick auf eine Zelle: Zeilen und Spalten an dieser Stelle einfügen oder löschen. Trennlinien ziehen ändert Breite und Höhe.':'Click the table, then click a cell to type; Tab jumps to the next one. Right-click a cell to insert or delete rows and columns there. Drag the dividers to change width and height.',
 // 3.2
-'Geöffnete Dateien':'Open files','Nicht gespeichert':'Not saved','Tab schließen (Strg+W)':'Close tab (Ctrl+W)','PDF in neuem Tab öffnen (Strg+O)':'Open PDF in a new tab (Ctrl+O)',
+'Geöffnete Dateien':'Open files','Nicht gespeichert':'Not saved','Tab schließen (Strg+W)':'Close tab (Ctrl+W)','Neuer Tab: Datei öffnen oder neues Blatt':'New tab: open a file or new sheet','Neuer Tab':'New tab','Leere PDF in einem neuen Tab':'Blank PDF in a new tab',
 'Diese Datei ist schon geöffnet.':'This file is already open.',
 'In neuem Fenster öffnen':'Open in new window','Das ist der einzige Tab in diesem Fenster.':'This is the only tab in this window.','Neues Fenster wird geöffnet…':'Opening new window…','Bitte zuerst speichern.':'Please save first.','Der Tab ließ sich nicht verschieben.':'The tab could not be moved.','Die Datei lässt sich nicht lesen. Der Tab bleibt hier.':'The file cannot be read. The tab stays here.','Die Datei wurde von einem anderen Programm geändert. Der Tab bleibt hier.':'The file was changed by another program. The tab stays here.','Der Tab wurde währenddessen geändert. Er bleibt hier.':'The tab was changed meanwhile. It stays here.','Während ein Update installiert wird, lässt sich kein neues Fenster öffnen.':'No new window can be opened while an update is being installed.',
 'Bitte zuerst alle anderen Layr-Fenster schließen, dann installieren.':'Please close all other Layr windows first, then install.',
@@ -8686,8 +8686,10 @@ function tabRender(force){const bar=document.getElementById('tabBar');if(!bar)re
     x.onclick=e=>{e.stopPropagation();tabClose(t)};b.appendChild(x);
     b.addEventListener('mousedown',e=>{if(e.button===1)e.preventDefault()});b.addEventListener('auxclick',e=>{if(e.button===1){e.preventDefault();tabClose(t)}});
     b.onclick=()=>tabSwitch(t);b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tabSwitch(t)}};bar.appendChild(b)}
-  const plus=document.createElement('button');plus.type='button';plus.className='tplus';plus.title=tr('PDF in neuem Tab öffnen (Strg+O)');plus.setAttribute('aria-label',tr('PDF in neuem Tab öffnen (Strg+O)'));
-  plus.innerHTML='<svg class="ph" aria-hidden="true"><use href="#ph-plus"/></svg>';plus.onclick=()=>fileIn.click();bar.appendChild(plus);
+  const plus=document.createElement('button');plus.type='button';plus.className='tplus';plus.title=tr('Neuer Tab: Datei öffnen oder neues Blatt');plus.setAttribute('aria-label',plus.title);plus.setAttribute('aria-haspopup','menu');plus.setAttribute('aria-expanded','false');
+  plus.innerHTML='<svg class="ph" aria-hidden="true"><use href="#ph-plus"/></svg>';plus.onclick=()=>hmOpen(plus,[
+    {ic:'open',t:'Öffnen',d:'PDF, Markdown oder Word',k:kbOf('open'),run:()=>fileIn.click()},
+    {ic:'newdoc',t:'Neues Blatt',d:'Leere PDF in einem neuen Tab',k:kbOf('newDoc'),run:()=>openNewDlg('doc')}],'Neuer Tab');bar.appendChild(plus);
   {const on=bar.querySelector('.tab.on');if(on&&on.scrollIntoView&&!bar.hidden)on.scrollIntoView({block:'nearest',inline:'nearest'})}
   tabInd()}
 // Tab pill: the accent line over the active tab glides to the new tab (transform only; tabRender rebuilds the tabs but keeps this element)
@@ -9042,7 +9044,8 @@ function mdKey(e){if(e.isComposing)return false;
   if(MF.open&&(e.target===document.body||$('#mdArea').contains(e.target))){
     if(e.key==='Escape'){e.preventDefault();mdFindClose();return true}
     if(e.key==='F3'){e.preventDefault();mfStep(e.shiftKey?-1:1);return true}}
-  const mod=e.ctrlKey||e.metaKey;if(!mod||e.altKey)return false;const k=String(latKey(e)).toLowerCase();
+  const mod=e.ctrlKey||e.metaKey,k=String(latKey(e)).toLowerCase();if(mod&&e.altKey&&k==='n'&&!e.getModifierState('AltGraph')){e.preventDefault();openNewDlg('doc');return true}
+  if(!mod||e.altKey)return false;
   if((k==='z'||k==='y')&&(e.target===TAB.md.ta||!kbTyping(e.target))){e.preventDefault();mdHistGo(k==='y'||e.shiftKey?1:-1);return true}   // the search field keeps its own undo
   if(k==='s'){e.preventDefault();mdSaveCur(e.shiftKey);return true}
   if(k==='f'&&!e.shiftKey){e.preventDefault();mdFindOpen();return true}
@@ -9924,7 +9927,7 @@ addEventListener('keydown',e=>{
     if(kbTyping(e.target)&&!a.text)return;   // typing in the Markdown text field: only text-safe actions (save) may fire
     const md=a.id==='save'||a.id==='saveAs';
     const zoom={zoomIn:.1,zoomOut:-.1}[a.id];
-    if(md||zoom||['tabNext','tabPrev','tabClose','open','recent','find'].includes(a.id)){e.preventDefault();e.stopImmediatePropagation();if(md)mdSaveCur(a.id==='saveAs');else if(zoom)mdZoom(mdZ+zoom);else a.run()}
+    if(md||zoom||['tabNext','tabPrev','tabClose','open','recent','newDoc','find'].includes(a.id)){e.preventDefault();e.stopImmediatePropagation();if(md)mdSaveCur(a.id==='saveAs');else if(zoom)mdZoom(mdZ+zoom);else a.run()}
     return}
   if(e.key==='Escape'&&(ctx.hidden||ctx._ah)){const vis=id=>{const d=document.getElementById(id);return d&&!d.hidden&&!d._ah};
     if(vis('kbDlg')){e.preventDefault();e.stopImmediatePropagation();kbOpen(false);return}if(vis('wrDlg')&&!vis('asrDlg')){e.preventDefault();e.stopImmediatePropagation();wrOpen(false);return}}
@@ -10072,6 +10075,7 @@ $('#bFileMenu').onclick=()=>hmOpen($('#bFileMenu'),[
   hmOpen($('#bFileMenu'),[{h:'Öffnen & Neu'},
     {ic:'open',t:'Öffnen',d:'PDF, Markdown oder Word',k:kbOf('open'),run:()=>fileIn.click()},
     {ic:'recent',t:'Zuletzt geöffnet',d:'Deine letzten Dateien',k:kbOf('recent'),hidden:$('#bRecent').hidden,run:()=>openRecent()},
+    {ic:'newdoc',t:'Neues Blatt',d:'Leere PDF in einem neuen Tab',k:kbOf('newDoc'),run:()=>openNewDlg('doc')},
     {h:'Speichern & Bearbeiten',hidden:!!(TAB.md&&TAB.md.ro)},
     {svg:PH('floppy-disk'),t:'Speichern',k:kbOf('save'),hidden:!!(TAB.md&&TAB.md.ro),run:()=>mdSaveCur(false)},
     {ic:'saveas',t:'Speichern unter',d:'Als neue Datei',k:kbOf('saveAs'),hidden:!!(TAB.md&&TAB.md.ro),run:()=>mdSaveCur(true)}],'Datei')}}

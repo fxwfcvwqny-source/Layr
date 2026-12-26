@@ -216,6 +216,13 @@ try {
   for (const n of ['all.pdf', 'all.md', 'all.docx', 'no.doc']) op.push(await pick3(n)); op.push(await run(`const r=/nur im Format .docx/.test(toastText());for(const n of['all.pdf','all.md','all.docx'])await tabClose(TABS.find(t=>(t.md?t.md.name:t===TAB?S.name:t.snap.name)===n));return r`));
   ok('Open: one menu entry and Ctrl+O lead to one dialog for .pdf, .md and .docx; each type opens in its own kind of tab, .doc is refused', J(mn.slice(0, 2)) === J([['Öffnen', 2], ['Öffnen', 2]]) && ['.pdf', '.md', '.markdown', '.docx'].every(x => mn[2].split(',').includes(x)) && J(op) === J([['all.pdf', 'pdf'], ['all.md', false], ['all.docx', true], ['all.docx', true], true]), [mn, op]);
 
+  // ---- new sheet from the "+", from the File menu and with Ctrl+Alt+N, also while a Markdown or Word tab is in front
+  const ns = []; for (const [tab, how] of [['pa.pdf', '+'], ['m2.md', '+'], ['one.docx', 'menu'], ['m2.md', 'key']]) ns.push(await run(`${NAME}await tabSwitch(byName(${J(tab)}));const had=TABS.map(nameOf),text=byName('m2.md').md.ta.value;NS.mode='add';
+    ${how === 'key' ? `TAB.md.rd.focus();key('n',{ctrlKey:true,altKey:true})` : `${how === '+' ? `document.querySelector('.tplus')` : `$i('bFileMenu')`}.click();await w(50);[...document.querySelectorAll('#ctx button')].find(b=>b.querySelector('.hm-l').textContent==='Neues Blatt').click()`};
+    await w(200);const open=!$i('newDlg').hidden&&NS.mode==='doc';$i('nName').value='Leer';$i('nOk').click();for(let i=0;i<80&&(TABS.length===had.length||tabBusy);i++)await w(50);await w(200);
+    const r=[open,nameOf(TAB),!MDON(),S.isNew,S.pages.length,S.dirty,had.every(n=>byName(n)),byName('m2.md').md.ta.value===text];await tabClose(TAB);await w(400);r.push(TABS.length===had.length);return r`));
+  ok('New sheet: "+", File menu and Ctrl+Alt+N open a blank PDF in a new tab, also from a Markdown or Word tab', ns.every(r => J(r) === J([true, 'Leer.pdf', true, true, 1, false, true, true, true])), ns);
+
   // ---- paper colours: Word white, Markdown like Layr, never dark only because the system is
   const paper = {}, WHITE = 'rgb(255, 255, 255)';
   for (const sys of ['light', 'dark']) { await media(['prefers-color-scheme', sys]); Object.assign(paper, await run(`${NAME}const lum=c=>{const e=document.createElement('canvas').getContext('2d');e.fillStyle=c;e.fillRect(0,0,1,1);const d=e.getImageData(0,0,1,1).data;return(d[0]+d[1]+d[2])/3},of=e=>{const c=getComputedStyle(e);return[lum(c.backgroundColor)>200,lum(c.color)<90]},r={},m=byName('m2.md').md;
