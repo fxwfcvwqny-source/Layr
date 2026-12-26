@@ -169,6 +169,14 @@ try {
   ok('Save on closing asks for the copy: cancelled keeps the window open, saved lets it close', q0 === false && q1[0] === true && q1[1] === false && textOf(fs.readFileSync(D('schluss.docx'))).includes('ENDE Titelzeile'), [q0, q1]);
   await openWord('wieder.docx', fs.readFileSync(D('schluss.docx'))); ok('The copy opens in Layr again', (await run('return TAB.md.doc.textContent')).includes('ENDE Titelzeile'));
 
+  // ---- Docxodus crashes: only its own tab is affected
+  await openWord('nachbar.docx', docx(PP(R('Nachbar.')))); await edit(); await openWord('absturz.docx', docx()); await edit(); await clickAt('Erster', 0); await typeText('WEG ');
+  const dead = await run(`const n=TABS.find(t=>t.md&&t.md.name==='nachbar.docx'),a=TAB,ds=[];const say=toast;toast=(...x)=>{if(/abgest\u00fcrzt/.test(x[0]))ds.push(1);return say(...x)};
+    Object.defineProperty(a.md.ed,'version',{get(){throw new Error('wasm')}});a.md.ed.flushActiveBlock=a.md.ed.setZoom=()=>{throw new Error('wasm')};
+    const r={dirty:tabDirty(a)};await tabSwitch(n);r.to=TAB===n;r.other=tabDirty(n);await tabSwitch(a);r.back=TAB===a;await tabSwitch(n);const s=await __wbState();r.state=s.dirty;r.told=ds.length;r.dead=a.md.dead;await tabSwitch(a);r.save=await mdSaveCur(false);toast=say;
+    await tabClose(a);await tabClose(a);r.closed=!TABS.includes(a);return r`);
+  ok('An editor that throws keeps its tab unsaved, says so once and blocks no other tab', dead.dirty && dead.to && dead.other === false && dead.back && dead.state && dead.told === 1 && dead.dead === true && dead.save === false && dead.closed, dead);
+
   // ---- files that may only be read
   const no = async (n, buf) => { const o = await openWord(n, buf); const r = await edit(); return { o, ...r, ro: await run(`return[shown('dxRo'),$i('mdBtnEdit').disabled,toastText(),TAB.md.doc.textContent.length>0]`) }; };
   const bomb = await no('bombe.docx', docx(BODY, [{ name: 'word/fussnote9.xml', data: '<a>' + ' '.repeat(7e6) + '</a>' }])), deep = await no('tief.docx', docx(BODY, [{ name: 'customXml/item2.xml', data: '<a>'.repeat(300) + '</a>'.repeat(300) }]));

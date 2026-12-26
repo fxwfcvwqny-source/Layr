@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-QLZ9msI0p6Dgxmj4bOKHcaIQ2qLLMRUf/EBDZk6GCtY=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-uccpEvrNLLSHnBxSogsZDCitW5EiaHfea4ZPROZmBEI=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -8756,7 +8756,7 @@ function mdTaskClick(t,e){const cb=e.target;if(!cb||!cb.matches||!cb.matches('in
   cb.focus({preventScroll:true,focusVisible:e.detail===0});mdHist(t.md);mdChanged(t)}
 function mdView(t,v,focus,fresh){const m=t.md;if(!m||!m.rd)return;if(m.ro&&v==='edit'&&!m.ed){dxeOpen(t);return}if(v==='read'&&m.view==='edit'&&m.ed&&!dxeToRead(t))return;if(!fresh)mdLeave(t);   // fresh: the pane was just unhidden, its scrollTop reads 0 and must not overwrite the remembered position
   if(v==='read')mdRenderRead(t);m.view=v;m.rd.hidden=v!=='read';if(m.ta)m.ta.hidden=v==='read';if(m.ew)m.ew.hidden=v==='read';if(t===TAB)document.body.classList.toggle('md-ro',!!m.ro&&v==='read');
-  const sc=v==='read'?m.rd:m.ta||m.ew;sc.scrollTop=v==='read'?m.sRead:m.sEdit;if(focus)sc.focus({preventScroll:true});mdBar(t);if(t===TAB)updUndo();if(m.ew&&v==='edit')m.ed.setZoom(mdZ);if(MF.t===t){MF.cur=-1;mfRun(true)}}
+  const sc=v==='read'?m.rd:m.ta||m.ew;sc.scrollTop=v==='read'?m.sRead:m.sEdit;if(focus)sc.focus({preventScroll:true});mdBar(t);if(t===TAB)updUndo();if(m.ew&&v==='edit')dxeZoom(t);if(MF.t===t){MF.cur=-1;mfRun(true)}}
 const dxRegion=(rd,m)=>rd.setAttribute('aria-label',m.name+', '+tr('Word-Dokument, nur lesen'));
 function mdBuild(t){const m=t.md,pane=document.createElement('div');pane.className='md-pane';pane.hidden=true;pane.dataset.id=t.id;
   const rd=document.createElement('div');rd.className='md-read';rd.tabIndex=0;rd.setAttribute('data-noi18n','');rd.setAttribute('role','region');rd.setAttribute('aria-label',m.name);   // the document is user content: never translated
@@ -8800,7 +8800,7 @@ function mdUndiscard(t){const m=t&&t.md;if(!m||!m.ta||m.disc==null||m.busy)retur
 // text size of the Markdown and Word tabs, 50 % to 300 %, the same for all of them; the place in the text stays
 let mdZ=1;
 function mdZoom(z){const m=TAB&&TAB.md;if(!m||!m.rd)return;const sc=m.view==='read'?m.rd:m.ta||m.ew,at=sc.scrollTop/Math.max(1,sc.scrollHeight);
-  mdZ=clamp(Math.round(z*10)/10,.5,3);$('#wrap').style.setProperty('--mdz',mdZ);hdrZoom();if(m.ed&&m.view==='edit'){m.ed.setZoom(mdZ);dxeBar(m)}sc.scrollTop=at*sc.scrollHeight;toast(`Zoom ${Math.round(mdZ*100)} %`)}
+  mdZ=clamp(Math.round(z*10)/10,.5,3);$('#wrap').style.setProperty('--mdz',mdZ);hdrZoom();if(m.ed&&m.view==='edit'){dxeZoom(TAB);dxeBar(m)}sc.scrollTop=at*sc.scrollHeight;toast(`Zoom ${Math.round(mdZ*100)} %`)}
 // register a freshly opened file (answer of werkbank.mdOpen) as a new Markdown tab behind the current one; call inside tabGate
 // dx = the result of docxRender: a read-only Word tab (ro) without a text field
 function mdEnterNew(id,r,dx){const from=TAB;mdLeavePdf();
@@ -8840,14 +8840,19 @@ async function dxeOpen(t){const m=t.md;if(m.opening||m.noEdit)return;m.opening=t
     mdView(t,'edit',true);const h=$('.toast');if(h&&h.textContent===tr(hint))animHide(h)}
   finally{m.opening=false}}
 // brings m.dirty up to date without drawing anything
-function dxeSync(t){const m=t.md;if(!m.ed)return;const v=m.ed.version;if(v!==m.ver){m.ver=v;m.end=false;mdRev++;if(!m.hist)m.redo=0}
-  m.dirty=m.typed||m.ver!==m.base}
+function dxeSync(t){const m=t.md;if(!m.ed)return;if(!m.dead)try{const v=m.ed.version;if(v!==m.ver){m.ver=v;m.end=false;mdRev++;if(!m.hist)m.redo=0}}catch(e){dxeDead(t,e)}
+  m.dirty=!!m.dead||m.typed||m.ver!==m.base}
+// Docxodus threw an exception: nothing can be read from it any more. The tab stays unsaved and is not asked again, so the other tabs go on working
+const DXE_DEAD='Die Word-Bearbeitung ist abgestürzt. Bitte neuen Text herauskopieren, den Tab schließen und die Datei neu öffnen.';
+function dxeDead(t,e){const m=t.md;console.error(e);if(m.dead)return;m.dead=true;toast(DXE_DEAD,1)}
+const dxeNo=m=>{toast(m.dead?DXE_DEAD:'Der letzte Absatz ließ sich nicht übernehmen. Bitte prüfen und noch einmal versuchen.',1);return false};
+function dxeZoom(t){const m=t.md;if(!m.dead)try{m.ed.setZoom(mdZ)}catch(e){dxeDead(t,e)}}
 function dxeCheck(t){const m=t.md;if(!m||!m.ed)return;const was=m.dirty;dxeSync(t);m.hu=m.end?[]:[1];m.hr=Array(m.redo).fill(1);
   if(m.dirty!==was){tabRender();mdBar(t)}if(t===TAB){updUndo();dxeBar(m)}if(MF.t===t&&m.view==='edit')mfSoon(true)}
 // takes over the paragraph that is being typed; false = Docxodus refused it (it has put the old text back)
-function dxeCommit(t){const m=t.md;if(!m.ed)return true;const typed=m.typed,ok=m.ed.flushActiveBlock()!==false;if(ok)m.typed=false;dxeCheck(t);return ok||!typed}   // the caret stays where it is
+function dxeCommit(t){const m=t.md;if(!m.ed)return true;if(m.dead)return false;const typed=m.typed;let ok=false;try{ok=m.ed.flushActiveBlock()!==false}catch(e){dxeDead(t,e);dxeCheck(t);return false}if(ok)m.typed=false;dxeCheck(t);return ok||!typed}   // the caret stays where it is
 function dxeFlush(){for(const t of TABS)if(t.md&&t.md.ed&&t.md.typed)dxeCommit(t)}
-function dxeHist(t,d){const m=t.md;if(m.view!=='edit')return;const v=m.ed.version,n=m.redo,typed=m.typed;m.hist=true;
+function dxeHist(t,d){const m=t.md;if(m.view!=='edit'||m.dead)return;const v=m.ed.version,n=m.redo,typed=m.typed;m.hist=true;
   try{d<0?m.ed.undo():m.ed.redo();m.typed=false;dxeSync(t);const moved=m.ed.version!==v||typed;
     if(d<0){m.end=!moved;m.redo=moved?n+1:n}else{m.end=false;m.redo=moved&&n>0?n-1:0}}finally{m.hist=false}
   dxeCheck(t)}
@@ -8864,7 +8869,7 @@ function dxeBar(m){if(!m.ed||m.view!=='edit')return;let q={};try{q=dxeSel(m)?m.e
   for(const[id,k]of[['dxB','bold'],['dxI','italic'],['dxU','underline']])$('#'+id).setAttribute('aria-pressed',q[k]?'true':'false');
   $('#dxUndo').disabled=!m.hu.length;$('#dxRedo').disabled=!m.hr.length;$('#dxZ').textContent=Math.round(mdZ*100)+' %'}
 // "Save a copy": the paragraph being typed goes in first; what is typed while the dialog is open stays unsaved
-async function dxeSave(t){const m=t.md;if(m.busy)return false;if(!dxeCommit(t)){toast('Der letzte Absatz ließ sich nicht übernehmen. Bitte prüfen und noch einmal versuchen.',1);return false}
+async function dxeSave(t){const m=t.md;if(m.busy)return false;if(!dxeCommit(t))return dxeNo(m);
   m.busy=true;let r=null;const v=m.ver;
   try{r=await werkbank.docxCopy(t.id,m.ed.save())||{none:true}}catch(e){console.error(e)}finally{m.busy=false}
   if(r&&r.none)return false;                           // dialog cancelled
@@ -8872,7 +8877,7 @@ async function dxeSave(t){const m=t.md;if(m.busy)return false;if(!dxeCommit(t)){
   if(!m.ed)return true;                                // tab was closed meanwhile
   m.base=v;dxeCheck(t);toast(`Gespeichert als „${r.name}“. Das Original ist unverändert.`);return !m.dirty}
 // the reading view shows the edited document: false = it stays in the editor for now (the switch follows when the text is ready, or a message says why not)
-function dxeToRead(t){const m=t.md;if(!dxeCommit(t)){toast('Der letzte Absatz ließ sich nicht übernehmen. Bitte prüfen und noch einmal versuchen.',1);return false}
+function dxeToRead(t){const m=t.md;if(!dxeCommit(t))return dxeNo(m);
   if(m.ver===m.shown)return true;if(m.reading)return false;m.reading=true;
   (async()=>{try{const v=m.ver,r=await werkbank.docxParts(t.id,m.ed.save());if(!m.rd)return;let dx=null;if(r&&r.ok)dx=docxRender(r.parts,r.images);
     if(!dx){toast(mdErrText(r&&r.error||'docx-bad',false,true),1);return}
@@ -9142,6 +9147,7 @@ Object.assign(I18N_EN,{
   'Word-Bearbeitung wird geladen…':'Loading Word editing…','Text formatieren':'Format text','Fett (Strg+B)':'Bold (Ctrl+B)','Kursiv (Strg+I)':'Italic (Ctrl+I)','Unterstrichen (Strg+U)':'Underline (Ctrl+U)','Aufzählung':'Bulleted list','Nummerierte Liste':'Numbered list',
   'Bitte zuerst Text markieren.':'Please select text first.','Diese Änderung ist an dieser Stelle nicht möglich.':'This change is not possible here.','Word-Dokument bearbeiten':'Edit Word document',
   'Der letzte Absatz ließ sich nicht übernehmen. Bitte prüfen und noch einmal versuchen.':'The last paragraph could not be applied. Please check it and try again.',
+  'Die Word-Bearbeitung ist abgestürzt. Bitte neuen Text herauskopieren, den Tab schließen und die Datei neu öffnen.':'Word editing has crashed. Please copy out new text, close the tab and open the file again.',
   'Word-Datei wird gelesen…':'Reading Word file…',
   'Word-Dateien lassen sich nur in der Desktop-App öffnen.':'Word files can only be opened in the desktop app.',
   'Word-Dateien bitte einzeln öffnen, nicht zusammen mit anderen Dateien.':'Please open Word files one at a time, not together with other files.',
