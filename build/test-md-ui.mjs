@@ -243,6 +243,10 @@ try {
   const sf2 = await run(`${NAME}for(const n of['qa.pdf','qb.pdf']){const d=await PDFLib.PDFDocument.create();d.addPage([300,400]);const b=await d.save();await tabOpenWith(()=>tabLoad(b,n))}await w(300);spvOpenSrc('self');await w(300);const r=[],good=S.bytes.slice(),choose=async(b,n)=>{const d=new DataTransfer();d.items.add(new File([b],n,{type:'application/pdf'}));$i('spvIn').files=d.files;$i('spvIn').dispatchEvent(new Event('change'));await w(1000);r.push([SPV.src,SPV.file&&SPV.file.name,$i('spvSwap').hidden])};
     await choose(good,'good.pdf');await choose(new Uint8Array([1,2,3]),'bad.pdf');spvOpen(false);return r`);
   ok('Split view: a file that cannot be read does not replace the one that "swap" opens', J(sf2) === J([['file:good.pdf', 'good.pdf', false], ['file:good.pdf', 'good.pdf', false]]), sf2);
+  const cp = await run(`${NAME}const r=[],cv=()=>!!$i('cmpView')&&!$i('cmpView').hidden,step=async n=>{await tabSwitch(byName(n));await w(500);r.push(nameOf(TAB))};
+    await step('qa.pdf');cmpStart(byName('qb.pdf').snap.bytes,'qb.pdf');await w(800);r.push(cv());await step('qb.pdf');r.push(cv());cmpClose();
+    cmpOpen();await w(400);r.push(!$i('cmpDlg').hidden);await step('qa.pdf');r.push(!$i('cmpDlg').hidden);animHide($i('cmpDlg'));return r`);
+  ok('Compare: the view and the dialog close when another PDF tab comes to the front', J(cp) === J(['qa.pdf', true, 'qb.pdf', false, true, 'qa.pdf', false]), cp);
 } catch (e) { ok('Lauf ohne Ausnahme', false, String(e && e.stack || e)); }
 await kill();
 for (const d of [profile, dir]) try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) {}

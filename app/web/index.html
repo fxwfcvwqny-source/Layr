@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-QBZGg4XYwdT0WDf6wTZMjhOsrRGRJ29BI91A/WN1mgA=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-AzBUUzyU4rnFK0tsbDQcquCqU4MIEvg52fDzds05HRo=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -8598,7 +8598,8 @@ async function tabEnter(t,prev,pdf){const doc0=S.doc,zoom=S.zoom,fit=S.autoFit;
   await tabMain(prev.id);
   if(S.doc===doc0){S.zoom=zoom;S.autoFit=fit;if(S.bytes)prev.snap=null}else if(await tabRestore(prev.snap))prev.snap=null;else mdParkS();   // nothing loadable: park S, nothing can be saved
   return false}
-async function tabSwitch_(t){if(!t||t===TAB)return;if(t.kind==='md'){mdLeavePdf();TAB=t;mdShow(t);return}
+async function tabSwitch_(t){if(!t||t===TAB)return;cmpClose();animHide($('#cmpDlg'));   // both belong to the tab that is left
+  if(t.kind==='md'){mdLeavePdf();TAB=t;mdShow(t);return}
   if(!t.snap)return;armOff();lnPreOff();tabFrozen=saveLock;const from=TAB,fromMd=!!from&&from.kind==='md';
   if(fromMd)mdLeave(from);else if(from&&S.bytes)from.snap=tabCapture();
   const pdf=LASTPDF;TAB=t;if(fromMd){mdShow(null);LASTPDF=null}await tabMain(t.id);await tabEnter(t,from,pdf)}
