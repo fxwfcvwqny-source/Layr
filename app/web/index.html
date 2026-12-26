@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-EuyPHi8VgMW97lr1Lw+BQVg25tC8VyiZ9xMlK5mZFx4=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-L38t07mlSz4BNyxsgnGdt/kPHmrbZt5J0CSsiuw0jOI=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -2964,7 +2964,7 @@ function docxRender(parts,images){
     const inList=!!num&&!h,to=parent||page;if(!inList)lists.length=0;
     for(const x of met){if(depth>=DX_MAXDEPTH){cut=true;break}const d=el('div','dx-tx');blocks(x,d,depth+1,[]);(inList?box:to).appendChild(d)}
     if(broke&&bare(box))return;   // nothing but page breaks
-    if(box.firstChild&&[...box.childNodes].every(x=>x.nodeName==='HR')){lists.length=0;lists.last=null;to.append(...box.childNodes);return}
+    if(!rest.length&&box.firstChild&&[...box.childNodes].every(x=>x.nodeName==='HR')){lists.length=0;lists.last=null;to.append(...box.childNodes);return}
     if(h&&!box.firstChild){h=0;num=null;box=el('p')}   // an empty heading only makes space
     // layout: the nearest value wins; indents of the list level count more than those of the style unless the style brought the list
     const lp=num?[def.p]:[],prs=[ppr,...(ppr.numId!=null?[...lp,style.p]:[style.p,...lp]),tableP,styles.d],n=k=>+dxFlag(prs,k),T=geo.w-geo.l-geo.r;

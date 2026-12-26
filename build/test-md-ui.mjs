@@ -97,6 +97,9 @@ try {
   const brk = await lay(`<w:p>${T('vor')}<w:r><w:rPr><w:b/></w:rPr><w:t>fett</w:t><w:br w:type="page"/><w:t>nach</w:t></w:r></w:p><w:p>${BR}</w:p>${P('drei')}<w:p><w:pPr><w:pStyle w:val="H"/></w:pPr>${BR}${T('Titel')}</w:p>${P('fünf', '<w:pageBreakBefore/>')}`
     + `<w:tbl><w:tr><w:tc><w:p>${T('z')}${BR}</w:p></w:tc></w:tr></w:tbl>`, { 'word/styles.xml': `<w:styles ${NS}>${st('H', 'heading 1', '', '')}</w:styles>` }, `[...box.children].map(e=>e.innerHTML)`);
   ok('Word layout: a manual page break starts a new sheet, also inside a paragraph, a bold run and before a heading; not in a table', J(brk.got.slice(0, 4)) === J(['<p>vor<strong>fett</strong></p>', '<p><strong>nach</strong></p>', '<p>drei</p>', '<h1>Titel</h1>']) && brk.got.length === 5 && brk.got[4].startsWith('<p>fünf</p>') && brk.got[4].includes('<p>z<hr class="dx-pb"></p>'), brk.got);
+  const HR = [['column break', '<w:r><w:br w:type="column"/></w:r>'], ['VML line', '<w:r><w:pict xmlns:v="urn:v" xmlns:o="urn:o"><v:rect o:hr="t"/></w:pict></w:r>']], hrs = [];
+  for (const [, hr] of HR) hrs.push((await lay(`<w:p>${hr}${BR}${T('nach')}</w:p>`, {}, `[...box.children].map(e=>e.innerHTML)`)).got);
+  ok('Word layout: text behind a page break stays when only a line stands before it (column break, VML line)', J(hrs) === J(HR.map(() => ['<p><hr></p>', '<p>nach</p>'])), hrs);
   const css = `[...box.querySelectorAll('p,li')].map(e=>[e.textContent,e.className,e.getAttribute('style')||''].join('/'))`;
   const DEF = `<w:docDefaults><w:pPrDefault><w:pPr><w:spacing w:after="150" w:line="360" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>`;
   const al = await lay(['left', 'center', 'right', 'end', 'both', 'constructor'].map(v => P(v, `<w:jc w:val="${v}"/>`)).join('') + P('ind', '<w:ind w:left="907" w:right="9in" w:hanging="99999"/>') + P('bad', '<w:ind w:left="1px;x" w:firstLine="red"/><w:spacing w:before="1e9" w:after="-5" w:line="x"/>'), {}, css);
