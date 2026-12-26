@@ -203,6 +203,15 @@ try {
     ok(`Task boxes on the right (left: ${left}): a click, undo, redo and save change only the right document`, J(a) === J([T1, false, T2x, true, true, true]) && J(u) === J([true, T1, false, T2, false, false, true]) && J(y) === J([true, T1, false, T2x, true, true]) && J(s) === J([true, T1, false, T2x, false, ...(left === 't1.md' ? [] : [true])]) && rd('t2.md') === T2x && rd('t1.md') === T1, [a, u, y, s]);
     await tick(0); await run(`${TX}await mdSaveTab(t2,false,true);spvOpen(false)`);
   }
+  // tick on the right, then draw on the left: the keys belong to the PDF again. An unsaved PDF would open a dialog, so save() is only recorded
+  await run(`${TX}await tabSwitch(byName('pb.pdf'));spvOpenSrc('tab:'+t2.id);await w(300);setTool('rect');window.__sv=[];window.__save=save;save=async a=>{__sv.push(!!a);return true}`); await tick(0);
+  const dl = [await run(`${TX}window.__m2=t2.md.ta.value;const r=$('#pages').querySelector('.page').getBoundingClientRect();window.__n=S.pages[0].objs.length;window.__xy=[Math.max(r.left,0)+60,Math.max(r.top,$i('viewer').getBoundingClientRect().top)+60];return[$i('spvBody').contains(document.activeElement),t2.md.dirty]`)];
+  const xy = await ev('__xy'); await mouse('mousePressed', xy[0], xy[1], 1); for (let i = 1; i <= 5; i++) await mouse('mouseMoved', xy[0] + 16 * i, xy[1] + 10 * i, 1); await mouse('mouseReleased', xy[0] + 80, xy[1] + 50, 0); await sleep(300);
+  const chordL = async (key, code, vk) => { for (const type of ['rawKeyDown', 'keyUp']) await cdp('Input.dispatchKeyEvent', { type, key, code, windowsVirtualKeyCode: vk, modifiers: 2 }); await sleep(400); };
+  const dlS = () => run(`${TX}return[S.pages[0].objs.length-__n,t2.md.ta.value===__m2,t2.md.dirty,__sv.length]`);
+  dl.push(await dlS()); await chordL('z', 'KeyZ', 90); dl.push(await dlS()); await chordL('s', 'KeyS', 83); dl.push(await dlS());
+  await run(`${TX}save=__save;setTool('select');await mdSaveTab(t2,false,true);spvOpen(false)`);
+  ok('Task box ticked on the right, then drawn on the PDF on the left (mouse): Ctrl+Z and Ctrl+S belong to the PDF', J(dl) === J([[true, true], [1, true, true, 0], [0, true, true, 0], [0, true, true, 1]]), dl);
   await run(`${TX}await tabSwitch(t1);mdView(t1,'read');spvOpenSrc('self');await w(100)`); await tick(1);
   const own = await run(`${TX}const r=[...st().slice(0,2),t1.md.doc.querySelectorAll('input')[1].checked];t1.md.doc.querySelectorAll('input')[0].click();await w(400);r.push(box(0).checked,box(1).checked);flip(true);mdPlan(t1);await w(3300);flip(false);r.push(t1.md.dirty);spvOpen(false);return r`);
   ok('Task boxes on the right: the same document in both columns stays in step, autosave writes it', J(own) === J([T1.replace('[ ] links b', '[x] links b'), true, true, true, true, false]) && rd('t1.md') === T1.replaceAll('[ ]', '[x]'), [own, rd('t1.md')]);

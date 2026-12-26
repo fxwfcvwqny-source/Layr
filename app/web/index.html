@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-A2PMkRrNEAw07+Ryv2WPZrrAgKtRUFFdH8r7EJhfXmI=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-kMxG8I02qZqWi2Lpiz36V8VjY7i7h1G1/w8qIXanpfY=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -11911,6 +11911,8 @@ function spvTask(e){const t=SPV.md,cb=e.target;if(!t||!cb.matches('input[data-md
 function spvKey(e){const t=SPV.md,m=t&&t.md;if(!m||!m.ta||!$('#spvBody').contains(e.target))return false;
   const c=kbCombo(e),a=c==='Ctrl+Shift+Z'?'redo':c&&['undo','redo','save','saveAs'].find(id=>kbOf(id)===c);if(!a)return false;
   if(a==='undo'||a==='redo'){mdHistGo(a==='undo'?-1:1,t);e.target.focus({preventScroll:true});spvMdDraw()}else mdSaveTab(t,a==='saveAs');return true}
+// a press outside the right column ends its focus: the page of a PDF keeps the browser from moving it, and spvKey would go on sending the keys to the right
+addEventListener('pointerdown',e=>{const b=$('#spvBody'),a=document.activeElement;if(b&&b.contains(a)&&!b.contains(e.target))a.blur()},true);
 function spvMdSoon(t){if(!t||SPV.md!==t)return;clearTimeout(SPV.mT);SPV.mT=setTimeout(spvMdDraw,250)}
 // a Markdown or Word tab came to the front
 function spvMdFront(){if(!SPV.on)return;if(SPV.src==='self')spvShow('self');else{spvOpts();spvZoom()}}
