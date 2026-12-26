@@ -233,6 +233,10 @@ try {
   await chord('u', 'KeyU', 85, 3); const c1 = (await u2())[0]; await chord('r', 'KeyR', 82, 3); const c2 = (await u2())[0];
   await run(`delete KB_USER.undo;delete KB_USER.redo`);
   ok('Own key bindings for undo and redo work in the Markdown text field', c1 === c0.slice(1) && c2 === c0, [c0, c1, c2]);
+  await typeIn('u2.md', ''); await sleep(1100); const i0 = await u2();
+  for (const text of ['n', '\u306b', '\u306b\u307b', '\u306b\u307b\u3093']) await cdp('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length });
+  await cdp('Input.insertText', { text: '\u65e5\u672c' }); const i1 = await u2(); await chord('z', 'KeyZ', 90, 2); const i2 = await u2();
+  ok('IME composition is one undo step', i1[1] === i0[1] + 1 && i2[0] === i0[0], [i0, i1, i2]);
 } catch (e) { ok('Lauf ohne Ausnahme', false, String(e && e.stack || e)); }
 await kill();
 for (const d of [profile, dir]) try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) {}
