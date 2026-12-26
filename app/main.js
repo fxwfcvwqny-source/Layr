@@ -34,7 +34,8 @@ function newContext(win, file) {
     docxBusy: false, mdLinkBusy: false,   // one Word document / one link question at a time per window
     allowClose: false, closing: false,
     closeAsk: false,                // the "save changes?" question is open: autosave must not decide for the user
-    move: null,                     // a tab on its way into its own window: { t: ticket, p: path, data: bytes, sig: signature of these bytes, saved }
+    move: null,                     // a tab on its way into its own window: { t: ticket, p: path, data: bytes, sig: signature of these bytes, saved }, or for Markdown and Word { t, p, id: tab }
+    moveIn: null,                   // the other side, in the new window: { p, id, from: context of the window it leaves, end(ok) } until the file is open here
     initialData: null, initialSig: null,   // bytes of initialFile when they were already read (moved tab), and the signature they were read with
     dead: false,                    // crashed twice: no automatic reload, never the target of a second start
     held: false,                    // second-start files wait while the close question is open
@@ -374,9 +375,15 @@ handle('tab-ticket', async (ctx, id) => {
   if (typeof id !== 'string' || !TAB_RX.test(id)) return null;
   // test hook (unpackaged only): waits while <dir>/hold-move exists
   if (WIN_TEST && MD_TEST_DIR) while (fs.existsSync(path.join(MD_TEST_DIR, 'hold-move'))) await new Promise(r => setTimeout(r, 50));
-  const d = id === ctx.activeTab ? { c: ctx.currentFile, s: ctx.savedPath } : ctx.DOCS.get(id), p = d && (d.s || d.c);
+  const md = ctx.MDS.get(id), d = id === ctx.activeTab ? { c: ctx.currentFile, s: ctx.savedPath } : ctx.DOCS.get(id), p = md ? md.p : d && (d.s || d.c);
   if (!p) return null;
   if (installing()) return { error: 'install' };
+  if (md) {   // only the path goes on; the new window reads the file itself (md-open-ticket)
+    let now = null; try { const st = fs.statSync(p); if (!st.isFile()) throw new Error('type'); fs.accessSync(p, fs.constants.R_OK); now = mdSig(st); } catch (e) { return { error: 'read' }; }
+    if (!mdSigSame(md.sig, now)) return { error: 'changed' };
+    ctx.move = { t: crypto.randomBytes(9).toString('hex'), p, id };
+    return ctx.move.t;
+  }
   let data, sig;
   try { const st = fs.statSync(p); if (!st.isFile() || st.size > 2e9) throw new Error('size'); sig = mdSig(st); data = fs.readFileSync(p); if (!isPdfBytes(data)) throw new Error('type'); }
   catch (e) { return { error: 'read' }; }
@@ -386,9 +393,34 @@ handle('tab-ticket', async (ctx, id) => {
 // one ticket, one try: any call drops the bytes kept for it
 handle('tab-window', (ctx, t) => {
   const m = ctx.move; ctx.move = null;
-  if (!m || t !== m.t || installing() || dupOf(null, m.p)) return false;   // dupOf: the tab still holds the file, or another window took it meanwhile
+  if (m && m.id && t === m.t && !installing()) return docWindow(ctx, m);
+  if (!m || m.id || t !== m.t || installing() || dupOf(null, m.p)) return false;   // dupOf: the tab still holds the file, or another window took it meanwhile
   try { createWindow(m.p, m.saved, m.data, m.sig); return true; } catch (e) { crashLog('Neues Fenster: ' + e.message); return false; }
 });
+// Markdown and Word: the tab stays until the new window has the file open (true). Anything else, a page that never asks included, leaves the tab as it was.
+const MOVE_WAIT_MS = 30000;
+function docWindow(ctx, m) {
+  let n; try { n = createWindow(null); } catch (e) { crashLog('Neues Fenster: ' + e.message); return false; }
+  return new Promise(res => {
+    const end = ok => { if (!n.moveIn) return; n.moveIn = null; clearTimeout(timer); res(ok); if (!ok && !n.win.isDestroyed()) n.win.close(); };
+    const timer = setTimeout(() => end(false), MOVE_WAIT_MS);
+    n.moveIn = { p: m.p, id: m.id, from: ctx, end };
+    n.win.once('closed', () => end(false));
+    n.opens.push(m.p);
+  });
+}
+// The file changes hands in one step: no other request runs in between, so it never belongs to two windows or to none
+async function docMoveIn(ctx, id, kind) {
+  const { p, id: old, from, end } = ctx.moveIn, m = from.MDS.get(old);
+  let r = null;
+  if (m && m.p === p && mdSigSame(m.sig, mdStatSig(p))) {
+    from.MDS.delete(old);
+    try { r = await docOpen(ctx, id, p, kind); } catch (e) {}
+    if (!r || !r.ok) from.MDS.set(old, m);
+  }
+  end(!!r && !!r.ok);
+  return r;
+}
 // the page says which tab the bytes belong to; a write for any other tab than the active one is refused
 const otherTab = (ctx, tab) => typeof tab === 'string' && tab !== '' && ctx.activeTab !== null && tab !== ctx.activeTab;
 handle('save', async (ctx, name, data, saveAs, tab) => {
@@ -575,7 +607,8 @@ handle('md-open', docOpen);
 // a file handed over by the start of the program (file manager, second start): the page has only its ticket, never the path
 handle('md-open-ticket', (ctx, id, t) => {
   const k = typeof t === 'string' ? ctx.TICKETS.get(t) : null; if (!k || !k.doc) return null; ctx.TICKETS.delete(t);
-  return docOpen(ctx, id, k.p, MD_EXT.test(k.p) ? undefined : 'docx');
+  const kind = MD_EXT.test(k.p) ? undefined : 'docx';
+  return ctx.moveIn && ctx.moveIn.p === k.p ? docMoveIn(ctx, id, kind) : docOpen(ctx, id, k.p, kind);
 });
 async function docOpen(ctx, id, p, kind) {
   if (kind !== 'docx') return mdOpen(ctx, id, p, kind);

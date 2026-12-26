@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-qPuJZ8kvdD4yaZzO1Uz/P7DO7gLOqjPVHFK4IUrSacM=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-QdVUQoHMdDuPxclCcvnhsqYAaUligQysWzgtumONwMw=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -3242,7 +3242,7 @@ const I18N_EN={'12,5':'12.5','Passt nicht auf die Seite':'Does not fit on the pa
 // 3.2
 'Geöffnete Dateien':'Open files','Nicht gespeichert':'Not saved','Tab schließen (Strg+W)':'Close tab (Ctrl+W)','PDF in neuem Tab öffnen (Strg+O)':'Open PDF in a new tab (Ctrl+O)',
 'Diese Datei ist schon geöffnet.':'This file is already open.',
-'In neuem Fenster öffnen':'Open in new window','Neues Fenster wird geöffnet…':'Opening new window…','Bitte zuerst speichern.':'Please save first.','Der Tab ließ sich nicht verschieben.':'The tab could not be moved.','Die Datei lässt sich nicht lesen. Der Tab bleibt hier.':'The file cannot be read. The tab stays here.','Der Tab wurde währenddessen geändert. Er bleibt hier.':'The tab was changed meanwhile. It stays here.','Während ein Update installiert wird, lässt sich kein neues Fenster öffnen.':'No new window can be opened while an update is being installed.',
+'In neuem Fenster öffnen':'Open in new window','Neues Fenster wird geöffnet…':'Opening new window…','Bitte zuerst speichern.':'Please save first.','Der Tab ließ sich nicht verschieben.':'The tab could not be moved.','Die Datei lässt sich nicht lesen. Der Tab bleibt hier.':'The file cannot be read. The tab stays here.','Die Datei wurde von einem anderen Programm geändert. Der Tab bleibt hier.':'The file was changed by another program. The tab stays here.','Der Tab wurde währenddessen geändert. Er bleibt hier.':'The tab was changed meanwhile. It stays here.','Während ein Update installiert wird, lässt sich kein neues Fenster öffnen.':'No new window can be opened while an update is being installed.',
 'Bitte zuerst alle anderen Layr-Fenster schließen, dann installieren.':'Please close all other Layr windows first, then install.',
 'Nicht gespeichert. Zum Schließen ohne Speichern noch einmal auf × klicken.':'Not saved. Click × again to close without saving.',
 'Sonderzeichen':'Special characters','Sonderzeichen (Strg+Umschalt+K)':'Special characters (Ctrl+Shift+K)','Seitenwahl':'Page selector','Position der Seitenwahl':'Page selector position','Gilt nur für „Unten schwebend“. Die Seitenwahl bleibt in jedem Werkzeug bedienbar.':'Only applies to “Floating at the bottom”. The page selector stays usable in every tool.','Unten schwebend':'Floating at the bottom','In der Seitenvorschau':'In the page preview','Vorherige Seite':'Previous page','Nächste Seite':'Next page','Seitenzahl, Zahl eingeben und Enter drücken':'Page number, type a number and press Enter','Zu Seite springen (Strg+Alt+G)':'Jump to page (Ctrl+Alt+G)','Zu Seite springen (Seitenwahl)':'Jump to page (page selector)',
@@ -8628,16 +8628,24 @@ async function tabRemove_(t,k){
   if(n.kind==='md'){TABS.splice(k,1);TAB=n;await tabMainDrop(t);mdParkS();mdShow(n);return}   // the closed PDF tab is gone: the Markdown neighbour becomes active, S is parked
   tabFrozen=saveLock;if(S.bytes)t.snap=tabCapture();TAB=n;await tabMain(n.id);if(!await tabEnter(n,t))return false;   // t stays when its neighbour cannot be loaded
   TABS.splice(TABS.indexOf(t),1);tabMainClose(t.id)}
-// only a saved, unchanged PDF tab can move into its own window: the new window reads the file again
-const tabSaved=t=>{const s=t===TAB?S:t.snap;return t.kind!=='md'&&!!s&&!s.sample&&(!s.isNew||!!s.savedName)&&!tabDirty(t)};
+// only a saved, unchanged tab can move into its own window: the new window reads the file again
+const tabSaved=t=>{const m=t.md;if(t.kind==='md')return !!m&&!tabDirty(t)&&!(m.paused||m.force||m.hasDraft||m.disc!=null||m.busy||m.saving);   // disc: discarded recovered text that "undo" can still bring back
+  const s=t===TAB?S:t.snap;return !!s&&!s.sample&&(!s.isNew||!!s.savedName)&&!tabDirty(t)};
+// Markdown and Word (inside a tabGate): the neighbour comes to the front first, so that nothing can fail once the new window has the file; the tab goes last
+async function tabMoveDoc(t,ticket){const k=TABS.indexOf(t),n=t===TAB?TABS[k+1]||TABS[k-1]:null;
+  try{if(n){await tabSwitch_(n);if(TAB!==n){await werkbank.tabWindow('');return false}}
+    if(await werkbank.tabWindow(ticket)){await mdClose(t,TABS.indexOf(t));return true}
+  }catch(e){console.error(e)}
+  if(n&&TABS.includes(t))await tabSwitch_(t);return false}
 function tabMove(t){return tabGate(async()=>{armOff();lnPreOff();
   if(TABS.indexOf(t)<0||TABS.length<2)return;
   if(!tabSaved(t)){toast(tr('Bitte zuerst speichern.'));return}   // checked again: the menu may be older than the tab
   const inert=document.body.inert,act=t===TAB,rev=S.rev;let msg='',told=false;tabMoving=true;document.body.inert=true;
   const slow=setTimeout(()=>{told=true;toast('Neues Fenster wird geöffnet…')},300);
   try{const r=await werkbank.tabTicket(t.id);
-    if(typeof r!=='string')msg=!r?'Bitte zuerst speichern.':r.error==='install'?'Während ein Update installiert wird, lässt sich kein neues Fenster öffnen.':'Die Datei lässt sich nicht lesen. Der Tab bleibt hier.';
+    if(typeof r!=='string')msg=!r?'Bitte zuerst speichern.':r.error==='install'?'Während ein Update installiert wird, lässt sich kein neues Fenster öffnen.':r.error==='changed'?'Die Datei wurde von einem anderen Programm geändert. Der Tab bleibt hier.':'Die Datei lässt sich nicht lesen. Der Tab bleibt hier.';
     else if(!tabSaved(t)||(act&&S.rev!==rev)){msg='Der Tab wurde währenddessen geändert. Er bleibt hier.';await werkbank.tabWindow('')}   // the ticket holds the old bytes: drop it
+    else if(t.kind==='md')msg=await tabMoveDoc(t,r)?'':'Der Tab ließ sich nicht verschieben.';
     else{let removed=false;
       try{removed=await tabRemove_(t,TABS.indexOf(t))!==false;if(!removed){msg='Der Tab ließ sich nicht verschieben.';await werkbank.tabWindow('')}}catch(e){console.error(e);msg='Der Tab ließ sich nicht verschieben.';await werkbank.tabWindow('')}
       if(removed&&!await werkbank.tabWindow(r))msg='Diese Datei lässt sich nicht öffnen.'}
@@ -11968,7 +11976,7 @@ $('#bSplit').onclick=e=>spvMenu(e.currentTarget);
     hmOpen(el,[t!==TAB?{ic:'open',t:'Hier bearbeiten',d:'Zu diesem Tab wechseln',run:()=>tabSwitch(t)}:null,
       shown?{ic:'splitv',t:'Rechte Spalte schließen',run:()=>spvOpen(false)}:{ic:'splitv',t:'Rechts daneben anzeigen',d:t===TAB?'Links kommt der Tab daneben':'Zum Ansehen und Vergleichen',run:()=>spvSnapRight(t)},
       shown?{ic:'swap',t:'Tauschen',d:'Die rechte Datei links bearbeiten',run:()=>spvSwap()}:null,
-      window.werkbank&&werkbank.tabTicket&&TABS.length>1&&t.kind!=='md'?{ic:'newwin',t:'In neuem Fenster öffnen',...(tabSaved(t)?{}:{d:'Bitte zuerst speichern.',off:true}),run:()=>tabMove(t)}:null,
+      window.werkbank&&werkbank.tabTicket&&TABS.length>1?{ic:'newwin',t:'In neuem Fenster öffnen',...(tabSaved(t)?{}:{d:'Bitte zuerst speichern.',off:true}),run:()=>tabMove(t)}:null,
       {sep:true},{ic:'close',t:'Tab schließen',k:kbOf('tabClose'),run:()=>tabClose(t)}].filter(Boolean))})}
 /* ---------- 3.7: Formularfelder bleiben bearbeitbar ----------
    Mit dem Werkzeug „Formularfeld“ wählt ein Klick auf ein eigenes Feld es aus (verschieben, Größe, Entf löscht).
