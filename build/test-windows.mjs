@@ -429,6 +429,13 @@ try {
   ok('Move: a tab that comes too late is dropped by the new window, the old one keeps it', J(tooLate) === J([3, [], true]), tooLate);
   await slowWin.ev(`window.__wbState=()=>({dirty:false,auto:false,rev:0});setTimeout(()=>werkbank.winTest('close'),100)`); await count(2);
   fs.rmSync(D('close.txt'));
+  // the page of the old window is reloaded during the move: its tab is gone, so a failed move gives nothing back
+  fs.writeFileSync(fault, 'hold');
+  await d1.run(`tabMove(md('three.md'));await w(3000)`);
+  await d1.cdp('Page.reload', {}); await sleep(5000);
+  fs.writeFileSync(fault, 'fail'); await count(2); await sleep(500);
+  const freed = await d1.open('three.md');
+  ok('Move: a file does not stay locked when the old window was reloaded and the move fails', freed === true, freed);
   fs.rmSync(fault);
   }
 

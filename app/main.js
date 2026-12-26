@@ -420,14 +420,15 @@ function docWindow(ctx, m) {
 }
 // The file changes hands in one step: no other request runs in between, so it never belongs to two windows or to none
 async function docMoveIn(ctx, id, kind) {
-  const move = ctx.moveIn, { p, id: old, from, end } = move, m = from.MDS.get(old);
+  const move = ctx.moveIn, { p, id: old, from, end } = move, m = from.MDS.get(old), gen = from.mdGen;
+  const back = () => { if (from.mdGen === gen) from.MDS.set(old, m); };   // not after a reload of the old window: its tabs are gone
   let r = null;
   if (m && m.p === p && mdSigSame(m.sig, mdStatSig(p))) {
     from.MDS.delete(old);
     try { r = await docOpen(ctx, id, p, kind); } catch (e) {}
-    if (!r || !r.ok) from.MDS.set(old, m);
+    if (!r || !r.ok) back();
     else {   // the move counts only once the page shows the tab (md-moved); until then end(false) gives the entry back
-      move.tab = id; move.undo = () => { ctx.MDS.delete(id); from.MDS.set(old, m); };
+      move.tab = id; move.undo = () => { ctx.MDS.delete(id); back(); };
     }
   }
   if (WIN_TEST && MD_TEST_DIR) r = await moveFault(ctx, r);
