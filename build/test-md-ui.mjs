@@ -207,6 +207,15 @@ try {
   ok('Task boxes on the right: the same document in both columns stays in step, autosave writes it', J(own) === J([T1.replace('[ ] links b', '[x] links b'), true, true, true, true, false]) && rd('t1.md') === T1.replaceAll('[ ]', '[x]'), [own, rd('t1.md')]);
   await run(`${TX}await tabClose(t1);await tabClose(t2)`);
 
+  // ---- one "Open" for PDF, Markdown and Word
+  const menu = tab => run(`${NAME}await tabSwitch(byName(${J(tab)}));$i('bFileMenu').click();await w(50);const r=[...document.querySelectorAll('#ctx .hm-l')].map(e=>e.textContent),b=[...document.querySelectorAll('#ctx button')].find(b=>b.querySelector('.hm-l').textContent==='Öffnen');let n=0;const o=fileIn.click;fileIn.click=()=>n++;b&&b.click();key('o',{ctrlKey:true});delete fileIn.click;await w(300);return[r.filter(t=>/öffnen/i.test(t)).join(),n]`);
+  const pick3 = async n => { const o = await cdp('Runtime.evaluate', { expression: 'fileIn' }); await cdp('DOM.setFileInputFiles', { files: [D(n)], objectId: o.result.result.objectId }); await sleep(1200); return run(`${NAME}const r=[nameOf(TAB),TAB.md?!!TAB.md.ro:'pdf'];return r`); };
+  fs.writeFileSync(D('all.md'), '# x\n'); fs.writeFileSync(D('no.doc'), 'x'); fs.copyFileSync(D('one.docx'), D('all.docx'));
+  fs.writeFileSync(D('all.pdf'), Buffer.from(await run(`const d=await PDFLib.PDFDocument.create();d.addPage([300,400]);return[...await d.save()]`)));
+  const mn = [await menu('pa.pdf'), await menu('m2.md'), await ev('fileIn.accept')], op = [];
+  for (const n of ['all.pdf', 'all.md', 'all.docx', 'no.doc']) op.push(await pick3(n)); op.push(await run(`const r=/nur im Format .docx/.test(toastText());for(const n of['all.pdf','all.md','all.docx'])await tabClose(TABS.find(t=>(t.md?t.md.name:t===TAB?S.name:t.snap.name)===n));return r`));
+  ok('Open: one menu entry and Ctrl+O lead to one dialog for .pdf, .md and .docx; each type opens in its own kind of tab, .doc is refused', J(mn.slice(0, 2)) === J([['Öffnen', 2], ['Öffnen', 2]]) && ['.pdf', '.md', '.markdown', '.docx'].every(x => mn[2].split(',').includes(x)) && J(op) === J([['all.pdf', 'pdf'], ['all.md', false], ['all.docx', true], ['all.docx', true], true]), [mn, op]);
+
   // ---- paper colours: Word white, Markdown like Layr, never dark only because the system is
   const paper = {}, WHITE = 'rgb(255, 255, 255)';
   for (const sys of ['light', 'dark']) { await media(['prefers-color-scheme', sys]); Object.assign(paper, await run(`${NAME}const lum=c=>{const e=document.createElement('canvas').getContext('2d');e.fillStyle=c;e.fillRect(0,0,1,1);const d=e.getImageData(0,0,1,1).data;return(d[0]+d[1]+d[2])/3},of=e=>{const c=getComputedStyle(e);return[lum(c.backgroundColor)>200,lum(c.color)<90]},r={},m=byName('m2.md').md;

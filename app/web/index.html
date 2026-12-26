@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-3+kIu3HS7A9Q0G/nXaMtnsX6P1PF6akjVcWCaCmNHu4=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-9HlBldPNA/+tHLUGx8Hm299ssQFccI2xXvXwG5SQ3XQ=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -1839,7 +1839,7 @@ html.night .dx-doc{filter:invert(.88) hue-rotate(180deg)}
       <button class="btn hdr-moved" id="bNew" title="Neues Blatt oder leere Seiten hinzufügen (Strg+Alt+N)"><svg class="ph" aria-hidden="true"><use href="#ph-file-plus"/></svg><span class="hide-sm bl">Neu</span></button>
       <button class="btn hdr-moved" id="bMerge" title="Mehrere PDFs zusammenführen"><svg class="ph" aria-hidden="true"><use href="#ph-arrows-merge"/></svg><span class="hide-sm bl">Zusammenführen</span></button>
       <button class="ib hdr-moved" id="bPages" title="Seiten ordnen: drehen, sortieren, löschen"><svg class="ph" aria-hidden="true"><use href="#ph-files"/></svg></button>
-      <button class="btn hdr-moved" id="bOpen" title="PDF öffnen (Strg+O)"><svg class="ph" aria-hidden="true"><use href="#ph-folder-open"/></svg><span class="hide-sm bl">Öffnen</span></button>
+      <button class="btn hdr-moved" id="bOpen" title="PDF, Markdown oder Word öffnen (Strg+O)"><svg class="ph" aria-hidden="true"><use href="#ph-folder-open"/></svg><span class="hide-sm bl">Öffnen</span></button>
       <button class="ib hdr-moved" id="bRecent" hidden aria-haspopup="true" aria-expanded="false" title="Zuletzt geöffnet (Strg+Umschalt+O)"><svg class="ph" aria-hidden="true"><use href="#ph-clock-counter-clockwise"/></svg></button>
       <label class="tgl" id="autoHdr" title="Automatisch speichern ein/aus"><input type="checkbox" id="autoSaveHdr" role="switch" aria-label="Auto"><span class="knob"></span><span class="tl">Auto</span></label>
       <button class="btn primary" id="bSave" title="Speichern (Strg+S) · Speichern unter: Strg+Umschalt+S"><svg class="ph" aria-hidden="true"><use href="#ph-floppy-disk"/></svg>Speichern</button>
@@ -3000,7 +3000,7 @@ const I18N_EN={'12,5':'12.5','Passt nicht auf die Seite':'Does not fit on the pa
 // Kopfleiste & allgemeine Knöpfe
 'Öffnen':'Open','Speichern':'Save','Neu':'New','Neues Blatt':'New sheet','Zusammenführen':'Merge','Auto':'Auto','Abbrechen':'Cancel','Schließen':'Close','Schließen (Esc)':'Close (Esc)',
 'Erstellen':'Create','Hinzufügen':'Add','Entfernen':'Remove','Einfügen':'Insert','Löschen':'Delete','Duplizieren':'Duplicate','Herunterladen':'Download','Später':'Later','Überspringen':'Skip',
-'PDF öffnen (Strg+O)':'Open PDF (Ctrl+O)','Speichern (Strg+S) · Speichern unter: Strg+Umschalt+S':'Save (Ctrl+S) · Save as: Ctrl+Shift+S',
+'PDF, Markdown oder Word öffnen (Strg+O)':'Open PDF, Markdown or Word (Ctrl+O)','Speichern (Strg+S) · Speichern unter: Strg+Umschalt+S':'Save (Ctrl+S) · Save as: Ctrl+Shift+S',
 'Neues Blatt oder leere Seiten hinzufügen (Strg+Alt+N)':'New sheet or add blank pages (Ctrl+Alt+N)','Mehrere PDFs zusammenführen':'Merge several PDFs',
 'Rückgängig (Strg+Z)':'Undo (Ctrl+Z)','Wiederholen (Strg+Y)':'Redo (Ctrl+Y)','Verkleinern (Strg+-)':'Zoom out (Ctrl+-)','Vergrößern (Strg++)':'Zoom in (Ctrl++)','An Breite anpassen':'Fit to width',
 'Automatisch speichern ein/aus':'Auto-save on/off','Seitenvorschau ein/aus':'Page thumbnails on/off','Werkzeugleiste ein/aus (Strg+. blendet alle Leisten aus)':'Toolbar on/off (Ctrl+. hides all bars)','Leisten ein/aus':'Bars on/off',
@@ -3055,7 +3055,7 @@ const I18N_EN={'12,5':'12.5','Passt nicht auf die Seite':'Does not fit on the pa
 'Reihenfolge mit den Pfeilen ändern. Die Originaldateien bleiben unverändert, es entsteht eine neue PDF.':'Change the order with the arrows. The original files stay unchanged; a new PDF is created.',
 'Bitte mindestens zwei PDFs hinzufügen.':'Please add at least two PDFs.','Zusammengeführt':'Merged','(geöffnet, mit Beschriftungen)':'(open, with annotations)',
 // Meldungen allgemein
-'Bitte eine PDF-Datei wählen.':'Please choose a PDF file.','Die Datei lässt sich nicht als PDF lesen. Ist sie beschädigt oder passwortgeschützt?':'This file can’t be read as a PDF. Is it damaged or password-protected?',
+'Bitte eine PDF-, Markdown- oder Word-Datei wählen.':'Please choose a PDF, Markdown or Word file.','Die Datei lässt sich nicht als PDF lesen. Ist sie beschädigt oder passwortgeschützt?':'This file can’t be read as a PDF. Is it damaged or password-protected?',
 'Deine Beschriftungen sind wieder bearbeitbar.':'Your annotations are editable again.','Nicht gespeicherte Änderungen an dieser Datei sind wiederhergestellt. Rückgängig mit Strg+Z.':'Unsaved changes to this file have been restored. Undo with Ctrl+Z.','Deine letzten Beschriftungen zu dieser Datei sind wiederhergestellt.':'Your last annotations for this file have been restored.',
 'Die PDF-Bibliotheken konnten nicht geladen werden.':'The PDF libraries could not be loaded.','Bitte Internetverbindung prüfen und neu laden.':'Please check your internet connection and reload.',
 'Speichern ging hier nicht. Öffne die HTML-Datei direkt im Browser, dort klappt es immer.':'Saving didn’t work here. Open the HTML file directly in your browser, it always works there.',
@@ -3300,7 +3300,7 @@ const I18N_EN={'12,5':'12.5','Passt nicht auf die Seite':'Does not fit on the pa
 'Aktion suchen …':'Search action …','Alle zurücksetzen':'Reset all','Taste drücken …':'Press a key …','Klicken und neue Taste drücken':'Click and press a new key','Standard':'Default',
 'Diese Taste ist fest vergeben. Bitte eine andere wählen.':'This key is reserved. Please choose another one.','War vorher für „':'Was used for “','“ – dort entfernt.':'” – removed there.',
 'Alle Tastenkürzel sind wieder auf Standard.':'All keyboard shortcuts are back to default.','Allgemein':'General','Ansicht':'View','Werkzeuge':'Tools',
-'Diktieren starten/beenden':'Start/stop dictation','Notizen ein/aus':'Notes on/off','Suchen':'Search','Speichern':'Save','Speichern unter':'Save as','PDF öffnen':'Open PDF','Zuletzt geöffnet':'Recently opened',
+'Diktieren starten/beenden':'Start/stop dictation','Notizen ein/aus':'Notes on/off','Suchen':'Search','Speichern':'Save','Speichern unter':'Save as','Zuletzt geöffnet':'Recently opened',
 'Neues Blatt oder leere Seiten':'New sheet or blank pages','Rückgängig':'Undo','Wiederholen':'Redo','Seitenvorschau ein/aus':'Page thumbnails on/off','Nächster Tab':'Next tab','Vorheriger Tab':'Previous tab','Tab schließen':'Close tab',
 'Für Deutsch fehlt ein Wörterbuch. Hier kann es geladen werden.':'The German dictionary is missing. You can download it here.','Diktat beenden':'Stop dictation','Diktieren':'Dictation','Notizen':'Notes','Diktieren ist eingerichtet. Einfach sprechen.':'Dictation is set up. Just speak.',
 // 3.12: three speech models
@@ -3319,7 +3319,7 @@ const I18N_EN={'12,5':'12.5','Passt nicht auf die Seite':'Does not fit on the pa
 'Soll die neue Fassung jetzt installiert werden? Die ältere funktioniert auch ohne Aktualisierung weiter.':'Install the new version now? The earlier one also keeps working without the update.',
 'Sprachmodell gewechselt.':'Speech model changed.','Sprachmodell aktualisiert.':'Speech model updated.','Das Sprachmodell ließ sich nicht wechseln.':'The speech model could not be changed.','Gerade wird diktiert. Bitte das Diktat in allen Fenstern beenden und noch einmal versuchen.':'Dictation is running. Please stop it in all windows and try again.',
 // 3.3.2
-'PDF öffnen':'Open PDF','Zuletzt geöffnet':'Recently opened','Deine letzten Dateien':'Your last files','Neues Blatt':'New sheet','Oder leere Seiten einfügen':'Or insert blank pages',
+'PDF, Markdown oder Word':'PDF, Markdown or Word','Zuletzt geöffnet':'Recently opened','Deine letzten Dateien':'Your last files','Neues Blatt':'New sheet','Oder leere Seiten einfügen':'Or insert blank pages',
 'PDFs zusammenführen':'Merge PDFs','Mehrere Dateien zu einer':'Several files into one','Seiten ordnen':'Organize pages','Drehen, sortieren, löschen':'Rotate, sort, delete',
 'Speichern unter':'Save as','Als neue Datei':'As a new file','Design anpassen':'Customize design','Farben, Leisten, hell oder dunkel':'Colours, bars, light or dark',
 'Schreiben & Rechtschreibung':'Writing & spelling','Wörterbuch, Großschreibung, Diktieren':'Dictionary, capitalization, dictation','Tastenkürzel':'Keyboard shortcuts',
@@ -6328,7 +6328,7 @@ function fitZoom(apply=true){S.autoFit=true;const mw=Math.max(...S.pages.map(p=>
 const fileIn=$('#fileIn');
 $('#bOpen').onclick=()=>fileIn.click();
 fileIn.onchange=async()=>{const f=fileIn.files[0];if(f)await loadFile(f);fileIn.value=''};
-async function loadFile(f){if(isMdName(f.name)||isWordName(f.name))return mdOpenFile(f);if(!/pdf$/i.test(f.type)&&!/\.pdf$/i.test(f.name)){toast('Bitte eine PDF-Datei wählen.');return}
+async function loadFile(f){if(isMdName(f.name)||isWordName(f.name))return mdOpenFile(f);if(!/pdf$/i.test(f.type)&&!/\.pdf$/i.test(f.name)){toast('Bitte eine PDF-, Markdown- oder Word-Datei wählen.');return}
   return tabGate(()=>tabOpenWith(async()=>{if(window.werkbank){const r=await werkbank.setFile(f);if(r&&r.dup)return r}return tabLoad(new Uint8Array(await f.arrayBuffer()),f.name)}))}
 let dragN=0;
 addEventListener('dragenter',e=>{if([...e.dataTransfer.types].includes('Files')){dragN++;$('#drop').hidden=false}});
@@ -8843,7 +8843,7 @@ async function mdClose(t,k){
   if(n.kind==='md'){gone();TAB=n;mdShow(n);return}
   const pdf=LASTPDF;TAB=n;mdShow(null);LASTPDF=null;await tabMain(n.id);if(await tabEnter(n,t,pdf))gone();else if(t.md.dirty)mdPlan(t)}   // the neighbour cannot be loaded: the tab stays, with its draft
 
-/* Opening: a File (file input, drop) or null (system dialog of the main process). Only names and text cross the bridge, never paths. */
+/* Opening: a File (file input, drop) or null (system dialog of the main process, no longer offered in the menus: „Öffnen“ takes every type). Only names and text cross the bridge, never paths. */
 const MD_NAME=/\.(md|markdown)$/i;
 function isMdName(n){return MD_NAME.test(String(n||''))}
 const WORD_NAME=/\.(docx|docm|dotx|dotm|doc|odt|rtf)$/i;   // anything but .docx is refused by the main process with a message
@@ -8858,9 +8858,8 @@ function mdErrText(code,saving,word){
     case 'busy':return 'Es wird gerade eine andere Datei gelesen. Bitte kurz warten und noch einmal versuchen.';
   }
   if(word&&code==='ext')return 'Layr liest Word-Dateien nur im Format .docx (nicht .doc, .odt oder .rtf).';
-  if(word&&code==='path')return 'Der Speicherort dieser Datei ist nicht bekannt (z. B. aus einem Archiv oder einer Vorschau). Bitte über „Datei › Word öffnen“ auswählen.';
   switch(code){
-    case 'path':return 'Der Speicherort dieser Datei ist nicht bekannt (z. B. aus einem Archiv oder einer Vorschau). Bitte über „Datei › Markdown öffnen“ auswählen.';
+    case 'path':return 'Der Speicherort dieser Datei ist nicht bekannt (z. B. aus einem Archiv oder einer Vorschau). Bitte über „Datei › Öffnen“ auswählen.';
     case 'ext':return saving?'Markdown lässt sich nur als .md-Datei speichern. Bitte einen Namen mit .md wählen.':'Das ist keine Markdown-Datei (.md oder .markdown).';
     case 'size':return saving?'Der Text ist zu groß zum Speichern (höchstens 10 MB).':'Die Datei ist größer als 10 MB und wird nicht geöffnet.';
     case 'utf8':return saving?'Der Text enthält ungültige Zeichen und wurde nicht gespeichert.':'Die Datei ist kein gültiger UTF-8-Text und wird nicht geöffnet.';
@@ -9067,7 +9066,7 @@ $('#mdSave').onclick=()=>mdSaveCur(false);$('#mdSaveAs').onclick=()=>mdSaveCur(t
 {const sl=setLang;setLang=function(l){sl(l);mdHdr();for(const t of TABS)if(t.md&&t.md.ro&&t.md.doc){dxRelabel(t.md.doc);dxRegion(t.md.rd,t.md)}SPV.rt=null;spvMdSoon(SPV.md);mfRun(true)}}
 Object.assign(I18N_EN,{
   'Auf Seite verschieben':'Move to page','Auf nächste Seite verschieben':'Move to next page','Auf vorherige Seite verschieben':'Move to previous page','Tabellenzeile markieren':'Mark table row','Tabellenspalte markieren':'Mark table column','Auswahl löschen':'Delete selection','Diese Taste ist fest vergeben.':'This key is fixed.','Die Datei wird nach der Texterkennung geöffnet.':'The file opens after text recognition.','Dateien aus Netzwerkordnern öffnet Layr nicht. Bitte die Datei zuerst auf diesen Computer kopieren.':'Layr does not open files from network folders. Please copy the file to this computer first.','Tasten mit AltGr gehen nicht als Kürzel. Bitte eine andere wählen.':'Keys with AltGr cannot be used as shortcuts. Please choose another one.',
-  'Word öffnen':'Open Word','Word-Dokument (.docx), nur lesen':'Word document (.docx), read only','Word-Dokument':'Word document','Nur lesen':'Read only','Word-Dokument, nur lesen':'Word document, read only',
+  'Word-Dokument':'Word document','Nur lesen':'Read only','Word-Dokument, nur lesen':'Word document, read only',
   'Word-Dateien werden nur gelesen.':'Word files are read only.',
   'Nicht gespeicherte Änderungen wurden wiederhergestellt. Automatisches Speichern pausiert, bis du einmal selbst speicherst.':'Unsaved changes have been restored. Autosave is paused until you save once yourself.',
   'Die Originaldatei lässt sich nicht lesen. Beim Speichern fragt Layr, ob sie überschrieben werden soll.':'The original file cannot be read. When saving, Layr asks whether to overwrite it.',
@@ -9082,15 +9081,14 @@ Object.assign(I18N_EN,{
   'Zu viele Word-Tabs geöffnet (höchstens 20).':'Too many Word tabs open (at most 20).',
   'Es wird gerade eine andere Datei gelesen. Bitte kurz warten und noch einmal versuchen.':'Another file is being read right now. Please wait a moment and try again.',
   'Layr liest Word-Dateien nur im Format .docx (nicht .doc, .odt oder .rtf).':'Layr only reads Word files in .docx format (not .doc, .odt or .rtf).',
-  'Der Speicherort dieser Datei ist nicht bekannt (z. B. aus einem Archiv oder einer Vorschau). Bitte über „Datei › Word öffnen“ auswählen.':'The location of this file is unknown (for example from an archive or a preview). Please choose it via “File › Open Word”.',
   'Das Dokument ist sehr groß oder tief verschachtelt und wird gekürzt angezeigt.':'The document is very large or deeply nested and is shown shortened.',
   'Änderungsverfolgung: Angezeigt wird die Fassung mit allen angenommenen Änderungen.':'Tracked changes: showing the version with all changes accepted.',
   '[Objekt nicht angezeigt]':'[Object not shown]','[Bild nicht angezeigt]':'[Picture not shown]','Fußnoten':'Footnotes','Fußnote':'Footnote','Endnoten':'Endnotes','Endnote':'Endnote',
-  'Markdown öffnen':'Open Markdown','Textdatei (.md) lesen und bearbeiten':'Read and edit a text file (.md)','Bitte kurz warten.':'Please wait a moment.',
+  'Bitte kurz warten.':'Please wait a moment.',
   'Markdown-Dateien lassen sich nur in der Desktop-App öffnen.':'Markdown files can only be opened in the desktop app.',
   'Markdown-Dateien bitte einzeln öffnen, nicht zusammen mit anderen Dateien.':'Please open Markdown files one at a time, not together with other files.',
   'Hier lässt sich nur eine PDF-, Markdown- oder Word-Datei öffnen.':'Only a single PDF, Markdown or Word file can be opened here.',
-  'Der Speicherort dieser Datei ist nicht bekannt (z. B. aus einem Archiv oder einer Vorschau). Bitte über „Datei › Markdown öffnen“ auswählen.':'The location of this file is unknown (for example from an archive or a preview). Please choose it via “File › Open Markdown”.',
+  'Der Speicherort dieser Datei ist nicht bekannt (z. B. aus einem Archiv oder einer Vorschau). Bitte über „Datei › Öffnen“ auswählen.':'The location of this file is unknown (for example from an archive or a preview). Please choose it via “File › Open”.',
   'Das ist keine Markdown-Datei (.md oder .markdown).':'This is not a Markdown file (.md or .markdown).',
   'Markdown lässt sich nur als .md-Datei speichern. Bitte einen Namen mit .md wählen.':'Markdown can only be saved as a .md file. Please choose a name ending in .md.',
   'Die Datei ist größer als 10 MB und wird nicht geöffnet.':'The file is larger than 10 MB and was not opened.',
@@ -9864,7 +9862,7 @@ const KB_DEF=[
   {id:'save',g:'Allgemein',n:'Speichern',def:'Ctrl+S',run:()=>save(false),native:true,text:true},
   {id:'saveAs',g:'Allgemein',n:'Speichern unter',def:'Ctrl+Shift+S',run:()=>save(true),native:true,text:true},
   {id:'print',g:'Allgemein',n:'Drucken',def:'Ctrl+P',run:()=>prOpen(),text:true},
-  {id:'open',g:'Allgemein',n:'PDF öffnen',def:'Ctrl+O',run:()=>fileIn.click(),native:true},
+  {id:'open',g:'Allgemein',n:'Öffnen',def:'Ctrl+O',run:()=>fileIn.click(),native:true},
   {id:'recent',g:'Allgemein',n:'Zuletzt geöffnet',def:'Ctrl+Shift+O',run:()=>openRecent(),native:true,when:()=>!!(window.werkbank&&werkbank.recent)},
   {id:'newDoc',g:'Allgemein',n:'Neues Blatt oder leere Seiten',def:'Ctrl+Alt+N',run:()=>openNewDlg(),native:true},
   {id:'undo',g:'Allgemein',n:'Rückgängig',def:'Ctrl+Z',run:()=>undo(),native:true},
@@ -10051,9 +10049,7 @@ new MutationObserver(()=>{if((ctx.hidden||ctx._ah)&&ctx.classList.contains('hm')
 const hmPressed=id=>{const b=document.getElementById(id);return!!b&&b.getAttribute('aria-pressed')==='true'};
 $('#bFileMenu').onclick=()=>hmOpen($('#bFileMenu'),[
   {h:'Öffnen & Neu'},
-  {ic:'open',t:'PDF öffnen',k:kbOf('open'),run:()=>fileIn.click()},
-  {svg:PH('markdown-logo'),t:'Markdown öffnen',d:'Textdatei (.md) lesen und bearbeiten',run:()=>mdOpenFile(null)},
-  {svg:PH('file'),t:'Word öffnen',d:'Word-Dokument (.docx), nur lesen',run:()=>mdOpenFile(null,'docx')},
+  {ic:'open',t:'Öffnen',d:'PDF, Markdown oder Word',k:kbOf('open'),run:()=>fileIn.click()},
   {ic:'recent',t:'Zuletzt geöffnet',d:'Deine letzten Dateien',k:kbOf('recent'),hidden:$('#bRecent').hidden,run:()=>openRecent()},
   {ic:'newdoc',t:'Neues Blatt',d:'Oder leere Seiten einfügen',k:kbOf('newDoc'),run:()=>$('#bNew').click()},
   {ic:'img2pdf',t:'Bilder zu PDF',d:'Fotos von Blättern als PDF, gerade und klar',run:()=>imOpen('files')},
@@ -10074,9 +10070,7 @@ $('#bFileMenu').onclick=()=>hmOpen($('#bFileMenu'),[
   {ic:'print',t:'Drucken',d:'Mit Beschriftungen und Formularen',k:kbOf('print'),run:()=>prOpen()}],'Datei');
 {const fm=$('#bFileMenu').onclick;$('#bFileMenu').onclick=function(...a){if(!MDON())return fm.apply(this,a);   // Markdown tab: only what applies to it
   hmOpen($('#bFileMenu'),[{h:'Öffnen & Neu'},
-    {ic:'open',t:'PDF öffnen',k:kbOf('open'),run:()=>fileIn.click()},
-    {svg:PH('markdown-logo'),t:'Markdown öffnen',d:'Textdatei (.md) lesen und bearbeiten',run:()=>mdOpenFile(null)},
-    {svg:PH('file'),t:'Word öffnen',d:'Word-Dokument (.docx), nur lesen',run:()=>mdOpenFile(null,'docx')},
+    {ic:'open',t:'Öffnen',d:'PDF, Markdown oder Word',k:kbOf('open'),run:()=>fileIn.click()},
     {ic:'recent',t:'Zuletzt geöffnet',d:'Deine letzten Dateien',k:kbOf('recent'),hidden:$('#bRecent').hidden,run:()=>openRecent()},
     {h:'Speichern & Bearbeiten',hidden:!!(TAB.md&&TAB.md.ro)},
     {svg:PH('floppy-disk'),t:'Speichern',k:kbOf('save'),hidden:!!(TAB.md&&TAB.md.ro),run:()=>mdSaveCur(false)},
@@ -12085,6 +12079,7 @@ const FN_SYN={'Passwortschutz':'passwort kennwort verschlüsseln sperren schütz
   'Schwärzen':'redact zensieren unkenntlich entfernen anonymisieren','Rack-Planer':'rack schrank serverschrank patchpanel patchliste','Codeblock':'code quellcode syntax programm',
   'Unterschrift':'signatur unterschreiben signature','Notizen ein/aus':'notizen notes aufgaben todo','Hilfslinien (beim Verschieben und Größe ändern)':'raster ausrichten snap guides','Design anpassen':'farbe theme dunkel hell aussehen'};
 FN_SYN['Gantt-Diagramm']='gantt balkenplan zeitplan projektplan meilenstein vorgang puffer kritischer pfad project schedule milestone bar chart timeline';
+FN_SYN['Öffnen']='pdf markdown md word docx datei laden open file';
 FN_SYN['Netzplan']='projekt vorgang vorgänge kritischer pfad pert cpm faz fez saz sez puffer projektplan network plan critical path';
 FN_SYN['IT-Rechner']=(FN_SYN['IT-Rechner']||'')+' rechner logik logikrechner gatter xor and or nand nor schaltung wahrheitstabelle binär hex zahlensystem subnetz';
 const fnNorm=s=>String(s||'').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g,'').replace(/ß/g,'ss');
