@@ -285,9 +285,27 @@ is('2001 entries', zip([doc(), ...Array.from({ length: 2000 }, (_, i) => ({ name
   whole('DTD in a side part', [xml('<!DOCTYPE a><a/>')], 'bad');
   whole('many unclosed tags', [xml('<a '.repeat(2.6e6), { method: 0 })], 'ok');
   whole('many unclosed comments', [xml('<!--'.repeat(2e6), { method: 0 })], 'ok');
+  whole('many unclosed end tags', [xml('</'.repeat(4e6), { method: 0 })], 'ok');
+  whole('long name in a colour tag', [xml('<color ' + 'a'.repeat(8e6) + '>', { method: 0 })], 'ok');
+  for (const [what, data] of [['quotes', '<Default "<Default " "'.repeat(3e5)], ['a long name', '<Default ' + 'a'.repeat(7e6) + '>']]) { const t0 = performance.now(); checkDocxForEdit(zip([{ name: types.name, data, method: 0 }, doc()])); t('edit: hostile content types are fast: ' + what, performance.now() - t0 < 2000); }
   whole('XML parts above 16 MB together', ['a', 'b', 'c'].map(n => ({ name: `word/${n}.xml`, data: Buffer.alloc(6e6, 'x'), method: 0 })), 'limit');
   const huge = Buffer.alloc(33); Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex').copy(huge); huge.writeUInt32BE(15000, 16); huge.writeUInt32BE(15000, 20);
   whole('picture with too many pixels', [{ name: 'word/media/a.png', data: huge }], 'limit');
+  const wp = '<w:p><w:r><w:t>x</w:t></w:r></w:p>', tag = x => [{ name: 'word/header1.xml', data: `<w:hdr>${x}</w:hdr>` }];
+  for (const x of ['<w:color w:val="auto"/>', '<w:color w:val="1F4e79" w:themeColor="accent1"/>', "<w:shd w:val='clear' w:color='auto' w:fill='FFFF00'/>", '<w:highlight w:val="yellow"/>', '<w:top w:val="single" w:color="auto"/>', '<a:srgbClr val="00FF00"/>', '<a:path fill="none"/>', '<v:rect fillcolor="white [3201]"/>', '<w:t>w:color="red"</w:t>']) whole('colour allowed: ' + x, tag(x), 'ok');
+  for (const x of ['<w:color w:val="red;position:fixed"/>', '<w:color w:val="red"/>', "<x:color\n x:val = 'FFF'/>", '<w:shd w:val="clear" w:fill="FFFF00;x:y"/>', '<w:top w:val="single" w:color="url(x)"/>', '<w:u w:val="single" w:color="&#x3b;"/>', '<w:highlight w:val="yellow;position:fixed"/>', '<a:srgbClr val="00FF0"/>', '<w:color w:val=""/>']) whole('colour refused: ' + x, tag(x), 'bad');
+  const typed = (data, type, more = '') => { const b = zip([{ name: types.name, data: `<Types>${more}<Override PartName="/Word/teil%31.BIN" ContentType="${type}"/></Types>` }, doc(), { name: 'word/teil1.bin', data }]); return checkDocxForEdit(b); };
+  const evil = '<!DOCTYPE a><a/>', xmlType = 'application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml';
+  t('edit: a part declared as XML is checked as XML whatever it is called', typed(evil, xmlType).error === 'bad' && typed('<a/>', xmlType).ok === true && typed(evil, 'application/vnd.openxmlformats-officedocument.oleObject').ok === true);
+  t('edit: the same for a declared extension', typed(evil, 'x/y', '<Default Extension="bin" ContentType="application/xml"/>').error === 'bad');
+  for (const [what, data] of [['broken UTF-8', Buffer.from([0x3c, 0x61, 0x3e, 0xc3, 0x28])], ['NUL', '<a>\0</a>'], ['UTF-16', Buffer.from('\ufeff<a/>', 'utf16le')], ['another encoding', '<?xml version="1.0" encoding="utf-7"?><a/>']]) whole(what + ' in any XML part', [{ name: 'customXml/item1.xml', data }], 'bad');
+  const words = n => Array.from({ length: n }, (_, i) => `<w:r><w:t>${crypto.randomBytes(4).toString('hex')}</w:t></w:r>`).join('');
+  whole('5000 paragraphs', tag(Array.from({ length: 5000 }, () => `<w:p>${words(1)}</w:p>`).join('')), 'ok');
+  whole('too many paragraphs', tag(Array.from({ length: 6001 }, () => `<w:p>${words(1)}</w:p>`).join('')), 'limit');
+  whole('too many cells', tag(Array.from({ length: 3400 }, () => `<w:tc><w:p>${words(1)}</w:p></w:tc>`).join('')), 'limit');
+  whole('too many runs over several paragraphs', tag(Array.from({ length: 10 }, () => `<w:p>${words(3000)}</w:p>`).join('')), 'limit');
+  whole('5000 runs in one paragraph', tag(`<w:p>${words(5000)}</w:p>`), 'ok');
+  whole('too many runs in one paragraph, text box in between', tag(`<w:p>${words(3000)}<w:txbxContent><w:p/>${wp}</w:txbxContent>${words(3000)}</w:p>`), 'limit');
   t('edit: what the reader refuses stays refused', checkDocxForEdit(zip([types, doc(), { name: 'word/vbaProject.bin' }])).error === 'macro' && checkDocxForEdit(Buffer.from('x')).error === 'bad'); }
 console.log(bad ? bad + ' failed' : 'All fine');
 process.exit(bad ? 1 : 0);

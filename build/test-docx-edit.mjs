@@ -200,6 +200,8 @@ try {
   // ---- files that may only be read
   const no = async (n, buf) => { const o = await openWord(n, buf); const r = await edit(); return { o, ...r, ro: await run(`return[shown('dxRo'),$i('mdBtnEdit').disabled,toastText(),TAB.md.doc.textContent.length>0]`) }; };
   const bomb = await no('bombe.docx', docx(BODY, [{ name: 'word/fussnote9.xml', data: '<a>' + ' '.repeat(7e6) + '</a>' }])), deep = await no('tief.docx', docx(BODY, [{ name: 'customXml/item2.xml', data: '<a>'.repeat(300) + '</a>'.repeat(300) }]));
+  const css = await no('farbe.docx', docx(PP(R('Farbe', '<w:color w:val="red;position:fixed"/>')))), many = await no('lang.docx', docx(Array.from({ length: 6001 }, (_, i) => PP(R('Absatz ' + i * 7919))).join('')));
+  ok('CSS in a colour and far too many paragraphs refuse editing, reading still works', [css, many].every(x => x.o === true && x.view === 'read' && !x.ed && x.ro.every(Boolean)), [css, many]);
   ok('A zip bomb or endless nesting in any part refuses editing, reading still works', [bomb, deep].every(x => x.o === true && x.view === 'read' && !x.ed && x.ro[0] && x.ro[1] && /nicht bearbeiten/.test(x.ro[2]) && x.ro[3]), [bomb, deep]);
   fs.writeFileSync(D('fremd.docx'), docx()); await open('fremd.docx', 'docx'); await sleep(50); fs.writeFileSync(D('fremd.docx'), docx(PP(R('anders')))); const ch = await run(`$i('mdBtnEdit').click();await w(800);return[TAB.md.view,toastText()]`);
   ok('A file that was changed outside Layr is not edited from an old view', ch[0] === 'read' && /au\u00dferhalb/.test(ch[1]), ch);

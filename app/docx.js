@@ -297,38 +297,73 @@ function readDocx(buffer) {
 // here (XML parts as above, anything else DOCX_MAX_FILE each and DOCX_MAX_OTHER together) and really have the declared size, and a
 // picture that readDocx would leave out refuses the file. Same answer as readDocx, never throws.
 const DOCX_MAX_OTHER = 50 * MB, DOCX_MAX_DEPTH = 200;
+// Opening blocks the window. Measured: 1.4 ms per paragraph, 0.35 ms per run, and more than in proportion for many cells or for many runs in one
+// paragraph. A paragraph and a cell count as 4 runs: 30000 is about 10 s, e.g. 5000 paragraphs with 2 runs each.
+const DOCX_MAX_EDIT_COST = 30000, DOCX_MAX_PARA_RUNS = 5000;
 const XML_NAME = /\.(xml|rels|vml)$/i;
 // Deepest element nesting; the parser behind Docxodus works recursively. Comments, CDATA and instructions do not count.
-function xmlDepth(text) {
+// visit(tag, depth) gets every start tag without its brackets and the beginning of every end tag; depth is the one of the element.
+function xmlDepth(text, visit) {
   let depth = 0, deepest = 0;
   const past = (end, from) => { const i = text.indexOf(end, from); return i < 0 ? text.length : i + end.length; };
   for (let p = text.indexOf('<'); p >= 0; p = text.indexOf('<', p)) {   // one pass, every character is looked at once
     const c = text[p + 1];
     if (c === '?') { p = past('?>', p); continue; }
     if (c === '!') { p = text.startsWith('<!--', p) ? past('-->', p + 4) : text.startsWith('<![CDATA[', p) ? past(']]>', p) : p + 2; continue; }
-    if (c === '/') { depth--; p += 2; continue; }
+    if (c === '/') { visit(text.slice(p + 1, p + 100), depth--); p += 2; continue; }
     let e = p + 1;
     for (; e < text.length && text[e] !== '>'; e++) if (text[e] === '"' || text[e] === "'") { e = text.indexOf(text[e], e + 1); if (e < 0) return deepest; }
+    visit(text.slice(p + 1, e), depth + 1);
     if (text[e - 1] !== '/') deepest = Math.max(deepest, ++depth);
     p = e;
   }
   return deepest;
 }
+// The regular expressions below start a name only at its beginning and exclude "<", so that hostile text cannot make them slow.
+// Docxodus writes colours into style attributes as they are, so only "auto", six hex digits and the names of w:highlight may pass.
+function colorsOk(tag) {
+  if (!/color|fill|Clr|highlight/.test(tag)) return true;
+  const el = /^(?:[^\s\/:]+:)?([^\s\/:]+)/.exec(tag)[1];
+  for (const a of tag.matchAll(/(?<![^\s="'])([^\s="']+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
+    const value = a[2] ?? a[3], name = a[1].slice(a[1].lastIndexOf(':') + 1), val = name === 'val';
+    if (val && el === 'highlight') { if (!/^[a-z]+$/i.test(value)) return false; }
+    else if ((val && (el === 'color' || el === 'srgbClr')) || (name !== a[1] && (name === 'color' || name === 'fill'))) { if (!/^(auto|[0-9a-f]{6})$/i.test(value)) return false; }
+  }
+  return true;
+}
+// Entry names (lower case) and extensions that [Content_Types].xml declares as XML, whatever the parts are called
+function xmlTypes(types) {
+  const names = new Set(), extensions = new Set();
+  for (const m of types.matchAll(/<(?:[^\s<>\/:]+:)?(Default|Override)\s((?:"[^<"]*"|'[^<']*'|[^<>"'])*)>/g)) {
+    const at = Object.create(null);
+    for (const a of m[2].matchAll(/(?<![^\s="'])([^\s="']+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) at[a[1]] = unref(a[2] ?? a[3]).trim().toLowerCase();
+    if (!/[+/]xml\s*(;|$)|vmldrawing/.test(at.ContentType || '')) continue;
+    if (m[1] === 'Default') extensions.add(at.Extension); else { const n = (at.PartName || '').replace(/^\//, ''); names.add(n); try { names.add(decodeURIComponent(n)); } catch (e) {} }
+  }
+  return name => names.has(name.toLowerCase()) || extensions.has(name.slice(name.lastIndexOf('.') + 1).toLowerCase());
+}
 function checkDocxForEdit(buffer) {
   const r = readDocx(buffer);
   if (!r.ok) return r;
   try {
-    let xml = 0, other = 0, pixels = 0;
+    let xml = 0, other = 0, pixels = 0, cost = 0, runs = 0, para = 0, color = true, long = false;   // para: depth of the paragraph the runs are counted in
+    const declared = xmlTypes(r.parts['[Content_Types].xml'] || '');
+    const visit = (tag, depth) => {
+      const name = /^\/?(?:[^\s\/:>]+:)?([^\s\/:>]+)/.exec(tag)?.[1];
+      if (tag[0] === '/') { if (name === 'p' && depth === para) para = 0; return; }
+      if (name === 'p') { cost += 4; if (!para && !tag.endsWith('/')) { para = depth; runs = 0; } } else if (name === 'tc') cost += 4; else if (name === 'r') { cost++; if (++runs > DOCX_MAX_PARA_RUNS && para) long = true; }
+      color = color && colorsOk(tag);
+    };
     for (const [name, e] of readIndex(buffer).entries) {
-      const isXml = XML_NAME.test(name);
+      const isXml = XML_NAME.test(name) || declared(name);
       if (isXml) xml += e.usize; else other += e.usize;
       if (e.usize > (isXml ? DOCX_MAX_PART : DOCX_MAX_FILE) || xml > DOCX_MAX_TOTAL || other > DOCX_MAX_OTHER || (e.usize >= DOCX_RATIO_FROM && e.usize > e.csize * DOCX_MAX_RATIO)) return fail('limit');
-      const data = inflate(buffer, e);
+      const data = isXml ? unpack(buffer, e) : inflate(buffer, e);   // unpack: strict UTF-8, no NUL, no DOCTYPE
       if (data === null) return fail('bad');
       if (isXml) {
-        const text = data.toString('utf8');
-        if (/<!DOCTYPE|<!ENTITY/i.test(text)) return fail('bad');
-        if (xmlDepth(text) > DOCX_MAX_DEPTH) return fail('limit');
+        para = 0;
+        if (xmlDepth(data, visit) > DOCX_MAX_DEPTH || cost > DOCX_MAX_EDIT_COST || long) return fail('limit');
+        if (!color) return fail('bad');
       } else if (data.length >= 4 && (data.readUInt32BE(0) === 0x89504e47 || data.toString('latin1', 0, 4) === 'GIF8' || data.readUIntBE(0, 3) === 0xffd8ff)) {
         const info = imageInfo(data);
         if (!info) return fail('bad');
