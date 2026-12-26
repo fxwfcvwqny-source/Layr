@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-I7ipXzAdzOKkMPYZ1DQzuCZKmBf4xmhO1oYYGxTHPNQ=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-GIoqudQewDoiRYiNExasAWn8bN/S9IblsYwp4eyZs8s=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -7106,7 +7106,7 @@ function cropKey(e){if(e.key==='Tab'){CRP.edge=CROP_EDGES[(CROP_EDGES.indexOf(CR
   const o=CRP.o,d=(e.shiftKey?10:1),pos=ed==='ml'?o.x:ed==='mr'?o.x+o.w:ed==='mt'?o.y:o.y+o.h,v=pos+(horiz?dx:dy)*d;
   if(!CRP.hist){pushHist();CRP.hist=true;CRP.hu=H.u.length}
   cropDrag(o,{orig:JSON.parse(JSON.stringify(o)),mode:ed},horiz?v:0,horiz?0:v);CRP.kb=true;redraw(CRP.p);markDirty();cropSay();return true}
-addEventListener('keydown',e=>{if(spvFocus())return;if(CRP&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.isComposing&&!document.querySelector('.modal:not([hidden])')&&(!e.target||!/^(TEXTAREA|INPUT)$/.test(e.target.tagName)||e.target.type==='range')&&cropKey(e)){e.preventDefault();e.stopImmediatePropagation();return}
+addEventListener('keydown',e=>{if(spvFocus()&&e.key!=='Escape')return;if(CRP&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.isComposing&&!document.querySelector('.modal:not([hidden])')&&(!e.target||!/^(TEXTAREA|INPUT)$/.test(e.target.tagName)||e.target.type==='range')&&cropKey(e)){e.preventDefault();e.stopImmediatePropagation();return}
   if(!CRP||e.ctrlKey||e.altKey||e.metaKey||e.isComposing||(e.key!=='Enter'&&e.key!=='Escape')||document.querySelector('.modal:not([hidden])'))return;
   const t=e.target;if(e.key==='Enter'&&t&&(t.tagName==='TEXTAREA'||(t.tagName==='INPUT'&&t.type!=='range')))return;e.preventDefault();e.stopImmediatePropagation();cropEnd(e.key==='Enter')},true);
 function updImgUI(){const sec=document.getElementById('imgSec');if(!sec)return;const o=imgTarget();sec.hidden=!o;if(!o)return;const v=Math.round((o.alpha||1)*100);$('#imgAlpha').value=v;$('#imgAlphaV').textContent=v+' %'}
@@ -10019,7 +10019,7 @@ addEventListener('keydown',e=>{
   if(e.repeat&&!e.ctrlKey&&!e.altKey)return;
   const c=kbCombo(e);if(!c||kbModalOpen())return;
   const a=KB_DEF.find(x=>kbGet(x)===c&&(!x.when||x.when())),custom=a&&kbGet(a)!==a.def;
-  if(a&&spvFocus()&&(a.g==='Objekte'||a.g==='Werkzeuge'||['undo','redo','imgCrop','chars','dictate'].includes(a.id)))return;   // these would edit the PDF on the left
+  if(a&&spvFocus()&&(a.g==='Objekte'||a.g==='Werkzeuge'||['undo','redo','imgCrop','chars','dictate'].includes(a.id))){if(custom){e.preventDefault();e.stopImmediatePropagation()}return}   // these would edit the PDF on the left
   if(kbTyping(e.target)){if(a&&a.text&&(custom||!a.native)){e.preventDefault();e.stopImmediatePropagation();a.run()}return}
   if(a){if(!custom&&a.native)return;e.preventDefault();e.stopImmediatePropagation();a.run();return}
   // Standardtaste einer Aktion, die woanders liegt oder entfernt wurde: nichts mehr auslösen
