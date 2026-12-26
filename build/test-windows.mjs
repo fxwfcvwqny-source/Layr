@@ -17,6 +17,7 @@ const env = { ...process.env, GTK_IM_MODULE: 'gtk-im-context-simple', XMODIFIERS
 const stall = http.createServer((q, res) => { res.writeHead(200, { 'content-length': '1000000' }); res.write(Buffer.alloc(100)); });
 await new Promise(r => stall.listen(0, '127.0.0.1', r)); env.LAYR_ASR_URL = `http://127.0.0.1:${stall.address().port}/asr.bin`;
 const { placeWindow } = createRequire(import.meta.url)('../app/mainutil.js');
+const errLog = path.join(profile, 'stderr.txt');
 const D = n => path.join(dir, n), J = JSON.stringify, pick = n => fs.writeFileSync(D('pick.txt'), n);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0;
@@ -52,7 +53,7 @@ const attach = async () => {
 };
 const start = async (...files) => {
   if (await pages()) throw new Error(`port ${PORT} is already in use`);
-  proc = spawn(exe, [`--remote-debugging-port=${PORT}`, '--remote-debugging-address=127.0.0.1', '--no-sandbox', ...files], { env, stdio: 'ignore' });
+  proc = spawn(exe, [`--remote-debugging-port=${PORT}`, '--remote-debugging-address=127.0.0.1', '--no-sandbox', ...files], { env, stdio: ['ignore', 'ignore', fs.openSync(errLog, 'a')] });
   return attach();
 };
 // a second start of the program hands its file to the running one and ends
@@ -397,6 +398,9 @@ try {
     const left = await count(2); pick(name); const held = await d2.ev(`werkbank.mdOpen(tabNewId(),null)`);
     ok(`Move: a ${how === 'fail' ? 'render failure' : 'crash'} in the new window keeps the source tab and its file`, r.some(x => /nicht verschieben|could not be moved/.test(x)) && took < 15000 && left === 2 && !!held?.dup && (await all(d1)).includes(name), [r, took, left, held]);
   }
+  await sleep(8000);
+  const rejected = fs.readFileSync(errLog, 'utf8').split('\n').filter(l => /Unhandled/.test(l));
+  ok('Move: a crash in the new window leaves no unhandled error in the main process', !rejected.length, rejected);
   // a second start while a move is pending goes to a window that stays
   fs.writeFileSync(fault, 'hold'); fs.writeFileSync(D('c.pdf'), orig);
   const pending = d1.run(`await tabMove(md('three.md'));return 1`);
