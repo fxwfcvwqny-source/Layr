@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-xJLUGc+RaCZRfd1+aoqJz6FthnH0dio/WrjDGdwa5G8=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-QBZGg4XYwdT0WDf6wTZMjhOsrRGRJ29BI91A/WN1mgA=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -11855,7 +11855,7 @@ function spvEl(){let el=document.getElementById('spvPane');if(el)return el;el=do
   $('#spvSrc').onchange=async e=>{const v=e.target.value;if(v==='file'){spvOpts();$('#spvIn').click();return}await spvShow(v)};
   $('#spvIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let bytes=new Uint8Array(await f.arrayBuffer()),doc=null;
     try{doc=await pdfOpen(bytes.slice())}catch(err){if(err&&err.name==='PasswordException'){const r=await crUnlock(bytes,f.name);if(r)try{doc=await pdfOpen(r.bytes.slice())}catch(e2){}}}
-    if(!doc){toast(tr('Die Datei lässt sich nicht als PDF lesen. Ist sie beschädigt?'));spvOpts();return}spvSet(doc,'file:'+f.name,true,null)};
+    if(!doc){toast(tr('Die Datei lässt sich nicht als PDF lesen. Ist sie beschädigt?'));spvOpts();return}SPV.file=f;spvSet(doc,'file:'+f.name,true,null)};   // SPV.file: what "swap" opens in a tab, only a file that could be read
   for(const[ev,f]of[['click',mdLinkClick],['auxclick',mdLinkAux],['keydown',mdLinkKey]])$('#spvBody').addEventListener(ev,f);
   new ResizeObserver(()=>requestAnimationFrame(()=>{if(MDON())spvZoom()})).observe($('#spvBody'));
   $('#spvBody').addEventListener('scroll',()=>{if(!SPV.sync||SPV.lock||!SPV.pc||MDON())return;SPV.lock++;vwGo(pcPos(SPV.pc));requestAnimationFrame(()=>SPV.lock--)},{passive:true});
@@ -11944,8 +11944,6 @@ function spvEnhance(el){const h=el.querySelector('.spv-h'),x=h.querySelector('#s
   const sw=document.createElement('button');sw.type='button';sw.className='btn spv-swap';sw.id='spvSwap';sw.hidden=true;
   sw.innerHTML='<svg class="ph" aria-hidden="true"><use href="#ph-arrows-left-right"/></svg><span>'+tr('Tauschen')+'</span>';
   sw.onclick=()=>spvSwap();h.insertBefore(sw,x);
-  // die gewählte Datei merken, damit „Tauschen“ sie in einem Tab öffnen kann (vor dem bisherigen Handler, der die Auswahl leert)
-  el.querySelector('#spvIn').addEventListener('change',e=>{SPV.file=e.target.files[0]||null},true);
   // Trennlinie: Breite ziehen, Doppelklick halbiert
   const dv=document.createElement('div');dv.className='spv-div';dv.title=tr('Breite ändern (Doppelklick: halbe-halbe)');dv.setAttribute('role','separator');dv.setAttribute('aria-orientation','vertical');el.appendChild(dv);
   dv.addEventListener('pointerdown',e=>{if(e.button!==0)return;e.preventDefault();dv.setPointerCapture(e.pointerId);const r=$('#wrap').getBoundingClientRect();dv.classList.add('on');

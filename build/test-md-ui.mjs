@@ -240,6 +240,9 @@ try {
   // ---- side by side and compare: what is left behind
   const stray = await run(`const box=document.createElement('div'),go=[],page={getViewport:()=>({width:100,height:100})},pc=pcMake(box,{numPages:2,getPage:()=>new Promise(r=>go.push(r))});pcDestroy(pc);go[0](page);await w(50);if(go[1])go[1](page);await pc.ready;return box.children.length`);
   ok('Split view: a column that was closed while its pages load adds no page any more', stray === 0, stray);
+  const sf2 = await run(`${NAME}for(const n of['qa.pdf','qb.pdf']){const d=await PDFLib.PDFDocument.create();d.addPage([300,400]);const b=await d.save();await tabOpenWith(()=>tabLoad(b,n))}await w(300);spvOpenSrc('self');await w(300);const r=[],good=S.bytes.slice(),choose=async(b,n)=>{const d=new DataTransfer();d.items.add(new File([b],n,{type:'application/pdf'}));$i('spvIn').files=d.files;$i('spvIn').dispatchEvent(new Event('change'));await w(1000);r.push([SPV.src,SPV.file&&SPV.file.name,$i('spvSwap').hidden])};
+    await choose(good,'good.pdf');await choose(new Uint8Array([1,2,3]),'bad.pdf');spvOpen(false);return r`);
+  ok('Split view: a file that cannot be read does not replace the one that "swap" opens', J(sf2) === J([['file:good.pdf', 'good.pdf', false], ['file:good.pdf', 'good.pdf', false]]), sf2);
 } catch (e) { ok('Lauf ohne Ausnahme', false, String(e && e.stack || e)); }
 await kill();
 for (const d of [profile, dir]) try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) {}
