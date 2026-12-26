@@ -229,6 +229,10 @@ try {
   await run(`$i('mdFindX').click()`); await sleep(300);
   await typeIn('u2.md', 'k'); const k0 = await u2(); await chord('z', 'KeyZ', 90, 2, 'undo'); const k1 = await u2();
   ok('Ctrl+Z in the text field itself still undoes', k1[0] !== k0[0] && k1[1] === k0[1] - 1, [k0, k1]);
+  await run(`KB_USER.undo='Ctrl+Alt+U';KB_USER.redo='Ctrl+Alt+R'`); await typeIn('u2.md', 'm'); const c0 = (await u2())[0];
+  await chord('u', 'KeyU', 85, 3); const c1 = (await u2())[0]; await chord('r', 'KeyR', 82, 3); const c2 = (await u2())[0];
+  await run(`delete KB_USER.undo;delete KB_USER.redo`);
+  ok('Own key bindings for undo and redo work in the Markdown text field', c1 === c0.slice(1) && c2 === c0, [c0, c1, c2]);
 } catch (e) { ok('Lauf ohne Ausnahme', false, String(e && e.stack || e)); }
 await kill();
 for (const d of [profile, dir]) try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) {}

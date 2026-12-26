@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-9w5aL/IXj508s18RiZAwDfz2z/sGen0q4MujD849H4Q=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-dMaCD0vfn7Wn7bDK8k2ic2VKJceuIOEIQEiNWfLnh30=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -9895,6 +9895,8 @@ addEventListener('keydown',e=>{
     if(e.key==='Escape'||(e.repeat&&!e.ctrlKey&&!e.altKey)||kbModalOpen())return;
     const c=kbCombo(e),a=c&&KB_DEF.find(x=>kbGet(x)===c&&(!x.when||x.when()));
     if(!a||(kbGet(a)===a.def&&a.native))return;   // default keys of native actions: the Markdown handlers below deal with them
+    const hist={undo:-1,redo:1}[a.id];   // own bindings for undo and redo work in the text field too, a bare letter stays typing
+    if(hist&&(!kbTyping(e.target)||(e.target===TAB.md.ta&&(e.ctrlKey||e.altKey||e.metaKey||e.key.length>1)))){e.preventDefault();e.stopImmediatePropagation();mdHistGo(hist);return}
     if(kbTyping(e.target)&&!a.text)return;   // typing in the Markdown text field: only text-safe actions (save) may fire
     const md=a.id==='save'||a.id==='saveAs';
     const zoom={zoomIn:.1,zoomOut:-.1}[a.id];
