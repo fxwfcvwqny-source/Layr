@@ -397,6 +397,13 @@ try {
     const left = await count(2); pick(name); const held = await d2.ev(`werkbank.mdOpen(tabNewId(),null)`);
     ok(`Move: a ${how === 'fail' ? 'render failure' : 'crash'} in the new window keeps the source tab and its file`, r.some(x => /nicht verschieben|could not be moved/.test(x)) && took < 15000 && left === 2 && !!held?.dup && (await all(d1)).includes(name), [r, took, left, held]);
   }
+  // a second start while a move is pending goes to a window that stays
+  fs.writeFileSync(fault, 'hold'); fs.writeFileSync(D('c.pdf'), orig);
+  const pending = d1.run(`await tabMove(md('three.md'));return 1`);
+  await sleep(4000); await second(D('c.pdf'));
+  fs.writeFileSync(fault, 'fail'); await pending; await count(2); await sleep(1000);
+  const got = [await all(d1), await all(d2)], stays = got[0].includes('three.md');
+  ok('Move: files opened during a pending move do not go to the new window', stays && got[0].includes('c.pdf'), got);
   fs.rmSync(fault);
   }
 

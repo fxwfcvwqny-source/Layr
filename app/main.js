@@ -151,8 +151,9 @@ const holderOf = (ctx, p) => [...CTX.values()].find(x => x !== ctx && ([...x.MDS
   [...x.DOCS.values(), { c: x.currentFile, s: x.savedPath }, { c: x.initialFile }].some(d => samePath(d.s, p) || (!d.s && samePath(d.c, p))))) || null;
 // for a second start: the window that has the file open, else the one used last; a crashed one only if there is nothing else
 // Without a holder, a window that is closing or asking about it is left alone if there is another one
+// A window still taking over a moved tab is left alone too: it closes if the move fails
 const targetFor = f => { const h = f && holderOf(null, f), list = [frontCtx, ...CTX.values()].filter(x => x && !x.dead);
-  return (h && !h.dead && h) || list.find(x => !x.closing && !x.closeAsk) || list[0] || frontCtx; };
+  return (h && !h.dead && !h.moveIn && h) || list.find(x => !x.moveIn && !x.closing && !x.closeAsk) || list.find(x => !x.moveIn) || list[0] || frontCtx; };
 const showHolder = (ctx, p) => { const x = holderOf(ctx, p); if (x) focusWin(x); };
 // every window counts; the active tab of another window too (the caller's own active tab does not)
 function dupOf(ctx, p) {
