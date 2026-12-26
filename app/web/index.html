@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-r8rPPFiNqPZmSfaguoktrcRpnctpXt1XC9gofRdLW/8=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-qPuJZ8kvdD4yaZzO1Uz/P7DO7gLOqjPVHFK4IUrSacM=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -1727,7 +1727,7 @@ input[type=range]{height:24px}
 /* Markdown tabs (3.11): while a Markdown tab is active the PDF workspace is hidden and #mdArea takes its place */
 body.md-on :is(.tools,.thumbs,.panel){display:none!important}
 body.md-on .viewwrap>:not(#mdArea):not(#spvPane):not(#drop):not(#ldBar){display:none!important}
-body.md-on :is(#bUndo,#bRedo,#bZoomOut,#bFit,#bZoomIn,#bSplit,#bNew,#bMerge,#bPages,#bRecent,#bSave,#bThumbs,#bTglTools,#bTglSide,#bViewMenu,#bMic,#bNotes,#bPanel,#hdrSave,#hdrForm,#hdrLock),body.md-on header .sep{display:none!important}
+body.md-on :is(#bNew,#bMerge,#bPages,#bRecent,#bSave,#bThumbs,#bTglTools,#bTglSide,#bViewMenu,#bMic,#bNotes,#bPanel,#hdrSave,#hdrForm,#hdrLock),body.md-ro :is(#bUndo,#bRedo,#bRedo+.sep){display:none!important}   /* a Word document is read only: nothing to undo */
 body.md-ro #autoHdr{display:none}
 #mdArea{position:absolute;inset:0;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--desk)}
 #wrap.split #mdArea{right:var(--spv-w,50%)}
@@ -1746,6 +1746,9 @@ body.md-on .spv-sync,.spv:has(.spv-md) .spv-sync{display:none}
 /* narrow window: one row, icons only (the names stay as aria-label), the state stays readable for screen readers */
 @media (max-width:860px){.md-bar{gap:6px;padding-inline:8px}.md-bar .seg button span{display:none}.md-bar .seg button{padding:0 8px}.md-state{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}
 @media (max-width:560px){#mdSave span{display:none}}
+/* the same in a narrow left column of the split view */
+#wrap.split #mdArea{container-type:inline-size}
+@container (max-width:620px){.md-bar{gap:6px;padding-inline:8px}.md-bar .seg button span{display:none}.md-bar .seg button{padding:0 8px}.md-state{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}
 .dx-ro{color:var(--muted);font-size:13px}
 .md-note{flex:none;padding:8px 14px;background:var(--accent-soft);border-bottom:1px solid var(--line);color:var(--ink);line-height:1.4}
 .md-stack{position:relative;flex:1;min-height:0}
@@ -3286,7 +3289,7 @@ const I18N_EN={'12,5':'12.5','Passt nicht auf die Seite':'Does not fit on the pa
 'Datei':'File','Datei: öffnen, neu, zusammenführen, Seiten ordnen':'File: open, new, merge, arrange pages','Ansicht: Leisten, Seitenvorschau, Zoom':'View: bars, page thumbnails, zoom','Einstellungen':'Settings',
 'PDF öffnen …':'Open PDF …','Zuletzt geöffnet …':'Recently opened …','Neues Blatt oder leere Seiten …':'New sheet or blank pages …','Mehrere PDFs zusammenführen …':'Merge several PDFs …',
 'Seiten ordnen (drehen, sortieren, löschen) …':'Arrange pages (rotate, sort, delete) …','Speichern unter …':'Save as …','Seitenvorschau':'Page thumbnails','Werkzeugleiste':'Toolbar','Seitenleiste':'Sidebar','Lineal':'Ruler',
-'Vergrößern':'Zoom in','Verkleinern':'Zoom out','An Breite anpassen':'Fit to width','Design anpassen …':'Customize design …','Schreiben & Rechtschreibung …':'Writing & spelling …','Tastenkürzel …':'Keyboard shortcuts …',
+'Vergrößern':'Zoom in','Verkleinern':'Zoom out','An Breite anpassen':'Fit to width','Zoom auf 100 % setzen':'Set zoom to 100 %','Design anpassen …':'Customize design …','Schreiben & Rechtschreibung …':'Writing & spelling …','Tastenkürzel …':'Keyboard shortcuts …',
 'Layr & Updates …':'Layr & updates …','Layr & Updates (Update da)':'Layr & updates (update available)',
 'Schreiben & Rechtschreibung':'Writing & spelling','Rechtschreibung':'Spelling','Schreiben':'Writing','Eigene Wörter':'Own words','Alle entfernen':'Remove all',
 'Noch keine. Rechtsklick auf ein rot unterstrichenes Wort → „Zum Wörterbuch hinzufügen“.':'None yet. Right-click a word underlined in red → “Add to dictionary”.',
@@ -5028,13 +5031,15 @@ function liveSync(){if(!S.doc||!S.pages.length)return;if(liveHidden()){liveY=-1e
 const liveSoon=()=>{if(liveT||Math.abs(viewer.scrollTop-liveY)<200)return;liveT=requestAnimationFrame(()=>{liveT=0;liveSync()})};
 viewer.addEventListener('scroll',liveSoon,{passive:true});
 if(window.ResizeObserver)new ResizeObserver(()=>{liveY=-1e9;liveSoon()}).observe(viewer);
+// zoom value in the header: of the PDF, or the text size of a Markdown or Word tab
+function hdrZoom(){$('#bFit').textContent=Math.round((MDON()?mdZ:S.zoom)*100)+' %'}
 function layout(){try{decoEnsure()}catch(e){}
   S.pages.forEach(P=>{if(!P.el||!P.ink)return;const z=pgSize(P);P.el.style.width=(z.W0/z.k)+'px';P.el.style.height=(z.H0/z.k)+'px';P.el.style.setProperty('--scale-factor',S.zoom);if(P.live){P.ink.width=z.W;P.ink.height=z.H}});
   if(liveHidden())liveY=-1e9;else{const vr=viewer.getBoundingClientRect(),lo=vr.top-LIVE_M,hi=vr.bottom+LIVE_M;liveY=viewer.scrollTop;
     S.pages.forEach((P,i)=>{if(!P.el||!P.ink)return;const r=P.el.getBoundingClientRect(),on=r.bottom>lo&&r.top<hi;if(on===!!P.live){if(on)redraw(i)}else pgLive(i,on,true);if(!on&&P.pdf&&P.pdf.width>1)P.pdf.width=P.pdf.height=1})}
   try{spvZoom()}catch(e){}
   {const a=$('#addPageCard'),L=S.pages[S.pages.length-1];if(a&&L)a.style.width=Math.max(220,L.w*S.zoom)+'px'}
-  $('#bFit').textContent=Math.round(S.zoom*100)+' %';
+  hdrZoom();
   if(rulerOn)drawRuler();
   try{formsLayout()}catch(e){}
   renderAll();
@@ -5170,7 +5175,7 @@ let dsBusy=false; // undo/redo ignored while a document snapshot is reopening, e
 async function applyDocSnap(d){dsBusy=true;try{const cp=curPage();await openPdf(d.doc,d.name,{isNew:d.isNew,bg:d.bg,sample:d.sample,objs:JSON.parse(JSON.stringify(d.objs)),keepHist:true});updUndo();markDirty();scrollToPage(Math.min(cp,S.pages.length-1))}finally{dsBusy=false}}
 function undo(){closeEditor();if(dsBusy||tabBusy||rbBusy||!H.u.length)return;const e=H.u.pop();if(typeof e!=='string'){H.r.push(docSnap());applyDocSnap(e);return}H.r.push(snapshot());restoreSnap(e);updUndo()}
 function redo(){closeEditor();if(dsBusy||tabBusy||rbBusy||!H.r.length)return;const e=H.r.pop();if(typeof e!=='string'){H.u.push(docSnap());capDocHist();applyDocSnap(e);return}H.u.push(snapshot());restoreSnap(e);updUndo()}
-function updUndo(){$('#bUndo').disabled=!H.u.length;$('#bRedo').disabled=!H.r.length;lnSync()}
+function updUndo(){const m=MDON()?TAB&&TAB.md:null,u=m?m.hu:H.u,r=m?m.hr:H.r;$('#bUndo').disabled=!u.length;$('#bRedo').disabled=!r.length;lnSync()}
 const storeKeyOld=()=>'pdfwerkbank:'+S.name+':'+(S.bytes?S.bytes.length:0);
 // Recovery key = name + length + content fingerprint (S.fp, computed once per opened document) + id of the path (S.pk, from the main process, '' without a file),
 // so equal-named equal-sized files and copies of a file in two folders stay apart
@@ -8707,10 +8712,11 @@ function mdBar(t){t=t||TAB;if(!t||t!==TAB||t.kind!=='md'||!t.md||!t.md.rd)return
   $('#dxRo').hidden=!m.ro;$('#mdBar').setAttribute('aria-label',m.ro?'Word-Dokument':'Markdown');
   const notes=$('#dxNote');notes.replaceChildren(...(m.ro?m.notes:[]).map(s=>{const d=mdEl('div');d.textContent=s;return d}));notes.hidden=!notes.firstChild;
   const f=$('#fname');if(f.textContent!==m.name){f.textContent=m.name;f.title=m.name}}
+function mdHdr(){hdrZoom();const b=$('#bFit');b.title=tr(MDON()?'Zoom auf 100 % setzen':'An Breite anpassen');b.__dA=null;b.__sA=null;updUndo()}
 function mdShow(t){if(MF.open&&MF.t!==t)mdFindClose(true);const on=!!t&&t.kind==='md';const wasHidden=on&&!!t.md.pane&&t.md.pane.hidden;document.body.classList.toggle('md-on',on);document.body.classList.toggle('md-ro',on&&!!t.md.ro);$('#mdArea').hidden=!on;
   for(const x of TABS)if(x.kind==='md'&&x.md&&x.md.pane){const hide=!(on&&x===t);if(hide&&x.md.pane.contains(document.activeElement))document.activeElement.blur();x.md.pane.hidden=hide}   // never leave the focus in a hidden text field
   if(on){const f=$('#fname');f.textContent=t.md.name;f.title=t.md.name;mdView(t,t.md.view,false,wasHidden);spvMdFront()}
-  tabRender()}
+  mdHdr();tabRender()}
 function mdRenderRead(t){const m=t.md;if(m.ro)return;const v=m.ta.value;if(m.rtext===v)return;m.rtext=v;m.doc.replaceChildren(mdRender(v));
   for(const a of m.doc.querySelectorAll('a[data-md-url]'))a.title=a.getAttribute('data-md-url');
   if(!m.locked)for(const c of m.doc.querySelectorAll('input[data-md-line]'))c.disabled=false;
@@ -8726,7 +8732,7 @@ function mdTaskSet(m,cb){const ta=m.ta,v=ta&&ta.value;if(m.ro||m.locked||!ta||v!
   ta.setSelectionRange(ss,se);ta.hidden=true;m.rtext=ta.value;return true}   // the view already shows the new state: no render, scroll position stays
 function mdTaskClick(t,e){const cb=e.target;if(!cb||!cb.matches||!cb.matches('input[data-md-line]'))return;
   if(!mdTaskSet(t.md,cb)){e.preventDefault();return}
-  cb.focus({preventScroll:true,focusVisible:e.detail===0});mdDirtyCheck(t);mdPlan(t);spvMdSoon(t)}
+  cb.focus({preventScroll:true,focusVisible:e.detail===0});mdHist(t.md);mdChanged(t)}
 function mdView(t,v,focus,fresh){const m=t.md;if(!m||!m.rd)return;if(m.ro)v='read';if(!fresh)mdLeave(t);   // fresh: the pane was just unhidden, its scrollTop reads 0 and must not overwrite the remembered position
   if(v==='read')mdRenderRead(t);m.view=v;m.rd.hidden=v!=='read';if(m.ta)m.ta.hidden=v==='read';
   const sc=v==='read'?m.rd:m.ta;sc.scrollTop=v==='read'?m.sRead:m.sEdit;if(focus)sc.focus({preventScroll:true});mdBar(t);if(MF.t===t){MF.cur=-1;mfRun(true)}}
@@ -8736,9 +8742,29 @@ function mdBuild(t){const m=t.md,pane=document.createElement('div');pane.classNa
   const doc=document.createElement('div');doc.className=m.ro?'md-doc dx-doc':'md-doc';rd.appendChild(doc);
   let ta=null;if(!m.ro){ta=document.createElement('textarea');ta.className='md-ta';ta.hidden=true;ta.spellcheck=false;ta.setAttribute('autocomplete','off');ta.setAttribute('autocapitalize','off');ta.setAttribute('aria-label','Markdown-Text bearbeiten');ta.value=m.draft??m.base;m.draft=null}
   else{doc.appendChild(m.frag);m.frag=null;dxImages(m,doc);dxRegion(rd,m)}
-  pane.append(rd);if(ta){pane.append(ta);ta.addEventListener('input',()=>{spvMdSoon(t);mdRev++;if(m.disc!=null){m.disc=null;mdBar(t)}mdDirtyCheck(t);mdPlan(t);if(MF.t===t)mfSoon(true)});ta.addEventListener('scroll',()=>{if(MF.t===t&&MF.mir)MF.mir.scrollTop=ta.scrollTop})}$('#mdStack').appendChild(pane);Object.assign(m,{pane,rd,doc,ta});
+  pane.append(rd);if(ta){pane.append(ta);m.hv=ta.value;ta.addEventListener('input',()=>{mdHist(m);mdChanged(t)});
+    ta.addEventListener('beforeinput',e=>{const d={historyUndo:-1,historyRedo:1}[e.inputType];if(d){e.preventDefault();mdHistGo(d)}});ta.addEventListener('scroll',()=>{if(MF.t===t&&MF.mir)MF.mir.scrollTop=ta.scrollTop})}$('#mdStack').appendChild(pane);Object.assign(m,{pane,rd,doc,ta});
   doc.addEventListener('click',mdLinkClick);doc.addEventListener('auxclick',mdLinkAux);doc.addEventListener('keydown',mdLinkKey);
   if(ta)doc.addEventListener('click',e=>mdTaskClick(t,e))}
+// the text was changed by the user (typing, task box, undo)
+function mdChanged(t){const m=t.md;spvMdSoon(t);mdRev++;if(m.disc!=null){m.disc=null;mdBar(t)}mdDirtyCheck(t);mdPlan(t);if(MF.t===t)mfSoon(true);if(t===TAB)updUndo()}
+/* Undo and redo per Markdown tab. The undo of the browser belongs to the whole page: with several tabs it would go on in the hidden text of another one.
+   A step is {p: position, a: text before, b: text after}, hv the text the steps lead to; typing without a pause is one step. */
+const MH_MAX=1000,MH_JOIN=1000;
+function mdHist(m){const o=m.hv,v=m.ta.value;if(v===o)return;const n=Math.min(o.length,v.length);let p=0,hi=n,k;
+  while(p<hi){k=(p+hi+1)>>1;if(o.slice(p,k)===v.slice(p,k))p=k;else hi=k-1}
+  let e=0;hi=n-p;while(e<hi){k=(e+hi+1)>>1;if(o.slice(o.length-k,o.length-e)===v.slice(v.length-k,v.length-e))e=k;else hi=k-1}
+  // a letter next to the same letter fits at several places: take the one at the caret
+  {const len=v.length-o.length,q=m.ta.selectionEnd-Math.max(0,len),[long,short]=len>0?[v,o]:[o,v],l=Math.abs(len);
+    if(n===p+e&&l&&q>=0&&q<p&&short.slice(q,p)===long.slice(q+l,p+l)){e+=p-q;p=q}}
+  const a=o.slice(p,o.length-e),b=v.slice(p,v.length-e),L=m.hu[m.hu.length-1],now=performance.now(),j=!!L&&now-L.t<MH_JOIN&&!m.hr.length;
+  if(j&&!a&&!L.a&&p===L.p+L.b.length&&!b.includes('\n')){L.b+=b;L.t=now}
+  else if(j&&!b&&!L.b&&p+a.length===L.p){L.a=a+L.a;L.p=p;L.t=now}
+  else{m.hu.push({p,a,b,t:now});if(m.hu.length>MH_MAX)m.hu.shift()}
+  m.hr=[];m.hv=v}
+function mdHistGo(d){const t=TAB,m=t&&t.md;if(!m||!m.ta)return;mdHist(m);const e=(d<0?m.hu:m.hr).pop();if(!e)return;(d<0?m.hr:m.hu).push(e);e.t=-1e9;
+  const x=d<0?e.b:e.a,y=d<0?e.a:e.b;m.ta.setRangeText(y,e.p,e.p+x.length,'end');m.hv=m.ta.value;mdChanged(t);
+  if(m.view==='read')mdRenderRead(t);else{m.ta.blur();m.ta.focus()}}   // focus scrolls to the caret
 // Large text of the same length as the saved one is compared debounced (150 ms), not on every input; now=true forces the exact answer (save, tab state, quit)
 const MD_BIG=20000;
 let mdRev=0;   // counts the changes of all Markdown texts (for __wbState)
@@ -8747,17 +8773,17 @@ function mdDirtyCheck(t,now){const m=t&&t.md;if(!m||!m.ta)return;clearTimeout(m.
   const d=!!m.force||v.length!==m.base.length||v!==m.base;
   if(!d&&m.hasDraft){m.hasDraft=false;werkbank.mdDraftDrop(t.id)}   /* back to the saved text: nothing to keep */if(d!==m.dirty){m.dirty=d;tabRender();mdBar(t)}}
 /* recovered text: "discard" shows the saved text again, "undo" brings the recovered one back (until the next edit) */
-function mdPut(t,v,paused){const m=t.md;mdRev++;m.paused=paused;m.ta.value=v;if(m.view==='read')mdRenderRead(t);mdDirtyCheck(t,true);mdBar(t);spvMdSoon(t)}
+function mdPut(t,v,paused){const m=t.md;mdRev++;m.paused=paused;m.ta.value=v;m.hv=v;m.hu=[];m.hr=[];if(t===TAB)updUndo();if(m.view==='read')mdRenderRead(t);mdDirtyCheck(t,true);mdBar(t);spvMdSoon(t)}
 function mdDiscard(t){const m=t&&t.md;if(!m||!m.ta||!m.paused||m.force||m.busy)return;clearTimeout(m.aT);m.aT=m.aStart=0;m.disc=m.ta.value;werkbank.mdDraftBase(t.id,true);mdPut(t,m.base,false);$('#mdUndisc').focus()}
 function mdUndiscard(t){const m=t&&t.md;if(!m||!m.ta||m.disc==null||m.busy)return;const v=m.disc;m.disc=null;werkbank.mdDraftBase(t.id,false);mdPut(t,v,true);if(m.dirty)mdKeep(t);$('#mdDiscard').focus()}   // the draft was dropped with "discard": write it again at once
 // text size of the Markdown and Word tabs, 50 % to 300 %, the same for all of them; the place in the text stays
 let mdZ=1;
 function mdZoom(z){const m=TAB&&TAB.md;if(!m||!m.rd)return;const sc=m.view==='read'?m.rd:m.ta,at=sc.scrollTop/Math.max(1,sc.scrollHeight);
-  mdZ=clamp(Math.round(z*10)/10,.5,3);$('#wrap').style.setProperty('--mdz',mdZ);sc.scrollTop=at*sc.scrollHeight;toast(`Zoom ${Math.round(mdZ*100)} %`)}
+  mdZ=clamp(Math.round(z*10)/10,.5,3);$('#wrap').style.setProperty('--mdz',mdZ);hdrZoom();sc.scrollTop=at*sc.scrollHeight;toast(`Zoom ${Math.round(mdZ*100)} %`)}
 // register a freshly opened file (answer of werkbank.mdOpen) as a new Markdown tab behind the current one; call inside tabGate
 // dx = the result of docxRender: a read-only Word tab (ro) without a text field
 function mdEnterNew(id,r,dx){const from=TAB;mdLeavePdf();
-  const t={id,kind:'md',snap:null,md:{name:String(r.name||'').slice(0,255),base:String(r.text),bom:!!r.bom,eol:r.eol==='crlf'?'crlf':'lf',mixed:!!r.mixed,locked:!!r.readOnly,view:'read',dirty:false,rtext:null,sRead:0,sEdit:0,warned:false,busy:false}};
+  const t={id,kind:'md',snap:null,md:{name:String(r.name||'').slice(0,255),base:String(r.text),bom:!!r.bom,eol:r.eol==='crlf'?'crlf':'lf',mixed:!!r.mixed,locked:!!r.readOnly,view:'read',dirty:false,rtext:null,sRead:0,sEdit:0,warned:false,busy:false,hu:[],hr:[],hv:''}};
   if(typeof r.draft==='string')Object.assign(t.md,{draft:r.draft,paused:true,hasDraft:true,force:r.missing?'gone':r.unreadable?'unreadable':false});   // recovered text: unsaved, no autosave before a manual save
   if(dx)Object.assign(t.md,{ro:true,fmt:'docx',base:'',frag:dx.frag,notes:dx.notes,images:dx.images});
   TABS.splice(from?TABS.indexOf(from)+1:TABS.length,0,t);TAB=t;mdBuild(t);mdShow(t);
@@ -8979,7 +9005,7 @@ function mdKey(e){if(e.isComposing)return false;
     if(e.key==='Escape'){e.preventDefault();mdFindClose();return true}
     if(e.key==='F3'){e.preventDefault();mfStep(e.shiftKey?-1:1);return true}}
   const mod=e.ctrlKey||e.metaKey;if(!mod||e.altKey)return false;const k=String(latKey(e)).toLowerCase();
-  if((k==='z'||k==='y')&&!kbTyping(e.target)){e.preventDefault();return true}   // outside a text field the browser would undo in the hidden Markdown text
+  if((k==='z'||k==='y')&&(e.target===TAB.md.ta||!kbTyping(e.target))){e.preventDefault();mdHistGo(k==='y'||e.shiftKey?1:-1);return true}   // the search field keeps its own undo
   if(k==='s'){e.preventDefault();mdSaveCur(e.shiftKey);return true}
   if(k==='f'&&!e.shiftKey){e.preventDefault();mdFindOpen();return true}
   if(k==='+'||k==='='){e.preventDefault();mdZoom(mdZ+.1);return true}
@@ -8994,9 +9020,12 @@ function mdKey(e){if(e.isComposing)return false;
 $('#mdArea').addEventListener('keydown',e=>{mdKey(e);e.stopPropagation()});
 $('#mdBtnRead').onclick=()=>{if(TAB&&TAB.kind==='md')mdView(TAB,'read',true)};
 $('#mdBtnEdit').onclick=()=>{if(TAB&&TAB.kind==='md')mdView(TAB,'edit',true)};
+// header buttons shared with the PDF view
+for(const[id,f]of[['bUndo',()=>mdHistGo(-1)],['bRedo',()=>mdHistGo(1)],['bZoomOut',()=>mdZoom(mdZ-.1)],['bZoomIn',()=>mdZoom(mdZ+.1)],['bFit',()=>mdZoom(1)]]){
+  const b=$('#'+id),pdf=b.onclick;b.onclick=e=>MDON()?f():pdf(e)}
 $('#mdDiscard').onclick=()=>mdDiscard(TAB);$('#mdUndisc').onclick=()=>mdUndiscard(TAB);
 $('#mdSave').onclick=()=>mdSaveCur(false);$('#mdSaveAs').onclick=()=>mdSaveCur(true);
-{const sl=setLang;setLang=function(l){sl(l);for(const t of TABS)if(t.md&&t.md.ro&&t.md.doc){dxRelabel(t.md.doc);dxRegion(t.md.rd,t.md)}spvMdSoon(SPV.md);mfRun(true)}}
+{const sl=setLang;setLang=function(l){sl(l);mdHdr();for(const t of TABS)if(t.md&&t.md.ro&&t.md.doc){dxRelabel(t.md.doc);dxRegion(t.md.rd,t.md)}spvMdSoon(SPV.md);mfRun(true)}}
 Object.assign(I18N_EN,{
   'Auf Seite verschieben':'Move to page','Auf nächste Seite verschieben':'Move to next page','Auf vorherige Seite verschieben':'Move to previous page','Tabellenzeile markieren':'Mark table row','Tabellenspalte markieren':'Mark table column','Auswahl löschen':'Delete selection','Diese Taste ist fest vergeben.':'This key is fixed.','Die Datei wird nach der Texterkennung geöffnet.':'The file opens after text recognition.','Dateien aus Netzwerkordnern öffnet Layr nicht. Bitte die Datei zuerst auf diesen Computer kopieren.':'Layr does not open files from network folders. Please copy the file to this computer first.','Tasten mit AltGr gehen nicht als Kürzel. Bitte eine andere wählen.':'Keys with AltGr cannot be used as shortcuts. Please choose another one.',
   'Word öffnen':'Open Word','Word-Dokument (.docx), nur lesen':'Word document (.docx), read only','Word-Dokument':'Word document','Nur lesen':'Read only','Word-Dokument, nur lesen':'Word document, read only',

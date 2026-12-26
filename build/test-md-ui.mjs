@@ -198,6 +198,26 @@ try {
   ok('Paper: Word is white with dark text in every design; Markdown is dark only when Layr is set to Dark, "always light" keeps it light', J(paper) === J({ 'light system': all(li), 'light light': all(li), 'light dark': all(dk), 'light dark, always light': [li, li], 'dark system': all(li), 'dark light': all(li), 'dark dark': all(dk), 'dark dark, always light': [li, li] }), paper);
   const pg = await run(`$i('dMdPage').querySelector('[data-v=light]').click();const r=[document.documentElement.dataset.mdpage,JSON.parse(localStorage.getItem('pdfwerkbank:design')).mdpage];$i('dMdPage').querySelector('[data-v=app]').click();r.push(document.documentElement.dataset.mdpage);return r`);
   ok('Paper: the choice for Markdown pages is applied and stored', J(pg) === '["light","light","app"]', pg);
+
+  // ---- header buttons of Markdown and Word tabs, undo per tab
+  const HDR = `const see=()=>['bUndo','bRedo','bZoomOut','bFit','bZoomIn','bSplit'].filter(shown).join(),dis=()=>[$i('bUndo').disabled,$i('bRedo').disabled];`;
+  const hb = await run(`${NAME}${HDR}const r={};await tabSwitch(byName('one.docx'));r.word=see();$i('bZoomIn').click();r.zoom=[$i('bFit').textContent,parseFloat(getComputedStyle(TAB.md.doc).fontSize)];$i('bFit').click();r.fit=$i('bFit').textContent;
+    await tabSwitch(byName('m2.md'));r.md=see();r.title=$i('bFit').title;$i('bSplit').click();await w(200);r.menu=[...document.querySelectorAll('.ctx.hm [role^=menuitem]')].filter(e=>/one\.docx|^pb/.test(e.innerText.trim())).length;closeMenu();
+    await tabSwitch(byName('pb.pdf'));r.pdf=[see(),$i('bFit').textContent===Math.round(S.zoom*100)+' %',$i('bFit').title,$i('bUndo').disabled===!H.u.length];return r`);
+  ok('Header: Markdown shows undo, zoom and side by side, Word zoom and side by side; back in the PDF they belong to the PDF', J(hb) === J({ word: 'bZoomOut,bFit,bZoomIn,bSplit', zoom: ['110 %', 16.5], fit: '100 %', md: 'bUndo,bRedo,bZoomOut,bFit,bZoomIn,bSplit', title: 'Zoom auf 100 % setzen', menu: 2, pdf: ['bUndo,bRedo,bZoomOut,bFit,bZoomIn,bSplit', true, 'An Breite anpassen', true] }), hb);
+  await size(1000); const sb = await run(`${NAME}await tabSwitch(byName('m2.md'));spvOpenSrc('tab:'+byName('one.docx').id);await w(300);const e=$i('mdArea').getBoundingClientRect().right,r=[...$i('mdBar').querySelectorAll('button')].filter(b=>b.getClientRects().length).map(b=>b.getBoundingClientRect().right<=e);spvOpen(false);return r`); await size(1300);
+  ok('Split view, 1000 px window: every button of the Markdown bar fits into the left column', J(sb) === '[true,true,true,true]', sb);
+  fs.writeFileSync(D('u1.md'), '- [ ] eins\n'); fs.writeFileSync(D('u2.md'), 'zwei\n'); await open('u1.md'); await open('u2.md');
+  const press = async (key, code, vk, modifiers) => { for (const type of ['keyDown', 'keyUp']) await cdp('Input.dispatchKeyEvent', { type, key, code, windowsVirtualKeyCode: vk, modifiers }); };
+  const typeIn = async (n, text) => { await run(`${NAME}await tabSwitch(byName(${J(n)}));mdView(TAB,'edit',true);TAB.md.ta.setSelectionRange(0,0)`); for (const c of text) await cdp('Input.insertText', { text: c }); };
+  const both = () => run(`${NAME}${HDR}return[byName('u1.md').md.ta.value,byName('u2.md').md.ta.value,TABS.filter(t=>t.md&&/^u/.test(t.md.name)&&tabDirty(t)).map(nameOf).join(),dis().join()]`);
+  await typeIn('u1.md', 'abc'); await typeIn('u2.md', 'xyz'); const un = [await both()];
+  await run(`$i('bUndo').click()`); un.push(await both()); await press('z', 'KeyZ', 90, 2); un.push(await both());
+  await run(`$i('bRedo').click()`); un.push(await both()); await press('z', 'KeyZ', 90, 2); await press('y', 'KeyY', 89, 2); un.push(await both());
+  ok('Undo and redo (buttons and Ctrl+Z/Y): typed text is one step, the unsaved state follows, never into the text of another tab', J(un) === J([['abc- [ ] eins\n', 'xyzzwei\n', 'u1.md,u2.md', 'false,true'], ['abc- [ ] eins\n', 'zwei\n', 'u1.md', 'true,false'], ['abc- [ ] eins\n', 'zwei\n', 'u1.md', 'true,false'],
+    ['abc- [ ] eins\n', 'xyzzwei\n', 'u1.md,u2.md', 'false,true'], ['abc- [ ] eins\n', 'xyzzwei\n', 'u1.md,u2.md', 'false,true']]), un);
+  const tk = await run(`${NAME}const t=byName('u1.md'),m=t.md,r=[],s=()=>r.push([m.ta.value,(m.doc.querySelector('input')||{}).checked,tabDirty(t)]);await tabSwitch(t);$i('bUndo').click();mdView(t,'read');s();m.doc.querySelector('input').click();s();$i('bUndo').click();s();$i('bRedo').click();s();$i('bUndo').click();return r`);
+  ok('Undo in the reading view takes back a ticked task and shows it', J(tk) === J([['- [ ] eins\n', false, false], ['- [x] eins\n', true, true], ['- [ ] eins\n', false, false], ['- [x] eins\n', true, true]]), tk);
 } catch (e) { ok('Lauf ohne Ausnahme', false, String(e && e.stack || e)); }
 await kill();
 for (const d of [profile, dir]) try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) {}
