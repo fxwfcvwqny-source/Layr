@@ -441,7 +441,8 @@ async function moveFault(ctx, r) {
   if (how() === 'crash') ctx.win.webContents.forcefullyCrashRenderer();
   return how() === 'fail' ? { ...r, text: null, parts: null, images: [] } : r;
 }
-listen('md-moved', (ctx, id) => { if (ctx.moveIn && ctx.moveIn.tab === id) ctx.moveIn.end(true); });
+// false: too late, the old window has the tab back; the page must drop it
+handle('md-moved', (ctx, id) => { if (ctx.moveIn && ctx.moveIn.tab === id) ctx.moveIn.end(true); return ctx.MDS.has(id); });
 // the page says which tab the bytes belong to; a write for any other tab than the active one is refused
 const otherTab = (ctx, tab) => typeof tab === 'string' && tab !== '' && ctx.activeTab !== null && tab !== ctx.activeTab;
 handle('save', async (ctx, name, data, saveAs, tab) => {

@@ -35,7 +35,7 @@ const kill = async () => {
 };
 const HELP = `const w=n=>new Promise(r=>setTimeout(r,n));const type=(t,v)=>{t.md.ta.value=v;t.md.ta.dispatchEvent(new Event('input'))};const flip=v=>{const c=document.getElementById('autoSave');c.checked=v;c.onchange({target:c})};const md=n=>TABS.find(t=>t.md&&t.md.name===n);const mds=()=>TABS.filter(t=>t.md).map(t=>t.md.name);`;
 // connects to the next window that is not connected yet and returns its evaluate function
-const attach = async () => {
+const attach = async (ready = true) => {
   let t = null; for (let i = 0; i < 60 && !t; i++) { await sleep(500); t = ((await pages()) || []).find(x => /index\.html/.test(x.url) && !known.has(x.id)); }
   if (!t) throw new Error('window did not open');
   known.add(t.id);
@@ -45,7 +45,7 @@ const attach = async () => {
   const ev = code => new Promise((res, rej) => { const id = ++seq; const timer = setTimeout(() => { waiting.delete(id); rej(new Error('timeout ' + code.slice(0, 80))); }, 30000);
     waiting.set(id, m => { clearTimeout(timer); if (m.result?.exceptionDetails) rej(new Error(J(m.result.exceptionDetails).slice(0, 500))); else res(m.result?.result?.value); });
     ws.send(J({ id, method: 'Runtime.evaluate', params: { expression: code, awaitPromise: true, returnByValue: true } })); });
-  for (let i = 0; i < 60; i++) { if (await ev('typeof S==="object"&&!!S.bytes&&!tabBusy&&typeof mdAuto==="function"').catch(() => false)) break; await sleep(500); }
+  for (let i = 0; ready && i < 60; i++) { if (await ev('typeof S==="object"&&!!S.bytes&&!tabBusy&&typeof mdAuto==="function"').catch(() => false)) break; await sleep(500); }
   await sleep(1500);
   const run = c => ev(`(async()=>{${HELP}${c}})()`);
   const cdp = (method, params) => new Promise(res => { const id = ++seq; waiting.set(id, res); ws.send(J({ id, method, params })); });
@@ -418,6 +418,17 @@ try {
   const rest = [opened, asking, await count(2), (await all(d1)).includes('three.md')];
   ok('Move: a move that fails during a cancelled "close all" leaves no empty window', J(rest) === J([3, true, 2, true]), rest);
   fs.rmSync(D('close.txt')); await d1.run(`type(md('two.md'),md('two.md').md.base);await w(300)`);
+  // the new window shows the tab only after the wait is over (30 s) and stays open because it has changes of its own
+  fs.writeFileSync(fault, 'hold'); fs.writeFileSync(D('close.txt'), '2');
+  await d1.run(`window.__mv=0;tabMove(md('three.md')).then(()=>{__mv=1})`);
+  const slowWin = await attach(false);
+  await slowWin.ev('window.__wbState=()=>({dirty:true,auto:false,rev:0});1');
+  for (let i = 0; i < 80 && !(await d1.ev('__mv')); i++) await sleep(500);
+  fs.rmSync(fault); await sleep(3000);
+  const tooLate = [await count(3), await slowWin.run('return mds()'), (await all(d1)).includes('three.md')];
+  ok('Move: a tab that comes too late is dropped by the new window, the old one keeps it', J(tooLate) === J([3, [], true]), tooLate);
+  await slowWin.ev(`window.__wbState=()=>({dirty:false,auto:false,rev:0});setTimeout(()=>werkbank.winTest('close'),100)`); await count(2);
+  fs.rmSync(D('close.txt'));
   fs.rmSync(fault);
   }
 
