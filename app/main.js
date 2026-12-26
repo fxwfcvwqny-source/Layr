@@ -1,5 +1,5 @@
 // Layr – Desktop-App (Electron) für Linux und Windows, früher PDF-Werkbank
-const { app, BrowserWindow, ipcMain, dialog, Menu, shell, net, session, utilityProcess, protocol } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, Menu, screen, shell, net, session, utilityProcess, protocol } = require('electron');
 const { pathToFileURL, fileURLToPath } = require('url');
 const crypto = require('crypto');
 const zlib = require('zlib');
@@ -9,7 +9,7 @@ const REPO = 'fxwfcvwqny-source/Layr';   // öffentliche Seite für Downloads un
 const STORE = process.windowsStore === true || process.env.LAYR_STORE_TEST === '1' || (process.platform === 'linux' && require('fs').existsSync('/.flatpak-info')); // Flatpak: Updates kommen über Flathub
 const path = require('path');
 const fs = require('fs');
-const { moveNoReplace, replaceFile, OPEN_MAX, openQueue, restorePrevious, replaceDir } = require('./mainutil.js');
+const { placeWindow, moveNoReplace, replaceFile, OPEN_MAX, openQueue, restorePrevious, replaceDir } = require('./mainutil.js');
 // Linux: Einstellungen und Zwischenspeicher immer im selben Ordner wie bisher (.deb und AppImage teilen sie sich)
 if (process.platform === 'linux') { try { app.setPath('userData', path.join(app.getPath('appData'), 'PDF-Werkbank')); } catch (e) {} }
 
@@ -34,7 +34,8 @@ function newContext(win, file) {
     docxBusy: false, mdLinkBusy: false,   // one Word document / one link question at a time per window
     allowClose: false, closing: false,
     closeAsk: false,                // the "save changes?" question is open: autosave must not decide for the user
-    move: null,                     // a tab on its way into its own window: { t: ticket, p: path, data: bytes, sig: signature of these bytes, saved }, or for Markdown and Word { t, p, id: tab }
+    move: null,                     // a tab on its way into its own window: { t: ticket, p: path, data: bytes, sig: signature of these bytes, saved }, or for Markdown and Word { t, p, id: tab }; at: where it was dropped
+    dropAt: null,                   // mouse pointer when a tab was dropped outside the window
     moveIn: null,                   // the other side, in the new window: { p, id, from: context of the window it leaves, end(ok) } until the file is open here
     initialData: null, initialSig: null,   // bytes of initialFile when they were already read (moved tab), and the signature they were read with
     dead: false,                    // crashed twice: no automatic reload, never the target of a second start
@@ -273,9 +274,9 @@ else {
 }
 
 // every window gets the same security options and navigation locks
-function createWindow(file, saved = false, data = null, sig = null) {
+function createWindow(file, saved = false, data = null, sig = null, place = null) {
   const win = new BrowserWindow({
-    width: 1400, height: 900, minWidth: 420, minHeight: 400,
+    width: 1400, height: 900, ...place, minWidth: 420, minHeight: 400,
     title: 'Layr', backgroundColor: '#e6eaee',
     icon: process.platform === 'win32' ? path.join(__dirname, 'icon-transparent.ico').replace('app.asar' + path.sep, 'app.asar.unpacked' + path.sep) : path.join(__dirname, 'icon-transparent.png'), // .ico lets Windows pick the hand-tuned 16/20/24 px entries; the native window icon loader cannot read inside app.asar, so only the (asarUnpack'd) .ico is redirected; the Linux PNG stays in app.asar
     webPreferences: { preload: path.join(__dirname, 'preload.js'), spellcheck: false, contextIsolation: true, nodeIntegration: false, sandbox: true,
@@ -332,6 +333,7 @@ if (WIN_TEST) handle('win-test', (ctx, cmd, file) => {
   if (cmd === 'close') { setImmediate(() => ctx.win.close()); return true; }
   if (cmd === 'closeAll') { setImmediate(closeAll); return true; }
   if (cmd === 'front') return ctx === frontCtx;
+  if (cmd === 'place') { const at = screen.getCursorScreenPoint(); return { win: ctx.win.getNormalBounds(), at, area: screen.getDisplayNearestPoint(at).workArea }; }
   if (cmd === 'installing') { installStarted = file === '1'; return true; }
   return CTX.size;
 });
@@ -370,8 +372,10 @@ const pathKey = p => { const r = realOf(p) || path.resolve(p); return crypto.cre
 handle('doc-key', ctx => { const p = ctx.savedPath || ctx.currentFile; return p ? pathKey(p) : ''; });
 // Move a saved tab into its own window: the page asks for a ticket, closes the tab, then trades the ticket for the window. No path ever reaches the page.
 // The file is read here, while the tab is still there: if that fails, nothing is closed. No new window while an update is being installed.
-handle('tab-ticket', async (ctx, id) => {
-  ctx.move = null;
+listen('tab-drop', ctx => { ctx.dropAt = screen.getCursorScreenPoint(); });   // at once: the pointer moves on while the ticket is made
+handle('tab-ticket', async (ctx, id, dropped) => {
+  const at = dropped === true ? ctx.dropAt : null;
+  ctx.move = null; ctx.dropAt = null;
   if (typeof id !== 'string' || !TAB_RX.test(id)) return null;
   // test hook (unpackaged only): waits while <dir>/hold-move exists
   if (WIN_TEST && MD_TEST_DIR) while (fs.existsSync(path.join(MD_TEST_DIR, 'hold-move'))) await new Promise(r => setTimeout(r, 50));
@@ -381,26 +385,28 @@ handle('tab-ticket', async (ctx, id) => {
   if (md) {   // only the path goes on; the new window reads the file itself (md-open-ticket)
     let now = null; try { const st = fs.statSync(p); if (!st.isFile()) throw new Error('type'); fs.accessSync(p, fs.constants.R_OK); now = mdSig(st); } catch (e) { return { error: 'read' }; }
     if (!mdSigSame(md.sig, now)) return { error: 'changed' };
-    ctx.move = { t: crypto.randomBytes(9).toString('hex'), p, id };
+    ctx.move = { t: crypto.randomBytes(9).toString('hex'), p, id, at };
     return ctx.move.t;
   }
   let data, sig;
   try { const st = fs.statSync(p); if (!st.isFile() || st.size > 2e9) throw new Error('size'); sig = mdSig(st); data = fs.readFileSync(p); if (!isPdfBytes(data)) throw new Error('type'); }
   catch (e) { return { error: 'read' }; }
-  ctx.move = { t: crypto.randomBytes(9).toString('hex'), p, data, sig, saved: !!d.s };
+  ctx.move = { t: crypto.randomBytes(9).toString('hex'), p, data, sig, saved: !!d.s, at };
   return ctx.move.t;
 });
+// a dropped tab opens at the pointer, as large as the window it comes from (not maximised); null: the usual place
+const dropPlace = (ctx, m) => m.at ? placeWindow(m.at, ctx.win.getNormalBounds(), screen.getDisplayNearestPoint(m.at).workArea) : null;
 // one ticket, one try: any call drops the bytes kept for it
 handle('tab-window', (ctx, t) => {
   const m = ctx.move; ctx.move = null;
   if (m && m.id && t === m.t && !installing()) return docWindow(ctx, m);
   if (!m || m.id || t !== m.t || installing() || dupOf(null, m.p)) return false;   // dupOf: the tab still holds the file, or another window took it meanwhile
-  try { createWindow(m.p, m.saved, m.data, m.sig); return true; } catch (e) { crashLog('Neues Fenster: ' + e.message); return false; }
+  try { createWindow(m.p, m.saved, m.data, m.sig, dropPlace(ctx, m)); return true; } catch (e) { crashLog('Neues Fenster: ' + e.message); return false; }
 });
 // Markdown and Word: the tab stays until the new window has the file open (true). Anything else, a page that never asks included, leaves the tab as it was.
 const MOVE_WAIT_MS = 30000;
 function docWindow(ctx, m) {
-  let n; try { n = createWindow(null); } catch (e) { crashLog('Neues Fenster: ' + e.message); return false; }
+  let n; try { n = createWindow(null, false, null, null, dropPlace(ctx, m)); } catch (e) { crashLog('Neues Fenster: ' + e.message); return false; }
   return new Promise(res => {
     const end = ok => { if (!n.moveIn) return; n.moveIn = null; clearTimeout(timer); res(ok); if (!ok && !n.win.isDestroyed()) n.win.close(); };
     const timer = setTimeout(() => end(false), MOVE_WAIT_MS);
