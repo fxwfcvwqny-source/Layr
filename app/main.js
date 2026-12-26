@@ -148,6 +148,8 @@ const TAB_RX = /^[a-z0-9]{1,24}$/;
 const realOf = p => { try { return fs.realpathSync(p); } catch (e) { try { return path.join(fs.realpathSync(path.dirname(p)), path.basename(p)); } catch (e2) { return null; } } };
 const samePath = (a, b) => { if (!a || !b) return false; const win32 = process.platform === 'win32', eq = (x, y) => win32 ? x.toLowerCase() === y.toLowerCase() : x === y;
   const x = path.resolve(a), y = path.resolve(b); if (eq(x, y)) return true; const rx = realOf(x), ry = realOf(y); return !!rx && !!ry && eq(rx, ry); };
+// one file under two paths (hard link, second mount) that samePath cannot see; some file systems report no inode (0)
+const sameFile = (a, b) => { try { const x = fs.statSync(a, { bigint: true }), y = fs.statSync(b, { bigint: true }); return x.ino !== 0n && x.ino === y.ino && x.dev === y.dev; } catch (e) { return false; } };
 // the window (other than ctx) that has this file open; asking for a file that is open elsewhere brings that window to the front
 const holderOf = (ctx, p) => [...CTX.values()].find(x => x !== ctx && ([...x.MDS.values()].some(m => samePath(m.p, p)) ||
   [...x.DOCS.values(), { c: x.currentFile, s: x.savedPath }, { c: x.initialFile }].some(d => samePath(d.s, p) || (!d.s && samePath(d.c, p))))) || null;
@@ -679,7 +681,7 @@ handle('docx-copy', async (ctx, id, data) => {
     target = path.resolve(target);
     const appended = !DOCX_EXT.test(target); if (appended) target += '.docx';
     if (process.platform === 'win32' && mdWinNameBad(path.basename(target))) return { error: 'name' };
-    const refuse = () => MDS.get(id) !== m ? { error: 'tab' } : samePath(target, m.p) ? { error: 'docx-original' } : mdClash(ctx, target, id) || dupOf(ctx, target) ? { error: 'dup' }
+    const refuse = () => MDS.get(id) !== m ? { error: 'tab' } : samePath(target, m.p) || sameFile(target, m.p) ? { error: 'docx-original' } : mdClash(ctx, target, id) || dupOf(ctx, target) ? { error: 'dup' }
       : !DOCX_EXT.test(realOf(target) || target) || isReadOnly(target) ? { error: 'write' } : null;
     let no = refuse(); if (no) return no;
     // the system dialog only asks for the name as typed
