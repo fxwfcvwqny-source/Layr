@@ -408,6 +408,16 @@ try {
   fs.writeFileSync(fault, 'fail'); await pending; await count(2); await sleep(1000);
   const got = [await all(d1), await all(d2)], stays = got[0].includes('three.md');
   ok('Move: files opened during a pending move do not go to the new window', stays && got[0].includes('c.pdf'), got);
+  // the move fails while "close all" asks about another tab, then the user cancels
+  fs.writeFileSync(fault, 'hold'); fs.writeFileSync(D('close.txt'), '2 8000');
+  await d1.run(`type(md('two.md'),'typed\\n');tabMove(md('three.md'));await w(4000)`);
+  const opened = await count(3);
+  await d2.ev(`setTimeout(()=>werkbank.winTest('closeAll'),100)`); await sleep(2500);
+  fs.writeFileSync(fault, 'fail'); await sleep(2000);
+  const asking = await d1.ev('closeAsked'); await sleep(6000);
+  const rest = [opened, asking, await count(2), (await all(d1)).includes('three.md')];
+  ok('Move: a move that fails during a cancelled "close all" leaves no empty window', J(rest) === J([3, true, 2, true]), rest);
+  fs.rmSync(D('close.txt')); await d1.run(`type(md('two.md'),md('two.md').md.base);await w(300)`);
   fs.rmSync(fault);
   }
 

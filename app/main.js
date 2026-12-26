@@ -37,6 +37,7 @@ function newContext(win, file) {
     move: null,                     // a tab on its way into its own window: { t: ticket, p: path, data: bytes, sig: signature of these bytes, saved }, or for Markdown and Word { t, p, id: tab }; at: where it was dropped
     dropAt: null,                   // mouse pointer when a tab was dropped outside the window
     moveIn: null,                   // the other side, in the new window: { p, id, from: context of the window it leaves, end(ok) } until the file is open here
+    moveFailed: false,              // the move into this window failed while "close all" was asking: closed once that is cancelled
     initialData: null, initialSig: null,   // bytes of initialFile when they were already read (moved tab), and the signature they were read with
     dead: false,                    // crashed twice: no automatic reload, never the target of a second start
     held: false,                    // second-start files wait while the close question is open
@@ -410,7 +411,7 @@ const MOVE_WAIT_MS = 30000;
 function docWindow(ctx, m) {
   let n; try { n = createWindow(null, false, null, null, dropPlace(ctx, m)); } catch (e) { crashLog('Neues Fenster: ' + e.message); return false; }
   return new Promise(res => {
-    const end = ok => { const v = n.moveIn; if (!v) return; n.moveIn = null; clearTimeout(timer); if (!ok && v.undo) v.undo(); res(ok); if (!ok && !n.win.isDestroyed()) n.win.close(); };
+    const end = ok => { const v = n.moveIn; if (!v) return; n.moveIn = null; clearTimeout(timer); if (!ok && v.undo) v.undo(); res(ok); if (!ok && !n.win.isDestroyed()) { n.moveFailed = true; n.win.close(); } };
     const timer = setTimeout(() => end(false), MOVE_WAIT_MS);
     n.moveIn = { p: m.p, id: m.id, from: ctx, end };
     n.win.once('closed', () => end(false));
@@ -900,7 +901,7 @@ async function closeAll() {
   const all = [...CTX.values()];
   if (all.length < 2) { try { all[0].win.close(); } catch (e) {} return; }
   if (all.some(x => x.closing)) return;
-  for (const x of all) x.closing = true;
+  for (const x of all) { x.closing = true; x.moveFailed = false; }
   try {
     const answers = [];
     for (const x of all) { focusWin(x); const a = await confirmClose(x); if (!a) return; answers.push(a); }
@@ -920,7 +921,7 @@ async function closeAll() {
       open = open.filter((_, k) => !done[k]);
       for (const o of open) if (!await ask(o)) return;
     }
-  } finally { for (const x of all) { x.closing = false; if (!x.allowClose) releaseClose(x); } }
+  } finally { for (const x of all) { x.closing = false; if (!x.allowClose) releaseClose(x); if (x.moveFailed && !x.allowClose && !x.win.isDestroyed()) x.win.close(); } }
 }
 
 // Updates: fragt nur die öffentliche Release-Seite auf GitHub nach der neuesten Version. Es werden keine Daten gesendet.
