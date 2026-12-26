@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-p2fvSLd67qlRtibESZsOCp5Kl1Dnn1s2SLvaAsOfjak=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-I7ipXzAdzOKkMPYZ1DQzuCZKmBf4xmhO1oYYGxTHPNQ=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -2905,7 +2905,11 @@ function docxRender(parts,images){
   function texts(c){let last=null,n=0;for(const x of c.getElementsByTagNameNS('*','txbxContent')){if(!tick())break;if(last&&last.contains(x))continue;last=x;
       if(x.textContent.trim()||x.getElementsByTagNameNS('*','blip').length){boxes.push(x);n++}}
     return n>0}
-  const alone=(c,name)=>[...c.getElementsByTagNameNS('*',name)].some(x=>!x.closest('txbxContent'));   // a picture beside the text boxes
+  function alone(c,name){   // a picture beside the text boxes
+    for(const x of c.getElementsByTagNameNS('*',name)){let e=x;
+      while(e&&e.localName!=='txbxContent'){if(!tick())return false;e=e.parentElement}
+      if(!e)return true;if(!tick())return false}
+    return false}
   function run(r,out,base){   // base: run properties of the paragraph style
     const rpr=dxProps(dxKid(r,'rPr')),prs=[rpr,dxStyle(styles,rpr.rStyle).r,base];
     if(dxFlag(prs,'vanish'))return;

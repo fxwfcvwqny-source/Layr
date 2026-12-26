@@ -121,6 +121,8 @@ try {
   const flood = await render(`'<w:p>'+${J(`<w:r><w:br w:type="page"/><w:t>x</w:t></w:r>`)}.repeat(20000)+'</w:p>'`, {}, `box.children.length`);
   ok('Word layout: thousands of page breaks do not freeze the window', flood.ms < 6000 && flood.got <= 1000 && flood.got > 1, flood);
 
+  const deep = await render(`'<w:p><w:r><w:drawing><w:txbxContent><w:p/>'+'<a:x>'.repeat(4000)+'<a:blip/>'.repeat(200000)+'</a:x>'.repeat(4000)+'</w:txbxContent></w:drawing></w:r></w:p>'`);
+  ok('Word: many deeply nested pictures in a text box do not freeze the window, note "shortened"', deep.ms < 4000 && deep.cut, { ms: deep.ms, cut: deep.cut });
   // ---- surface of a Markdown tab
   const size = (width, height = 800) => cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
   const media = (...f) => cdp('Emulation.setEmulatedMedia', { features: f.map(([name, value]) => ({ name, value })) });
