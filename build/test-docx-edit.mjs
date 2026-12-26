@@ -175,6 +175,12 @@ try {
     const a=await __wbState(),b=await __wbState();const r={own:Object.hasOwn(m.ed,'flushActiveBlock'),dirty:[a.dirty,b.dirty,tabDirty(TAB)],first:await __wbSaveForClose(),msg:toastText()};r.file=await mdSaveCur(false);return r`);
   ok('Save and close stops once with a message when the last paragraph was refused, the next attempt saves', lost.own === false && lost.dirty.every(x => x === true) && lost.first === false && /letzte Absatz/.test(lost.msg) && lost.file === true && fs.existsSync(D('nach-ablehnung.docx')), lost);
 
+  // ---- a bookmark named like a dialog of Layr
+  await openWord('marke.docx', docx('<w:p><w:bookmarkStart w:id="0" w:name="pwDlg"/>' + R('Marke') + '<w:bookmarkEnd w:id="0"/><w:bookmarkStart w:id="1" w:name="mdName"/>' + R(' zwei') + '<w:bookmarkEnd w:id="1"/></w:p>')); await edit();
+  const bmk = await run(`const all=[...document.querySelectorAll('#pwDlg')];return{first:!!all[0].closest('.dxe'),n:all.length,q:$('#pwDlg').className,g:$i('pwDlg').className,sub:!!document.querySelector('#pwDlg #pwIn'),name:$('#mdName').textContent,none:document.querySelector('#gibtesnicht'),hidden:$('#pwDlg').hidden}`);
+  await clickAt('Marke', 0); await typeText('X'); pick('marke-kopie.docx'); const bms = await run('return[await __wbSaveForClose(),(await __wbState()).dirty]');
+  ok('Bookmarks named like elements of Layr do not hide them', bmk.first && bmk.n === 2 && bmk.q === 'modal' && bmk.g === 'modal' && bmk.sub && bmk.name === 'marke.docx' && bmk.none === null && bmk.hidden === true && bms[0] === true && bms[1] === false, [bmk, bms]);
+
   // ---- Docxodus crashes: only its own tab is affected
   await openWord('nachbar.docx', docx(PP(R('Nachbar.')))); await edit(); await openWord('absturz.docx', docx()); await edit(); await clickAt('Erster', 0); await typeText('WEG ');
   const dead = await run(`const n=TABS.find(t=>t.md&&t.md.name==='nachbar.docx'),a=TAB,ds=[];const say=toast;toast=(...x)=>{if(/abgest\u00fcrzt/.test(x[0]))ds.push(1);return say(...x)};
