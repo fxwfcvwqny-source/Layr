@@ -4883,7 +4883,7 @@ else {
           pick('sm.txt');
           const s11 = await ev(`(async()=>{${KD}const r={};r.ext=await mdOpenFile(null);r.extToast=${toastTx};
             setLang('en');await w(400);
-            r.en={read:document.getElementById('mdBtnRead').textContent.trim(),edit:document.getElementById('mdBtnEdit').textContent.trim(),save:document.getElementById('mdSave').textContent.trim(),saveAs:document.getElementById('mdSaveAs').textContent.trim(),fname:document.getElementById('fname').textContent,tabName:document.querySelector('.tab.on .tn').textContent};
+            r.en={read:document.getElementById('mdBtnRead').textContent.trim(),edit:document.getElementById('mdBtnEdit').textContent.trim(),save:document.getElementById('bSave').textContent.trim(),saveAs:document.getElementById('mdSaveAs').textContent.trim(),fname:document.getElementById('fname').textContent,tabName:document.querySelector('.tab.on .tn').textContent};
             await mdOpenFile(null);await w(300);r.extEn=${toastTx};
             await mdSaveCur(false);await w(300);r.noChange=${toastTx};
             setLang('de');await w(300);r.de=document.getElementById('mdBtnRead').textContent.trim();return r})()`, 60000);
@@ -4983,7 +4983,7 @@ else {
           fs.writeFileSync(D + 'w1.docx', mkDocx(P('Hallo Word')));
           const w1 = await openDx('w1.docx');
           const w1s = await ev(`(async()=>{const t=TAB,m=t.md,r={};if(!m)return null;r.md={kind:t.kind,ro:m.ro,fmt:m.fmt,ta:!!m.ta,area:m.pane.querySelectorAll('textarea').length,parts:'parts'in m,text:m.doc.textContent,dirty:m.dirty};
-            r.bar=['mdBtnRead','mdBtnEdit','mdSave','mdSaveAs'].map(i=>document.getElementById(i).hidden);r.ro=!document.getElementById('dxRo').hidden;r.name=document.getElementById('mdName').textContent;
+            r.bar=['mdBtnRead','mdBtnEdit','bSave','mdSaveAs'].map(i=>!document.getElementById(i).getClientRects().length);r.ro=!document.getElementById('dxRo').hidden;r.name=document.getElementById('mdName').textContent;
             const k=new KeyboardEvent('keydown',{key:'s',ctrlKey:true,bubbles:true,cancelable:true});m.rd.dispatchEvent(k);await new Promise(q=>setTimeout(q,300));r.s={prevented:k.defaultPrevented,toast:${toastTx}};
             r.quit={dirty:window.__wbState().dirty,save:await window.__wbSaveForClose()};
             document.getElementById('bFileMenu').click();await new Promise(q=>setTimeout(q,300));r.menu=[...document.querySelectorAll('#ctx .hm-l')].map(e=>e.textContent);closeMenu();return r})()`, 60000);

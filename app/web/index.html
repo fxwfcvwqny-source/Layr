@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-QD5NosCZvNnd7q9HYdextvtVBFVefQnmBpwSQeAasoM=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-A2PMkRrNEAw07+Ryv2WPZrrAgKtRUFFdH8r7EJhfXmI=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -1728,8 +1728,8 @@ input[type=range]{height:24px}
 /* Markdown tabs (3.11): while a Markdown tab is active the PDF workspace is hidden and #mdArea takes its place */
 body.md-on :is(.tools,.thumbs,.panel){display:none!important}
 body.md-on .viewwrap>:not(#mdArea):not(#spvPane):not(#drop):not(#ldBar){display:none!important}
-body.md-on :is(#bNew,#bMerge,#bPages,#bRecent,#bSave,#bThumbs,#bTglTools,#bTglSide,#bViewMenu,#bMic,#bNotes,#bPanel,#hdrForm,#hdrLock),body.md-ro :is(#bUndo,#bRedo,#bRedo+.sep){display:none!important}   /* a Word document is read only: nothing to undo */
-body.md-ro :is(#autoHdr,#mdBar){display:none}   /* and nothing to choose or save */
+body.md-on :is(#bNew,#bMerge,#bPages,#bRecent,#bThumbs,#bTglTools,#bTglSide,#bViewMenu,#bMic,#bNotes,#bPanel,#hdrForm,#hdrLock),body.md-ro :is(#bUndo,#bRedo,#bRedo+.sep){display:none!important}   /* a Word document is read only: nothing to undo */
+body.md-ro :is(#autoHdr,#bSave,#mdBar),body:not(.md-on) #mdSaveAs,body.md-ro #mdSaveAs{display:none}   /* and nothing to choose or save */
 #mdArea{position:absolute;inset:0;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--desk)}
 #wrap.split #mdArea{right:var(--spv-w,50%)}
 @media (max-width:860px){#wrap.split #mdArea{right:0;bottom:45%}}
@@ -1740,11 +1740,9 @@ body.md-on .spv-sync,.spv:has(.spv-md) .spv-sync{display:none}
 .md-bar .btn{min-width:24px;min-height:34px;flex:none}
 .md-bar .seg{width:auto;flex:none}.md-bar .seg button{flex:none;min-width:36px;min-height:32px;padding:0 12px;gap:6px;font-size:13px}.md-bar .seg svg{width:16px;height:16px}
 .md-name{flex:0 1 auto;min-width:0;font-weight:600;max-width:42ch;min-height:24px;line-height:24px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:8px}
-.md-sp{flex:1}
 .md-act{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
 /* narrow window: one row, icons only (the names stay as aria-label) */
 @media (max-width:860px){.md-bar{gap:6px;padding-inline:8px}.md-bar .seg button span{display:none}.md-bar .seg button{padding:0 8px}}
-@media (max-width:560px){#mdSave span{display:none}}
 /* the same in a narrow left column of the split view */
 #wrap.split #mdArea{container-type:inline-size}
 @container (max-width:620px){.md-bar{gap:6px;padding-inline:8px}.md-bar .seg button span{display:none}.md-bar .seg button{padding:0 8px}}
@@ -1841,6 +1839,7 @@ html.night .dx-doc{filter:invert(.88) hue-rotate(180deg)}
       <button class="ib hdr-moved" id="bRecent" hidden aria-haspopup="true" aria-expanded="false" title="Zuletzt geöffnet (Strg+Umschalt+O)"><svg class="ph" aria-hidden="true"><use href="#ph-clock-counter-clockwise"/></svg></button>
       <label class="tgl" id="autoHdr" title="Automatisch speichern ein/aus"><input type="checkbox" id="autoSaveHdr" role="switch" aria-label="Auto"><span class="knob"></span><span class="tl">Auto</span></label>
       <button class="btn primary" id="bSave" title="Speichern (Strg+S) · Speichern unter: Strg+Umschalt+S"><svg class="ph" aria-hidden="true"><use href="#ph-floppy-disk"/></svg>Speichern</button>
+      <button type="button" class="btn" id="mdSaveAs" title="Speichern unter (Strg+Umschalt+S)">Speichern unter</button>
       <button class="ib hdr-moved" id="bThumbs" aria-pressed="false" title="Seitenvorschau ein/aus"><svg class="ph" aria-hidden="true"><use href="#ph-rows"/></svg></button>
       <button class="ib hdr-moved" id="bTglTools" aria-pressed="true" title="Werkzeugleiste ein/aus (Strg+. blendet alle Leisten aus)"><svg class="ph" aria-hidden="true"><use href="#ph-app-window"/></svg></button>
       <button class="ib hide-sm hdr-moved" id="bTglSide" aria-pressed="true" title="Seitenleiste ein/aus"><svg class="ph" aria-hidden="true"><use href="#ph-sidebar-simple"/></svg></button>
@@ -1867,9 +1866,6 @@ html.night .dx-doc{filter:invert(.88) hue-rotate(180deg)}
       <div class="md-bar" id="mdBar" role="toolbar" aria-label="Markdown">
         <div class="seg" id="mdSeg" role="group" aria-label="Ansicht"><button type="button" id="mdBtnRead" aria-pressed="true" aria-label="Lesen" title="Formatierte Ansicht (Strg+E)"><svg class="ph" aria-hidden="true"><use href="#ph-eye"/></svg><span>Lesen</span></button><button type="button" id="mdBtnEdit" aria-pressed="false" aria-label="Bearbeiten" title="Den Text bearbeiten (Strg+E)"><svg class="ph" aria-hidden="true"><use href="#ph-pencil-simple"/></svg><span>Bearbeiten</span></button></div>
         <span class="md-name" id="mdName" data-noi18n></span>
-        <span class="md-sp"></span>
-        <button type="button" class="btn primary" id="mdSave" aria-label="Speichern" title="Speichern (Strg+S)"><svg class="ph" aria-hidden="true"><use href="#ph-floppy-disk"/></svg><span>Speichern</span></button>
-        <button type="button" class="btn" id="mdSaveAs" title="Speichern unter (Strg+Umschalt+S)"><span>Speichern unter</span></button>
       </div>
       <div class="md-note" id="mdNote" role="note" hidden>Diese Datei hat gemischte oder veraltete Zeilenenden (Windows, Linux, alter Mac). Beim Speichern werden sie vereinheitlicht.</div>
       <div class="md-note" id="mdLocked" role="note" hidden>Diese Datei ist schreibgeschützt. Änderungen sicherst du mit „Speichern unter“ als Kopie.</div>
@@ -8743,7 +8739,7 @@ function mdBar(t){t=t||TAB;if(!t||t!==TAB||t.kind!=='md'||!t.md||!t.md.rd)return
   $('#mdName').textContent=m.name;$('#mdName').title=m.name;$('#mdNote').hidden=!m.mixed;$('#mdLocked').hidden=!m.locked;$('#mdGone').hidden=m.force!=='gone';$('#mdUnread').hidden=m.force!=='unreadable';
   svHdr($('#hdrSave'),m.dirty?'dirty':'saved',m.ro);const disc=m.disc!=null;$('#mdResTx').hidden=disc;$('#mdDiscTx').hidden=$('#mdUndisc').hidden=!disc;$('#mdDiscard').hidden=disc||!!m.force;   // without a readable original there is nothing to go back to
   $('#mdRestored').hidden=!m.paused&&!disc;
-  for(const id of ['mdSeg','mdBtnRead','mdBtnEdit','mdSave','mdSaveAs'])$('#'+id).hidden=!!m.ro;   // Word documents are read only
+  for(const id of ['mdSeg','mdBtnRead','mdBtnEdit'])$('#'+id).hidden=!!m.ro;   // Word documents are read only
   $('#mdBar').setAttribute('aria-label',m.ro?'Word-Dokument':'Markdown');
   const notes=$('#dxNote');notes.replaceChildren(...(m.ro?m.notes:[]).map(s=>{const d=mdEl('div');d.textContent=s;return d}));notes.hidden=!notes.firstChild;
   const f=$('#fname');if(f.textContent!==m.name){f.textContent=m.name;f.title=m.name}}
@@ -9064,10 +9060,10 @@ $('#mdArea').addEventListener('keydown',e=>{mdKey(e);e.stopPropagation()});
 $('#mdBtnRead').onclick=()=>{if(TAB&&TAB.kind==='md')mdView(TAB,'read',true)};
 $('#mdBtnEdit').onclick=()=>{if(TAB&&TAB.kind==='md')mdView(TAB,'edit',true)};
 // header buttons shared with the PDF view
-for(const[id,f]of[['bUndo',()=>mdHistGo(-1)],['bRedo',()=>mdHistGo(1)],['bZoomOut',()=>mdZoom(mdZ-.1)],['bZoomIn',()=>mdZoom(mdZ+.1)],['bFit',()=>mdZoom(1)]]){
+for(const[id,f]of[['bUndo',()=>mdHistGo(-1)],['bRedo',()=>mdHistGo(1)],['bZoomOut',()=>mdZoom(mdZ-.1)],['bZoomIn',()=>mdZoom(mdZ+.1)],['bFit',()=>mdZoom(1)],['bSave',()=>mdSaveCur(false)]]){
   const b=$('#'+id),pdf=b.onclick;b.onclick=e=>MDON()?f():pdf(e)}
 $('#mdDiscard').onclick=()=>mdDiscard(TAB);$('#mdUndisc').onclick=()=>mdUndiscard(TAB);
-$('#mdSave').onclick=()=>mdSaveCur(false);$('#mdSaveAs').onclick=()=>mdSaveCur(true);
+$('#mdSaveAs').onclick=()=>mdSaveCur(true);
 {const sl=setLang;setLang=function(l){sl(l);mdHdr();for(const t of TABS)if(t.md&&t.md.ro&&t.md.doc){dxRelabel(t.md.doc);dxRegion(t.md.rd,t.md)}SPV.rt=null;spvMdSoon(SPV.md);mfRun(true)}}
 Object.assign(I18N_EN,{
   'Auf Seite verschieben':'Move to page','Auf nächste Seite verschieben':'Move to next page','Auf vorherige Seite verschieben':'Move to previous page','Tabellenzeile markieren':'Mark table row','Tabellenspalte markieren':'Mark table column','Auswahl löschen':'Delete selection','Diese Taste ist fest vergeben.':'This key is fixed.','Die Datei wird nach der Texterkennung geöffnet.':'The file opens after text recognition.','Dateien aus Netzwerkordnern öffnet Layr nicht. Bitte die Datei zuerst auf diesen Computer kopieren.':'Layr does not open files from network folders. Please copy the file to this computer first.','Tasten mit AltGr gehen nicht als Kürzel. Bitte eine andere wählen.':'Keys with AltGr cannot be used as shortcuts. Please choose another one.',
