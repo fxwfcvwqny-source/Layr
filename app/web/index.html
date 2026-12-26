@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-g1+yAHYaySebqJCSCpFcFAasBS2cT0DfbCb5/rQL+dQ=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-p/JYtBnRvMmpt4h6pVebWXqgYfZQQyYI4KRLQiddpjc=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -2452,6 +2452,8 @@ html.night .dx-doc{filter:invert(.88) hue-rotate(180deg)}
       <label class="cust" for="dToastC"><input type="color" id="dToastC" value="#2457c5"> Eigene Meldungsfarbe wählen</label>
       <span class="lbl">Position</span><div class="seg" id="dToastPos"><button data-v="bc">Unten mittig</button><button data-v="br">Unten rechts</button><button data-v="tc">Oben</button></div>
       <span class="lbl">Anzeigedauer</span><div class="seg" id="dToastDur"><button data-v="short">Kurz</button><button data-v="normal">Normal</button><button data-v="long">Lang</button></div>
+      <span class="lbl">Hinweise anzeigen</span><div class="seg" id="dInfo"><button data-v="on">An</button><button data-v="off">Aus</button></div>
+      <p class="hint">Aus: Tipps und Bestätigungen wie „Kopiert.“ erscheinen nicht mehr. Fehler, Warnungen und alles zum Speichern siehst du immer.</p>
       <button class="btn" id="dToastTest" style="align-self:flex-start"><svg class="ph" aria-hidden="true"><use href="#ph-bell"/></svg>Test-Meldung zeigen</button></section>
     <section><h3>Speicheranzeige</h3><div class="seg" id="dSaveStyle"><button data-v="icon">Symbol</button><button data-v="text">Text</button></div><p class="hint">Oben links neben dem Dateinamen: nur ein Symbol oder Symbol mit Text.</p></section>
     <section><h3>Seitenwahl</h3><div class="seg" id="dPager"><button data-v="float">Unten schwebend</button><button data-v="side">In der Seitenvorschau</button><button data-v="off">Aus</button></div><p class="hint">Feld „Seite 3 / 12“: Zahl eintippen und Enter springt zur Seite. Schwebend unten oder oben in der Seitenvorschau (ist die Vorschau zu, schwebt es). Bei „Aus“ bleibt nur die kleine Anzeige unten links.</p></section>
@@ -3054,7 +3056,7 @@ const I18N_EN={'12,5':'12.5','Passt nicht auf die Seite':'Does not fit on the pa
 'Bitte mindestens zwei PDFs hinzufügen.':'Please add at least two PDFs.','Zusammengeführt':'Merged','(geöffnet, mit Beschriftungen)':'(open, with annotations)',
 // Meldungen allgemein
 'Bitte eine PDF-, Markdown- oder Word-Datei wählen.':'Please choose a PDF, Markdown or Word file.','Die Datei lässt sich nicht als PDF lesen. Ist sie beschädigt oder passwortgeschützt?':'This file can’t be read as a PDF. Is it damaged or password-protected?',
-'Deine Beschriftungen sind wieder bearbeitbar.':'Your annotations are editable again.','Nicht gespeicherte Änderungen an dieser Datei sind wiederhergestellt. Rückgängig mit Strg+Z.':'Unsaved changes to this file have been restored. Undo with Ctrl+Z.','Deine letzten Beschriftungen zu dieser Datei sind wiederhergestellt.':'Your last annotations for this file have been restored.',
+'Nicht gespeicherte Änderungen an dieser Datei sind wiederhergestellt. Rückgängig mit Strg+Z.':'Unsaved changes to this file have been restored. Undo with Ctrl+Z.','Deine letzten Beschriftungen zu dieser Datei sind wiederhergestellt.':'Your last annotations for this file have been restored.',
 'Die PDF-Bibliotheken konnten nicht geladen werden.':'The PDF libraries could not be loaded.','Bitte Internetverbindung prüfen und neu laden.':'Please check your internet connection and reload.',
 'Speichern ging hier nicht. Öffne die HTML-Datei direkt im Browser, dort klappt es immer.':'Saving didn’t work here. Open the HTML file directly in your browser, it always works there.',
 'Seite 2 hinzugefügt.':'Page 2 added.','Formerkennung: Kreis erkannt.':'Shape recognition: circle detected.','So sehen deine Meldungen jetzt aus.':'This is what your notifications look like now.',
@@ -3069,7 +3071,7 @@ const I18N_EN={'12,5':'12.5','Passt nicht auf die Seite':'Does not fit on the pa
 'Indigo':'Indigo','Violett':'Violet','Beere':'Berry','Koralle':'Coral','Gold':'Gold','Schiefer':'Slate',
 'Schreibtisch':'Desk','Sand':'Sand','Himmel':'Sky','Salbei':'Sage','Flieder':'Lilac','Tinte':'Ink','Nachtblau':'Navy','Moos':'Moss','Wein':'Wine','Kakao':'Cocoa','Raster':'Grid','Schlicht':'Plain',
 'Blatt auf dem Bildschirm':'Sheet on screen','Mint':'Mint','Nacht':'Night','Weicher Schatten':'Soft shadow','Kräftig':'Strong','Flach':'Flat',
-'Markdown-Seite':'Markdown page','Wie das Blatt':'Like the sheet','Immer dunkel':'Always dark','„Wie das Blatt“ nimmt die oben gewählte Blattfarbe, auch wenn Layr dunkel ist. „Immer dunkel“ gilt bei jeder Blattfarbe. Word-Dokumente bleiben weiß.':'“Like the sheet” uses the sheet colour chosen above, even when Layr itself is dark. “Always dark” applies to every sheet colour. Word documents stay white.',
+'Hinweise anzeigen':'Show hints','Aus: Tipps und Bestätigungen wie „Kopiert.“ erscheinen nicht mehr. Fehler, Warnungen und alles zum Speichern siehst du immer.':'Off: tips and confirmations such as “Copied.” no longer appear. Errors, warnings and everything about saving are always shown.','Markdown-Seite':'Markdown page','Wie das Blatt':'Like the sheet','Immer dunkel':'Always dark','„Wie das Blatt“ nimmt die oben gewählte Blattfarbe, auch wenn Layr dunkel ist. „Immer dunkel“ gilt bei jeder Blattfarbe. Word-Dokumente bleiben weiß.':'“Like the sheet” uses the sheet colour chosen above, even when Layr itself is dark. “Always dark” applies to every sheet colour. Word documents stay white.',
 'Färbt nur die Ansicht ein, zum Beispiel augenschonend oder als Nachtmodus. Die gespeicherte PDF bleibt, wie sie ist.':'Only tints the view, for example to be easier on the eyes or as a night mode. The saved PDF stays as it is.',
 'Oberfläche':'Interface','Text-Leiste':'Text bar','Text-Leiste zurücksetzen':'Reset text bar','Text-Leiste: Stil':'Text bar: look','Werkzeugleiste':'Toolbar','Stil':'Look','Knöpfe':'Buttons','Unterstreichen':'Underline','Texthintergrund':'Text background','Hintergrund gibt es nicht für gestapelten Text':'No background for stacked text','Rosa':'Pink','Kein Hintergrund':'No background','Kursiv':'Italic','Kursiv (Strg+I)':'Italic (Ctrl+I)','Listen':'Lists','Einrücken':'Indent','Ecken':'Corners','Eckig':'Square','Abgerundet':'Rounded','Sehr rund':'Very round','Kompakt':'Compact','Normal':'Normal','Groß':'Large','Mittig':'Centred','Links':'Left',
 'Meldungen':'Notifications','Akzent':'Accent','Glas':'Glass','Eigene Meldungsfarbe wählen':'Choose custom notification colour','Unten mittig':'Bottom centre','Unten rechts':'Bottom right','Oben':'Top',
@@ -3803,7 +3805,7 @@ function bindRange(id,key,fmt){
   el.addEventListener('change',()=>{ctrlHist=false});
 }
 bindRange('lw','lw',x=>x+' pt');bindRange('fs','fs',x=>x+' pt');
-{const q=$('#qShape');try{q.checked=localStorage.getItem('pdfwerkbank:qshape')!=='0'}catch(e){}q.onchange=()=>{qsOnV=q.checked;try{localStorage.setItem('pdfwerkbank:qshape',q.checked?'1':'0')}catch(e){}toast(q.checked?'Formerkennung an: am Ende des Strichs kurz halten.':'Formerkennung aus.')}}
+{const q=$('#qShape');try{q.checked=localStorage.getItem('pdfwerkbank:qshape')!=='0'}catch(e){}q.onchange=()=>{qsOnV=q.checked;try{localStorage.setItem('pdfwerkbank:qshape',q.checked?'1':'0')}catch(e){}hintToast(q.checked?'Formerkennung an: am Ende des Strichs kurz halten.':'Formerkennung aus.')}}
 function setRange(id,val,fmt){$('#'+id).value=val;$('#'+id+'V').textContent=fmt(val)}
 function segBind(id,cb){const el=$('#'+id);el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;cb(b.dataset.v)})}
 function segSet(id,v){$('#'+id).querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v))}
@@ -4100,7 +4102,7 @@ function insertOrgTemplate(k,at){const t=[...ORG_TPL,...NET_TPL].find(x=>x.k===k
   else{top=Math.min(top,Math.max(36,P.h-bb.h-30));objs.forEach(o=>moveObj(o,0,top))}
   orgRelink({objs});const gid=newGid();objs.forEach(o=>o.gid=gid);
   pushHist();P.objs.push(...objs);if(!at)setTool('select');selectItems(i,objs);redraw(i);markDirty();
-  toast(tr('Vorlage eingefügt. Nicht benötigte Kästen mit Alt+Klick wählen und mit Entf löschen, die Linien verschwinden mit.'))}
+  hintToast(tr('Vorlage eingefügt. Nicht benötigte Kästen mit Alt+Klick wählen und mit Entf löschen, die Linien verschwinden mit.'))}
 /* Click-to-place: a template tile arms the placement, a click on a page puts the template there (drag sizes it uniformly) */
 var ARM=null;
 function armMark(){document.querySelectorAll('.sym.tpl').forEach(b=>b.setAttribute('aria-pressed',!!ARM&&ARM.k===b.dataset.k));}
@@ -5163,7 +5165,7 @@ function tsHighlight(){const r=tsRng||tsKeep;if(!r)return;const pgs=[];
     pgs.push([i,{type:'hl',x:+x0.toFixed(2),y:+y0.toFixed(2),w:+(x1-x0).toFixed(2),h:+(y1-y0).toFixed(2),q:q.map(Q=>Q.map(([x,y])=>[+(x-x0).toFixed(2),+(y-y0).toFixed(2)])),color:tsCol,lw:0,alpha:.38}])});
   if(!pgs.length)return;pushHist();for(const[i,h]of pgs){S.pages[i].objs.push(h);redraw(i)}markDirty();tsKeep=null;getSelection().removeAllRanges();tsHide()}
 $('#tsHl').onclick=tsHighlight;
-$('#tsCopy').onclick=async()=>{const t=String(tsRng||getSelection());try{await navigator.clipboard.writeText(t)}catch(e){document.execCommand('copy')}btnPulse($('#tsCopy'));toast(tr('Kopiert.'))};
+$('#tsCopy').onclick=async()=>{const t=String(tsRng||getSelection());try{await navigator.clipboard.writeText(t)}catch(e){document.execCommand('copy')}btnPulse($('#tsCopy'));hintToast(tr('Kopiert.'))};
 /* ---------- Verlauf & Zwischenspeicher ---------- */
 const H={u:[],r:[],n:0}; // n: pushHist counter that keeps growing when the history is capped (dblclick undo)
 const snapshot=()=>JSON.stringify(S.pages.map(p=>p.objs),(k,v)=>k==='_editing'?undefined:v);
@@ -5281,9 +5283,9 @@ function orderStep(dir){if(!S.sel)return;const P=S.pages[S.sel.p],A=P.objs,sel=n
 // a group counts as one unit only if it is fully selected (single parts picked with Alt stay single)
 function alUnits(items){const P=S.sel&&S.pages[S.sel.p],has=new Set(items),key=o=>o.gg||o.gid||null,m=new Map(),U=[];for(const o of items){const k=key(o);if(!k||!P||P.objs.some(q=>key(q)===k&&!has.has(q)&&!alFixed(q))){U.push([o]);continue}let u=m.get(k);if(!u){u=[];m.set(k,u);U.push(u)}u.push(o)}return U}
 function groupSel(){if(!S.sel)return;const T=selItems();if(alUnits(T).length<2){toast(tr('Zum Gruppieren mindestens zwei Objekte auswählen.'));return}
-  pushHist();const g=newGid();T.forEach(o=>o.gg=g);selectItems(S.sel.p,T);markDirty();toast(tr('Gruppiert. Aufheben mit Strg+Umschalt+G.'))}
+  pushHist();const g=newGid();T.forEach(o=>o.gg=g);selectItems(S.sel.p,T);markDirty();hintToast(tr('Gruppiert. Aufheben mit Strg+Umschalt+G.'))}
 function ungroupSel(){if(!S.sel)return;const T=selItems();if(!T.some(o=>o.gg)){toast(tr('Die Auswahl enthält keine Gruppe.'));return}
-  pushHist();T.forEach(o=>delete o.gg);selectItems(S.sel.p,T);markDirty();toast(tr('Gruppe aufgehoben.'))}
+  pushHist();T.forEach(o=>delete o.gg);selectItems(S.sel.p,T);markDirty();hintToast(tr('Gruppe aufgehoben.'))}
 /* ---------- 3.6: Ausrichten & Verteilen ----------
    Mehrere Objekte: an der gemeinsamen Kante oder Mitte ausrichten, gleichmäßig verteilen.
    Ein einzelnes Objekt: auf der Seite ausrichten (z. B. waagrecht zentrieren). */
@@ -5300,7 +5302,7 @@ function alignSel(mode,gapPt){if(!S.sel)return;const P=S.pages[S.sel.p],items=se
   else for(const q of B){const b=q.b;let dx=0,dy=0;
     if(mode==='l')dx=R.x-b.x;else if(mode==='ch')dx=R.x+R.w/2-(b.x+b.w/2);else if(mode==='r')dx=R.x+R.w-(b.x+b.w);
     else if(mode==='t')dy=R.y-b.y;else if(mode==='cv')dy=R.y+R.h/2-(b.y+b.h/2);else if(mode==='b')dy=R.y+R.h-(b.y+b.h);mv.push([q.o,dx,dy])}
-  const say=()=>{if(shown!==null)toast(tr('Abstände gleich: ')+mmTxt(shown)+' mm')};
+  const say=()=>{if(shown!==null)hintToast(tr('Abstände gleich: ')+mmTxt(shown)+' mm')};
   if(!mv.some(m=>Math.abs(m[1])>.01||Math.abs(m[2])>.01)){say();return}pushHist();for(const[u,dx,dy]of mv)for(const o of u)moveObj(o,dx,dy);redraw(S.sel.p);markDirty();say()}
 function alUI(){const n=S.sel?alUnits(selItems().filter(o=>!alFixed(o))).length:0;document.querySelectorAll('#alRow button').forEach(b=>{b.disabled=!n||((b.dataset.a==='dh'||b.dataset.a==='dv')&&n<3)});document.querySelectorAll('#alGapRow button,#alGap').forEach(b=>{b.disabled=n<2});
   const h=$('#alHint');if(h)h.textContent=!n?tr('Objekte auswählen (Umschalt-Klick oder Rahmen ziehen).'):n===1?tr('Ein Objekt: wird auf der Seite ausgerichtet.'):n+tr(' Objekte: an der Auswahl ausrichten.')}
@@ -5392,7 +5394,7 @@ addEventListener('keydown',e=>{if(e.key!=='Tab'||e.ctrlKey||e.altKey||e.metaKey|
 /* ---------- Lineal ---------- */
 const ruler=$('#ruler'),rcv=$('#rulerCv'),wrap=$('#wrap');
 const R={x:60,y:120,a:0,cm:20,H:58};let rulerOn=false;
-function toggleRuler(on){rulerOn=on==null?!rulerOn:on;ruler.hidden=!rulerOn;$('#rulerSec').hidden=!rulerOn;document.querySelector('.tool[data-t="ruler"]').setAttribute('aria-pressed',rulerOn);if(rulerOn){const ww=wrap.clientWidth;R.cm=clamp(Math.floor((ww-60)/(CM_PT*S.zoom)),5,30);drawRuler();toast('Lineal: am Körper verschieben, am runden Griff drehen, mit ↔ die Länge ändern. Stift oder Linie an der Kante wird gerade.')}}
+function toggleRuler(on){rulerOn=on==null?!rulerOn:on;ruler.hidden=!rulerOn;$('#rulerSec').hidden=!rulerOn;document.querySelector('.tool[data-t="ruler"]').setAttribute('aria-pressed',rulerOn);if(rulerOn){const ww=wrap.clientWidth;R.cm=clamp(Math.floor((ww-60)/(CM_PT*S.zoom)),5,30);drawRuler();hintToast('Lineal: am Körper verschieben, am runden Griff drehen, mit ↔ die Länge ändern. Stift oder Linie an der Kante wird gerade.')}}
 function drawRuler(){
   const pxcm=CM_PT*S.zoom,W=Math.round(R.cm*pxcm+16),k=DPR();ruler.style.width=W+'px';rcv.width=W*k;rcv.height=R.H*k;
   const c=rcv.getContext('2d');c.setTransform(k,0,0,k,0,0);c.clearRect(0,0,W,R.H);
@@ -6219,7 +6221,7 @@ function symRender(open){const L=$('#symList');L.textContent='';
 function symOpen(){closeMenu&&closeMenu();symRender();showEl($('#symDlg'))}
 function symClose(){animHide($('#symDlg'))}
 {const d=$('#symDlg');$('#symX').onclick=symClose;$('#symDone').onclick=symClose;
-  $('#symAll').onclick=()=>{SYM_HID.clear();symHidSave();buildCats();symRender();toast(tr('Alle Symbole werden angezeigt.'))};
+  $('#symAll').onclick=()=>{SYM_HID.clear();symHidSave();buildCats();symRender();hintToast(tr('Alle Symbole werden angezeigt.'))};
   d.addEventListener('pointerdown',e=>{if(e.target===d)symClose()});d.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();symClose()}})}
 Object.assign(I18N_EN,{'Symbole anpassen':'Customize symbols','Wähle, welche Symbole in der Symbol-Palette erscheinen. Bereits gesetzte Symbole in Dateien bleiben unverändert. Wer eine ganze Gruppe ausblendet, blendet auch deren Vorlagen aus.':'Choose which symbols appear in the symbol palette. Symbols already placed in files stay unchanged. Hiding a whole group also hides its templates.','Alle zeigen':'Show all','Alle Symbole werden angezeigt.':'All symbols are shown.',' Symbole ausgeblendet.':' symbols hidden.','Einzelne Symbole zeigen':'Show single symbols','Alle Symbole ausgeblendet. Einstellungen > Symbole anpassen':'All symbols hidden. Settings > Customize symbols','Festlegen, welche Symbole in der Palette stehen':'Choose which symbols the palette shows'});
 let symPop=null,symPopBtn=null;
@@ -6306,7 +6308,6 @@ async function openPdf(bytes,name,opt={}){
   S.dirty=false;setSaveState();if(!opt.keepHist)fitZoom(false);buildPages();if(!opt.keepHist)viewer.scrollTop=0;updPg();buildThumbs();
   if(rec){updUndo();markDirty();toast('Nicht gespeicherte Änderungen an dieser Datei sind wiederhergestellt. Rückgängig mit Strg+Z.')}
   else if(back){updUndo();markDirty()}
-  else if(fromLayr)toast('Deine Beschriftungen sind wieder bearbeitbar.');
   try{if(FD.open)findSoon(false)}catch(e){}
   formsInit(opt.form!==undefined?opt.form:(opt.keepHist?S.form:null));
   if(back)S.recHold={sigs:[recSig(snapshot()),recSig(back)],touched:false};   // after formsInit: until then S.form belongs to the previous document. The file on disk has none of these objects (a file with Layr data comes with opt.objs)
@@ -6531,7 +6532,7 @@ $('#bZoomIn').onclick=()=>zoomTo(S.zoom*1.2);$('#bZoomOut').onclick=()=>zoomTo(S
 $('#bPanel').onclick=()=>$('#panel').classList.toggle('open');
 // Design-Einstellungen (nur Oberfläche, pro Gerät gemerkt)
 let _acc='';function accentCol(){return _acc||(_acc=getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()||'#0b6570')}
-const DDEF={theme:'system',accent:'petrol',accentC:'',toolbar:'center',density:'normal',corners:'round',desk:'plain',deskc:'standard',sheet:'white',mdpage:'sheet',shadow:'soft',motion:'on',light:'standard',dark:'standard',bars:'standard',barsC:'',tbstyle:'bar',toast:'standard',toastC:'',toastPos:'bc',toastDur:'normal',qbar:'m',qbarOrder:['font','size','bold','it','ul','lists','indent','col','bg','chars','del'],qbarHide:[],qbarStyle:'panel',saveStyle:'icon',hints:'on',pager:'float',pagerPos:'left'};
+const DDEF={theme:'system',accent:'petrol',accentC:'',toolbar:'center',density:'normal',corners:'round',desk:'plain',deskc:'standard',sheet:'white',mdpage:'sheet',shadow:'soft',motion:'on',light:'standard',dark:'standard',bars:'standard',barsC:'',tbstyle:'bar',toast:'standard',toastC:'',toastPos:'bc',toastDur:'normal',info:'on',qbar:'m',qbarOrder:['font','size','bold','it','ul','lists','indent','col','bg','chars','del'],qbarHide:[],qbarStyle:'panel',saveStyle:'icon',hints:'on',pager:'float',pagerPos:'left'};
 const QB_IDS=['font','size','bold','it','ul','lists','indent','col','bg','chars','del']; // text quick bar buttons in default order
 const QB_GRP={font:0,size:1,bold:2,it:2,ul:2,lists:3,indent:3,col:3,bg:3,chars:3,del:3}; // a separator goes between visible buttons of different groups
 // Returns a sanitised copy of the text quick bar keys; never mutates the input
@@ -6548,7 +6549,7 @@ const dSan=d=>{const o={...d},opts=id=>[...document.querySelectorAll('#'+id+' bu
   for(const k of['accentC','barsC','toastC'])if(o[k]!==''&&!/^#[0-9a-f]{6}$/i.test(o[k]))o[k]=DDEF[k];
   return o};
 const ACCENTS=[['petrol','Petrol','#0b6570'],['blue','Blau','#2457c5'],['indigo','Indigo','#4338ca'],['violet','Violett','#6d3fc8'],['pink','Beere','#a72e60'],['coral','Koralle','#a73827'],['orange','Orange','#9c4608'],['gold','Gold','#875206'],['green','Grün','#296d2b'],['slate','Schiefer','#3d4b5c']];
-const DKEYS=[['dTheme','theme'],['dToolbar','toolbar'],['dDensity','density'],['dCorners','corners'],['dDesk','desk'],['dDeskC','deskc'],['dSheet','sheet'],['dMdPage','mdpage'],['dShadow','shadow'],['dMotion','motion'],['dLight','light'],['dDark','dark'],['dBars','bars'],['dTbStyle','tbstyle'],['dToast','toast'],['dToastPos','toastPos'],['dToastDur','toastDur'],['dQbar','qbar'],['dQbStyle','qbarStyle'],['dSaveStyle','saveStyle'],['dHints','hints'],['dPager','pager'],['dPagerPos','pagerPos']];
+const DKEYS=[['dTheme','theme'],['dToolbar','toolbar'],['dDensity','density'],['dCorners','corners'],['dDesk','desk'],['dDeskC','deskc'],['dSheet','sheet'],['dMdPage','mdpage'],['dShadow','shadow'],['dMotion','motion'],['dLight','light'],['dDark','dark'],['dBars','bars'],['dTbStyle','tbstyle'],['dToast','toast'],['dToastPos','toastPos'],['dToastDur','toastDur'],['dInfo','info'],['dQbar','qbar'],['dQbStyle','qbarStyle'],['dSaveStyle','saveStyle'],['dHints','hints'],['dPager','pager'],['dPagerPos','pagerPos']];
 let design={...DDEF};try{Object.assign(design,JSON.parse(localStorage.getItem('pdfwerkbank:design')||'{}'));if(design.desk==='dots')design.desk='plain'}catch(e){}design=dSan(qbSan(design));
 // Night mode state lives here (not at nightSet) because applyDesign reads it; see the matrix above nightSet.
 let NIGHT=false,NIGHT_PREV='system';try{NIGHT=localStorage.getItem('pdfwerkbank:night')==='1';NIGHT_PREV=localStorage.getItem('pdfwerkbank:night-prev')||(design.theme==='dark'?'dark':'system')}catch(e){}
@@ -6661,7 +6662,7 @@ function taskEl(t,isNew){const li=document.createElement('li');li.className='nt-
   const chk=li.firstChild,ta=li.children[1],del=li.lastChild;ta.value=t.t;chk.setAttribute('aria-checked',t.d);chk.title=t.d?'Wieder offen':'Erledigt';
   chk.onclick=()=>{t.d=!t.d;li.classList.toggle('done',t.d);chk.setAttribute('aria-checked',t.d);chk.title=t.d?'Wieder offen':'Erledigt';
     if(t.d&&!motionOff()){li.classList.remove('pop');void li.offsetWidth;li.classList.add('pop');setTimeout(()=>li.classList.remove('pop'),600)}
-    tasksProg();tasksChanged();const T=S.tasks,sec=$('#ntTasks');if(t.d&&T.length>1&&T.every(x=>x.d)){sec.classList.remove('all');void sec.offsetWidth;sec.classList.add('all');toast('Alle Aufgaben erledigt. Stark!')}};
+    tasksProg();tasksChanged();const T=S.tasks,sec=$('#ntTasks');if(t.d&&T.length>1&&T.every(x=>x.d)){sec.classList.remove('all');void sec.offsetWidth;sec.classList.add('all');hintToast('Alle Aufgaben erledigt. Stark!')}};
   ta.addEventListener('input',()=>{t.t=ta.value.replace(/\n/g,' ');tasksChanged()});
   ta.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#ntNew').focus()}
     else if(e.key==='Backspace'&&ta.value===''){e.preventDefault();const k=S.tasks.indexOf(t);removeTask(t,li,k>0?k-1:-1)}});
@@ -6693,11 +6694,11 @@ function ntFlush(){if(ntT){clearTimeout(ntT);ntRun()}}   // apply a pending note
   $('#ntStamp').onclick=()=>{const d=new Date(),p=v=>String(v).padStart(2,'0');ins(p(d.getDate())+'.'+p(d.getMonth()+1)+'.'+d.getFullYear()+', '+p(d.getHours())+':'+p(d.getMinutes())+' – ')};
   $('#ntList').onclick=()=>{const ls=lsOf(),v=t.value;if(v.startsWith('• ',ls))swap(ls,2,'');else if(v.startsWith('☐ ',ls)||v.startsWith('☑ ',ls))swap(ls,2,'• ');else ins('• ',true)};
   $('#ntTodo').onclick=()=>{const nw=$('#ntNew');if(document.activeElement===t){const ls=lsOf(),le=t.value.indexOf('\n',ls),line=t.value.slice(ls,le<0?t.value.length:le),body=line.replace(/^\s*([☐☑•-]|\d+\.)\s*/,'').trim();
-      if(body){if(!addTask(body,/^\s*☑/.test(line)))return;t.setRangeText('',ls,le<0?t.value.length:le+1,'start');changed();toast('Zeile als Aufgabe übernommen.');return}}
+      if(body){if(!addTask(body,/^\s*☑/.test(line)))return;t.setRangeText('',ls,le<0?t.value.length:le+1,'start');changed();hintToast('Zeile als Aufgabe übernommen.');return}}
     nw.focus()};
   $('#ntTodo').addEventListener('mousedown',e=>{if(document.activeElement===t)e.preventDefault()});
   {const nw=$('#ntNew');nw.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const v=nw.value.trim();if(!v)return;if(addTask(v,false))nw.value=''}})}
-  $('#ntCopy').onclick=async()=>{try{await navigator.clipboard.writeText(t.value);btnPulse($('#ntCopy'));toast('Notizen kopiert.')}catch(e){t.select();document.execCommand('copy');btnPulse($('#ntCopy'));toast('Notizen kopiert.')}};
+  $('#ntCopy').onclick=async()=>{try{await navigator.clipboard.writeText(t.value);btnPulse($('#ntCopy'));hintToast('Notizen kopiert.')}catch(e){t.select();document.execCommand('copy');btnPulse($('#ntCopy'));hintToast('Notizen kopiert.')}};
   addEventListener('resize',()=>{if(notesIsOpen()){const h=document.querySelector('header');if(h&&innerWidth>860)n.style.top=(h.getBoundingClientRect().bottom+10)+'px';else n.style.top=''}})}
 if(!S.tasks)S.tasks=[];renderTasks();
 // Über Layr & Updates (nur in der Desktop-App)
@@ -6717,7 +6718,7 @@ function showUpd(r,manual){updShow(r,manual)}
   let last=0;try{last=+localStorage.getItem('pdfwerkbank:updT')||0}catch(e){}
   if(on&&Date.now()-last>6*3600e3)setTimeout(()=>run(false),8000)})();
 // Sprache: Einstellung und Erststart
-document.querySelectorAll('#dLang button').forEach(b=>b.onclick=()=>{setLang(b.dataset.v);toast(LANG==='en'?'Layr is now in English.':'Layr ist jetzt auf Deutsch.')});
+document.querySelectorAll('#dLang button').forEach(b=>b.onclick=()=>{setLang(b.dataset.v);hintToast(LANG==='en'?'Layr is now in English.':'Layr ist jetzt auf Deutsch.')});
 document.querySelectorAll('#dLang button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===(LANG||'de')));
 function showLangDlg(){const d=$('#langDlg');const lg=document.querySelector('header svg.logo');if(lg&&!d.querySelector('.lang-logo svg'))d.querySelector('.lang-logo').appendChild(lg.cloneNode(true));
   const sug=/^de\b/i.test(navigator.language||'')?'de':'en';d.querySelectorAll('.lang-opts button').forEach(b=>{b.classList.toggle('sug',b.dataset.v===sug);b.onclick=()=>{setLang(b.dataset.v);animHide(d)}});
@@ -6807,14 +6808,14 @@ function ipPlace(){if(!IPR||!S.pages.length)return;const i=curPage(),P=S.pages[i
   const t=newTable(0,0,rows,cols);t.cells=[IPR.head.slice(),...IPR.rows.map(r=>r.slice())];t.fs=cols>2?9:10;t.head=true;
   t.w=Math.min(P.w-60,cols>2?cols*88:340);t.h=rows*(t.fs*2);if(cols===6)t.cw=[.09,.21,.19,.19,.19,.13];if(cols===2)t.cw=[.36,.64];
   const vr=viewer.getBoundingClientRect(),pr=P.el.getBoundingClientRect();t.x=(P.w-t.w)/2;t.y=Math.min(Math.max(40,(vr.top-pr.top)/S.zoom+40),Math.max(40,P.h-t.h-30));
-  pushHist();P.objs.push(t);closeIpDlg();setTool('select');setSel({p:i,o:t});redraw(i);markDirty();toast(tr('Ergebnis als Tabelle eingefügt.'))}
+  pushHist();P.objs.push(t);closeIpDlg();setTool('select');setSel({p:i,o:t});redraw(i);markDirty();hintToast(tr('Ergebnis als Tabelle eingefügt.'))}
 
 {const d=$('#ipDlg');$('#ipX').onclick=closeIpDlg;d.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();closeIpDlg()}else if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();ipPlace()}else if(e.key==='Enter'&&e.target.tagName==='INPUT')e.preventDefault()});
   d.addEventListener('pointerdown',e=>{if(e.target===d)closeIpDlg()});
   for(const id of ['ipAddr','ipCount','ipHosts'])$('#'+id).addEventListener('input',ipCompute);
   document.querySelectorAll('#ipMode button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('#ipMode button').forEach(x=>x.setAttribute('aria-pressed',x===b));ipCompute()}));
   $('#ipPlace').onclick=ipPlace;
-  $('#ipCopy').onclick=async()=>{if(!IPR)return;const t=[IPR.head,...IPR.rows].map(r=>r.join('\t')).join('\n');try{await navigator.clipboard.writeText(t)}catch(e){}btnPulse($('#ipCopy'));toast(tr('Ergebnis kopiert.'))}}
+  $('#ipCopy').onclick=async()=>{if(!IPR)return;const t=[IPR.head,...IPR.rows].map(r=>r.join('\t')).join('\n');try{await navigator.clipboard.writeText(t)}catch(e){}btnPulse($('#ipCopy'));hintToast(tr('Ergebnis kopiert.'))}}
 /* ---------- Suchen (Strg+F) ----------
    Durchsucht den Text der PDF (über pdf.js) und auf Wunsch die eigenen Beschriftungen (Texte, Symbol-Beschriftungen,
    Tabellenzellen). Treffer werden nur auf dem Bildschirm markiert, nie mitgespeichert. */
@@ -6979,7 +6980,7 @@ async function insertImages(files,i,at){
     made.push({type:'image',x:clamp(cx-w/2,0,Math.max(0,P.w-w)),y:clamp(cy-h/2,0,Math.max(0,P.h-h)),w,h,img:id,lw:0,color:'#000000'})}
   if(!made.length)return 0;
   pushHist();P.objs.push(...made);if(S.tool!=='select')setTool('select');if(made.length===1)setSel({p:i,o:made[0]});else selectItems(i,made);redraw(i);markDirty();
-  toast(made.length>1?tr(made.length+' Bilder eingefügt.'):tr('Bild eingefügt. Ecken ziehen ändert die Größe, Umschalt verzerrt frei.'));return made.length}
+  hintToast(made.length>1?tr(made.length+' Bilder eingefügt.'):tr('Bild eingefügt. Ecken ziehen ändert die Größe, Umschalt verzerrt frei.'));return made.length}
 function pickImage(){if(!S.pages.length)return;const inp=$('#imgIn');inp.dataset.mode='new';inp.click()}
 function imgTarget(){const o=S.sel&&S.sel.o;return o&&o.type==='image'?o:null}
 /* ---------- 3.10: Bilder strecken (Seitengriffe) und zuschneiden ----------
@@ -6996,7 +6997,7 @@ const cropFrame=o=>{const q=o.crop||{l:0,t:0,r:0,b:0},w=o.w/(1-q.l-q.r),h=o.h/(1
 function cropStart(i,o){if(CRP)return;if(o.locked){toast(tr('Das Objekt ist gesperrt.'));return}const im=imgEl(o.img);if(!im||!im.naturalWidth)return;
   if(S.tool!=='select')setTool('select');if(!S.sel||S.sel.o!==o)setSel({p:i,o});
   CRP={p:i,o,orig:JSON.parse(JSON.stringify(o)),hist:false,edge:'ml'};obHide();redraw(i);
-  const t=tr('Zuschneiden: Kanten ziehen oder Tab und Pfeiltasten (Umschalt: 10 pt), Eingabe übernimmt, Esc bricht ab.');toast(t);$('#selLive').textContent=t}
+  const t=tr('Zuschneiden: Kanten ziehen oder Tab und Pfeiltasten (Umschalt: 10 pt), Eingabe übernimmt, Esc bricht ab.');hintToast(t);$('#selLive').textContent=t}
 function cropEnd(ok){const c=CRP;if(!c)return;CRP=null;
   if(!ok&&c.hist){Object.assign(c.o,{x:c.orig.x,y:c.orig.y,w:c.orig.w,h:c.orig.h});if(c.orig.crop)c.o.crop=c.orig.crop;else delete c.o.crop;if(H.u.length===c.hu&&S.pages[c.p]&&S.pages[c.p].objs.includes(c.o)){H.u.pop();H.n--;updUndo()}markDirty()} // pop our own history entry only if nothing else was pushed and the document is the same
   if(ok&&c.hist&&!cropNote){cropNote=true;toast(tr(CROP_NOTE))}
@@ -7035,7 +7036,7 @@ function updImgUI(){const sec=document.getElementById('imgSec');if(!sec)return;c
     if(inp.dataset.mode==='replace'){const o=imgTarget();if(!o)return;let r;try{r=await prepImage(fs[0])}catch(e){toast(tr('Dieses Bild lässt sich nicht lesen.'));return}
       const id=imgId(r.src);S.imgs[id]=r.src;imgLsPut(id,r.src);const im=imgEl(id);try{await im.decode()}catch(e){}
       pushHist();const cx=o.x+o.w/2,cy=o.y+o.h/2,k=Math.min(o.w/r.w,o.h/r.h);o.img=id;delete o.crop;o.w=r.w*k;o.h=r.h*k;o.x=cx-o.w/2;o.y=cy-o.h/2;pageKeep([o],S.pages[S.sel.p]); // contain in the old box
-      redraw(S.sel.p);markDirty();toast(tr('Bild ersetzt.'));return}
+      redraw(S.sel.p);markDirty();hintToast(tr('Bild ersetzt.'));return}
     insertImages(fs,null,null)};
   const a=$('#imgAlpha');let hist=false;
   a.addEventListener('input',()=>{const o=imgTarget();if(!o)return;if(!hist){pushHist();hist=true}const v=+a.value;o.alpha=v>=100?undefined:v/100;if(o.alpha===undefined)delete o.alpha;$('#imgAlphaV').textContent=v+' %';redraw(S.sel.p)});
@@ -7255,7 +7256,7 @@ async function formsInit(saved){
   if(saved&&typeof saved==='object')for(const[k,v]of Object.entries(saved))if(Object.prototype.hasOwnProperty.call(S.formInit,k)&&(v===null||['string','boolean'].includes(typeof v)))S.form[k]=v;
   formsRender();
   const n=new Set(FM.fields.filter(f=>f.kind!=='sig').map(f=>f.name)).size;
-  if(n)setTimeout(()=>toast(LANG==='en'?`This PDF is a form with ${n} fields. Click into the blue fields to fill them in.`:`Diese PDF ist ein Formular mit ${n} Feldern. Klick in die blauen Felder, um sie auszufüllen.`),600)}
+  if(n)setTimeout(()=>hintToast(LANG==='en'?`This PDF is a form with ${n} fields. Click into the blue fields to fill them in.`:`Diese PDF ist ein Formular mit ${n} Feldern. Klick in die blauen Felder, um sie auszufüllen.`),600)}
 function fmSet(name,v,src){S.form[name]=v;for(const el of document.querySelectorAll('.fm')){if(el===src||el._f.name!==name)continue;fmShow(el)}fmPill();markDirty()}
 function fmShow(el){const f=el._f,v=S.form[f.name];
   if(f.kind==='check'){el.setAttribute('aria-checked',!!v)}
@@ -7369,7 +7370,7 @@ async function sigPlace(src,keep){if(!S.pages.length)return;const id=imgId(src);
     const cy=Math.min(P.h-h-20,Math.max(20,((Math.max(vr.top,pr.top)+Math.min(vr.bottom,pr.bottom))/2-pr.top)/S.zoom)),cx=P.w/2;o={type:'image',x:cx-w/2,y:cy-h/2,w,h,img:id,lw:0,color:'#000000',sig:true}}
   if(keep){const L=sigList().filter(s=>s!==src);L.unshift(src);sigSaveList(L)}
   closeSigDlg();pushHist();S.pages[i].objs.push(o);sodAdd(i,o);if(S.tool!=='select')setTool('select');setSel({p:i,o});redraw(i);markDirty();formsLayout();
-  toast(T?tr('Unterschrift eingefügt.'):tr('Unterschrift eingefügt. Zieh sie an die richtige Stelle, Ecken ändern die Größe.'))}
+  hintToast(T?tr('Unterschrift eingefügt.'):tr('Unterschrift eingefügt. Zieh sie an die richtige Stelle, Ecken ändern die Größe.'))}
 /* ---------- 3.5: „Ort, Datum“ unter der Unterschrift ---------- */
 var SOD={on:false,ort:''};
 try{const j=JSON.parse(localStorage.getItem('pdfwerkbank:sigod')||'{}');SOD.on=j.on===true;SOD.ort=typeof j.ort==='string'?j.ort.slice(0,60):''}catch(e){}
@@ -7569,7 +7570,7 @@ function spMenu(x,y,word,apply){
   for(const s of S2){const b=document.createElement('button');b.setAttribute('role','menuitem');b.className='sp-s';b.textContent=s;b.onclick=()=>{closeMenu();apply(s)};ctx.appendChild(b)}
   ctx.appendChild(document.createElement('hr'));
   const add=(t,f)=>{const b=document.createElement('button');b.setAttribute('role','menuitem');b.textContent=t;b.onclick=()=>{closeMenu();f()};ctx.appendChild(b)};
-  add(tr('Zum Wörterbuch hinzufügen'),()=>{spAdd(word);toast(LANG==='en'?`“${word}” added to your dictionary.`:`„${word}“ steht jetzt in deinem Wörterbuch.`)});
+  add(tr('Zum Wörterbuch hinzufügen'),()=>{spAdd(word);hintToast(LANG==='en'?`“${word}” added to your dictionary.`:`„${word}“ steht jetzt in deinem Wörterbuch.`)});
   add(tr('Ignorieren'),()=>{SP.ign.add(word);SP.cache.delete(word);SP.ver++;redrawAll();spNotesSoon()});
   ctxPlace(x,y)}
 /* Rechtsklick auf ein rot unterstrichenes Wort */
@@ -7659,7 +7660,7 @@ function updRender(mode){const el=updCard(),r=UPD.r||{},W=window.werkbank;UPD.mo
   const note=el.querySelector('.upd-note');if(note)note.textContent=UPD.type==='deb'?tr('Zum Installieren fragt Ubuntu nach deinem Passwort.'):UPD.auto?tr('Sonst wird es beim Beenden von Layr installiert.'):tr('Installiert wird beim Neustart.');
   const q=s=>el.querySelector(s);
   if(q('.upd-cmd'))q('.upd-cmd').textContent=UPD.cmd;
-  q('.term')&&(q('.term').onclick=updTerminal);q('.copy')&&(q('.copy').onclick=async()=>{try{await navigator.clipboard.writeText(UPD.cmd)}catch(e){}btnPulse(q('.copy'));toast(tr('Befehl kopiert.'))});
+  q('.term')&&(q('.term').onclick=updTerminal);q('.copy')&&(q('.copy').onclick=async()=>{try{await navigator.clipboard.writeText(UPD.cmd)}catch(e){}btnPulse(q('.copy'));hintToast(tr('Befehl kopiert.'))});
   q('.later')&&(q('.later').onclick=()=>animHide(el));
   q('.skip')&&(q('.skip').onclick=()=>{try{localStorage.setItem('pdfwerkbank:updSkip',r.version)}catch(e){}animHide(el)});
   if(q('.go'))q('.go').onclick=mode==='found'?(UPD.can?()=>updDownload(true):()=>{W.openRelease(r.asset||r.url);animHide(el);toast(tr('Der Download startet im Browser. Danach den Installer öffnen.'))}):updInstall;
@@ -8058,14 +8059,14 @@ function closeCalcDlg(){animHide($('#calcDlg'))}
 function calcPlace(){if(!CALC.res||!S.pages.length)return;const i=curPage(),P=S.pages[i],R=CALC.res,rows=R.rows.length+1;
   const t=newTable(0,0,rows,2);t.cells=[R.head.slice(),...R.rows.map(r=>r.slice())];t.fs=10;t.head=true;t.w=Math.min(P.w-60,CALC.mode==='num'?380:340);t.h=rows*20;t.cw=[.4,.6];
   const vr=viewer.getBoundingClientRect(),pr=P.el.getBoundingClientRect();t.x=(P.w-t.w)/2;t.y=Math.min(Math.max(40,(vr.top-pr.top)/S.zoom+40),Math.max(40,P.h-t.h-30));
-  pushHist();P.objs.push(t);closeCalcDlg();setTool('select');setSel({p:i,o:t});redraw(i);markDirty();toast(tr('Ergebnis als Tabelle eingefügt.'))}
+  pushHist();P.objs.push(t);closeCalcDlg();setTool('select');setSel({p:i,o:t});redraw(i);markDirty();hintToast(tr('Ergebnis als Tabelle eingefügt.'))}
 {const d=$('#calcDlg');$('#calcX').onclick=closeCalcDlg;
   d.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();closeCalcDlg()}else if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();calcPlace()}else if(e.key==='Enter'&&e.target.tagName==='INPUT')e.preventDefault()});
   d.addEventListener('pointerdown',e=>{if(e.target===d)closeCalcDlg()});
   document.querySelectorAll('#calcMode button').forEach(b=>b.addEventListener('click',()=>{CALC.mode=b.dataset.v;calcSave();calcInputs();calcRun()}));
   $('#calcPlace').onclick=calcPlace;
   $('#calcCopy').onclick=async()=>{if(!CALC.res)return;let t=[CALC.res.head,...CALC.res.rows].map(r=>r.join('\t')).join('\n');if(CALC.res.steps.length)t+='\n\n'+tr('Rechenweg')+'\n'+CALC.res.steps.join('\n');
-    try{await navigator.clipboard.writeText(t)}catch(e){}btnPulse($('#calcCopy'));toast(tr('Ergebnis kopiert.'))}}
+    try{await navigator.clipboard.writeText(t)}catch(e){}btnPulse($('#calcCopy'));hintToast(tr('Ergebnis kopiert.'))}}
 /* ---------- Netzplan (Vorgangsknoten, IHK-Schreibweise): Berechnung, Layout, Platzieren ---------- */
 const NP_MAX=60,NP_EPS=1e-9,npR2=v=>Math.round(v*100)/100;
 /* Dauer aus Zahl oder Text; Dezimalkomma erlaubt, sonst NaN */
@@ -8237,14 +8238,14 @@ function npParseTable(text){const lines=String(text==null?'':text).replace(/^﻿
 const npQuote=v=>/[;"\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;
 function npFormatCsv(rows){return['Nr;Bezeichnung;Dauer;Vorgänger',...rows.map(r=>[r.n,r.name,r.d,r.p].map(x=>npQuote(String(x==null?'':x))).join(';'))].join('\n')}
 function npdTake(text){const r=npParseTable(text);if(r.err){toast(npErrTr(r.err),true);return false}
-  NPD.rows=r.rows;npdRender();npSave();npdFocus(0,'name');toast(r.rows.length===1?tr('1 Zeile eingefügt.'):r.rows.length+' '+tr('Zeilen eingefügt.'));return true}
+  NPD.rows=r.rows;npdRender();npSave();npdFocus(0,'name');hintToast(r.rows.length===1?tr('1 Zeile eingefügt.'):r.rows.length+' '+tr('Zeilen eingefügt.'));return true}
 {const d=$('#npDlg'),add=()=>{if(NPD.rows.length>NP_MAX)return false;NPD.rows.push({n:npNext(),name:'',d:'',p:''});npdRender();npSave();return true};
   $('#npX').onclick=$('#npNo').onclick=npdClose;$('#npOk').onclick=npdPlace;
   $('#npAdd').onclick=()=>{if(add())npdFocus(NPD.rows.length-1,'name')};
   $('#npDel').onclick=()=>{if(NPD.rows.length<2)return;const a=document.activeElement,i=a&&a.dataset&&a.dataset.r!==undefined&&d.contains(a)?+a.dataset.r:NPD.rows.length-1;
     NPD.rows.splice(i,1);npdRender();npSave();npdFocus(Math.min(i,NPD.rows.length-1),'name')};
   $('#npPaste').onclick=async()=>{let t='';try{t=await navigator.clipboard.readText()}catch(e){}if(!t.trim()){toast(tr('Die Zwischenablage ist leer oder nicht lesbar. Mit Strg+V in die Tabelle einfügen.'),true);return}npdTake(t)};
-  $('#npCsv').onclick=async()=>{try{await navigator.clipboard.writeText(npFormatCsv(NPD.rows));btnPulse($('#npCsv'));toast(tr('Tabelle als CSV kopiert.'))}catch(e){toast(tr('Kopieren nicht möglich.'),true)}};
+  $('#npCsv').onclick=async()=>{try{await navigator.clipboard.writeText(npFormatCsv(NPD.rows));btnPulse($('#npCsv'));hintToast(tr('Tabelle als CSV kopiert.'))}catch(e){toast(tr('Kopieren nicht möglich.'),true)}};
   d.addEventListener('paste',e=>{if(!e.target.matches||!e.target.matches('#npBody input'))return;const t=(e.clipboardData&&e.clipboardData.getData('text/plain'))||'';if(/[\t\r\n]/.test(t.trim())){e.preventDefault();npdTake(t)}});
   $('#npEx').onclick=()=>{NPD.rows=NP_EXAMPLE.map(([n,name,dd,p])=>({n,name:tr(name),d:String(dd),p}));npdRender();npSave();npdFocus(0,'name')};
   $('#npUnit').addEventListener('input',()=>{const v=$('#npUnit').value.trim();NPD.unit=v===npDefUnit()||v==='Tage'||v==='days'?'':v;npdRun();npSave()});
@@ -8430,11 +8431,11 @@ function ganttRowsFromNp(objs,gid){const N=objs.filter(o=>o.gid===gid&&o.type===
 function gtNpUnit(){let u='';try{u=npS((JSON.parse(localStorage.getItem(NP_KEY)||'null')||{}).unit,20)}catch(e){}
   return !u||/^(tage?|days?)$/i.test(u)?'d':/woche|week/i.test(u)?'w':/monat|month/i.test(u)?'m':'n'}
 const gtNpData=(P,gid)=>({u:gtNpUnit(),sd:'',st:'',tt:'',o:{...GT_DEF,float:true,crit:true},rows:ganttRowsFromNp(P.objs,gid).map(r=>({n:r.n,name:r.name,s:'',d:npFmt(r.d),p:r.p.join(', '),lag:'',ms:false,pr:'',who:''}))});
-function gtdFromNp(P,gid){gtdOpen(null,gtNpData(P,gid));toast(tr('Netzplan übernommen: Zeiten werden neu berechnet, der Netzplan bleibt unverändert.'))}
+function gtdFromNp(P,gid){gtdOpen(null,gtNpData(P,gid));hintToast(tr('Netzplan übernommen: Zeiten werden neu berechnet, der Netzplan bleibt unverändert.'))}
 /* Netzpläne der aktuellen Seite: Liste von Gruppen-Kennungen */
 const gtNpList=P=>[...new Set(P.objs.filter(o=>o.type==='table'&&o.np&&o.gid).map(o=>o.gid))];
 function gtdLoadNp(e){const P=S.pages[curPage()],L=P?gtNpList(P):[];if(!L.length){toast(tr('Auf dieser Seite gibt es keinen Netzplan.'),true);return}
-  const take=g=>{Object.assign(GTD,gtNpData(P,g));gtdSync();gtdRender();gtSave();gtdFocus(0,'name');toast(tr('Netzplan übernommen: Zeiten werden neu berechnet, der Netzplan bleibt unverändert.'))};
+  const take=g=>{Object.assign(GTD,gtNpData(P,g));gtdSync();gtdRender();gtSave();gtdFocus(0,'name');hintToast(tr('Netzplan übernommen: Zeiten werden neu berechnet, der Netzplan bleibt unverändert.'))};
   if(L.length===1){take(L[0]);return}
   ctx.innerHTML='';for(const g of L){const N=P.objs.filter(o=>o.gid===g&&o.np),b=document.createElement('button');b.setAttribute('role','menuitem');b.textContent=N.length+' '+tr('Vorgänge')+': '+N.slice(0,4).map(o=>o.np.n).join(', ')+(N.length>4?' …':'');b.onclick=()=>{closeMenu();take(g)};ctx.appendChild(b)}
   const r=$('#gtNp').getBoundingClientRect();ctxPlace(r.left,r.bottom+4)}
@@ -8473,7 +8474,7 @@ function abOpen(v){const d=$('#abDlg');if(v){if(studioIsOpen&&studioIsOpen())stu
 // Auswählen: auf freier Fläche umkreisen (Lasso) oder Rechteck aufziehen. Noch ein Klick aufs Werkzeug wechselt.
 S.selMode='free';try{if(localStorage.getItem('pdfwerkbank:selmode')==='rect')S.selMode='rect'}catch(e){}
 function selModeToggle(){S.selMode=S.selMode==='rect'?'free':'rect';try{localStorage.setItem('pdfwerkbank:selmode',S.selMode)}catch(e){}
-  toast(S.selMode==='rect'?tr('Auswählen mit Rechteck. Noch einmal klicken: umkreisen.'):tr('Auswählen durch Umkreisen. Noch einmal klicken: Rechteck.'))}
+  hintToast(S.selMode==='rect'?tr('Auswählen mit Rechteck. Noch einmal klicken: umkreisen.'):tr('Auswählen durch Umkreisen. Noch einmal klicken: Rechteck.'))}
 // Tabelle: Zeile/Spalte an beliebiger Stelle einfügen oder löschen (Höhen/Breiten bleiben stimmig)
 function tblInsert(o,dim,at){const R=dim==='r',n=R?o.rows:o.cols;if(n>=(R?200:60))return;at=clamp(at,0,n);const was=tblBig(o);if(R&&S.trow&&S.trow.o===o)S.trow=null;if(!R&&S.tcol&&S.tcol.o===o)S.tcol=null;
   const fr=R?o.rh:o.cw,len=R?o.h:o.w,add=len/n,nl=len+add;const f=fr.map(v=>v*len/nl);f.splice(at,0,add/nl);
@@ -8504,8 +8505,8 @@ function tblGripAt(o,x,y){if(!tblMarkOk(o))return -1;const z=S.zoom,up=tblGripUp
 function tblMenu(i,o,r,c,x,y){ctx.innerHTML='';const add=(t,f,dis)=>{const b=document.createElement('button');b.setAttribute('role','menuitem');b.textContent=tr(t);b.disabled=!!dis;b.onclick=()=>{closeMenu();closeEditor();pushHist();f();redraw(i);markDirty();updTblUI()};ctx.appendChild(b)};
   const sep=()=>ctx.appendChild(document.createElement('hr'));
   {const b=document.createElement('button');b.setAttribute('role','menuitem');b.textContent=tr('Zelle bearbeiten');b.onclick=()=>{closeMenu();editCell(i,o,r,c)};ctx.appendChild(b)}
-  {const b=document.createElement('button');b.setAttribute('role','menuitem');b.textContent=tr('Zeile markieren');b.disabled=!tblMarkOk(o)||o.rows<=1;b.onclick=()=>{closeMenu();if(!S.sel||S.sel.o!==o)setSel({p:i,o});if(tblMark(o,r,r))toast(tr('Zeile markiert. Entf löscht sie, Pfeil hoch/runter wechselt, Umschalt erweitert.'))};ctx.appendChild(b)}
-  {const b=document.createElement('button');b.setAttribute('role','menuitem');b.textContent=tr('Spalte markieren');b.disabled=!tblMarkOk(o)||o.cols<=1;b.onclick=()=>{closeMenu();if(!S.sel||S.sel.o!==o)setSel({p:i,o});if(tblMarkCol(o,c,c))toast(tr('Spalte markiert. Entf löscht sie, Pfeil links/rechts wechselt, Umschalt erweitert.'))};ctx.appendChild(b)}sep();
+  {const b=document.createElement('button');b.setAttribute('role','menuitem');b.textContent=tr('Zeile markieren');b.disabled=!tblMarkOk(o)||o.rows<=1;b.onclick=()=>{closeMenu();if(!S.sel||S.sel.o!==o)setSel({p:i,o});if(tblMark(o,r,r))hintToast(tr('Zeile markiert. Entf löscht sie, Pfeil hoch/runter wechselt, Umschalt erweitert.'))};ctx.appendChild(b)}
+  {const b=document.createElement('button');b.setAttribute('role','menuitem');b.textContent=tr('Spalte markieren');b.disabled=!tblMarkOk(o)||o.cols<=1;b.onclick=()=>{closeMenu();if(!S.sel||S.sel.o!==o)setSel({p:i,o});if(tblMarkCol(o,c,c))hintToast(tr('Spalte markiert. Entf löscht sie, Pfeil links/rechts wechselt, Umschalt erweitert.'))};ctx.appendChild(b)}sep();
   add('Zeile darüber einfügen',()=>tblInsert(o,'r',r),o.rows>=200);add('Zeile darunter einfügen',()=>tblInsert(o,'r',r+1),o.rows>=200);
   add('Spalte links einfügen',()=>tblInsert(o,'c',c),o.cols>=60);add('Spalte rechts einfügen',()=>tblInsert(o,'c',c+1),o.cols>=60);sep();
   add('Zeile löschen',()=>tblDelete(o,'r',r),o.rows<=1);add('Spalte löschen',()=>tblDelete(o,'c',c),o.cols<=1);
@@ -8819,7 +8820,7 @@ function mdUndiscard(t){const m=t&&t.md;if(!m||!m.ta||m.disc==null||m.busy)retur
 // text size of the Markdown and Word tabs, 50 % to 300 %, the same for all of them; the place in the text stays
 let mdZ=1;
 function mdZoom(z){const m=TAB&&TAB.md;if(!m||!m.rd)return;const sc=m.view==='read'?m.rd:m.ta,at=sc.scrollTop/Math.max(1,sc.scrollHeight);
-  mdZ=clamp(Math.round(z*10)/10,.5,3);$('#wrap').style.setProperty('--mdz',mdZ);hdrZoom();sc.scrollTop=at*sc.scrollHeight;toast(`Zoom ${Math.round(mdZ*100)} %`)}
+  mdZ=clamp(Math.round(z*10)/10,.5,3);$('#wrap').style.setProperty('--mdz',mdZ);hdrZoom();sc.scrollTop=at*sc.scrollHeight;hintToast(`Zoom ${Math.round(mdZ*100)} %`)}
 // register a freshly opened file (answer of werkbank.mdOpen) as a new Markdown tab behind the current one; call inside tabGate
 // dx = the result of docxRender: a read-only Word tab (ro) without a text field
 function mdEnterNew(id,r,dx){const from=TAB;mdLeavePdf();
@@ -8921,7 +8922,7 @@ function mdDropFiles(fs){const md=fs.filter(f=>isMdName(f.name)||isWordName(f.na
 // Reading view: links carry no href. A click asks the main process to open the address (it checks again and confirms in a native dialog); Shift+click / Shift+Enter copies the address.
 async function mdCopyUrl(url){let ok=false;try{await navigator.clipboard.writeText(url);ok=true}catch(e){}
   if(!ok){try{const x=document.createElement('textarea');x.value=url;x.style.cssText='position:fixed;opacity:0;left:-1000px';document.body.appendChild(x);x.select();ok=document.execCommand('copy');x.remove()}catch(e){}}
-  if(ok)toast('Adresse kopiert: '+(url.length>80?url.slice(0,77)+'…':url));else toast('Die Adresse konnte nicht kopiert werden.',1)}
+  if(ok)hintToast('Adresse kopiert: '+(url.length>80?url.slice(0,77)+'…':url));else toast('Die Adresse konnte nicht kopiert werden.',1)}
 function mdLinkGo(e,a){e.preventDefault();const u=a.getAttribute('data-md-url');if(e.shiftKey||!(window.werkbank&&werkbank.mdOpenLink)){let h=null;try{h=new URL(u).href}catch(x){}if(h)mdCopyUrl(h);else toast('Die Adresse konnte nicht kopiert werden.',1);return}try{werkbank.mdOpenLink(u).catch(()=>{})}catch(x){}}
 function mdLinkClick(e){const a=e.target&&e.target.closest?e.target.closest('a[data-md-url]'):null;if(!a)return;mdLinkGo(e,a)}
 function mdLinkAux(e){const a=e.target&&e.target.closest?e.target.closest('a[data-md-url]'):null;if(a)e.preventDefault()}
@@ -9188,7 +9189,7 @@ function tblHintSet(o,mode,k,x,y){const X=mode==='tcol',fr=X?o.cw:o.rh,len=X?o.w
 // „Tabelle“ auch in der Symbol-Auswahl
 function symTableBtn(grid,after){const b=document.createElement('button');b.type='button';b.className='sym symtbl';b.title=tr('Tabelle');b.setAttribute('aria-pressed',S.tool==='table'?'true':'false');
   b.innerHTML='<svg class="ph" aria-hidden="true"><use href="#ph-table"/></svg>';
-  const s=document.createElement('span');s.textContent=tr('Tabelle');b.appendChild(s);b.onclick=()=>{setTool('table');after&&after();toast(tr('Tabelle aufziehen. Danach in eine Zelle klicken zum Schreiben.'))};grid.appendChild(b)}
+  const s=document.createElement('span');s.textContent=tr('Tabelle');b.appendChild(s);b.onclick=()=>{setTool('table');after&&after();hintToast(tr('Tabelle aufziehen. Danach in eine Zelle klicken zum Schreiben.'))};grid.appendChild(b)}
 
 /* ---------- 3.3: Diktieren (läuft lokal) ----------
    Ton aus dem Mikrofon wird in Sprechpausen in Stücke geteilt, auf diesem Rechner erkannt und an der Schreibmarke eingefügt.
@@ -9260,7 +9261,7 @@ async function dictStart(){
   const T=dictTarget();if(!T){DICT.busy=false;dictCleanup();try{ASR.asrStop()}catch(e){}dictUI();toast(tr('Erst in ein Textfeld, eine Tabellenzelle oder die Notizen klicken, dann diktieren.'));return}
   Object.assign(DICT,{tgt:T,on:true,busy:false,seg:null,pre:[],sil:0,voiced:0,quiet:0,nf:.004,lv:0});dictUI();dictMeter();
   // Parakeet v3 is no longer offered: name its successor once
-  if(st.active==='parakeet-v3'&&!localStorage.getItem('pdfwerkbank:asrUltra')){try{localStorage.setItem('pdfwerkbank:asrUltra','1')}catch(e){}toast(tr('Neu: Parakeet Ultra löst Parakeet v3 ab. Wechseln: Einstellungen → Schreiben & Rechtschreibung.'))}}
+  if(st.active==='parakeet-v3'&&!localStorage.getItem('pdfwerkbank:asrUltra')){try{localStorage.setItem('pdfwerkbank:asrUltra','1')}catch(e){}hintToast(tr('Neu: Parakeet Ultra löst Parakeet v3 ab. Wechseln: Einstellungen → Schreiben & Rechtschreibung.'))}}
 function dictToggle(){if(DICT.on||DICT.busy)dictStop();else dictStart()}
 function dictMeter(){cancelAnimationFrame(DICT.raf);const bars=document.querySelectorAll('#dictBar .dict-lv i');
   const step=()=>{if(!DICT.on){bars.forEach(b=>b.style.transform='');return}
@@ -9514,6 +9515,9 @@ addEventListener('keydown',e=>{
   else if(KEYS[k])setTool(KEYS[k]);
 });
 if(!window.werkbank)addEventListener('beforeunload',e=>{if(S.dirty&&!S.sample){e.preventDefault();e.returnValue=''}});
+// purely informational messages (tips, "copied", "inserted"): the setting „Hinweise anzeigen“ hides them. Errors, warnings and everything about
+// saving, files, removed or restored content call toast() directly and are always shown; when in doubt use toast()
+function hintToast(msg){if(design.info!=='off')toast(msg)}
 let toastT=0;function toast(msg,err){let t=$('.toast');if(!t){t=document.createElement('div');t.className='toast';t.setAttribute('role','status');document.body.appendChild(t)}t.textContent=msg;showEl(t);t.classList.remove('run');void t.offsetWidth;clearTimeout(toastT);
   if(err){const m=document.createElement('span');m.textContent=msg;const x=document.createElement('button');x.type='button';x.className='toast-x';x.textContent='×';x.title=tr('Schließen');x.setAttribute('aria-label',tr('Schließen'));x.onclick=()=>{clearTimeout(toastT);animHide(t)};t.replaceChildren(m,x);return}
   let ms=5200;try{ms={short:3000,normal:5200,long:9000}[design.toastDur]||5200}catch(e){}t.style.setProperty('--tdur',ms+'ms');t.classList.add('run');toastT=setTimeout(()=>animHide(t),ms)}
@@ -10319,7 +10323,7 @@ async function ocrHint(){const doc=S.doc;if(!doc||!ocrAvail()||OCR.hinted.has(do
     // nur wenn die Seiten Bilder enthalten (ein leeres Blatt ist kein Scan)
     const O=pdfjsLib.OPS,img=new Set([O.paintImageXObject,O.paintInlineImageXObject,O.paintImageMaskXObject,O.paintImageXObjectRepeat].filter(v=>v!=null));let scan=false;
     for(let i=0;i<Math.min(3,doc.numPages)&&!scan;i++){const ol=await (await doc.getPage(i+1)).getOperatorList();scan=ol.fnArray.some(f=>img.has(f))}
-    if(scan&&S.doc===doc)setTimeout(()=>{if(S.doc===doc)toast(tr('Diese PDF ist ein Scan ohne Text. Unter Datei → Text erkennen wird sie durchsuchbar.'))},1800)}catch(e){}}
+    if(scan&&S.doc===doc)setTimeout(()=>{if(S.doc===doc)hintToast(tr('Diese PDF ist ein Scan ohne Text. Unter Datei → Text erkennen wird sie durchsuchbar.'))},1800)}catch(e){}}
 
 /* ---------- 3.5: Rack-Planer ----------
    Ein 19-Zoll-Schrank als ein Objekt (type:'rack'): Höhe in HE, Geräte mit Position (unterste HE, von unten gezählt),
@@ -10379,7 +10383,7 @@ function rkPlace(){const{bad}=rkUsed();if(bad.size)return;const data={u:RK.u,nam
   if(RK.edit){const{p,o}=RK.edit;if(S.pages[p]&&S.pages[p].objs.includes(o)){pushHist();const ratio=o.h/o.w,g=rkGeom(data.u,o.w,1e9);Object.assign(o,data);o.h=g.h*(o.w/g.w);redraw(p);markDirty();rkClose();setSel({p,o});return}}
   const i=curPage(),P=S.pages[i],g=rkGeom(data.u,Math.min(220,P.w*.45),P.h-80),vr=viewer.getBoundingClientRect(),pr=P.el.getBoundingClientRect();
   const o={type:'rack',x:(P.w-g.w)/2,y:Math.min(Math.max(30,(vr.top-pr.top)/S.zoom+30),Math.max(30,P.h-g.h-30)),w:g.w,h:g.h,lw:0,color:'#2f3640',...data};
-  pushHist();P.objs.push(o);rkClose();setTool('select');setSel({p:i,o});redraw(i);markDirty();toast(tr('Rack eingefügt. Doppelklick darauf öffnet den Planer wieder.'))}
+  pushHist();P.objs.push(o);rkClose();setTool('select');setSel({p:i,o});redraw(i);markDirty();hintToast(tr('Rack eingefügt. Doppelklick darauf öffnet den Planer wieder.'))}
 {const d=$('#rkDlg');$('#rkX').onclick=rkClose;$('#rkNo').onclick=rkClose;$('#rkOk').onclick=rkPlace;
   d.addEventListener('pointerdown',e=>{if(e.target===d)rkClose()});d.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();rkClose()}});
   for(const u of RK_U){const o=document.createElement('option');o.value=u;o.textContent=u+' HE';$('#rkU').appendChild(o)}
@@ -10585,7 +10589,7 @@ function lkSan(v){if(!v||typeof v!=='object')return{own:[],box:{},st:{},log:{}};
 async function lkOnOpen(){try{if(!S.cards||!S.doc||crNoStore())return;const D=lkData(),cards=await lkCards();lkIdxUpdate(cards);const n=cards.filter(c=>lkIsDue(D,c)&&D.st[c.id]).length;if(!n)return;
   const k='pdfwerkbank:cardhint',today=lkDay();let seen={};try{seen=JSON.parse(localStorage.getItem(k)||'{}')||{}}catch(e){}const sk=storeKey();if(seen[sk]===today)return;
   seen[sk]=today;try{localStorage.setItem(k,JSON.stringify(Object.fromEntries(Object.entries(seen).filter(([,d])=>d===today))))}catch(e){}
-  setTimeout(()=>toast((n===1?tr('1 Lernkarte'):n+tr(' Lernkarten'))+tr(' heute fällig – Taste Z zum Lernen.')),1400)}catch(e){}}
+  setTimeout(()=>hintToast((n===1?tr('1 Lernkarte'):n+tr(' Lernkarten'))+tr(' heute fällig – Taste Z zum Lernen.')),1400)}catch(e){}}
 /* ---------- 3.5: Präsentieren ----------
    Vollbild, eine Seite nach der anderen (mit Beschriftungen), Laserpointer. Pfeile/Leertaste blättern, Esc beendet,
    L Laserpointer an/aus, B schwarzes Bild, W weißes Bild. */
@@ -11795,7 +11799,7 @@ function calcLgUI(){const box=$('#calcLg');if(!box)return;const on=CALC.mode==='
 {const o=calcPlace;calcPlace=function(){if(CALC.mode!=='logic'){o();return}if(!CALC.res||!S.pages.length)return;const i=curPage(),P=S.pages[i],R=CALC.res,rows=R.rows.length+1,cols=R.head.length;
   const t=newTable(0,0,rows,cols);t.cells=[R.head.slice(),...R.rows.map(r=>r.slice())];t.fs=10;t.head=true;t.w=Math.min(P.w-60,cols*46);t.h=rows*18;
   const vr=viewer.getBoundingClientRect(),pr=P.el.getBoundingClientRect();t.x=(P.w-t.w)/2;t.y=Math.min(Math.max(40,(vr.top-pr.top)/S.zoom+40),Math.max(40,P.h-t.h-30));
-  pushHist();P.objs.push(t);closeCalcDlg();setTool('select');setSel({p:i,o:t});redraw(i);markDirty();toast(tr('Ergebnis als Tabelle eingefügt.'))}}
+  pushHist();P.objs.push(t);closeCalcDlg();setTool('select');setSel({p:i,o:t});redraw(i);markDirty();hintToast(tr('Ergebnis als Tabelle eingefügt.'))}}
 $('#calcPlace').onclick=()=>calcPlace();
 /* ---------- 3.6: Patchliste im Rack-Planer ----------
    Geräte mit Anschlüssen (Ports) bekommen eine feste Kennung; Verbindungen {a,ap,b,bp,t,c} werden im Rack gespeichert.
@@ -11842,7 +11846,7 @@ function rkTable(){const links=rkLinksClean();if(!links.length)return;const by=n
   const i=RK.edit&&S.pages[RK.edit.p]?RK.edit.p:curPage(),P=S.pages[i],rk=RK.edit&&RK.edit.o;const cw=[.06,.22,.07,.22,.07,.24,.12],W=Math.min(P.w-40,440),rh=16;
   let x=rk?rk.x+rk.w+16:20,y=rk?rk.y:40;if(x+W>P.w-10){x=Math.max(10,(P.w-W)/2);y=rk?rk.y+rk.h+16:40}const H=rows.length*rh;if(y+H>P.h-10)y=Math.max(10,P.h-10-H);
   const o={type:'table',x,y,w:W,h:H,rows:rows.length,cols:7,cw,rh:rows.map(()=>1/rows.length),cells:rows,fs:8,color:'#1b1f24',lw:.8,head:true,fill:'white'};
-  pushHist();P.objs.push(o);redraw(i);markDirty();toast(tr('Patchliste als Tabelle eingefügt.'))}
+  pushHist();P.objs.push(o);redraw(i);markDirty();hintToast(tr('Patchliste als Tabelle eingefügt.'))}
 {segBind('rkTab',v=>{RK.tab=v;rkTabUI()});$('#rkLAdd').onclick=rkAdd;$('#rkLAuto').onclick=rkAuto;$('#rkLTbl').onclick=()=>{rkPlace();rkTable()}}
 
 /* ---------- 3.6: Notizen als Markdown, Nachtmodus, geteilte Ansicht ---------- */
@@ -11964,7 +11968,7 @@ function tabMark(){const bar=document.getElementById('tabBar');if(!bar)return;fo
     let i=el.querySelector('.tside');if(side&&!i){i=document.createElement('span');i.className='tside';i.title=tr('Rechts daneben zu sehen');i.innerHTML=hmSvg('splitv');el.insertBefore(i,el.firstChild)}else if(!side&&i)i.remove()}
   // einmaliger Tipp, sobald zwei Dateien offen sind
   if(TABS.filter(t=>t.kind!=='md').length>=2&&!spvMark.tip){spvMark.tip=true;let seen=false;try{seen=localStorage.getItem('pdfwerkbank:tipSplit')==='1';localStorage.setItem('pdfwerkbank:tipSplit','1')}catch(e){}
-    if(!seen)setTimeout(()=>toast(tr('Tipp: Einen Tab nach rechts ziehen – dann siehst du zwei Dateien nebeneinander.')),1600)}}
+    if(!seen)setTimeout(()=>hintToast(tr('Tipp: Einen Tab nach rechts ziehen – dann siehst du zwei Dateien nebeneinander.')),1600)}}
 const spvMark={tip:false};
 {const o=spvOpen;spvOpen=function(on){o(on);spvUI()}}
 // wird der Tab, der rechts zu sehen ist, links geöffnet, wandert der bisherige nach rechts (nie zweimal dieselbe Datei)
@@ -12063,7 +12067,7 @@ async function ffUnbake_(){const t0=TAB,b0=S.bytes,conv=FM.fields.filter(FF_CONV
     const form0=Object.assign(Object.create(null),S.form);for(const nm of done)delete form0[nm];
     H.u.push(docSnap());capDocHist();H.r=[];await openPdf(out,S.name,{isNew:S.isNew,bg:S.bg,paper:S.paper,sample:S.sample,objs,form:form0,keepHist:true});
     updUndo();markDirty();if(S.tool!=='field')setTool('field');ffBar();
-    toast((done.size===1?tr('1 Feld'):done.size+tr(' Felder'))+tr(' ist wieder bearbeitbar: verschieben, Größe ändern, Doppelklick für Name und Art. Rückgängig mit Strg+Z.'))}
+    hintToast((done.size===1?tr('1 Feld'):done.size+tr(' Felder'))+tr(' ist wieder bearbeitbar: verschieben, Größe ändern, Doppelklick für Name und Art. Rückgängig mit Strg+Z.'))}
   catch(e){console.error(e);toast(tr('Das hat nicht geklappt: ')+(e&&e.message||e))}}
 // Werkzeug „Formularfeld“: Klick auf ein blaues (ausfüllbares) Feld wandelt die Felder um, statt hineinzuschreiben
 addEventListener('pointerdown',e=>{if(S.tool!=='field'||e.button!==0)return;const el=e.target&&e.target.closest&&e.target.closest('.formlayer .fm');if(!el||!el._f||!FF_CONV(el._f))return;

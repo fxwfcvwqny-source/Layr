@@ -194,9 +194,9 @@ try {
   const TX = `${NAME}const t1=byName('t1.md'),t2=byName('t2.md'),st=()=>[t1.md.ta.value,t1.md.dirty,t2.md.ta.value,t2.md.dirty],box=i=>$i('spvBody').querySelectorAll('input[type=checkbox]')[i];`;
   const tick = async i => { const p = await run(`${TX}const r=box(${i}).getBoundingClientRect();return[r.x+r.width/2,r.y+r.height/2]`); await mouse('mousePressed', p[0], p[1], 1); await mouse('mouseReleased', p[0], p[1], 0); await sleep(400); };
   const T1 = '- [ ] links a\n- [ ] links b\n', T2 = 'Text\n\n- [ ] rechts a\n- [x] rechts b\n', T2x = T2.replace('[ ]', '[x]');
-  for (const left of ['t1.md', 'pa.pdf']) {
+  for (const left of ['t1.md', 'pb.pdf']) {
     await run(`${TX}await tabSwitch(byName(${J(left)}));spvOpenSrc('tab:'+t2.id);${left === 't1.md' ? "mdView(t1,'edit',true);" : 'window.__pd=[S.dirty,H.u.length];'}await w(200)`); await tick(0);
-    const a = await run(`${TX}return[...st(),box(0).checked,document.activeElement===box(0)]`);
+    const a = await run(`${TX}if(nameOf(TAB)!==${J(left)})return'wrong tab '+nameOf(TAB);return[...st(),box(0).checked,document.activeElement===box(0)]`);
     const u = await run(`${TX}const k=key('z',{ctrlKey:true});return[k,...st(),box(0).checked,$i('spvBody').contains(document.activeElement)]`);
     const y = await run(`${TX}const k=key('y',{ctrlKey:true});return[k,...st(),box(0).checked]`);
     const s = await run(`${TX}const k=key('s',{ctrlKey:true});await w(500);return[k,...st()${left === 't1.md' ? '' : ',J2(__pd)===J2([S.dirty,H.u.length])'}]`.replaceAll('J2', 'JSON.stringify'));
@@ -209,20 +209,28 @@ try {
   await run(`${TX}await tabClose(t1);await tabClose(t2)`);
 
   // ---- one "Open" for PDF, Markdown and Word
-  const menu = tab => run(`${NAME}await tabSwitch(byName(${J(tab)}));$i('bFileMenu').click();await w(50);const r=[...document.querySelectorAll('#ctx .hm-l')].map(e=>e.textContent),b=[...document.querySelectorAll('#ctx button')].find(b=>b.querySelector('.hm-l').textContent==='Öffnen');let n=0;const o=fileIn.click;fileIn.click=()=>n++;b&&b.click();key('o',{ctrlKey:true});delete fileIn.click;await w(300);return[r.filter(t=>/öffnen/i.test(t)).join(),n]`);
+  const menu = tab => run(`${NAME}await tabSwitch(byName(${J(tab)}));if(nameOf(TAB)!==${J(tab)})return'wrong tab';$i('bFileMenu').click();await w(50);const r=[...document.querySelectorAll('#ctx .hm-l')].map(e=>e.textContent),b=[...document.querySelectorAll('#ctx button')].find(b=>b.querySelector('.hm-l').textContent==='Öffnen');let n=0;const o=fileIn.click;fileIn.click=()=>n++;b&&b.click();key('o',{ctrlKey:true});delete fileIn.click;await w(300);return[r.filter(t=>/öffnen/i.test(t)).join(),n]`);
   const pick3 = async n => { const o = await cdp('Runtime.evaluate', { expression: 'fileIn' }); await cdp('DOM.setFileInputFiles', { files: [D(n)], objectId: o.result.result.objectId }); await sleep(1200); return run(`${NAME}const r=[nameOf(TAB),TAB.md?!!TAB.md.ro:'pdf'];return r`); };
   fs.writeFileSync(D('all.md'), '# x\n'); fs.writeFileSync(D('no.doc'), 'x'); fs.copyFileSync(D('one.docx'), D('all.docx'));
   fs.writeFileSync(D('all.pdf'), Buffer.from(await run(`const d=await PDFLib.PDFDocument.create();d.addPage([300,400]);return[...await d.save()]`)));
-  const mn = [await menu('pa.pdf'), await menu('m2.md'), await ev('fileIn.accept')], op = [];
+  const mn = [await menu('pb.pdf'), await menu('m2.md'), await ev('fileIn.accept')], op = [];
   for (const n of ['all.pdf', 'all.md', 'all.docx', 'no.doc']) op.push(await pick3(n)); op.push(await run(`const r=/nur im Format .docx/.test(toastText());for(const n of['all.pdf','all.md','all.docx'])await tabClose(TABS.find(t=>(t.md?t.md.name:t===TAB?S.name:t.snap.name)===n));return r`));
   ok('Open: one menu entry and Ctrl+O lead to one dialog for .pdf, .md and .docx; each type opens in its own kind of tab, .doc is refused', J(mn.slice(0, 2)) === J([['Öffnen', 2], ['Öffnen', 2]]) && ['.pdf', '.md', '.markdown', '.docx'].every(x => mn[2].split(',').includes(x)) && J(op) === J([['all.pdf', 'pdf'], ['all.md', false], ['all.docx', true], ['all.docx', true], true]), [mn, op]);
 
   // ---- new sheet from the "+", from the File menu and with Ctrl+Alt+N, also while a Markdown or Word tab is in front
-  const ns = []; for (const [tab, how] of [['pa.pdf', '+'], ['m2.md', '+'], ['one.docx', 'menu'], ['m2.md', 'key']]) ns.push(await run(`${NAME}await tabSwitch(byName(${J(tab)}));const had=TABS.map(nameOf),text=byName('m2.md').md.ta.value;NS.mode='add';
+  const ns = []; for (const [tab, how] of [['pb.pdf', '+'], ['m2.md', '+'], ['one.docx', 'menu'], ['m2.md', 'key']]) ns.push(await run(`${NAME}await tabSwitch(byName(${J(tab)}));if(nameOf(TAB)!==${J(tab)})return'wrong tab';const had=TABS.map(nameOf),text=byName('m2.md').md.ta.value;NS.mode='add';
     ${how === 'key' ? `TAB.md.rd.focus();key('n',{ctrlKey:true,altKey:true})` : `${how === '+' ? `document.querySelector('.tplus')` : `$i('bFileMenu')`}.click();await w(50);[...document.querySelectorAll('#ctx button')].find(b=>b.querySelector('.hm-l').textContent==='Neues Blatt').click()`};
     await w(200);const open=!$i('newDlg').hidden&&NS.mode==='doc';$i('nName').value='Leer';$i('nOk').click();for(let i=0;i<80&&(TABS.length===had.length||tabBusy);i++)await w(50);await w(200);
     const r=[open,nameOf(TAB),!MDON(),S.isNew,S.pages.length,S.dirty,had.every(n=>byName(n)),byName('m2.md').md.ta.value===text];await tabClose(TAB);await w(400);r.push(TABS.length===had.length);return r`));
   ok('New sheet: "+", File menu and Ctrl+Alt+N open a blank PDF in a new tab, also from a Markdown or Word tab', ns.every(r => J(r) === J([true, 'Leer.pdf', true, true, 1, false, true, true, true])), ns);
+
+  // ---- messages: nothing is said about annotations being editable again; "Show hints" off hides tips only
+  const say = await run(`${NAME}await tabSwitch(byName('pb.pdf'));const real=toast,seen=[];toast=(t,e)=>{seen.push(t);return real(t,e)};const r={};
+    try{pushHist();S.pages[0].objs.push({type:'rect',x:20,y:20,w:50,h:30,color:'#000000',lw:1,fill:'none'});markDirty();const out=await buildOutput();await tabOpenWith(()=>tabLoad(out,'again.pdf'));await w(300);r.open=[S.pages[0].objs.length,seen.slice()];await tabClose(TAB);await w(200);
+      await tabSwitch(byName('m2.md'));$i('studio').hidden=true;const all=async()=>{seen.length=0;mdZoom(1.1);mdZoom(1);await loadFile(new File(['x'],'x.txt'));await mdSaveCur(false);type(TAB,TAB.md.base+'z');await mdSaveCur(false);return seen.map(t=>/^Zoom/.test(t)?'hint':/Bitte eine PDF-/.test(t)?'warning':/Keine Änd/.test(t)?'nochange':/^Gespeichert in/.test(t)?'saved':t).join()};
+      r.on=[design.info,await all()];$i('dInfo').querySelector('[data-v=off]').click();r.off=[JSON.parse(localStorage.getItem('pdfwerkbank:design')).info,await all()];seen.length=0;$i('dToastTest').click();r.test=seen.length;$i('dInfo').querySelector('[data-v=on]').click();
+    }finally{toast=real}r.en=[I18N_EN['Hinweise anzeigen'],!!I18N_EN[$i('dInfo').nextElementSibling.textContent]];return r`);
+  ok('Messages: a Layr PDF opens without one; "Show hints" off hides tips, warnings and save messages stay', J(say) === J({ open: [1, []], on: ['on', 'hint,hint,warning,nochange,saved'], off: ['off', 'warning,nochange,saved'], test: 1, en: ['Show hints', true] }), say);
 
   // ---- paper colours: Word white, Markdown in the colour of the sheet, whatever the design of Layr or of the system
   const paper = [], SH = { white: 'rgb(255, 255, 255)', paper: 'rgb(251, 244, 226)', gray: 'rgb(236, 238, 241)', mint: 'rgb(232, 245, 238)', night: 'rgb(32, 38, 45)' };
