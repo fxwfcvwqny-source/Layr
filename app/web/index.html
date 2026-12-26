@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-MIiCF40MwpO62tABb3auUVCjtz9qi889qz4Iqa7I1tI=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-9w5aL/IXj508s18RiZAwDfz2z/sGen0q4MujD849H4Q=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -8753,7 +8753,7 @@ function mdBuild(t){const m=t.md,pane=document.createElement('div');pane.classNa
   let ta=null;if(!m.ro){ta=document.createElement('textarea');ta.className='md-ta';ta.hidden=true;ta.spellcheck=false;ta.setAttribute('autocomplete','off');ta.setAttribute('autocapitalize','off');ta.setAttribute('aria-label','Markdown-Text bearbeiten');ta.value=m.draft??m.base;m.draft=null}
   else{doc.appendChild(m.frag);m.frag=null;dxImages(m,doc);dxRegion(rd,m)}
   pane.append(rd);if(ta){pane.append(ta);m.hv=ta.value;ta.addEventListener('input',()=>{mdHist(m);mdChanged(t)});
-    ta.addEventListener('beforeinput',e=>{const d={historyUndo:-1,historyRedo:1}[e.inputType];if(d){e.preventDefault();mdHistGo(d)}});ta.addEventListener('scroll',()=>{if(MF.t===t&&MF.mir)MF.mir.scrollTop=ta.scrollTop})}$('#mdStack').appendChild(pane);Object.assign(m,{pane,rd,doc,ta});
+    ta.addEventListener('beforeinput',e=>{const d={historyUndo:-1,historyRedo:1}[e.inputType];if(d){e.preventDefault();if(!mdKeyFrom||mdKeyFrom===ta)mdHistGo(d)}});ta.addEventListener('scroll',()=>{if(MF.t===t&&MF.mir)MF.mir.scrollTop=ta.scrollTop})}$('#mdStack').appendChild(pane);Object.assign(m,{pane,rd,doc,ta});
   doc.addEventListener('click',mdLinkClick);doc.addEventListener('auxclick',mdLinkAux);doc.addEventListener('keydown',mdLinkKey);
   if(ta)doc.addEventListener('click',e=>mdTaskClick(t,e))}
 // the text was changed by the user (typing, task box, undo)
@@ -8761,6 +8761,10 @@ function mdChanged(t){const m=t.md;spvMdSoon(t);mdRev++;if(m.disc!=null){m.disc=
 /* Undo and redo per Markdown tab. The undo of the browser belongs to the whole page: with several tabs it would go on in the hidden text of another one.
    A step is {p: position, a: text before, b: text after}, hv the text the steps lead to; typing without a pause is one step. */
 const MH_MAX=1000,MH_JOIN=1000;
+// the field that had the focus when the key went down: a field with nothing of its own left to undo passes the browser's undo on to the text field, which must not react then
+let mdKeyFrom=null;
+addEventListener('keydown',()=>{mdKeyFrom=document.activeElement},true);
+for(const ev of['keyup','pointerdown'])addEventListener(ev,()=>{mdKeyFrom=null},true);
 function mdHist(m){const o=m.hv,v=m.ta.value;if(v===o)return;const n=Math.min(o.length,v.length);let p=0,hi=n,k;
   while(p<hi){k=(p+hi+1)>>1;if(o.slice(p,k)===v.slice(p,k))p=k;else hi=k-1}
   let e=0;hi=n-p;while(e<hi){k=(e+hi+1)>>1;if(o.slice(o.length-k,o.length-e)===v.slice(v.length-k,v.length-e))e=k;else hi=k-1}

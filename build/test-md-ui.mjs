@@ -218,6 +218,17 @@ try {
     ['abc- [ ] eins\n', 'xyzzwei\n', 'u1.md,u2.md', 'false,true'], ['abc- [ ] eins\n', 'xyzzwei\n', 'u1.md,u2.md', 'false,true']]), un);
   const tk = await run(`${NAME}const t=byName('u1.md'),m=t.md,r=[],s=()=>r.push([m.ta.value,(m.doc.querySelector('input')||{}).checked,tabDirty(t)]);await tabSwitch(t);$i('bUndo').click();mdView(t,'read');s();m.doc.querySelector('input').click();s();$i('bUndo').click();s();$i('bRedo').click();s();$i('bUndo').click();return r`);
   ok('Undo in the reading view takes back a ticked task and shows it', J(tk) === J([['- [ ] eins\n', false, false], ['- [x] eins\n', true, true], ['- [ ] eins\n', false, false], ['- [x] eins\n', true, true]]), tk);
+  // real keys with the editing command the browser binds to them: with nothing of its own left, a field hands undo on to the page
+  const chord = async (key, code, vk, modifiers, command) => { await cdp('Input.dispatchKeyEvent', { type: 'rawKeyDown', key, code, windowsVirtualKeyCode: vk, modifiers, commands: command ? [command] : [] }); await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: vk, modifiers }); };
+  const u2 = () => run(`${NAME}const m=byName('u2.md').md;return[m.ta.value,m.hu.length,(document.activeElement||{}).id||(document.activeElement===m.ta?'ta':'')]`);
+  await typeIn('u2.md', 'abc'); const before = (await u2())[0];
+  await run(`$i('bFind').click()`); await sleep(300); await cdp('Input.insertText', { text: 'q' });
+  const sf = []; for (let i = 0; i < 3; i++) { await chord('z', 'KeyZ', 90, 2, 'undo'); sf.push((await u2())[0] === before); }
+  for (let i = 0; i < 2; i++) { await chord('y', 'KeyY', 89, 2, 'redo'); sf.push((await u2())[0] === before); }
+  ok('Ctrl+Z/Y in the search field never changes the document', J(sf) === '[true,true,true,true,true]', sf);
+  await run(`$i('mdFindX').click()`); await sleep(300);
+  await typeIn('u2.md', 'k'); const k0 = await u2(); await chord('z', 'KeyZ', 90, 2, 'undo'); const k1 = await u2();
+  ok('Ctrl+Z in the text field itself still undoes', k1[0] !== k0[0] && k1[1] === k0[1] - 1, [k0, k1]);
 } catch (e) { ok('Lauf ohne Ausnahme', false, String(e && e.stack || e)); }
 await kill();
 for (const d of [profile, dir]) try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) {}
