@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-oOorCKWXUtQehECjhQGr46FaeQvJw9nmMRsIQlkjCes=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-XIubcsgJ+hDEvHCUaLrAGFTdAsvPupvIswplRbZXOYs=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -1726,10 +1726,15 @@ input[type=range]{height:24px}
 .gt-t input[type=checkbox]{width:24px;height:24px;margin:0 7px}
 /* Markdown tabs (3.11): while a Markdown tab is active the PDF workspace is hidden and #mdArea takes its place */
 body.md-on :is(.tools,.thumbs,.panel){display:none!important}
-body.md-on .viewwrap>:not(#mdArea):not(#drop):not(#ldBar){display:none!important}
+body.md-on .viewwrap>:not(#mdArea):not(#spvPane):not(#drop):not(#ldBar){display:none!important}
 body.md-on :is(#bUndo,#bRedo,#bZoomOut,#bFit,#bZoomIn,#bSplit,#bNew,#bMerge,#bPages,#bRecent,#bSave,#bThumbs,#bTglTools,#bTglSide,#bViewMenu,#bMic,#bNotes,#bPanel,#hdrSave,#hdrForm,#hdrLock),body.md-on header .sep{display:none!important}
 body.md-ro #autoHdr{display:none}
 #mdArea{position:absolute;inset:0;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--desk)}
+#wrap.split #mdArea{right:var(--spv-w,50%)}
+@media (max-width:860px){#wrap.split #mdArea{right:0;bottom:45%}}
+.spv-b.spv-md{position:relative}
+/* scrolling along compares pages, so it needs a PDF on both sides */
+body.md-on .spv-sync,.spv:has(.spv-md) .spv-sync{display:none}
 .md-bar{flex:none;display:flex;align-items:center;gap:8px;padding:6px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
 .md-bar .btn{min-width:24px;min-height:34px;flex:none}
 .md-bar .seg{width:auto;flex:none}.md-bar .seg button{flex:none;min-width:36px;min-height:32px;padding:0 12px;gap:6px;font-size:13px}.md-bar .seg svg{width:16px;height:16px}
@@ -3474,7 +3479,7 @@ const I18N_EN={'12,5':'12.5','Passt nicht auf die Seite':'Does not fit on the pa
 'Tauschen: die rechte Datei links bearbeiten':'Swap: edit the right-hand file on the left','In einem Tab öffnen und links bearbeiten':'Open in a tab and edit on the left',
 'Rechts daneben zu sehen':'Shown on the right','Tipp: Einen Tab nach rechts ziehen – dann siehst du zwei Dateien nebeneinander.':'Tip: drag a tab to the right to see two files side by side.',
 'Tauschen':'Swap','Breite ändern (Doppelklick: halbe-halbe)':'Resize (double-click: half and half)','Hier bearbeiten':'Edit here','Zu diesem Tab wechseln':'Switch to this tab',
-'Rechts daneben':'On the right','Unten daneben':'Below','Zum Ansehen und Vergleichen':'To view and compare','Rechte Spalte schließen':'Close the right column',
+'Rechts daneben':'On the right','Links daneben':'On the left','Oben daneben':'Above','Unten daneben':'Below','Zum Ansehen und Vergleichen':'To view and compare','Rechte Spalte schließen':'Close the right column',
 'Die rechte Datei links bearbeiten':'Edit the right-hand file on the left','Links kommt der Tab daneben':'The neighbouring tab moves to the left',
 'Baukasten':'Builder',
 'Logik':'Logic','Ausdruck':'Expression','Bitte einen Ausdruck eingeben, z. B. Y = A XOR B':'Please enter an expression, e.g. Y = A XOR B',
@@ -8674,15 +8679,16 @@ window.__wbSaveForClose=async()=>{const stay=m=>{toast(tr(m),1);return false},pw
    While one is active S is "parked": S.bytes=null, S.dirty=false, S.sel=null, no timers, body.md-on hides the PDF workspace. The PDF tab we came from keeps its
    snapshot (tabCapture) and comes back through tabRestore. The main process refuses tab-activate for md ids and keeps the last PDF tab as its active one (LASTPDF). */
 function MDON(){return document.body.classList.contains('md-on')}
-// stop everything that belongs to the PDF workspace (editor, crop, armed tools, find, notes, split view); safe to call repeatedly
-function mdQuietS(){obNav=-1;tkFlush();ntFlush();saveFlush();armOff();lnPreOff();try{if(CRP)cropEnd(false)}catch(e){}try{closeEditor()}catch(e){}clearTimeout(autoT);
-  try{if(FD.open)closeFind()}catch(e){}try{if(notesIsOpen())notesOpen(false)}catch(e){}try{if(SPV.on)spvOpen(false)}catch(e){}
+// stop everything that belongs to the PDF workspace (editor, crop, armed tools, find, notes); safe to call repeatedly
+// toMd: a Markdown or Word tab comes to the front, the split view stays (mdShow updates it)
+function mdQuietS(toMd){obNav=-1;tkFlush();ntFlush();saveFlush();armOff();lnPreOff();try{if(CRP)cropEnd(false)}catch(e){}try{closeEditor()}catch(e){}clearTimeout(autoT);
+  try{if(FD.open)closeFind()}catch(e){}try{if(notesIsOpen())notesOpen(false)}catch(e){}try{if(SPV.on&&!toMd)spvOpen(false)}catch(e){}
   try{prsExit()}catch(e){}try{cmpClose()}catch(e){}   // presentation and compare view do not stop Ctrl+Tab, so they can still be open here
   try{setSel(null)}catch(e){}try{tsHide()}catch(e){}}
-function mdParkS(){mdQuietS();S.bytes=null;S.dirty=false;S.sel=null;S.draft=null;S.trow=S.tcol=null}
+function mdParkS(toMd=!!TAB&&TAB.kind==='md'){mdQuietS(toMd);S.bytes=null;S.dirty=false;S.sel=null;S.draft=null;S.trow=S.tcol=null}
 // leave the current tab for a Markdown tab (inside tabGate): a PDF tab is captured and S parked, a Markdown tab just remembers its scroll
 function mdLeavePdf(){const from=TAB;if(from&&from.kind==='md'){mdLeave(from);return}
-  mdQuietS();if(from){if(S.bytes)from.snap=tabCapture();LASTPDF=from}mdParkS()}
+  mdQuietS(true);if(from){if(S.bytes)from.snap=tabCapture();LASTPDF=from}mdParkS(true)}
 function mdLeave(t){const m=t&&t.md;if(!m||!m.rd)return;if(!m.rd.hidden)m.sRead=m.rd.scrollTop;if(m.ta&&!m.ta.hidden)m.sEdit=m.ta.scrollTop}
 function mdBar(t){t=t||TAB;if(!t||t!==TAB||t.kind!=='md'||!t.md||!t.md.rd)return;const m=t.md;
   $('#mdBtnRead').setAttribute('aria-pressed',m.view==='read'?'true':'false');$('#mdBtnEdit').setAttribute('aria-pressed',m.view==='edit'?'true':'false');
@@ -8695,7 +8701,7 @@ function mdBar(t){t=t||TAB;if(!t||t!==TAB||t.kind!=='md'||!t.md||!t.md.rd)return
   const f=$('#fname');if(f.textContent!==m.name){f.textContent=m.name;f.title=m.name}}
 function mdShow(t){if(MF.open&&MF.t!==t)mdFindClose(true);const on=!!t&&t.kind==='md';const wasHidden=on&&!!t.md.pane&&t.md.pane.hidden;document.body.classList.toggle('md-on',on);document.body.classList.toggle('md-ro',on&&!!t.md.ro);$('#mdArea').hidden=!on;
   for(const x of TABS)if(x.kind==='md'&&x.md&&x.md.pane){const hide=!(on&&x===t);if(hide&&x.md.pane.contains(document.activeElement))document.activeElement.blur();x.md.pane.hidden=hide}   // never leave the focus in a hidden text field
-  if(on){const f=$('#fname');f.textContent=t.md.name;f.title=t.md.name;mdView(t,t.md.view,false,wasHidden)}
+  if(on){const f=$('#fname');f.textContent=t.md.name;f.title=t.md.name;mdView(t,t.md.view,false,wasHidden);spvMdFront()}
   tabRender()}
 function mdRenderRead(t){const m=t.md;if(m.ro)return;const v=m.ta.value;if(m.rtext===v)return;m.rtext=v;m.doc.replaceChildren(mdRender(v));
   for(const a of m.doc.querySelectorAll('a[data-md-url]'))a.title=a.getAttribute('data-md-url');
@@ -8712,7 +8718,7 @@ function mdTaskSet(m,cb){const ta=m.ta,v=ta&&ta.value;if(m.ro||m.locked||!ta||v!
   ta.setSelectionRange(ss,se);ta.hidden=true;m.rtext=ta.value;return true}   // the view already shows the new state: no render, scroll position stays
 function mdTaskClick(t,e){const cb=e.target;if(!cb||!cb.matches||!cb.matches('input[data-md-line]'))return;
   if(!mdTaskSet(t.md,cb)){e.preventDefault();return}
-  cb.focus({preventScroll:true,focusVisible:e.detail===0});mdDirtyCheck(t);mdPlan(t)}
+  cb.focus({preventScroll:true,focusVisible:e.detail===0});mdDirtyCheck(t);mdPlan(t);spvMdSoon(t)}
 function mdView(t,v,focus,fresh){const m=t.md;if(!m||!m.rd)return;if(m.ro)v='read';if(!fresh)mdLeave(t);   // fresh: the pane was just unhidden, its scrollTop reads 0 and must not overwrite the remembered position
   if(v==='read')mdRenderRead(t);m.view=v;m.rd.hidden=v!=='read';if(m.ta)m.ta.hidden=v==='read';
   const sc=v==='read'?m.rd:m.ta;sc.scrollTop=v==='read'?m.sRead:m.sEdit;if(focus)sc.focus({preventScroll:true});mdBar(t);if(MF.t===t){MF.cur=-1;mfRun(true)}}
@@ -8722,7 +8728,7 @@ function mdBuild(t){const m=t.md,pane=document.createElement('div');pane.classNa
   const doc=document.createElement('div');doc.className=m.ro?'md-doc dx-doc':'md-doc';rd.appendChild(doc);
   let ta=null;if(!m.ro){ta=document.createElement('textarea');ta.className='md-ta';ta.hidden=true;ta.spellcheck=false;ta.setAttribute('autocomplete','off');ta.setAttribute('autocapitalize','off');ta.setAttribute('aria-label','Markdown-Text bearbeiten');ta.value=m.draft??m.base;m.draft=null}
   else{doc.appendChild(m.frag);m.frag=null;dxImages(m,doc);dxRegion(rd,m)}
-  pane.append(rd);if(ta){pane.append(ta);ta.addEventListener('input',()=>{mdRev++;if(m.disc!=null){m.disc=null;mdBar(t)}mdDirtyCheck(t);mdPlan(t);if(MF.t===t)mfSoon(true)});ta.addEventListener('scroll',()=>{if(MF.t===t&&MF.mir)MF.mir.scrollTop=ta.scrollTop})}$('#mdStack').appendChild(pane);Object.assign(m,{pane,rd,doc,ta});
+  pane.append(rd);if(ta){pane.append(ta);ta.addEventListener('input',()=>{spvMdSoon(t);mdRev++;if(m.disc!=null){m.disc=null;mdBar(t)}mdDirtyCheck(t);mdPlan(t);if(MF.t===t)mfSoon(true)});ta.addEventListener('scroll',()=>{if(MF.t===t&&MF.mir)MF.mir.scrollTop=ta.scrollTop})}$('#mdStack').appendChild(pane);Object.assign(m,{pane,rd,doc,ta});
   doc.addEventListener('click',mdLinkClick);doc.addEventListener('auxclick',mdLinkAux);doc.addEventListener('keydown',mdLinkKey);
   if(ta)doc.addEventListener('click',e=>mdTaskClick(t,e))}
 // Large text of the same length as the saved one is compared debounced (150 ms), not on every input; now=true forces the exact answer (save, tab state, quit)
@@ -8733,13 +8739,13 @@ function mdDirtyCheck(t,now){const m=t&&t.md;if(!m||!m.ta)return;clearTimeout(m.
   const d=!!m.force||v.length!==m.base.length||v!==m.base;
   if(!d&&m.hasDraft){m.hasDraft=false;werkbank.mdDraftDrop(t.id)}   /* back to the saved text: nothing to keep */if(d!==m.dirty){m.dirty=d;tabRender();mdBar(t)}}
 /* recovered text: "discard" shows the saved text again, "undo" brings the recovered one back (until the next edit) */
-function mdPut(t,v,paused){const m=t.md;mdRev++;m.paused=paused;m.ta.value=v;if(m.view==='read')mdRenderRead(t);mdDirtyCheck(t,true);mdBar(t)}
+function mdPut(t,v,paused){const m=t.md;mdRev++;m.paused=paused;m.ta.value=v;if(m.view==='read')mdRenderRead(t);mdDirtyCheck(t,true);mdBar(t);spvMdSoon(t)}
 function mdDiscard(t){const m=t&&t.md;if(!m||!m.ta||!m.paused||m.force||m.busy)return;clearTimeout(m.aT);m.aT=m.aStart=0;m.disc=m.ta.value;werkbank.mdDraftBase(t.id,true);mdPut(t,m.base,false);$('#mdUndisc').focus()}
 function mdUndiscard(t){const m=t&&t.md;if(!m||!m.ta||m.disc==null||m.busy)return;const v=m.disc;m.disc=null;werkbank.mdDraftBase(t.id,false);mdPut(t,v,true);if(m.dirty)mdKeep(t);$('#mdDiscard').focus()}   // the draft was dropped with "discard": write it again at once
 // text size of the Markdown and Word tabs, 50 % to 300 %, the same for all of them; the place in the text stays
 let mdZ=1;
 function mdZoom(z){const m=TAB&&TAB.md;if(!m||!m.rd)return;const sc=m.view==='read'?m.rd:m.ta,at=sc.scrollTop/Math.max(1,sc.scrollHeight);
-  mdZ=clamp(Math.round(z*10)/10,.5,3);$('#mdStack').style.setProperty('--mdz',mdZ);sc.scrollTop=at*sc.scrollHeight;toast(`Zoom ${Math.round(mdZ*100)} %`)}
+  mdZ=clamp(Math.round(z*10)/10,.5,3);$('#wrap').style.setProperty('--mdz',mdZ);sc.scrollTop=at*sc.scrollHeight;toast(`Zoom ${Math.round(mdZ*100)} %`)}
 // register a freshly opened file (answer of werkbank.mdOpen) as a new Markdown tab behind the current one; call inside tabGate
 // dx = the result of docxRender: a read-only Word tab (ro) without a text field
 function mdEnterNew(id,r,dx){const from=TAB;mdLeavePdf();
@@ -8859,7 +8865,7 @@ async function mdSaveTab(t,saveAs,quiet){const m=t&&t.md,W=window.werkbank;if(m&
   if(r.error||!r.ok){toast(mdErrText(r.error,true),1);return false}
   m.base=text;if(r.name)m.name=r.name;if(r.normalized)m.mixed=false;m.told=null;m.fail=0;m.hasDraft=false;m.paused=false;m.force=false;
   if(m.locked){m.locked=false;m.rtext=null;if(m.view==='read')mdRenderRead(t)}   // Save as made a writable copy
-  mdDirtyCheck(t,true);tabRender();mdBar(t);
+  mdDirtyCheck(t,true);tabRender();mdBar(t);if(SPV.on)spvOpts();
   toast(r.normalized?`Gespeichert in „${m.name}“. Die Zeilenenden wurden vereinheitlicht.`:`Gespeichert in „${m.name}“.`);return !m.dirty}
 function mdSaveCur(saveAs){return TAB&&TAB.kind==='md'?mdSaveTab(TAB,!!saveAs):false}
 // Autosave: 2.5 s after the last input, at the latest 10 s after the first unsaved one; each tab has its own timer (background tabs too).
@@ -8982,7 +8988,7 @@ $('#mdBtnRead').onclick=()=>{if(TAB&&TAB.kind==='md')mdView(TAB,'read',true)};
 $('#mdBtnEdit').onclick=()=>{if(TAB&&TAB.kind==='md')mdView(TAB,'edit',true)};
 $('#mdDiscard').onclick=()=>mdDiscard(TAB);$('#mdUndisc').onclick=()=>mdUndiscard(TAB);
 $('#mdSave').onclick=()=>mdSaveCur(false);$('#mdSaveAs').onclick=()=>mdSaveCur(true);
-{const sl=setLang;setLang=function(l){sl(l);for(const t of TABS)if(t.md&&t.md.ro&&t.md.doc){dxRelabel(t.md.doc);dxRegion(t.md.rd,t.md)}mfRun(true)}}
+{const sl=setLang;setLang=function(l){sl(l);for(const t of TABS)if(t.md&&t.md.ro&&t.md.doc){dxRelabel(t.md.doc);dxRegion(t.md.rd,t.md)}spvMdSoon(SPV.md);mfRun(true)}}
 Object.assign(I18N_EN,{
   'Auf Seite verschieben':'Move to page','Auf nächste Seite verschieben':'Move to next page','Auf vorherige Seite verschieben':'Move to previous page','Tabellenzeile markieren':'Mark table row','Tabellenspalte markieren':'Mark table column','Auswahl löschen':'Delete selection','Diese Taste ist fest vergeben.':'This key is fixed.','Die Datei wird nach der Texterkennung geöffnet.':'The file opens after text recognition.','Dateien aus Netzwerkordnern öffnet Layr nicht. Bitte die Datei zuerst auf diesen Computer kopieren.':'Layr does not open files from network folders. Please copy the file to this computer first.','Tasten mit AltGr gehen nicht als Kürzel. Bitte eine andere wählen.':'Keys with AltGr cannot be used as shortcuts. Please choose another one.',
   'Word öffnen':'Open Word','Word-Dokument (.docx), nur lesen':'Word document (.docx), read only','Word-Dokument':'Word document','Nur lesen':'Read only','Word-Dokument, nur lesen':'Word document, read only',
@@ -10942,7 +10948,8 @@ async function pcDraw(pc,i){const P=pc.pages[i];if(!P)return;const W=Math.round(
 function pcRefresh(pc){for(const P of pc.pages)P.done=0;for(const P of pc.pages){const r=P.el.getBoundingClientRect(),b=pc.box.getBoundingClientRect();if(r.bottom>b.top-400&&r.top<b.bottom+400)pcDraw(pc,+P.el.dataset.i)}}
 function pcDestroy(pc){if(!pc)return;try{pc.obs.disconnect()}catch(e){}pc.box.innerHTML='';pc.box.classList.remove('pc')}
 // Geteilte Ansicht: Seiten im Maßstab des Hauptfensters (S.zoom), damit gleiche Seiten auch gleich hoch sind
-function pcWidth(w){const k=DPR();return Math.max(1,Math.round(w*S.zoom*k))/k}
+function pcWidth(w){const k=DPR();if(MDON())return Math.max(80,Math.min($('#spvBody').clientWidth-40,Math.round(w*1.6)));   // beside a Markdown or Word tab there is no PDF zoom to match: fit the column
+  return Math.max(1,Math.round(w*S.zoom*k))/k}
 function spvZoom(){const pc=SPV.pc;if(!pc||!SPV.on)return;let ch=0;for(const P of pc.pages){const w=pcWidth(P.w)+'px';if(P.el.style.width!==w){P.el.style.width=w;ch=1}}if(ch)pcRefresh(pc)}
 // Position: Seite + Anteil (für gleichzeitiges Scrollen)
 // Schrittweite bis zur nächsten Seite (wie vwPos/vwGo; letzte Seite: eigene Höhe)
@@ -11782,7 +11789,8 @@ function nightSet(on){on=!!on;if(on===NIGHT)return;
   else{NIGHT=false;if(design.theme==='dark'&&NIGHT_PREV!=='dark')design.theme=NIGHT_PREV}
   applyDesign(true)}
 // geteilte Ansicht: zweite Spalte (nur lesen) mit diesem Dokument, einem anderen Tab oder einer Datei
-const SPV={on:false,pc:null,src:'self',doc:null,own:false,sync:true,lock:0,t:0};
+// pc: the PDF pages shown there, md: the Markdown or Word tab shown there (a rendered copy, the text stays with its tab), n: counts the changes of the content
+const SPV={on:false,md:null,n:0,pc:null,src:'self',doc:null,own:false,sync:true,lock:0,t:0};
 function spvEl(){let el=document.getElementById('spvPane');if(el)return el;el=document.createElement('div');el.id='spvPane';el.className='spv';el.hidden=true;
   el.innerHTML='<div class="spv-h"><select id="spvSrc" aria-label="'+tr('Inhalt der zweiten Spalte')+'"></select><label class="tgl spv-sync"><input type="checkbox" id="spvSync" role="switch" aria-label="'+tr('Mitscrollen')+'" checked><span class="knob"></span><span class="tl">'+tr('Mitscrollen')+'</span></label>'+
     '<button type="button" class="ib" id="spvX" title="'+tr('Geteilte Ansicht schließen')+'"><svg class="ph" aria-hidden="true"><use href="#ph-x"/></svg></button></div><div class="spv-b" id="spvBody"></div><input type="file" id="spvIn" accept="application/pdf,.pdf" hidden>';
@@ -11792,24 +11800,42 @@ function spvEl(){let el=document.getElementById('spvPane');if(el)return el;el=do
   $('#spvIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let bytes=new Uint8Array(await f.arrayBuffer()),doc=null;
     try{doc=await pdfOpen(bytes.slice())}catch(err){if(err&&err.name==='PasswordException'){const r=await crUnlock(bytes,f.name);if(r)try{doc=await pdfOpen(r.bytes.slice())}catch(e2){}}}
     if(!doc){toast(tr('Die Datei lässt sich nicht als PDF lesen. Ist sie beschädigt?'));spvOpts();return}spvSet(doc,'file:'+f.name,true,null)};
-  $('#spvBody').addEventListener('scroll',()=>{if(!SPV.sync||SPV.lock||!SPV.pc)return;SPV.lock++;vwGo(pcPos(SPV.pc));requestAnimationFrame(()=>SPV.lock--)},{passive:true});
+  for(const[ev,f]of[['click',mdLinkClick],['auxclick',mdLinkAux],['keydown',mdLinkKey]])$('#spvBody').addEventListener(ev,f);
+  new ResizeObserver(()=>requestAnimationFrame(()=>{if(MDON())spvZoom()})).observe($('#spvBody'));
+  $('#spvBody').addEventListener('scroll',()=>{if(!SPV.sync||SPV.lock||!SPV.pc||MDON())return;SPV.lock++;vwGo(pcPos(SPV.pc));requestAnimationFrame(()=>SPV.lock--)},{passive:true});
   return el}
 // Lage im Hauptfenster (Seite + Anteil)
 function vwPos(){const vt=viewer.getBoundingClientRect().top;for(let i=0;i<S.pages.length;i++){const el=S.pages[i].el;if(!el)continue;const r=el.getBoundingClientRect(),nx=S.pages[i+1]&&S.pages[i+1].el,h=nx?nx.getBoundingClientRect().top-r.top:r.height;if(vt<r.top+h)return i+Math.min(1,(vt-r.top)/h)}return S.pages.length}
 function vwGo(pos){const i=Math.max(0,Math.min(Math.floor(pos),S.pages.length-1)),P=S.pages[i];if(!P||!P.el)return;const r=P.el.getBoundingClientRect(),nx=S.pages[i+1]&&S.pages[i+1].el,h=nx?nx.getBoundingClientRect().top-r.top:r.height;
   viewer.scrollTop+=r.top-viewer.getBoundingClientRect().top+(pos-i)*h}
-function spvFollow(){if(!SPV.on||!SPV.sync||SPV.lock||!SPV.pc)return;SPV.lock++;pcGo(SPV.pc,vwPos());requestAnimationFrame(()=>SPV.lock--)}
+function spvFollow(){if(!SPV.on||!SPV.sync||SPV.lock||!SPV.pc||MDON())return;SPV.lock++;pcGo(SPV.pc,vwPos());requestAnimationFrame(()=>SPV.lock--)}
 viewer.addEventListener('scroll',spvFollow,{passive:true});
 function spvOpts(){const s=$('#spvSrc');s.innerHTML='';const add=(v,t)=>{const o=document.createElement('option');o.value=v;o.textContent=t;s.appendChild(o)};
-  add('self',tr('Dieses Dokument')+' – '+S.name);for(const t of TABS)if(t!==TAB&&t.snap&&t.snap.bytes)add('tab:'+t.id,t.snap.name);
+  add('self',tr('Dieses Dokument')+' – '+(MDON()?TAB.md.name:S.name));for(const t of TABS)if(spvCan(t))add('tab:'+t.id,t.kind==='md'?t.md.name:t.snap.name);
   if(SPV.src.startsWith('file:'))add(SPV.src,SPV.src.slice(5));add('file',tr('Andere Datei wählen'));s.value=SPV.src}
-function spvSet(doc,src,own,objs){if(SPV.own&&SPV.doc&&SPV.doc!==doc)try{pdfClose(SPV.doc)}catch(e){}pcDestroy(SPV.pc);SPV.doc=doc;SPV.own=own;SPV.src=src;
+// another tab that can be shown on the right / something is open that can stand on the left
+const spvCan=t=>!!t&&t!==TAB&&(t.kind==='md'?!!(t.md&&t.md.doc):!!(t.snap&&t.snap.bytes));
+const spvReady=()=>MDON()||!!(S.doc&&S.pages.length);
+function spvClear(){SPV.n++;if(SPV.own&&SPV.doc)try{pdfClose(SPV.doc)}catch(e){}pcDestroy(SPV.pc);SPV.pc=null;SPV.doc=null;SPV.own=false;
+  if(SPV.md){SPV.md=null;clearTimeout(SPV.mT);const b=$('#spvBody');b.textContent='';b.classList.remove('spv-md')}}
+function spvSetMd(t,src){spvClear();SPV.md=t;SPV.src=src;const b=$('#spvBody'),rd=mdEl('div','md-read');b.classList.add('spv-md');
+  rd.tabIndex=0;rd.setAttribute('data-noi18n','');rd.setAttribute('role','region');rd.setAttribute('aria-label',t.md.name);b.appendChild(rd);spvMdDraw();spvOpts()}
+function spvMdDraw(){const m=SPV.md&&SPV.md.md,rd=$('#spvBody').firstChild;if(!m||!m.doc||!rd)return;const y=rd.scrollTop;let d;
+  if(m.ro)d=m.doc.cloneNode(true);else{d=mdEl('div','md-doc');d.appendChild(mdRender(m.ta.value));for(const a of d.querySelectorAll('a[data-md-url]'))a.title=a.getAttribute('data-md-url')}
+  rd.replaceChildren(d);rd.scrollTop=y}
+function spvMdSoon(t){if(!t||SPV.md!==t)return;clearTimeout(SPV.mT);SPV.mT=setTimeout(spvMdDraw,250)}
+// a Markdown or Word tab came to the front
+function spvMdFront(){if(!SPV.on)return;if(SPV.src==='self')spvShow('self');else{spvOpts();spvZoom()}}
+// the tab on the right was closed, or it is now the one in front because the left one was closed: back to one column
+function spvTidy(){if(!SPV.on||!SPV.src.startsWith('tab:'))return;const t=TABS.find(x=>'tab:'+x.id===SPV.src);if(!t||t===TAB)spvOpen(false)}
+function spvSet(doc,src,own,objs){spvClear();SPV.doc=doc;SPV.own=own;SPV.src=src;
   SPV.pc=pcMake($('#spvBody'),doc,{objs,zoom:true});SPV.pc.ready.then(()=>{if(SPV.sync)spvFollow()});spvOpts()}
-async function spvShow(v){if(v==='self'){spvSet(S.doc,'self',false,S.pages.map(P=>P.objs));return}
-  const t=TABS.find(x=>'tab:'+x.id===v);if(!t||!t.snap){spvShow('self');return}let doc;try{doc=await pdfOpen(new Uint8Array(t.snap.bytes).slice())}catch(e){toast(tr('Die Datei lässt sich nicht als PDF lesen. Ist sie beschädigt?'));return}
+async function spvShow(v){if(v==='self'){if(MDON()){spvSetMd(TAB,'self');return}spvSet(S.doc,'self',false,S.pages.map(P=>P.objs));return}
+  const t=TABS.find(x=>'tab:'+x.id===v);if(t&&t.kind==='md'&&t.md&&t.md.doc){spvSetMd(t,v);return}if(!t||!t.snap){spvShow('self');return}const n=++SPV.n;let doc;try{doc=await pdfOpen(new Uint8Array(t.snap.bytes).slice())}catch(e){toast(tr('Die Datei lässt sich nicht als PDF lesen. Ist sie beschädigt?'));return}
+  if(n!==SPV.n||!SPV.on||!t.snap){try{pdfClose(doc)}catch(e){}return}   // something else was chosen while the file was read
   spvSet(doc,v,true,t.snap.objs)}
-function spvOpen(on){if(on&&(!S.doc||!S.pages.length)){toast(tr('Erst eine PDF öffnen.'));return}const el=spvEl();SPV.on=!!on;el.hidden=!SPV.on;$('#wrap').classList.toggle('split',SPV.on);
-  if(SPV.on){spvShow(SPV.src.startsWith('tab:')&&TABS.some(t=>'tab:'+t.id===SPV.src&&t!==TAB)?SPV.src:'self')}else{if(SPV.own&&SPV.doc)try{pdfClose(SPV.doc)}catch(e){}pcDestroy(SPV.pc);SPV.pc=null;SPV.doc=null;SPV.own=false}
+function spvOpen(on){if(on&&!spvReady()){toast(tr('Erst eine PDF öffnen.'));return}const el=spvEl();SPV.on=!!on;el.hidden=!SPV.on;$('#wrap').classList.toggle('split',SPV.on);
+  if(SPV.on){spvShow(SPV.src.startsWith('tab:')&&TABS.some(t=>'tab:'+t.id===SPV.src&&t!==TAB)?SPV.src:'self')}else spvClear()
   try{onResize()}catch(e){}}
 // nach Änderungen: „Dieses Dokument“ nachziehen
 function spvDocChanged(){if(!SPV.on)return;if(SPV.src==='self'){if(!SPV.pc||SPV.pc.doc!==S.doc)spvShow('self');else{SPV.pc.objs=S.pages.map(P=>P.objs);clearTimeout(SPV.t);SPV.t=setTimeout(()=>SPV.pc&&pcRefresh(SPV.pc),800)}}else spvOpts()}
@@ -11822,21 +11848,25 @@ const spvNarrow=()=>matchMedia('(max-width:860px)').matches;
 let SPV_W=50;try{const v=+localStorage.getItem('pdfwerkbank:splitW');if(v>=20&&v<=80)SPV_W=v}catch(e){}
 function spvWidth(w,keep){SPV_W=Math.max(20,Math.min(80,Math.round(w*10)/10));$('#wrap').style.setProperty('--spv-w',SPV_W+'%');if(keep)try{localStorage.setItem('pdfwerkbank:splitW',String(SPV_W))}catch(e){}}
 spvWidth(SPV_W);
-function spvOpenSrc(v){if(!S.doc||!S.pages.length){toast(tr('Erst eine PDF öffnen.'));return}SPV.src=v;if(!SPV.on)spvOpen(true);else spvShow(v)}
+function spvOpenSrc(v){if(!spvReady()){toast(tr('Erst eine PDF öffnen.'));return}SPV.src=v;if(!SPV.on)spvOpen(true);else spvShow(v)}
 // Knopf oben: Auswahl, was rechts daneben erscheinen soll
-function spvMenu(btn){if(SPV.on){spvOpen(false);return}if(!S.doc||!S.pages.length){toast(tr('Erst eine PDF öffnen.'));return}
+function spvMenu(btn){if(SPV.on){spvOpen(false);return}if(!spvReady()){toast(tr('Erst eine PDF öffnen.'));return}
   const items=[{ic:'splitv',t:'Dieses Dokument',d:'Eine andere Stelle derselben Datei',run:()=>spvOpenSrc('self')}];
-  for(const t of TABS)if(t!==TAB&&t.snap&&t.snap.bytes)items.push({ic:'pages',t:String(t.snap.name||'').replace(/\.pdf$/i,''),d:'Geöffneter Tab',run:()=>spvOpenSrc('tab:'+t.id)});
+  for(const t of TABS)if(spvCan(t))items.push({ic:'pages',t:String((t.kind==='md'?t.md.name:t.snap.name)||'').replace(/\.pdf$/i,''),d:'Geöffneter Tab',run:()=>spvOpenSrc('tab:'+t.id)});
   items.push({sep:true},{ic:'open',t:'Andere Datei wählen',d:'Eine PDF zum Vergleichen öffnen',run:()=>{spvOpenSrc('self');$('#spvIn').click()}});
   hmOpen(btn,items,'Rechts daneben anzeigen')}
 // gezogener Tab rechts angedockt. Ist es der aktive Tab, kommt links der Tab daneben – wie beim Andocken eines Fensters.
+const spvBeside=t=>{const k=TABS.indexOf(t);return spvCan(TABS[k-1])?TABS[k-1]:spvCan(TABS[k+1])?TABS[k+1]:TABS.find(spvCan)};
 async function spvSnapRight(t){if(!t)return;if(t!==TAB){spvOpenSrc('tab:'+t.id);return}
-  const k=TABS.indexOf(t),ok=x=>x&&x!==t&&x.snap,n=ok(TABS[k-1])?TABS[k-1]:ok(TABS[k+1])?TABS[k+1]:TABS.find(ok);
+  const n=spvBeside(t);
   if(!n){spvOpenSrc('self');return}await tabSwitch(n);if(TAB===n)spvOpenSrc('tab:'+t.id)}
+// docked on the left: this tab is edited on the left, the one that was in front (or the neighbour) goes to the right
+async function spvSnapLeft(t){if(!t)return;const cur=TAB;if(t===cur){const n=spvBeside(t);if(!SPV.on&&n)spvOpenSrc('tab:'+n.id);return}
+  await tabSwitch(t);if(TAB===t&&spvCan(cur)&&(!SPV.on||SPV.src==='self'))spvOpenSrc('tab:'+cur.id)}
 // Tauschen: was rechts zu sehen ist, links bearbeiten
 async function spvSwap(){const cur=TAB;
   if(SPV.src.startsWith('tab:')){const t=TABS.find(x=>'tab:'+x.id===SPV.src);if(!t||!cur)return;await tabSwitch(t)}
-  else if(SPV.src.startsWith('file:')&&SPV.file){const f=SPV.file;await loadFile(f);if(TAB!==cur&&cur&&cur.snap){SPV.file=null;SPV.src='tab:'+cur.id;await spvShow(SPV.src)}}
+  else if(SPV.src.startsWith('file:')&&SPV.file){const f=SPV.file;await loadFile(f);if(TAB!==cur&&spvCan(cur)){SPV.file=null;SPV.src='tab:'+cur.id;await spvShow(SPV.src)}}
   spvUI()}
 function spvUI(){const b=document.getElementById('bSplit');if(b)b.setAttribute('aria-pressed',String(SPV.on));
   const sw=document.getElementById('spvSwap');if(sw){const tab=SPV.src.startsWith('tab:'),file=SPV.src.startsWith('file:')&&!!SPV.file;sw.hidden=!(SPV.on&&(tab||file));
@@ -11850,9 +11880,9 @@ function tabMark(){const bar=document.getElementById('tabBar');if(!bar)return;fo
 const spvMark={tip:false};
 {const o=spvOpen;spvOpen=function(on){o(on);spvUI()}}
 // wird der Tab, der rechts zu sehen ist, links geöffnet, wandert der bisherige nach rechts (nie zweimal dieselbe Datei)
-{const o=tabSwitch_;tabSwitch_=async function(t){const prev=TAB;await o(t);if(SPV.on&&TAB===t&&t!==prev&&SPV.src==='tab:'+t.id&&prev&&prev.snap&&TABS.includes(prev)){SPV.src='tab:'+prev.id;await spvShow(SPV.src);spvUI()}}}
+{const o=tabSwitch_;tabSwitch_=async function(t){const prev=TAB;await o(t);if(SPV.on&&TAB===t&&t!==prev&&SPV.src==='tab:'+t.id&&spvCan(prev)&&TABS.includes(prev)){SPV.src='tab:'+prev.id;await spvShow(SPV.src);spvUI()}}}
 {const o=spvOpts;spvOpts=function(){o();spvUI()}}
-{const o=tabRender;tabRender=function(f){o(f);tabMark()}}
+{const o=tabRender;tabRender=function(f){o(f);if(!tabBusy)spvTidy();tabMark()}}
 {const o=spvEl;spvEl=function(){const had=!!document.getElementById('spvPane'),el=o();if(!had)spvEnhance(el);return el}}
 function spvEnhance(el){const h=el.querySelector('.spv-h'),x=h.querySelector('#spvX');
   const sw=document.createElement('button');sw.type='button';sw.className='btn spv-swap';sw.id='spvSwap';sw.hidden=true;
@@ -11867,18 +11897,19 @@ function spvEnhance(el){const h=el.querySelector('.spv-h'),x=h.querySelector('#s
     dv.addEventListener('pointermove',mv);dv.addEventListener('pointerup',up);dv.addEventListener('pointercancel',up)});
   dv.addEventListener('dblclick',()=>{spvWidth(50,true);try{onResize()}catch(e){}})}
 $('#bSplit').onclick=e=>spvMenu(e.currentTarget);
-// Tabs ziehen: in der Leiste umsortieren, auf die Fläche gezogen andocken (links: hier bearbeiten, rechts: daneben ansehen)
+// Tabs ziehen: in der Leiste umsortieren, auf die Fläche gezogen andocken (links: hier bearbeiten, der bisherige Tab kommt nach rechts; rechts: daneben ansehen)
 {const bar=$('#tabBar');let D=null,ov=null,ghost=null,justDragged=0;
   // überall unterhalb der Tab-Leiste zählt (auch über der Seitenleiste): die nähere Hälfte
   const zone=e=>{const r=$('#wrap').getBoundingClientRect();if(e.clientY<r.top-4)return'';
     return spvNarrow()?(e.clientY>r.top+r.height/2?'right':'left'):(e.clientX>r.left+r.width/2?'right':'left')};
+  const leftOk=t=>t!==TAB||(!SPV.on&&TABS.length>1);   // the tab in front already is on the left once two columns are open
   function start(){D.on=true;bar.classList.add('dragging');const el=bar.querySelector(`.tab[data-id="${D.t.id}"]`);el&&el.classList.add('drag');
     ghost=document.createElement('div');ghost.className='tab-ghost';ghost.textContent=D.t.kind==='md'?String(D.t.md&&D.t.md.name||''):String((D.t===TAB?S.name:D.t.snap&&D.t.snap.name)||'').replace(/\.pdf$/i,'');document.body.appendChild(ghost);
     ov=document.createElement('div');ov.className='snap-ov';ov.hidden=true;const r=$('#wrap').getBoundingClientRect();Object.assign(ov.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'});
     if(spvNarrow())ov.classList.add('v');
-    const L=document.createElement('div');L.className='snap-z l';L.innerHTML='<b></b><span></span>';L.querySelector('b').textContent=tr('Hier bearbeiten');L.querySelector('span').textContent=tr('Zu diesem Tab wechseln');
+    const L=document.createElement('div');L.className='snap-z l';L.innerHTML='<b></b><span></span>';L.querySelector('b').textContent=tr(spvNarrow()?'Oben daneben':'Links daneben');L.querySelector('span').textContent=tr('Hier bearbeiten');
     const R=document.createElement('div');R.className='snap-z r';R.innerHTML='<b></b><span></span>';R.querySelector('b').textContent=tr(spvNarrow()?'Unten daneben':'Rechts daneben');R.querySelector('span').textContent=tr('Zum Ansehen und Vergleichen');
-    const pv=document.createElement('div');pv.className='snap-pv';ov.append(L,R,pv);if(D.t===TAB)L.classList.add('off');document.body.appendChild(ov)}
+    const pv=document.createElement('div');pv.className='snap-pv';ov.append(L,R,pv);if(!leftOk(D.t))L.classList.add('off');document.body.appendChild(ov)}
   function stop(){bar.classList.remove('dragging');bar.querySelectorAll('.tab.drag').forEach(x=>x.classList.remove('drag'));ghost&&ghost.remove();ov&&ov.remove();ghost=ov=null}
   bar.addEventListener('pointerdown',e=>{if(e.button!==0||e.target.closest('.tx'))return;const el=e.target.closest('.tab');const t=el&&TABS.find(x=>x.id===el.dataset.id);if(!t)return;D={t,x:e.clientX,y:e.clientY,id:e.pointerId,on:false,z:''}});
   addEventListener('pointermove',e=>{if(!D||e.pointerId!==D.id)return;if(!D.on){if(Math.hypot(e.clientX-D.x,e.clientY-D.y)<7)return;start()}
@@ -11888,9 +11919,9 @@ $('#bSplit').onclick=e=>spvMenu(e.currentTarget);
       const over=document.elementsFromPoint(e.clientX,Math.min(br.bottom-4,Math.max(br.top+4,e.clientY))).find(x=>x.classList&&x.classList.contains('tab'));
       if(over&&over.dataset.id!==D.t.id){const a=TABS.indexOf(D.t),b=TABS.findIndex(x=>x.id===over.dataset.id);if(a>=0&&b>=0){TABS.splice(a,1);TABS.splice(b,0,D.t);tabRender(true);const n=bar.querySelector(`.tab[data-id="${D.t.id}"]`);n&&n.classList.add('drag')}}
       return}
-    ov.hidden=false;const z=zone(e);D.z=z==='left'&&D.t===TAB?'':z;ov.dataset.z=D.z},true);
+    ov.hidden=false;const z=zone(e);D.z=z==='left'&&!leftOk(D.t)?'':z;ov.dataset.z=D.z},true);
   const end=e=>{if(!D)return;const d=D;D=null;if(!d.on)return;justDragged=Date.now();stop();
-    if(d.z==='right'){if(d.t.kind!=='md'&&!MDON())spvSnapRight(d.t)}else if(d.z==='left'&&d.t!==TAB)tabSwitch(d.t)};
+    if(d.z==='right')spvSnapRight(d.t);else if(d.z==='left')spvSnapLeft(d.t)};
   addEventListener('pointerup',end,true);addEventListener('pointercancel',()=>{if(D&&D.on)stop();D=null},true);
   addEventListener('keydown',e=>{if(e.key==='Escape'&&D&&D.on){e.preventDefault();e.stopImmediatePropagation();D=null;stop()}},true);
   bar.addEventListener('click',e=>{if(Date.now()-justDragged<300){e.stopPropagation();e.preventDefault()}},true);
@@ -11898,8 +11929,8 @@ $('#bSplit').onclick=e=>spvMenu(e.currentTarget);
   bar.addEventListener('contextmenu',e=>{const el=e.target.closest('.tab');const t=el&&TABS.find(x=>x.id===el.dataset.id);if(!t)return;e.preventDefault();
     const shown=SPV.on&&SPV.src==='tab:'+t.id;
     hmOpen(el,[t!==TAB?{ic:'open',t:'Hier bearbeiten',d:'Zu diesem Tab wechseln',run:()=>tabSwitch(t)}:null,
-      t.kind==='md'||MDON()?null:shown?{ic:'splitv',t:'Rechte Spalte schließen',run:()=>spvOpen(false)}:{ic:'splitv',t:'Rechts daneben anzeigen',d:t===TAB?'Links kommt der Tab daneben':'Zum Ansehen und Vergleichen',run:()=>spvSnapRight(t)},
-      shown&&!MDON()?{ic:'swap',t:'Tauschen',d:'Die rechte Datei links bearbeiten',run:()=>spvSwap()}:null,
+      shown?{ic:'splitv',t:'Rechte Spalte schließen',run:()=>spvOpen(false)}:{ic:'splitv',t:'Rechts daneben anzeigen',d:t===TAB?'Links kommt der Tab daneben':'Zum Ansehen und Vergleichen',run:()=>spvSnapRight(t)},
+      shown?{ic:'swap',t:'Tauschen',d:'Die rechte Datei links bearbeiten',run:()=>spvSwap()}:null,
       window.werkbank&&werkbank.tabTicket&&TABS.length>1&&t.kind!=='md'?{ic:'newwin',t:'In neuem Fenster öffnen',...(tabSaved(t)?{}:{d:'Bitte zuerst speichern.',off:true}),run:()=>tabMove(t)}:null,
       {sep:true},{ic:'close',t:'Tab schließen',k:kbOf('tabClose'),run:()=>tabClose(t)}].filter(Boolean))})}
 /* ---------- 3.7: Formularfelder bleiben bearbeitbar ----------

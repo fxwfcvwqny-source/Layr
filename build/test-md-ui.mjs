@@ -160,6 +160,32 @@ try {
   ok('Recovered text: "undo" writes the draft again at once', kept?.text === 'neu\n', kept);
   const sg2 = await run(`const t=TAB,r=[];$i('mdDiscard').click();r.push(/bis du weiterschreibst/.test($i('mdRestored').innerText));flip(true);type(t,'getippt\\n');await w(3300);r.push(t.md.dirty);return r`);
   ok('Recovered text, file changed outside: "discard" goes on from the new file (autosave works), "undo" keeps it protected', J(sg) === J([true, 'fremder Text\n', 'neu\n', true, true]) && J(sg2) === '[true,false]' && rd('s.md') === 'getippt\n', [sg, sg2, rd('s.md')]);
+
+  // ---- split view: tabs dragged with the mouse, for every kind of tab
+  await kill(); await start(); await run(`$i('langDlg').hidden=true;flip(false);await w(500)`);
+  fs.writeFileSync(D('one.docx'), zip([{ name: 'word/document.xml', data: docXml(P('Erstes Word')) }])); fs.writeFileSync(D('two.docx'), zip([{ name: 'word/document.xml', data: docXml(P('Zweites Word')) }]));
+  fs.writeFileSync(D('m1.md'), '# Erste Notiz\n'); fs.writeFileSync(D('m2.md'), '# Zweite Notiz\n');
+  await run(`for(const n of['pa.pdf','pb.pdf']){const d=await PDFLib.PDFDocument.create();d.addPage([300,400]);const b=await d.save();await tabOpenWith(()=>tabLoad(b,n))}await w(300)`);
+  await open('one.docx', 'docx'); await open('two.docx', 'docx'); await open('m1.md'); await open('m2.md');
+  const NAME = `const nameOf=t=>!t?'':t.md?t.md.name:t===TAB?S.name:t.snap?t.snap.name:'?',byName=n=>TABS.find(t=>nameOf(t)===n);`;
+  const split = () => run(`${NAME}for(let i=0;i<60&&(tabBusy||(SPV.on&&!SPV.md&&!document.querySelector('#spvBody canvas')));i++)await w(50);return[nameOf(TAB),SPV.on?nameOf(TABS.find(t=>'tab:'+t.id===SPV.src))||SPV.src:'',shown('spvPane')?$i('spvBody').innerText.trim().split('\\n')[0]+($i('spvBody').querySelector('canvas')?' pdf':''):'']`);
+  const mouse = (type, x, y, buttons) => cdp('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons, clickCount: type === 'mouseMoved' ? 0 : 1 });
+  const drag = async (front, name, side) => {
+    const g = await run(`${NAME}if(SPV.on)spvOpen(false);if(nameOf(TAB)!==${J(front)})await tabSwitch(byName(${J(front)}));await w(100);const r=document.querySelector('.tab[data-id="'+byName(${J(name)}).id+'"]').getBoundingClientRect(),b=$i('wrap').getBoundingClientRect();return[r.x+30,r.y+r.height/2,b.x+b.width*${side === 'right' ? .8 : .2},b.y+b.height/2]`);
+    await mouse('mousePressed', g[0], g[1], 1); for (let i = 1; i <= 6; i++) await mouse('mouseMoved', g[0] + (g[2] - g[0]) * i / 6, g[1] + (g[3] - g[1]) * i / 6, 1);
+    await mouse('mouseReleased', g[2], g[3], 0); await sleep(300); return split();
+  };
+  const sv = []; for (const [front, name, side] of [['pa.pdf', 'pb.pdf', 'right'], ['pa.pdf', 'one.docx', 'right'], ['pa.pdf', 'm1.md', 'right'], ['one.docx', 'two.docx', 'right'], ['one.docx', 'pb.pdf', 'right'], ['m1.md', 'm2.md', 'right'], ['m2.md', 'm2.md', 'right'], ['pa.pdf', 'pb.pdf', 'left'], ['two.docx', 'm1.md', 'left'], ['pa.pdf', 'pa.pdf', 'left']]) sv.push(await drag(front, name, side));
+  ok('Split view: a tab dragged to the right or left half stands next to the other one (PDF, Word, Markdown)', J(sv) === J([['pa.pdf', 'pb.pdf', '1 pdf'], ['pa.pdf', 'one.docx', 'Erstes Word'], ['pa.pdf', 'm1.md', 'Erste Notiz'], ['one.docx', 'two.docx', 'Zweites Word'], ['one.docx', 'pb.pdf', '1 pdf'], ['m1.md', 'm2.md', 'Zweite Notiz'], ['m1.md', 'm2.md', 'Zweite Notiz'],
+    ['pb.pdf', 'pa.pdf', '1 pdf'], ['m1.md', 'two.docx', 'Zweites Word'], ['pa.pdf', 'pb.pdf', '1 pdf']]), sv);
+  await drag('m1.md', 'm2.md', 'right');
+  const sd = await run(`${NAME}const r=[],st=()=>r.push([nameOf(TAB),nameOf(TABS.find(t=>'tab:'+t.id===SPV.src)),TABS.filter(tabDirty).map(nameOf).join(),$i('spvBody').innerText.trim()]);type(TAB,'# Neu eins\\n');st();await spvSwap();await w(100);st();type(TAB,'# Neu zwei\\n');await tabSwitch(byName('pa.pdf'));await w(100);st();
+    pushHist();S.pages[0].objs.push({type:'rect',x:20,y:20,w:50,h:30,color:'#000000',lw:1,fill:'none'});markDirty();await spvSwap();await w(300);r.push([nameOf(TAB),TABS.filter(tabDirty).map(nameOf).join(),TAB.md.ta.value,byName('pa.pdf').snap.objs[0].length,byName('m1.md').md.ta.value]);
+    await tabClose(TABS.find(t=>'tab:'+t.id===SPV.src));await tabClose(TABS.find(t=>'tab:'+t.id===SPV.src));await w(100);r.push([SPV.on,TABS.length]);return r`);
+  ok('Split view: swapping and switching keep text, objects and unsaved state with their own document; closing the right tab ends it', J(sd) === J([['m1.md', 'm2.md', 'm1.md', 'Zweite Notiz'], ['m2.md', 'm1.md', 'm1.md', 'Neu eins'], ['pa.pdf', 'm1.md', 'm1.md,m2.md', 'Neu eins'],
+    ['m1.md', 'pa.pdf,m1.md,m2.md', '# Neu eins\n', 1, '# Neu eins\n'], [false, 5]]) && rd('m1.md') === '# Erste Notiz\n' && rd('m2.md') === '# Zweite Notiz\n', sd);
+  const live = await run(`${NAME}await tabSwitch(byName('m2.md'));spvOpenSrc('self');type(TAB,'# Vorschau\\n');await w(500);const r=[$i('spvBody').innerText.trim(),SPV.src,!!$i('spvBody').querySelector('input:not(:disabled),textarea')];spvOpen(false);return r`);
+  ok('Split view: the text on the left and its own preview on the right, which follows the typing', J(live) === J(['Vorschau', 'self', false]), live);
 } catch (e) { ok('Lauf ohne Ausnahme', false, String(e && e.stack || e)); }
 await kill();
 for (const d of [profile, dir]) try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) {}
