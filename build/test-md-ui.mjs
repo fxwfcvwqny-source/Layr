@@ -247,6 +247,13 @@ try {
   dl.push(await dlS()); await chordL('z', 'KeyZ', 90); dl.push(await dlS()); await chordL('s', 'KeyS', 83); dl.push(await dlS());
   await run(`${TX}save=__save;setTool('select');await mdSaveTab(t2,false,true);spvOpen(false)`);
   ok('Task box ticked on the right, then drawn on the PDF on the left (mouse): Ctrl+Z and Ctrl+S belong to the PDF', J(dl) === J([[true, true], [1, true, true, 0], [0, true, true, 0], [0, true, true, 1]]), dl);
+  // the focus on the right: no key or paste edits the PDF on the left, the column keeps scrolling
+  await run(`${TX}await tabSwitch(byName('pb.pdf'));spvOpenSrc('tab:'+t2.id);await w(300);setTool('select');pushHist();S.pages[0].objs.push({type:'rect',x:40,y:40,w:50,h:30,color:'#000000',lw:1,fill:'none'});markDirty();selectItems(0,[S.pages[0].objs.at(-1)]);redraw(0)`);
+  const fr = await run(`${TX}const P=S.pages[0],sn=()=>JSON.stringify([P.objs,S.tool]),a=sn(),r=[];copySel();$i('spvBody').firstChild.focus();
+    r.push([key('Delete'),key('Backspace'),key('ArrowDown'),key('ArrowRight',{shiftKey:true}),key('d',{ctrlKey:true}),key('a',{ctrlKey:true}),key('r')].some(x=>x),sn()===a);
+    const d=new DataTransfer();d.setData('application/x-layr',CLIP.stamp);document.activeElement.dispatchEvent(new ClipboardEvent('paste',{clipboardData:d,bubbles:true,cancelable:true}));r.push(sn()===a);
+    document.activeElement.blur();selectItems(0,[P.objs.at(-1)]);const n=P.objs.length;key('Delete');r.push(n-P.objs.length);spvOpen(false);return r`);
+  ok('Split view, focus on the right: Delete, arrows, duplicate, tool keys and paste leave the PDF on the left alone', J(fr) === J([false, true, true, 1]), fr);
   await run(`${TX}await tabSwitch(t1);mdView(t1,'read');spvOpenSrc('self');await w(100)`); await tick(1);
   const own = await run(`${TX}const r=[...st().slice(0,2),t1.md.doc.querySelectorAll('input')[1].checked];t1.md.doc.querySelectorAll('input')[0].click();await w(400);r.push(box(0).checked,box(1).checked);flip(true);mdPlan(t1);await w(3300);flip(false);r.push(t1.md.dirty);spvOpen(false);return r`);
   ok('Task boxes on the right: the same document in both columns stays in step, autosave writes it', J(own) === J([T1.replace('[ ] links b', '[x] links b'), true, true, true, true, false]) && rd('t1.md') === T1.replaceAll('[ ]', '[x]'), [own, rd('t1.md')]);

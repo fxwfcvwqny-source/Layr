@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-L38t07mlSz4BNyxsgnGdt/kPHmrbZt5J0CSsiuw0jOI=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-p2fvSLd67qlRtibESZsOCp5Kl1Dnn1s2SLvaAsOfjak=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -7102,7 +7102,7 @@ function cropKey(e){if(e.key==='Tab'){CRP.edge=CROP_EDGES[(CROP_EDGES.indexOf(CR
   const o=CRP.o,d=(e.shiftKey?10:1),pos=ed==='ml'?o.x:ed==='mr'?o.x+o.w:ed==='mt'?o.y:o.y+o.h,v=pos+(horiz?dx:dy)*d;
   if(!CRP.hist){pushHist();CRP.hist=true;CRP.hu=H.u.length}
   cropDrag(o,{orig:JSON.parse(JSON.stringify(o)),mode:ed},horiz?v:0,horiz?0:v);CRP.kb=true;redraw(CRP.p);markDirty();cropSay();return true}
-addEventListener('keydown',e=>{if(CRP&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.isComposing&&!document.querySelector('.modal:not([hidden])')&&(!e.target||!/^(TEXTAREA|INPUT)$/.test(e.target.tagName)||e.target.type==='range')&&cropKey(e)){e.preventDefault();e.stopImmediatePropagation();return}
+addEventListener('keydown',e=>{if(spvFocus())return;if(CRP&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.isComposing&&!document.querySelector('.modal:not([hidden])')&&(!e.target||!/^(TEXTAREA|INPUT)$/.test(e.target.tagName)||e.target.type==='range')&&cropKey(e)){e.preventDefault();e.stopImmediatePropagation();return}
   if(!CRP||e.ctrlKey||e.altKey||e.metaKey||e.isComposing||(e.key!=='Enter'&&e.key!=='Escape')||document.querySelector('.modal:not([hidden])'))return;
   const t=e.target;if(e.key==='Enter'&&t&&(t.tagName==='TEXTAREA'||(t.tagName==='INPUT'&&t.type!=='range')))return;e.preventDefault();e.stopImmediatePropagation();cropEnd(e.key==='Enter')},true);
 function updImgUI(){const sec=document.getElementById('imgSec');if(!sec)return;const o=imgTarget();sec.hidden=!o;if(!o)return;const v=Math.round((o.alpha||1)*100);$('#imgAlpha').value=v;$('#imgAlphaV').textContent=v+' %'}
@@ -7123,7 +7123,7 @@ function updImgUI(){const sec=document.getElementById('imgSec');if(!sec)return;c
     const s=getSelection();if(s&&!s.isCollapsed&&String(s).trim())return;if(!e.clipboardData||!copySel())return;e.preventDefault();
     e.clipboardData.setData('text/plain',clipText());
     e.clipboardData.setData('application/x-layr',CLIP.stamp)});
-  addEventListener('paste',e=>{const t=e.target;if(MDON()||editorEl||(t&&(t.tagName==='TEXTAREA'||t.tagName==='INPUT'||t.isContentEditable)))return;if(!S.pages.length||!e.clipboardData)return;
+  addEventListener('paste',e=>{const t=e.target;if(spvFocus()||MDON()||editorEl||(t&&(t.tagName==='TEXTAREA'||t.tagName==='INPUT'||t.isContentEditable)))return;if(!S.pages.length||!e.clipboardData)return;
     let fs=[...(e.clipboardData.files||[])].filter(f=>/^image\//.test(f.type));
     if(!fs.length)fs=[...(e.clipboardData.items||[])].filter(x=>x.kind==='file'&&/^image\//.test(x.type)).map(x=>x.getAsFile()).filter(Boolean);
     if(!fs.length){if(CLIP&&e.clipboardData.getData('application/x-layr')===CLIP.stamp){e.preventDefault();pasteClip()}return}e.preventDefault();const tg=lastPtr&&pageAt(lastPtr[0],lastPtr[1]);insertImages(fs,tg?tg.p:null,tg?tg.pt:null)})}
@@ -7709,7 +7709,7 @@ function fnStart(){if(fnEdit||saveLock||!S.bytes||S.sample)return;closeEditor();
   inp.addEventListener('blur',()=>fin(true))}
 fnEl.addEventListener('click',fnStart);fnEl.addEventListener('mouseenter',()=>{if(MDON())return;fnEl.title=S.name+' · '+tr('Klicken zum Umbenennen (F2)')});fnEl.tabIndex=0;fnEl.setAttribute('role','button');
 fnEl.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key==='F2'){e.preventDefault();fnStart()}});
-addEventListener('keydown',e=>{if(e.key==='F2'&&!fnEdit&&!e.target.closest('input,textarea,select,.modal')&&!editorEl){e.preventDefault();fnStart()}});
+addEventListener('keydown',e=>{if(e.key==='F2'&&!fnEdit&&!spvFocus()&&!e.target.closest('input,textarea,select,.modal')&&!editorEl){e.preventDefault();fnStart()}});
 
 /* ---------- Updates selbst installieren (Oberfläche) ----------
    Gefundene Updates lädt die Desktop-App im Hintergrund, prüft sie (sha512) und installiert sie beim Neustart
@@ -9561,6 +9561,7 @@ addEventListener('keydown',e=>{
   if(mod&&!e.altKey&&k==='tab'){e.preventDefault();tabStep(e.shiftKey?-1:1);return}
   if(mod&&!e.altKey&&(k==='pagedown'||k==='pageup')){e.preventDefault();tabStep(k==='pagedown'?1:-1);return}
   if(mod&&!e.altKey&&!e.shiftKey&&k==='w'){e.preventDefault();if(TABS.length>1)tabClose(TAB);return}
+  if(spvFocus()&&(mod?/^[adgyz\[\]{}]$/.test(k):k!=='escape'&&k!=='f3'))return;   // the keys that edit the PDF
   if(mod&&k==='z'&&!e.shiftKey){e.preventDefault();undo()}
   else if(mod&&(k==='y'||(k==='z'&&e.shiftKey))){e.preventDefault();redo()}
   else if(mod&&k==='s'){e.preventDefault();save(e.shiftKey)}
@@ -10014,6 +10015,7 @@ addEventListener('keydown',e=>{
   if(e.repeat&&!e.ctrlKey&&!e.altKey)return;
   const c=kbCombo(e);if(!c||kbModalOpen())return;
   const a=KB_DEF.find(x=>kbGet(x)===c&&(!x.when||x.when())),custom=a&&kbGet(a)!==a.def;
+  if(a&&spvFocus()&&(a.g==='Objekte'||a.g==='Werkzeuge'||['undo','redo','imgCrop','chars','dictate'].includes(a.id)))return;   // these would edit the PDF on the left
   if(kbTyping(e.target)){if(a&&a.text&&(custom||!a.native)){e.preventDefault();e.stopImmediatePropagation();a.run()}return}
   if(a){if(!custom&&a.native)return;e.preventDefault();e.stopImmediatePropagation();a.run();return}
   // Standardtaste einer Aktion, die woanders liegt oder entfernt wurde: nichts mehr auslösen
@@ -11990,6 +11992,8 @@ function spvTask(e){const t=SPV.md,cb=e.target;if(!t||!cb.matches('input[data-md
 function spvKey(e){const t=SPV.md,m=t&&t.md;if(!m||!m.ta||!$('#spvBody').contains(e.target))return false;
   const c=kbCombo(e),a=c==='Ctrl+Shift+Z'?'redo':c&&['undo','redo','save','saveAs'].find(id=>kbOf(id)===c);if(!a)return false;
   if(a==='undo'||a==='redo'){mdHistGo(a==='undo'?-1:1,t);e.target.focus({preventScroll:true});spvMdDraw()}else mdSaveTab(t,a==='saveAs');return true}
+// the focus is in a Markdown or Word document on the right: keys and paste must not edit the PDF on the left
+function spvFocus(){return !!SPV.md&&$('#spvBody').contains(document.activeElement)}
 // a press outside the right column ends its focus: the page of a PDF keeps the browser from moving it, and spvKey would go on sending the keys to the right
 addEventListener('pointerdown',e=>{const b=$('#spvBody'),a=document.activeElement;if(b&&b.contains(a)&&!b.contains(e.target))a.blur()},true);
 function spvMdSoon(t){if(!t||SPV.md!==t)return;clearTimeout(SPV.mT);SPV.mT=setTimeout(spvMdDraw,250)}
