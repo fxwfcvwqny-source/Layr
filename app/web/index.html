@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-UDOnBDntXaUhzCcuL0hZGyLuir0Nqbptwo2+r9mblj4=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-xJLUGc+RaCZRfd1+aoqJz6FthnH0dio/WrjDGdwa5G8=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -10989,9 +10989,10 @@ async function imPagesRun(o){const list=prParse($('#imRange').value,S.pages.leng
 
 /* ---------- 3.6: Seitenspalte (für Vergleich und geteilte Ansicht) ----------
    Zeigt die Seiten eines pdf.js-Dokuments in einem Container, gezeichnet erst, wenn sie sichtbar werden. */
-function pcMake(box,doc,o={}){const pc={box,doc,pages:[],gen:0,obs:null,w:0,objs:o.objs||null};box.innerHTML='';box.classList.add('pc');
+function pcMake(box,doc,o={}){const pc={box,doc,pages:[],gen:0,obs:null,w:0,objs:o.objs||null,dead:false};box.innerHTML='';box.classList.add('pc');
   pc.obs=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting)pcDraw(pc,+e.target.dataset.i)},{root:box,rootMargin:'400px 0px'});
   pc.ready=(async()=>{for(let i=0;i<doc.numPages;i++){let vp;try{vp=(await doc.getPage(i+1)).getViewport({scale:1})}catch(e){vp={width:595,height:842}}
+      if(pc.dead)return;   // destroyed meanwhile: the box may already show something else
       const el=document.createElement('div');el.className='pc-pg';el.dataset.i=i;el.style.aspectRatio=vp.width+'/'+vp.height;if(o.zoom)el.style.width=pcWidth(vp.width)+'px';const n=document.createElement('span');n.className='pc-n';n.textContent=i+1;el.appendChild(n);
       box.appendChild(el);pc.pages.push({el,w:vp.width,h:vp.height,done:0});pc.obs.observe(el)}})();
   return pc}
@@ -11001,7 +11002,7 @@ async function pcDraw(pc,i){const P=pc.pages[i];if(!P)return;const W=Math.round(
     if(pc.objs&&pc.objs[i]&&pc.objs[i].length){const x=c.getContext('2d');x.setTransform(W/P.w,0,0,W/P.w,0,0);for(const o of pc.objs[i])if(!SCREEN_ONLY.has(o.type))try{drawObj(x,o)}catch(e){}}
     c.className='pc-cv';const old=P.el.querySelector('.pc-cv');if(old)old.replaceWith(c);else P.el.prepend(c)}catch(e){P.done=0}}
 function pcRefresh(pc){for(const P of pc.pages)P.done=0;for(const P of pc.pages){const r=P.el.getBoundingClientRect(),b=pc.box.getBoundingClientRect();if(r.bottom>b.top-400&&r.top<b.bottom+400)pcDraw(pc,+P.el.dataset.i)}}
-function pcDestroy(pc){if(!pc)return;try{pc.obs.disconnect()}catch(e){}pc.box.innerHTML='';pc.box.classList.remove('pc')}
+function pcDestroy(pc){if(!pc)return;pc.dead=true;try{pc.obs.disconnect()}catch(e){}pc.box.innerHTML='';pc.box.classList.remove('pc')}
 // Geteilte Ansicht: Seiten im Maßstab des Hauptfensters (S.zoom), damit gleiche Seiten auch gleich hoch sind
 function pcWidth(w){const k=DPR();if(MDON())return Math.max(80,Math.min($('#spvBody').clientWidth-40,Math.round(w*1.6)));   // beside a Markdown or Word tab there is no PDF zoom to match: fit the column
   return Math.max(1,Math.round(w*S.zoom*k))/k}

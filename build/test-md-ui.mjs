@@ -237,6 +237,9 @@ try {
   for (const text of ['n', '\u306b', '\u306b\u307b', '\u306b\u307b\u3093']) await cdp('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length });
   await cdp('Input.insertText', { text: '\u65e5\u672c' }); const i1 = await u2(); await chord('z', 'KeyZ', 90, 2); const i2 = await u2();
   ok('IME composition is one undo step', i1[1] === i0[1] + 1 && i2[0] === i0[0], [i0, i1, i2]);
+  // ---- side by side and compare: what is left behind
+  const stray = await run(`const box=document.createElement('div'),go=[],page={getViewport:()=>({width:100,height:100})},pc=pcMake(box,{numPages:2,getPage:()=>new Promise(r=>go.push(r))});pcDestroy(pc);go[0](page);await w(50);if(go[1])go[1](page);await pc.ready;return box.children.length`);
+  ok('Split view: a column that was closed while its pages load adds no page any more', stray === 0, stray);
 } catch (e) { ok('Lauf ohne Ausnahme', false, String(e && e.stack || e)); }
 await kill();
 for (const d of [profile, dir]) try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) {}
