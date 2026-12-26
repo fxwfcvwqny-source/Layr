@@ -292,4 +292,51 @@ function readDocx(buffer) {
     return { ok: true, parts, images: pictures(buffer, entries, rels) };
   } catch (e) { return fail('bad'); }
 }
-module.exports = { readDocx, DOCX_MAX_FILE };
+
+// For editing the whole package goes to Docxodus, which unpacks every part and shows every picture. So all entries must keep the limits
+// here (XML parts as above, anything else DOCX_MAX_FILE each and DOCX_MAX_OTHER together) and really have the declared size, and a
+// picture that readDocx would leave out refuses the file. Same answer as readDocx, never throws.
+const DOCX_MAX_OTHER = 50 * MB, DOCX_MAX_DEPTH = 200;
+const XML_NAME = /\.(xml|rels|vml)$/i;
+// Deepest element nesting; the parser behind Docxodus works recursively. Comments, CDATA and instructions do not count.
+function xmlDepth(text) {
+  let depth = 0, deepest = 0;
+  const past = (end, from) => { const i = text.indexOf(end, from); return i < 0 ? text.length : i + end.length; };
+  for (let p = text.indexOf('<'); p >= 0; p = text.indexOf('<', p)) {   // one pass, every character is looked at once
+    const c = text[p + 1];
+    if (c === '?') { p = past('?>', p); continue; }
+    if (c === '!') { p = text.startsWith('<!--', p) ? past('-->', p + 4) : text.startsWith('<![CDATA[', p) ? past(']]>', p) : p + 2; continue; }
+    if (c === '/') { depth--; p += 2; continue; }
+    let e = p + 1;
+    for (; e < text.length && text[e] !== '>'; e++) if (text[e] === '"' || text[e] === "'") { e = text.indexOf(text[e], e + 1); if (e < 0) return deepest; }
+    if (text[e - 1] !== '/') deepest = Math.max(deepest, ++depth);
+    p = e;
+  }
+  return deepest;
+}
+function checkDocxForEdit(buffer) {
+  const r = readDocx(buffer);
+  if (!r.ok) return r;
+  try {
+    let xml = 0, other = 0, pixels = 0;
+    for (const [name, e] of readIndex(buffer).entries) {
+      const isXml = XML_NAME.test(name);
+      if (isXml) xml += e.usize; else other += e.usize;
+      if (e.usize > (isXml ? DOCX_MAX_PART : DOCX_MAX_FILE) || xml > DOCX_MAX_TOTAL || other > DOCX_MAX_OTHER || (e.usize >= DOCX_RATIO_FROM && e.usize > e.csize * DOCX_MAX_RATIO)) return fail('limit');
+      const data = inflate(buffer, e);
+      if (data === null) return fail('bad');
+      if (isXml) {
+        const text = data.toString('utf8');
+        if (/<!DOCTYPE|<!ENTITY/i.test(text)) return fail('bad');
+        if (xmlDepth(text) > DOCX_MAX_DEPTH) return fail('limit');
+      } else if (data.length >= 4 && (data.readUInt32BE(0) === 0x89504e47 || data.toString('latin1', 0, 4) === 'GIF8' || data.readUIntBE(0, 3) === 0xffd8ff)) {
+        const info = imageInfo(data);
+        if (!info) return fail('bad');
+        pixels += info.width * info.height;
+        if (info.width > DOCX_MAX_SIDE || info.height > DOCX_MAX_SIDE || info.width * info.height > DOCX_MAX_PIXELS || pixels > DOCX_MAX_PIXELS_TOTAL) return fail('limit');
+      }
+    }
+    return r;
+  } catch (e) { return fail('bad'); }
+}
+module.exports = { readDocx, checkDocxForEdit, DOCX_MAX_FILE };

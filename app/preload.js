@@ -13,6 +13,8 @@ contextBridge.exposeInMainWorld('werkbank', {
   mdOpen: (id, f, kind) => { try { return ipcRenderer.invoke('md-open', String(id || ''), f instanceof File ? webUtils.getPathForFile(f) : null, kind === 'docx' ? 'docx' : undefined); } catch (e) { return Promise.resolve(null); } },
   mdOpenTicket: (id, t) => ipcRenderer.invoke('md-open-ticket', String(id || ''), String(t || '')),
   mdSave: (id, text, saveAs, auto) => ipcRenderer.invoke('md-save', String(id || ''), typeof text === 'string' ? text : null, !!saveAs, !!auto),
+  docxEdit: id => ipcRenderer.invoke('docx-edit', String(id || '')),
+  docxParts: (id, data) => ipcRenderer.invoke('docx-parts', String(id || ''), data instanceof Uint8Array ? data : null),
   mdDraft: (id, text) => ipcRenderer.invoke('md-draft', String(id || ''), typeof text === 'string' ? text : null),
   mdDraftDrop: id => ipcRenderer.send('md-draft-drop', String(id || '')),
   mdDraftBase: (id, discarded) => ipcRenderer.send('md-draft-base', String(id || ''), !!discarded),

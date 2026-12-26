@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-hR2idk/2g9ESzgL5xPgNCcF5maDMO3MVvjdOTr2hbRg=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-rH/JFlA240J8ogBBUb59ek7HuGjxD5fW+YicK+CHwJQ=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -1728,7 +1728,7 @@ input[type=range]{height:24px}
 body.md-on :is(.tools,.thumbs,.panel){display:none!important}
 body.md-on .viewwrap>:not(#mdArea):not(#spvPane):not(#drop):not(#ldBar){display:none!important}
 body.md-on :is(#bNew,#bMerge,#bPages,#bRecent,#bSave,#bThumbs,#bTglTools,#bTglSide,#bViewMenu,#bMic,#bNotes,#bPanel,#hdrSave,#hdrForm,#hdrLock),body.md-ro :is(#bUndo,#bRedo,#bRedo+.sep){display:none!important}   /* a Word document is read only: nothing to undo */
-body.md-ro #autoHdr{display:none}
+body.md-dx #autoHdr{display:none}
 #mdArea{position:absolute;inset:0;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--desk)}
 #wrap.split #mdArea{right:var(--spv-w,50%)}
 @media (max-width:860px){#wrap.split #mdArea{right:0;bottom:45%}}
@@ -1750,6 +1750,11 @@ body.md-on .spv-sync,.spv:has(.spv-md) .spv-sync{display:none}
 #wrap.split #mdArea{container-type:inline-size}
 @container (max-width:620px){.md-bar{gap:6px;padding-inline:8px}.md-bar .seg button span{display:none}.md-bar .seg button{padding:0 8px}.md-state{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}
 .dx-ro{color:var(--muted);font-size:13px}
+.dx-tools{overflow-x:auto}.dx-tools .fsep{flex:none;width:1px;height:20px;background:var(--line);margin:0 3px}.dx-tools .ib{flex:none}.dx-tools [aria-pressed="true"]{background:var(--accent-soft);color:var(--accent)}
+.dxe{position:absolute;inset:0;overflow:auto;outline:none;background:var(--desk);color:#000;color-scheme:light;-webkit-user-select:text;user-select:text}
+.dxe #pagination-container.page-container{background:none!important}   /* the pages stay white, the desk behind them is Layr's */
+.dxe [contenteditable]:focus-visible{outline:none}   /* the caret shows the focus */
+html.night .dxe .page-box{filter:invert(.88) hue-rotate(180deg)}
 .md-note{flex:none;padding:8px 14px;background:var(--accent-soft);border-bottom:1px solid var(--line);color:var(--ink);line-height:1.4}
 .md-stack{position:relative;flex:1;min-height:0}
 /* find: hits are painted with the Highlight API, the document stays untouched. A text field cannot be painted, so in the edit view a
@@ -1878,6 +1883,21 @@ html.night .dx-doc{filter:invert(.88) hue-rotate(180deg)}
       <div class="md-note" id="mdGone" role="note" hidden>Die Originaldatei gibt es nicht mehr. Beim Speichern wird sie neu angelegt.</div>
       <div class="md-note" id="mdUnread" role="note" hidden>Die Originaldatei lässt sich nicht lesen. Beim Speichern fragt Layr, ob sie überschrieben werden soll.</div>
       <div class="md-note" id="dxNote" role="note" hidden></div>
+      <div class="md-bar dx-tools" id="dxTools" role="toolbar" aria-label="Text formatieren" hidden>
+        <button type="button" class="ib" id="dxB" aria-pressed="false" title="Fett (Strg+B)"><svg class="ph" aria-hidden="true"><use href="#ph-text-b"/></svg></button>
+        <button type="button" class="ib" id="dxI" aria-pressed="false" title="Kursiv (Strg+I)"><svg class="ph" aria-hidden="true"><use href="#ph-text-italic"/></svg></button>
+        <button type="button" class="ib" id="dxU" aria-pressed="false" title="Unterstrichen (Strg+U)"><svg class="ph" aria-hidden="true"><use href="#ph-text-underline"/></svg></button>
+        <span class="fsep"></span>
+        <button type="button" class="ib" id="dxUl" title="Aufzählung"><svg class="ph" aria-hidden="true"><use href="#ph-list-bullets"/></svg></button>
+        <button type="button" class="ib" id="dxOl" title="Nummerierte Liste"><svg class="ph" aria-hidden="true"><use href="#ph-list-numbers"/></svg></button>
+        <span class="fsep"></span>
+        <button type="button" class="ib" id="dxUndo" title="Rückgängig (Strg+Z)"><svg class="ph" aria-hidden="true"><use href="#ph-arrow-counter-clockwise"/></svg></button>
+        <button type="button" class="ib" id="dxRedo" title="Wiederholen (Strg+Y)"><svg class="ph" aria-hidden="true"><use href="#ph-arrow-clockwise"/></svg></button>
+        <span class="fsep"></span>
+        <button type="button" class="ib" id="dxOut" title="Verkleinern (Strg+-)"><svg class="ph" aria-hidden="true"><use href="#ph-magnifying-glass-minus"/></svg></button>
+        <span class="md-state" id="dxZ"></span>
+        <button type="button" class="ib" id="dxIn" title="Vergrößern (Strg++)"><svg class="ph" aria-hidden="true"><use href="#ph-magnifying-glass-plus"/></svg></button>
+      </div>
       <div class="md-stack" id="mdStack">
         <div class="findbar" id="mdFind" role="search" aria-label="Suchen" hidden>
           <svg class="ph" aria-hidden="true"><use href="#ph-magnifying-glass"/></svg>
@@ -8609,7 +8629,7 @@ async function tabOpenWith(fn,noReuse){const h=await tabOpen_(noReuse);let r=fal
   return true}
 // openPdf meldet keinen Fehler zurück; geklappt hat es, wenn danach andere Bytes geladen sind
 async function tabLoad(bytes,name,opt){const b0=S.bytes;await openPdf(bytes,name,opt);return S.bytes!==b0}
-const tabDirty=t=>t.kind==='md'?!!(t.md&&(t.md.dT&&mdDirtyCheck(t,true),t.md.dirty)):t===TAB?!!(S.dirty&&!S.sample&&S.bytes)||!!((saveLock||!S.bytes)&&t.snap&&t.snap.dirty&&!t.snap.sample):!!(t.snap&&t.snap.dirty&&!t.snap.sample);   // while loading, the target's changes are still only in its snapshot
+const tabDirty=t=>t.kind==='md'?!!(t.md&&(t.md.ed&&dxeSync(t),t.md.dT&&mdDirtyCheck(t,true),t.md.dirty)):t===TAB?!!(S.dirty&&!S.sample&&S.bytes)||!!((saveLock||!S.bytes)&&t.snap&&t.snap.dirty&&!t.snap.sample):!!(t.snap&&t.snap.dirty&&!t.snap.sample);   // while loading, the target's changes are still only in its snapshot
 function tabSwitch(t){return tabGate(()=>tabSwitch_(t))}
 function tabStep(d){if(TABS.length<2)return;const k=TABS.indexOf(TAB);tabSwitch(TABS[(k+d+TABS.length)%TABS.length])}
 function tabClose(t){if(!t)return;return tabGate(async()=>{armOff();lnPreOff();
@@ -8673,7 +8693,7 @@ try{new ResizeObserver(()=>tabInd()).observe(document.getElementById('tabBar'))}
 try{new MutationObserver(()=>tabRender()).observe($('#fname'),{childList:true,characterData:true,subtree:true})}catch(e){}
 // Schließen der App: alle Tabs berücksichtigen
 // Text still being typed (open editor, task or note field) belongs to the document before it says whether it is clean
-window.__wbState=()=>{const st=()=>(closeEditor(),tkFlush(),ntFlush(),{dirty:rbBusy||dsBusy||TABS.some(tabDirty)||!!(S.dirty&&!S.sample&&S.bytes),auto:!!S.autoSave,rev:(S.rev||0)+mdRev});   // rev: counts every change, so a later question can tell whether something was changed since
+window.__wbState=()=>{const st=()=>(closeEditor(),tkFlush(),ntFlush(),dxeFlush(),{dirty:rbBusy||dsBusy||TABS.some(tabDirty)||!!(S.dirty&&!S.sample&&S.bytes),auto:!!S.autoSave,rev:(S.rev||0)+mdRev});   // rev: counts every change, so a later question can tell whether something was changed since
   const run=TABS.map(t=>t.md&&t.md.saving).filter(Boolean);return run.length?Promise.all(run).then(st):st()};   // wait for a running Markdown autosave
 window.__wbSaveForClose=async()=>{const stay=m=>{toast(tr(m),1);return false},pwOpen=()=>{const d=$('#pwDlg');return!d.hidden&&!d._ah};   // _ah: answered, only fading out
   for(let n=0;(tabBusy||rbBusy||dsBusy)&&!pwOpen()&&n<TAB_WAIT;n++)await tabSleep(25);   // a tab is still loading: save only when S belongs to TAB again
@@ -8702,21 +8722,21 @@ function mdParkS(toMd=!!TAB&&TAB.kind==='md'){mdQuietS(toMd);S.bytes=null;S.dirt
 // leave the current tab for a Markdown tab (inside tabGate): a PDF tab is captured and S parked, a Markdown tab just remembers its scroll
 function mdLeavePdf(){const from=TAB;if(from&&from.kind==='md'){mdLeave(from);return}
   mdQuietS(true);if(from){if(S.bytes)from.snap=tabCapture();LASTPDF=from}mdParkS(true)}
-function mdLeave(t){const m=t&&t.md;if(!m||!m.rd)return;if(!m.rd.hidden)m.sRead=m.rd.scrollTop;if(m.ta&&!m.ta.hidden)m.sEdit=m.ta.scrollTop}
+function mdLeave(t){const m=t&&t.md;if(!m||!m.rd)return;if(m.typed)dxeCommit(t);if(!m.rd.hidden)m.sRead=m.rd.scrollTop;{const e=m.ta||m.ew;if(e&&!e.hidden)m.sEdit=e.scrollTop}}
 function mdBar(t){t=t||TAB;if(!t||t!==TAB||t.kind!=='md'||!t.md||!t.md.rd)return;const m=t.md;
   $('#mdBtnRead').setAttribute('aria-pressed',m.view==='read'?'true':'false');$('#mdBtnEdit').setAttribute('aria-pressed',m.view==='edit'?'true':'false');
   $('#mdName').textContent=m.name;$('#mdName').title=m.name;$('#mdDot').hidden=!m.dirty;$('#mdNote').hidden=!m.mixed;$('#mdLocked').hidden=!m.locked;$('#mdGone').hidden=m.force!=='gone';$('#mdUnread').hidden=m.force!=='unreadable';
-  const disc=m.disc!=null,st=m.ro?'':m.dirty?'Nicht gespeichert':'Gespeichert',sEl=$('#mdState');$('#mdResTx').hidden=disc;$('#mdDiscTx').hidden=$('#mdUndisc').hidden=!disc;$('#mdDiscard').hidden=disc||!!m.force;   // without a readable original there is nothing to go back to
+  const disc=m.disc!=null,st=m.ro&&!m.dirty?'':m.dirty?'Nicht gespeichert':'Gespeichert',sEl=$('#mdState');$('#mdResTx').hidden=disc;$('#mdDiscTx').hidden=$('#mdUndisc').hidden=!disc;$('#mdDiscard').hidden=disc||!!m.force;   // without a readable original there is nothing to go back to
   $('#mdRestored').hidden=!m.paused&&!disc;if(sEl.dataset.st!==st){sEl.dataset.st=st;sEl.textContent=st}   // a status speaks on every change of its text
-  for(const id of ['mdSeg','mdBtnRead','mdBtnEdit','mdSave','mdSaveAs'])$('#'+id).hidden=!!m.ro;   // Word documents are read only
-  $('#dxRo').hidden=!m.ro;$('#mdBar').setAttribute('aria-label',m.ro?'Word-Dokument':'Markdown');
+  for(const id of ['mdSave','mdSaveAs'])$('#'+id).hidden=!!m.ro;   // a Word file is never written back
+  $('#dxRo').hidden=!m.noEdit;$('#dxTools').hidden=!m.ew||m.view!=='edit';$('#mdBtnEdit').disabled=!!m.noEdit;dxeBar(m);$('#mdBar').setAttribute('aria-label',m.ro?'Word-Dokument':'Markdown');
   const notes=$('#dxNote');notes.replaceChildren(...(m.ro?m.notes:[]).map(s=>{const d=mdEl('div');d.textContent=s;return d}));notes.hidden=!notes.firstChild;
   const f=$('#fname');if(f.textContent!==m.name){f.textContent=m.name;f.title=m.name}}
 function mdHdr(){hdrZoom();const b=$('#bFit');b.title=tr(MDON()?'Zoom auf 100 % setzen':'An Breite anpassen');b.__dA=null;b.__sA=null;updUndo()}
-function mdShow(t){if(MF.open&&MF.t!==t)mdFindClose(true);const on=!!t&&t.kind==='md';const wasHidden=on&&!!t.md.pane&&t.md.pane.hidden;document.body.classList.toggle('md-on',on);document.body.classList.toggle('md-ro',on&&!!t.md.ro);$('#mdArea').hidden=!on;
+function mdShow(t){if(MF.open&&MF.t!==t)mdFindClose(true);const on=!!t&&t.kind==='md';const wasHidden=on&&!!t.md.pane&&t.md.pane.hidden;document.body.classList.toggle('md-on',on);document.body.classList.toggle('md-dx',on&&!!t.md.ro);$('#mdArea').hidden=!on;
   for(const x of TABS)if(x.kind==='md'&&x.md&&x.md.pane){const hide=!(on&&x===t);if(hide&&x.md.pane.contains(document.activeElement))document.activeElement.blur();x.md.pane.hidden=hide}   // never leave the focus in a hidden text field
   if(on){const f=$('#fname');f.textContent=t.md.name;f.title=t.md.name;mdView(t,t.md.view,false,wasHidden);spvMdFront()}
-  mdHdr();tabRender()}
+  if(!on)document.body.classList.remove('md-ro');mdHdr();tabRender()}
 function mdRenderRead(t){const m=t.md;if(m.ro)return;const v=m.ta.value;if(m.rtext===v)return;m.rtext=v;m.doc.replaceChildren(mdRender(v));
   for(const a of m.doc.querySelectorAll('a[data-md-url]'))a.title=a.getAttribute('data-md-url');
   if(!m.locked)for(const c of m.doc.querySelectorAll('input[data-md-line]'))c.disabled=false;
@@ -8733,9 +8753,9 @@ function mdTaskSet(m,cb){const ta=m.ta,v=ta&&ta.value;if(m.ro||m.locked||!ta||v!
 function mdTaskClick(t,e){const cb=e.target;if(!cb||!cb.matches||!cb.matches('input[data-md-line]'))return;
   if(!mdTaskSet(t.md,cb)){e.preventDefault();return}
   cb.focus({preventScroll:true,focusVisible:e.detail===0});mdHist(t.md);mdChanged(t)}
-function mdView(t,v,focus,fresh){const m=t.md;if(!m||!m.rd)return;if(m.ro)v='read';if(!fresh)mdLeave(t);   // fresh: the pane was just unhidden, its scrollTop reads 0 and must not overwrite the remembered position
-  if(v==='read')mdRenderRead(t);m.view=v;m.rd.hidden=v!=='read';if(m.ta)m.ta.hidden=v==='read';
-  const sc=v==='read'?m.rd:m.ta;sc.scrollTop=v==='read'?m.sRead:m.sEdit;if(focus)sc.focus({preventScroll:true});mdBar(t);if(MF.t===t){MF.cur=-1;mfRun(true)}}
+function mdView(t,v,focus,fresh){const m=t.md;if(!m||!m.rd)return;if(m.ro&&v==='edit'&&!m.ed){dxeOpen(t);return}if(v==='read'&&m.view==='edit'&&m.ed&&!dxeToRead(t))return;if(!fresh)mdLeave(t);   // fresh: the pane was just unhidden, its scrollTop reads 0 and must not overwrite the remembered position
+  if(v==='read')mdRenderRead(t);m.view=v;m.rd.hidden=v!=='read';if(m.ta)m.ta.hidden=v==='read';if(m.ew)m.ew.hidden=v==='read';if(t===TAB)document.body.classList.toggle('md-ro',!!m.ro&&v==='read');
+  const sc=v==='read'?m.rd:m.ta||m.ew;sc.scrollTop=v==='read'?m.sRead:m.sEdit;if(focus)sc.focus({preventScroll:true});mdBar(t);if(t===TAB)updUndo();if(m.ew&&v==='edit')m.ed.setZoom(mdZ);if(MF.t===t){MF.cur=-1;mfRun(true)}}
 const dxRegion=(rd,m)=>rd.setAttribute('aria-label',m.name+', '+tr('Word-Dokument, nur lesen'));
 function mdBuild(t){const m=t.md,pane=document.createElement('div');pane.className='md-pane';pane.hidden=true;pane.dataset.id=t.id;
   const rd=document.createElement('div');rd.className='md-read';rd.tabIndex=0;rd.setAttribute('data-noi18n','');rd.setAttribute('role','region');rd.setAttribute('aria-label',m.name);   // the document is user content: never translated
@@ -8762,7 +8782,7 @@ function mdHist(m){const o=m.hv,v=m.ta.value;if(v===o)return;const n=Math.min(o.
   else if(j&&!b&&!L.b&&p+a.length===L.p){L.a=a+L.a;L.p=p;L.t=now}
   else{m.hu.push({p,a,b,t:now});if(m.hu.length>MH_MAX)m.hu.shift()}
   m.hr=[];m.hv=v}
-function mdHistGo(d){const t=TAB,m=t&&t.md;if(!m||!m.ta)return;mdHist(m);const e=(d<0?m.hu:m.hr).pop();if(!e)return;(d<0?m.hr:m.hu).push(e);e.t=-1e9;
+function mdHistGo(d){const t=TAB,m=t&&t.md;if(m&&m.ed){dxeHist(t,d);return}if(!m||!m.ta)return;mdHist(m);const e=(d<0?m.hu:m.hr).pop();if(!e)return;(d<0?m.hr:m.hu).push(e);e.t=-1e9;
   const x=d<0?e.b:e.a,y=d<0?e.a:e.b;m.ta.setRangeText(y,e.p,e.p+x.length,'end');m.hv=m.ta.value;mdChanged(t);
   if(m.view==='read')mdRenderRead(t);else{m.ta.blur();m.ta.focus()}}   // focus scrolls to the caret
 // Large text of the same length as the saved one is compared debounced (150 ms), not on every input; now=true forces the exact answer (save, tab state, quit)
@@ -8778,8 +8798,8 @@ function mdDiscard(t){const m=t&&t.md;if(!m||!m.ta||!m.paused||m.force||m.busy)r
 function mdUndiscard(t){const m=t&&t.md;if(!m||!m.ta||m.disc==null||m.busy)return;const v=m.disc;m.disc=null;werkbank.mdDraftBase(t.id,false);mdPut(t,v,true);if(m.dirty)mdKeep(t);$('#mdDiscard').focus()}   // the draft was dropped with "discard": write it again at once
 // text size of the Markdown and Word tabs, 50 % to 300 %, the same for all of them; the place in the text stays
 let mdZ=1;
-function mdZoom(z){const m=TAB&&TAB.md;if(!m||!m.rd)return;const sc=m.view==='read'?m.rd:m.ta,at=sc.scrollTop/Math.max(1,sc.scrollHeight);
-  mdZ=clamp(Math.round(z*10)/10,.5,3);$('#wrap').style.setProperty('--mdz',mdZ);hdrZoom();sc.scrollTop=at*sc.scrollHeight;toast(`Zoom ${Math.round(mdZ*100)} %`)}
+function mdZoom(z){const m=TAB&&TAB.md;if(!m||!m.rd)return;const sc=m.view==='read'?m.rd:m.ta||m.ew,at=sc.scrollTop/Math.max(1,sc.scrollHeight);
+  mdZ=clamp(Math.round(z*10)/10,.5,3);$('#wrap').style.setProperty('--mdz',mdZ);hdrZoom();if(m.ed&&m.view==='edit'){m.ed.setZoom(mdZ);dxeBar(m)}sc.scrollTop=at*sc.scrollHeight;toast(`Zoom ${Math.round(mdZ*100)} %`)}
 // register a freshly opened file (answer of werkbank.mdOpen) as a new Markdown tab behind the current one; call inside tabGate
 // dx = the result of docxRender: a read-only Word tab (ro) without a text field
 function mdEnterNew(id,r,dx){const from=TAB;mdLeavePdf();
@@ -8797,9 +8817,71 @@ function dxeLoad(){if(!dxeP){dxeP=new Promise((res,rej)=>{const s=document.creat
     .then(async()=>{await window.Docxodus.initialize(new URL(DXE_DIR+'wasm/',document.baseURI).href);return window.Docxodus});
     dxeP.catch(()=>{dxeP=null})}   // the next try starts again
   return dxeP}
-function mdDrop(t){const m=t.md;if(!m)return;clearTimeout(m.dT);m.dT=0;clearTimeout(m.aT);m.aT=0;if(MF.t===t)mdFindClose(true);try{m.pane&&m.pane.remove()}catch(e){}
+/* m.ed = the editor of the tab, m.ew its pane (kept while the tab is open, so undo survives the reading view). Docxodus takes over a typed paragraph only
+   when the caret leaves it, so m.typed marks text it does not know yet; ver = its version (goes up with every change), base = the version that is saved,
+   shown = the one in the reading view, end = undo found nothing more, redo = steps that can be repeated. */
+async function dxeOpen(t){const m=t.md;if(m.opening||m.noEdit)return;m.opening=true;const hint='Word-Bearbeitung wird geladen…';toast(hint);
+  const fail=code=>{if(code==='docx-edit-bad'||code==='docx-edit-limit'||code==='docx-edit'){m.noEdit=true;mdBar(t)}toast(mdErrText(code,false,true),1)};
+  try{const r=await werkbank.docxEdit(t.id);if(!m.rd)return;if(!r||!r.ok){fail(r&&r.error);return}
+    let D;try{D=await dxeLoad()}catch(e){console.error(e);fail();return}
+    await mdFrame();   // opening blocks the page: show the hint first
+    if(!m.rd||TAB!==t)return;   // closed or left meanwhile: a hidden pane has no size to lay the pages out in
+    const w=mdEl('div','dxe');w.tabIndex=-1;w.setAttribute('data-noi18n','');w.setAttribute('role','region');w.setAttribute('aria-label',m.name+', '+tr('Word-Dokument bearbeiten'));m.pane.append(w);
+    let ed;try{ed=await D.createEditor(w,r.data,{paginated:true,headerFooter:true,comments:false,scale:mdZ,onEdit:()=>dxeCheck(t),
+      onEditFailed:e=>{console.warn('docxodus',e.code,e.message);toast('Diese Änderung ist an dieser Stelle nicht möglich.',1)}})}
+    catch(e){console.error(e);w.remove();if(m.rd)fail('docx-edit');return}
+    if(!m.rd||TAB!==t){ed.close();w.remove();return}
+    Object.assign(m,{ed,ew:w,typed:false,ver:ed.version,base:ed.version,shown:ed.version,end:true,redo:0});
+    w.addEventListener('input',()=>{m.typed=true;m.end=false;m.redo=0;mdRev++;dxeCheck(t)});
+    for(const ev of ['keyup','mouseup','paste','cut','focusout'])w.addEventListener(ev,()=>setTimeout(()=>dxeCheck(t),0));   // commands such as Enter change the document without an input event
+    w.addEventListener('keydown',e=>dxeKey(t,e),true);
+    for(const ev of ['click','auxclick'])w.addEventListener(ev,dxeLink,true);
+    mdView(t,'edit',true);const h=$('.toast');if(h&&h.textContent===tr(hint))animHide(h)}
+  finally{m.opening=false}}
+// brings m.dirty up to date without drawing anything
+function dxeSync(t){const m=t.md;if(!m.ed)return;const v=m.ed.version;if(v!==m.ver){m.ver=v;m.end=false;mdRev++;if(!m.hist)m.redo=0}
+  m.dirty=m.typed||m.ver!==m.base}
+function dxeCheck(t){const m=t.md;if(!m||!m.ed)return;const was=m.dirty;dxeSync(t);m.hu=m.end?[]:[1];m.hr=Array(m.redo).fill(1);
+  if(m.dirty!==was){tabRender();mdBar(t)}if(t===TAB){updUndo();dxeBar(m)}if(MF.t===t&&m.view==='edit')mfSoon(true)}
+// takes over the paragraph that is being typed; false = Docxodus refused it (it has put the old text back)
+function dxeCommit(t){const m=t.md;if(!m.ed)return true;const a=document.activeElement,typed=m.typed;
+  if(a&&a!==m.ew&&m.ew.contains(a))a.blur();
+  const ok=m.ed.flushActiveBlock()!==false;if(ok)m.typed=false;dxeCheck(t);return ok||!typed}
+function dxeFlush(){for(const t of TABS)if(t.md&&t.md.ed&&t.md.typed)dxeCommit(t)}
+function dxeHist(t,d){const m=t.md;if(m.view!=='edit')return;const v=m.ed.version,n=m.redo,typed=m.typed;m.hist=true;
+  try{d<0?m.ed.undo():m.ed.redo();m.typed=false;dxeSync(t);const moved=m.ed.version!==v||typed;
+    if(d<0){m.end=!moved;m.redo=moved?n+1:n}else{m.end=false;m.redo=moved&&n>0?n-1:0}}finally{m.hist=false}
+  dxeCheck(t)}
+const dxeSel=m=>{const s=getSelection();return !!s&&s.rangeCount>0&&!s.isCollapsed&&m.ew.contains(s.anchorNode)&&m.ew.contains(s.focusNode)};
+// without a selection Docxodus would format the whole paragraph
+function dxeFormat(k){const t=TAB,m=t&&t.md;if(!m||!m.ed)return;if(!dxeSel(m)){toast('Bitte zuerst Text markieren.');return}m.ed.format(k);m.typed=false;dxeCheck(t)}
+function dxeList(k){const t=TAB,m=t&&t.md;if(!m||!m.ed)return;m.ed.toggleList(k);m.typed=false;dxeCheck(t)}
+function dxeKey(t,e){if(e.isComposing||e.altKey||!(e.ctrlKey||e.metaKey))return;const k=String(latKey(e)).toLowerCase(),f={b:'bold',i:'italic',u:'underline'}[k];
+  if(f)dxeFormat(f);else if(k==='z'||k==='y')dxeHist(t,k==='y'||e.shiftKey?1:-1);else return;e.preventDefault();e.stopPropagation()}
+// a link never navigates; Ctrl+click asks the main process, like a link in the reading view
+function dxeLink(e){const a=e.target&&e.target.closest?e.target.closest('a[href]'):null;if(!a)return;e.preventDefault();
+  if(e.type==='click'&&(e.ctrlKey||e.metaKey)&&/^(https?|mailto):/i.test(a.getAttribute('href')))try{werkbank.mdOpenLink(a.getAttribute('href')).catch(()=>{})}catch(x){}}
+function dxeBar(m){if(!m.ed||m.view!=='edit')return;let q={};try{q=dxeSel(m)?m.ed.queryFormatState():{}}catch(e){}
+  for(const[id,k]of[['dxB','bold'],['dxI','italic'],['dxU','underline']])$('#'+id).setAttribute('aria-pressed',q[k]?'true':'false');
+  $('#dxUndo').disabled=!m.hu.length;$('#dxRedo').disabled=!m.hr.length;$('#dxZ').textContent=Math.round(mdZ*100)+' %'}
+// the reading view shows the edited document: false = it stays in the editor for now (the switch follows when the text is ready, or a message says why not)
+function dxeToRead(t){const m=t.md;if(!dxeCommit(t)){toast('Der letzte Absatz ließ sich nicht übernehmen. Bitte prüfen und noch einmal versuchen.',1);return false}
+  if(m.ver===m.shown)return true;if(m.reading)return false;m.reading=true;
+  (async()=>{try{const v=m.ver,r=await werkbank.docxParts(t.id,m.ed.save());if(!m.rd)return;let dx=null;if(r&&r.ok)dx=docxRender(r.parts,r.images);
+    if(!dx){toast(mdErrText(r&&r.error||'docx-bad',false,true),1);return}
+    if(m.urls)for(const u of m.urls)u&&URL.revokeObjectURL(u);
+    m.doc.replaceChildren(dx.frag);m.notes=dx.notes;m.images=dx.images;dxImages(m,m.doc);m.shown=v;spvMdSoon(t);if(m.ver===v&&!m.typed)mdView(t,'read',t===TAB)}
+    catch(e){console.error(e);toast('Speichern hat nicht geklappt.',1)}finally{m.reading=false}})();
+  return false}
+for(const[id,f]of[['dxB',()=>dxeFormat('bold')],['dxI',()=>dxeFormat('italic')],['dxU',()=>dxeFormat('underline')],['dxUl',()=>dxeList('bullet')],['dxOl',()=>dxeList('decimal')],
+  ['dxUndo',()=>mdHistGo(-1)],['dxRedo',()=>mdHistGo(1)],['dxOut',()=>mdZoom(mdZ-.1)],['dxIn',()=>mdZoom(mdZ+.1)]])$('#'+id).onclick=f;
+$('#dxTools').addEventListener('mousedown',e=>e.preventDefault());   // the caret and the selection stay in the document
+let dxeSelT=0;
+document.addEventListener('selectionchange',()=>{const m=TAB&&TAB.md;if(!dxeSelT&&m&&m.ed&&m.view==='edit')dxeSelT=requestAnimationFrame(()=>{dxeSelT=0;const n=TAB&&TAB.md;if(n)dxeBar(n)})});
+function mdDrop(t){const m=t.md;if(!m)return;clearTimeout(m.dT);m.dT=0;clearTimeout(m.aT);m.aT=0;if(MF.t===t)mdFindClose(true);if(m.ed)try{m.ed.close()}catch(e){}
+  try{m.pane&&m.pane.remove()}catch(e){}
   if(m.urls){for(const u of m.urls)u&&URL.revokeObjectURL(u);m.urls=null}
-  m.pane=m.rd=m.doc=m.ta=null}
+  m.pane=m.rd=m.doc=m.ta=m.ew=m.ed=null}
 // the main process must forget a PDF tab it still holds as its active one (a Markdown tab is in front): hand over to another PDF tab, or reset
 async function tabMainDrop(t){const y=TABS.find(x=>x!==t&&x.kind!=='md');
   if(y){await tabMain(y.id);LASTPDF=y}else{LASTPDF=null;try{window.werkbank&&werkbank.newDoc&&werkbank.newDoc()}catch(e){}}
@@ -8827,6 +8909,8 @@ function mdErrText(code,saving,word){
     case 'docx-macro':return 'Die Word-Datei enthält Makros und wird aus Sicherheitsgründen nicht geöffnet.';
     case 'docx-limit':return 'Die Word-Datei ist zu groß und wird nicht geöffnet.';
     case 'docx-tabs':return 'Zu viele Word-Tabs geöffnet (höchstens 20).';
+    case 'docx-changed':return 'Die Word-Datei wurde außerhalb von Layr geändert. Bitte den Tab schließen und die Datei neu öffnen.';
+    case 'docx-edit':case 'docx-edit-bad':case 'docx-edit-limit':return 'Diese Word-Datei lässt sich in Layr nicht bearbeiten. Lesen geht weiterhin.';
     case 'busy':return 'Es wird gerade eine andere Datei gelesen. Bitte kurz warten und noch einmal versuchen.';
   }
   if(word&&code==='ext')return 'Layr liest Word-Dateien nur im Format .docx (nicht .doc, .odt oder .rtf).';
@@ -8973,12 +9057,12 @@ function mfMirror(m){let d=MF.mir;if(!d){d=MF.mir=mdEl('div','md-ta md-mir');d.d
   const fit=()=>{d.style.width=m.ta.clientWidth+'px';d.scrollTop=m.ta.scrollTop};fit();
   if(MF.ro)MF.ro.disconnect();MF.ro=new ResizeObserver(fit);MF.ro.observe(m.ta);return d}   // without the scroll bar, so both break lines alike
 function mfMirrorOff(){if(MF.ro)MF.ro.disconnect();if(MF.mir)MF.mir.remove();MF.ro=MF.mir=null}
-const mfScroller=()=>MF.t.md.view==='edit'?MF.t.md.ta:MF.t.md.rd;
+const mfScroller=()=>{const m=MF.t.md;return m.view==='edit'?m.ta||m.ew:m.rd};
 // keep: the text or the view changed, not the query: stay near the current hit and do not scroll
 function mfRun(keep){if(!MF.open)return;clearTimeout(MF.T);const m=MF.t.md,old=MF.hits[MF.cur],q=$('#mdFindIn').value.trim();
   MF.q=q;MF.hits=[];MF.cur=-1;MF.more=false;MF.txt=null;
-  if(!q||m.view!=='edit')mfMirrorOff();
-  if(q){MF.txt=mfText(m.view==='edit'?mfMirror(m):m.doc);
+  if(!q||m.view!=='edit'||!m.ta)mfMirrorOff();
+  if(q){MF.txt=mfText(m.view!=='edit'?m.doc:m.ta?mfMirror(m):m.ew);
     const rx=new RegExp(q.split(/\s+/).map(x=>Array.from(x,c=>c.replace(/[\\^$.*+?()[\]{}|/]/,'\\$&')).join('\u00ad?')).join('\\s+'),'giu');
     for(let r;(r=rx.exec(MF.txt.s));){if(MF.hits.length>=MF_MAX){MF.more=true;break}MF.hits.push([r.index,r.index+r[0].length])}
     if(MF.hits.length){let k=-1;if(keep&&old)k=MF.hits.findIndex(h=>h[0]>=old[0]);
@@ -9001,9 +9085,9 @@ function mdFindOpen(){if(!TAB||!TAB.md||!TAB.md.rd)return;const b=$('#mdFind');
   if(!MF.open){MF.open=true;MF.t=TAB;showEl(b);findOrigin(b);$('#bFind').setAttribute('aria-pressed','true');mfRun()}
   const i=$('#mdFindIn');i.focus({preventScroll:true});i.select()}
 // quiet: the tab goes away, the focus is not ours. The hit is selected only if the caret is not in use and the text is still the one that was searched
-function mdFindClose(quiet){if(!MF.open)return;const m=MF.t.md,h=MF.hits[MF.cur],edit=m.view==='edit',sel=edit&&h&&document.activeElement!==m.ta&&MF.txt.s===m.ta.value+' ';clearTimeout(MF.T);
+function mdFindClose(quiet){if(!MF.open)return;const m=MF.t.md,h=MF.hits[MF.cur],edit=m.view==='edit'&&!!m.ta,sel=edit&&h&&document.activeElement!==m.ta&&MF.txt.s===m.ta.value+' ';clearTimeout(MF.T);
   MF.open=false;MF.t=MF.txt=null;MF.hits=[];MF.cur=-1;MF.q='';mfPaint();mfMirrorOff();animHide($('#mdFind'));$('#bFind').setAttribute('aria-pressed','false');
-  if(quiet||!m.rd)return;if(sel)m.ta.setSelectionRange(h[0],h[1]);(edit?m.ta:m.rd).focus({preventScroll:true})}
+  if(quiet||!m.rd)return;if(sel)m.ta.setSelectionRange(h[0],h[1]);(edit?m.ta:m.view==='edit'?m.ew:m.rd).focus({preventScroll:true})}
 $('#mdFindIn').addEventListener('input',()=>mfSoon());
 $('#mdFindIn').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();mfStep(e.shiftKey?-1:1)}});
 $('#mdFindPrev').onclick=()=>mfStep(-1);$('#mdFindNext').onclick=()=>mfStep(1);$('#mdFindX').onclick=()=>mdFindClose();
@@ -9020,7 +9104,7 @@ function mdKey(e){if(e.isComposing)return false;
   if(k==='+'||k==='='){e.preventDefault();mdZoom(mdZ+.1);return true}
   if(k==='-'){e.preventDefault();mdZoom(mdZ-.1);return true}
   if(k==='0'||e.code==='Digit0'){e.preventDefault();mdZoom(1);return true}
-  if(k==='e'&&!e.shiftKey){e.preventDefault();if(TAB.md&&!TAB.md.ro)mdView(TAB,TAB.md.view==='read'?'edit':'read',true);return true}
+  if(k==='e'&&!e.shiftKey){e.preventDefault();if(TAB.md)mdView(TAB,TAB.md.view==='read'?'edit':'read',true);return true}
   if(k==='w'&&!e.shiftKey){e.preventDefault();tabClose(TAB);return true}
   if(k==='tab'){e.preventDefault();tabStep(e.shiftKey?-1:1);return true}
   if(k==='pagedown'||k==='pageup'){e.preventDefault();tabStep(k==='pagedown'?1:-1);return true}
@@ -9037,11 +9121,16 @@ $('#mdSave').onclick=()=>mdSaveCur(false);$('#mdSaveAs').onclick=()=>mdSaveCur(t
 {const sl=setLang;setLang=function(l){sl(l);mdHdr();for(const t of TABS)if(t.md&&t.md.ro&&t.md.doc){dxRelabel(t.md.doc);dxRegion(t.md.rd,t.md)}spvMdSoon(SPV.md);mfRun(true)}}
 Object.assign(I18N_EN,{
   'Auf Seite verschieben':'Move to page','Auf nächste Seite verschieben':'Move to next page','Auf vorherige Seite verschieben':'Move to previous page','Tabellenzeile markieren':'Mark table row','Tabellenspalte markieren':'Mark table column','Auswahl löschen':'Delete selection','Diese Taste ist fest vergeben.':'This key is fixed.','Die Datei wird nach der Texterkennung geöffnet.':'The file opens after text recognition.','Dateien aus Netzwerkordnern öffnet Layr nicht. Bitte die Datei zuerst auf diesen Computer kopieren.':'Layr does not open files from network folders. Please copy the file to this computer first.','Tasten mit AltGr gehen nicht als Kürzel. Bitte eine andere wählen.':'Keys with AltGr cannot be used as shortcuts. Please choose another one.',
-  'Word öffnen':'Open Word','Word-Dokument (.docx), nur lesen':'Word document (.docx), read only','Word-Dokument':'Word document','Nur lesen':'Read only','Word-Dokument, nur lesen':'Word document, read only',
+  'Word öffnen':'Open Word','Word-Dokument (.docx) lesen und bearbeiten':'Read and edit a Word document (.docx)','Word-Dokument':'Word document','Nur lesen':'Read only','Word-Dokument, nur lesen':'Word document, read only',
   'Word-Dateien werden nur gelesen.':'Word files are read only.',
   'Nicht gespeicherte Änderungen wurden wiederhergestellt. Automatisches Speichern pausiert, bis du einmal selbst speicherst.':'Unsaved changes have been restored. Autosave is paused until you save once yourself.',
   'Die Originaldatei lässt sich nicht lesen. Beim Speichern fragt Layr, ob sie überschrieben werden soll.':'The original file cannot be read. When saving, Layr asks whether to overwrite it.',
   'Die Originaldatei gibt es nicht mehr. Beim Speichern wird sie neu angelegt.':'The original file no longer exists. Saving creates it again.',
+  'Die Word-Datei wurde außerhalb von Layr geändert. Bitte den Tab schließen und die Datei neu öffnen.':'The Word file was changed outside Layr. Please close the tab and open the file again.',
+  'Diese Word-Datei lässt sich in Layr nicht bearbeiten. Lesen geht weiterhin.':'This Word file cannot be edited in Layr. You can still read it.',
+  'Word-Bearbeitung wird geladen…':'Loading Word editing…','Text formatieren':'Format text','Fett (Strg+B)':'Bold (Ctrl+B)','Kursiv (Strg+I)':'Italic (Ctrl+I)','Unterstrichen (Strg+U)':'Underline (Ctrl+U)','Aufzählung':'Bulleted list','Nummerierte Liste':'Numbered list',
+  'Bitte zuerst Text markieren.':'Please select text first.','Diese Änderung ist an dieser Stelle nicht möglich.':'This change is not possible here.','Word-Dokument bearbeiten':'Edit Word document',
+  'Der letzte Absatz ließ sich nicht übernehmen. Bitte prüfen und noch einmal versuchen.':'The last paragraph could not be applied. Please check it and try again.',
   'Word-Datei wird gelesen…':'Reading Word file…',
   'Word-Dateien lassen sich nur in der Desktop-App öffnen.':'Word files can only be opened in the desktop app.',
   'Word-Dateien bitte einzeln öffnen, nicht zusammen mit anderen Dateien.':'Please open Word files one at a time, not together with other files.',
@@ -10020,7 +10109,7 @@ $('#bFileMenu').onclick=()=>hmOpen($('#bFileMenu'),[
   {h:'Öffnen & Neu'},
   {ic:'open',t:'PDF öffnen',k:kbOf('open'),run:()=>fileIn.click()},
   {svg:PH('markdown-logo'),t:'Markdown öffnen',d:'Textdatei (.md) lesen und bearbeiten',run:()=>mdOpenFile(null)},
-  {svg:PH('file'),t:'Word öffnen',d:'Word-Dokument (.docx), nur lesen',run:()=>mdOpenFile(null,'docx')},
+  {svg:PH('file'),t:'Word öffnen',d:'Word-Dokument (.docx) lesen und bearbeiten',run:()=>mdOpenFile(null,'docx')},
   {ic:'recent',t:'Zuletzt geöffnet',d:'Deine letzten Dateien',k:kbOf('recent'),hidden:$('#bRecent').hidden,run:()=>openRecent()},
   {ic:'newdoc',t:'Neues Blatt',d:'Oder leere Seiten einfügen',k:kbOf('newDoc'),run:()=>$('#bNew').click()},
   {ic:'img2pdf',t:'Bilder zu PDF',d:'Fotos von Blättern als PDF, gerade und klar',run:()=>imOpen('files')},
@@ -10043,7 +10132,7 @@ $('#bFileMenu').onclick=()=>hmOpen($('#bFileMenu'),[
   hmOpen($('#bFileMenu'),[{h:'Öffnen & Neu'},
     {ic:'open',t:'PDF öffnen',k:kbOf('open'),run:()=>fileIn.click()},
     {svg:PH('markdown-logo'),t:'Markdown öffnen',d:'Textdatei (.md) lesen und bearbeiten',run:()=>mdOpenFile(null)},
-    {svg:PH('file'),t:'Word öffnen',d:'Word-Dokument (.docx), nur lesen',run:()=>mdOpenFile(null,'docx')},
+    {svg:PH('file'),t:'Word öffnen',d:'Word-Dokument (.docx) lesen und bearbeiten',run:()=>mdOpenFile(null,'docx')},
     {ic:'recent',t:'Zuletzt geöffnet',d:'Deine letzten Dateien',k:kbOf('recent'),hidden:$('#bRecent').hidden,run:()=>openRecent()},
     {h:'Speichern & Bearbeiten',hidden:!!(TAB.md&&TAB.md.ro)},
     {svg:PH('floppy-disk'),t:'Speichern',k:kbOf('save'),hidden:!!(TAB.md&&TAB.md.ro),run:()=>mdSaveCur(false)},

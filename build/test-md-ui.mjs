@@ -133,9 +133,9 @@ try {
   // ---- Word tab
   fs.writeFileSync(D('w.docx'), zip([{ name: 'word/document.xml', data: docXml(P('Do\u00adku eins') + `<w:p>${T('Zeile')}<w:r><w:br/></w:r>${T('zwei')}</w:p>`) }]));
   await run('mdFindOpen()'); await open('w.docx', 'docx');
-  const wd = await run(`const r={closed:!MF.open&&!shown('mdFind'),auto:shown('autoHdr'),seg:shown('mdSeg'),state:$i('mdState').textContent,e:[key('e',{ctrlKey:true}),TAB.md.view]};key('f',{ctrlKey:true});const n=q=>{$i('mdFindIn').value=q;mfRun();return MF.hits.length};
+  const wd = await run(`const r={closed:!MF.open&&!shown('mdFind'),auto:shown('autoHdr'),seg:shown('mdSeg'),state:$i('mdState').textContent};key('f',{ctrlKey:true});const n=q=>{$i('mdFindIn').value=q;mfRun();return MF.hits.length};
     r.n=[n('doku'),n('zeilezwei'),n('zeile zwei')];key('Escape');r.focus=document.activeElement===TAB.md.rd;key('+',{ctrlKey:true});r.fs=parseFloat(getComputedStyle(TAB.md.doc).fontSize);key('0',{ctrlKey:true});return r`);
-  ok('Word tab: find (soft hyphen skipped, line break is a space) and zoom work, no autosave switch, no edit view; the search of the other tab was closed', J(wd) === J({ closed: true, auto: false, seg: false, state: '', e: [true, 'read'], n: [1, 0, 1], focus: true, fs: 16.5 }), wd);
+  ok('Word tab: find (soft hyphen skipped, line break is a space) and zoom work, no autosave switch; the search of the other tab was closed', J(wd) === J({ closed: true, auto: false, seg: true, state: '', n: [1, 0, 1], focus: true, fs: 16.5 }), wd);
 
   // ---- read-only file
   fs.writeFileSync(D('ro.md'), 'fest\n'); fs.chmodSync(D('ro.md'), 0o444); await open('ro.md');

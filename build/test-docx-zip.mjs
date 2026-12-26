@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 import v8 from 'node:v8';
 import { zip } from './docx-zip.mjs';
 const require = createRequire(import.meta.url);
-const { readDocx } = require('../app/docx.js');
+const { readDocx, checkDocxForEdit } = require('../app/docx.js');
 let bad = 0;
 const t = (name, ok) => { console.log((ok ? 'OK   ' : 'FAIL ') + name); if (!ok) bad++; };
 const is = (name, buf, error) => { const r = readDocx(buf); t(`${name} -> ${error}`, r.ok === false && r.error === error); };
@@ -274,5 +274,20 @@ is('2001 entries', zip([doc(), ...Array.from({ length: 2000 }, (_, i) => ({ name
   t('fuzz: always a known result', odd === 0);
   t(`fuzz: no hang (slowest ${slowest.toFixed(1)} ms)`, slowest < 1000);
 }
+// checkDocxForEdit: the whole package goes to the editor, so every part counts
+{ const whole = (name, extra, want) => { const buf = zip([types, doc(), ...extra]), t0 = performance.now(), r = checkDocxForEdit(buf), ms = performance.now() - t0; t(`edit: ${name} -> ${want} (${ms.toFixed(0)} ms)`, readDocx(buf).ok === true && (r.ok ? 'ok' : r.error) === want && ms < 2000); };
+  const xml = (data, o = {}) => ({ name: 'word/header1.xml', data, ...o });
+  whole('header, picture folder, other bytes', [xml('<a b=">"><!-- <x> --><![CDATA[<y>]]><c/></a>'), { name: 'word/x.bin', data: 'abc' }], 'ok');
+  whole('200 levels', [xml('<a>'.repeat(200) + '</a>'.repeat(200))], 'ok');
+  whole('201 levels', [xml('<a>'.repeat(201) + '</a>'.repeat(201))], 'limit');
+  whole('bomb in a part the reader never unpacks', [xml('<a>' + ' '.repeat(7e6) + '</a>')], 'limit');
+  whole('declared size too small', [{ name: 'word/x.bin', data: 'x'.repeat(5000), usize: 10 }], 'bad');
+  whole('DTD in a side part', [xml('<!DOCTYPE a><a/>')], 'bad');
+  whole('many unclosed tags', [xml('<a '.repeat(2.6e6), { method: 0 })], 'ok');
+  whole('many unclosed comments', [xml('<!--'.repeat(2e6), { method: 0 })], 'ok');
+  whole('XML parts above 16 MB together', ['a', 'b', 'c'].map(n => ({ name: `word/${n}.xml`, data: Buffer.alloc(6e6, 'x'), method: 0 })), 'limit');
+  const huge = Buffer.alloc(33); Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex').copy(huge); huge.writeUInt32BE(15000, 16); huge.writeUInt32BE(15000, 20);
+  whole('picture with too many pixels', [{ name: 'word/media/a.png', data: huge }], 'limit');
+  t('edit: what the reader refuses stays refused', checkDocxForEdit(zip([types, doc(), { name: 'word/vbaProject.bin' }])).error === 'macro' && checkDocxForEdit(Buffer.from('x')).error === 'bad'); }
 console.log(bad ? bad + ' failed' : 'All fine');
 process.exit(bad ? 1 : 0);
