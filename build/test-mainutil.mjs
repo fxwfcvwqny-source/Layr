@@ -83,4 +83,13 @@ const run = (fsx, platform) => { const waits = []; try { u.replaceFile('t', 'x',
   u.restorePrevious(dst); const d = [read(dst), read(bak)];
   t('replace folder: a lone backup is put back', String(d) === 'new,', d);
   fs.rmSync(root, { recursive: true, force: true }); }
+// a tab dragged out of the window: where the new window goes
+{ const size = { width: 1400, height: 900 }, main = { x: 0, y: 0, width: 1920, height: 1040 }, at = (x, y, s = size, a = main) => Object.values(u.placeWindow({ x, y }, s, a)).join();
+  t('new window: at the pointer', at(400, 100) === '280,80,1400,900', at(400, 100));
+  t('new window: kept inside the work area on every side', String([at(1900, 1030), at(0, 0), at(1900, 0), at(0, 1030)].join(' ')) === '520,140,1400,900 0,0,1400,900 520,0,1400,900 0,140,1400,900');
+  const left = { x: -1920, y: -200, width: 1920, height: 1040 };
+  t('new window: display with negative coordinates', at(-1700, -100, size, left) === '-1820,-120,1400,900' && at(-1910, -190, size, left) === '-1920,-200,1400,900' && at(-5, 830, size, left) === '-1400,-60,1400,900', [at(-1700, -100, size, left), at(-5, 830, size, left)]);
+  const second = { x: 1920, y: 40, width: 1280, height: 680 };
+  t('new window: second display smaller than the window', at(2500, 300, size, second) === '1920,40,1280,680', at(2500, 300, size, second));
+  t('new window: whole numbers', at(400.4, 100.6) === '280,81,1400,900', at(400.4, 100.6)); }
 process.exit(bad ? 1 : 0);
