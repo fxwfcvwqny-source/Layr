@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-ahrC6SUoxzkDj+Fnsku50k5xKDZowmdWsUwquJd42W4=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-pFb9Vf3cdxWiiIZ67FymFmnIkhWXChjmYqw688ERUSs=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -5207,7 +5207,11 @@ function storeAdopt(){if(!S.fp)return;try{const n=storeKey();for(const o of recA
   for(const suf of REC_SUF){const v=localStorage.getItem(o+suf);if(v!=null&&localStorage.getItem(n+suf)==null){localStorage.setItem(n+suf,v);if(localStorage.getItem(n+suf)===v)localStorage.removeItem(o+suf)}}
   const I=JSON.parse(localStorage.getItem('pdfwerkbank:cardsdue')||'{}');if(I&&I[o]&&!I[n]){I[n]=I[o];localStorage.setItem('pdfwerkbank:cardsdue',JSON.stringify(I));delete I[o];localStorage.setItem('pdfwerkbank:cardsdue',JSON.stringify(I))}}}catch(e){}}
 let saveT=0,recOff=false;   // recOff: the window closes with "Don't save"
-function markDirty(){try{spvDocChanged()}catch(e){}try{rdBar()}catch(e){}try{if(FD.open&&FD.q)findSoon(true)}catch(e){}S.dirty=true;S.rev=(S.rev||0)+1;refreshThumbs();scheduleAutoSave();setSaveState();clearTimeout(saveT);saveT=setTimeout(saveRun,400)}
+function markDirty(){try{spvDocChanged()}catch(e){}try{rdBar()}catch(e){}try{if(FD.open&&FD.q)findSoon(true)}catch(e){}S.dirty=true;S.rev=(S.rev||0)+1;if(S.recHold)S.recHold.touched=true;refreshThumbs();scheduleAutoSave();setSaveState();clearTimeout(saveT);saveT=setTimeout(saveRun,400)}
+// Objects from local storage in a file that lacks them may stem from a look-alike file: autosave does not write them before the user has changed something.
+// S.recHold={sigs,touched} belongs to one document (tabCapture keeps it), a save ends it. sigs: the restored state and the file without the objects (undo); a click that changes nothing also calls markDirty, so the content counts
+const recSig=js=>{const c=S.cards||{},f=S.form||{},i=S.formInit||{};return JSON.stringify([js,S.notes||'',S.tasks||[],[c.own||[],c.box||{},c.st||{}],Object.keys(f).filter(k=>f[k]!==i[k]).map(k=>[k,f[k]]),S.fp,S.crypt?[!!S.crypt.pw,S.crypt.P]:0])};
+const recHeld=()=>!!S.recHold&&(!S.recHold.touched||S.recHold.sigs.includes(recSig(snapshot())));
 function saveRun(){saveT=0;if(S.sample||crNoStore()||recOff)return;try{recWrite(S,snapshot())}catch(e){}}
 function recWrite(d,js){const k=snapKey(d);localStorage.setItem(k,js);if(d.recB)localStorage.setItem(k+':b',JSON.stringify({b:d.recB,notes:d.notes||'',tasks:d.tasks||[]}));else localStorage.removeItem(k+':b')}   // a ':b' of an earlier saved version does not belong to this snapshot
 function saveFlush(){if(saveT){clearTimeout(saveT);saveRun()}}   // run the pending recovery-snapshot write now (before S is parked or replaced)
@@ -6268,7 +6272,7 @@ async function openPdf(bytes,name,opt={}){
     if(enc){let r;try{r=await pdfDecrypt(bytes,'')}catch(e){toast(e&&e.message?e.message:String(e));pdfClose(doc);return}
       if(r===null){const u=await crUnlock(bytes,name);if(!u){pdfClose(doc);return}r=u}
       if(r.crypt){pdfClose(doc);bytes=r.bytes;crypt=r.crypt;doc=await pdfOpen(bytes.slice())}}}
-  let fromLayr=false,recB='',back=false;
+  let fromLayr=false,recB='',back='';
   if(!opt.objs){try{const ac=await pdfAttachment(doc,LAYR_ORIG),jc=ac&&await pdfAttachment(doc,LAYR_DATA);
     if(ac&&jc&&jc.length<64e6&&ac.length<1.5e9){const data=JSON.parse(new TextDecoder().decode(jc));if(!data||typeof data!=='object'||Array.isArray(data))throw new Error('layr-data');
       const ob=new Uint8Array(ac);const d2=await pdfOpen(ob.slice());
@@ -6280,6 +6284,7 @@ async function openPdf(bytes,name,opt={}){
   if(!opt.keepHist){S.rdPurge=false;if(TAB){TAB.autoFail=0;TAB.extPaused=false}}
   // recovery keys of earlier bytes of this document: kept until the next save (the file on disk may still be that version), then removed
   S.recOld=!opt.keepHist?[]:opt.restore?opt.recOld||[]:[...new Set([...(S.recOld||[]),...(prevKey?[prevKey]:[])])].filter(k=>k!==storeKey());
+  S.recHold=opt.restore?opt.recHold||null:opt.keepHist?S.recHold||null:null;
   S.recB=opt.restore?opt.recB||'':opt.keepHist?S.recB||'':recB;   // id of the Layr data in the file on disk, '' without
   S.cards=opt.cards!==undefined?(opt.cards?lkSan(opt.cards):null):(opt.keepHist?S.cards:null);
   S.drawErr=0;S.drawErrOut=false;S.drawErrToast=0;S.pages=[];for(let i=1;i<=doc.numPages;i++){const pg=await doc.getPage(i);const vp=pg.getViewport({scale:1});S.pages.push({w:vp.width,h:vp.height,objs:[]})}
@@ -6289,13 +6294,13 @@ async function openPdf(bytes,name,opt={}){
   const rec=fromLayr?recNewer(opt):null;if(rec)opt={...opt,notes:rec.notes,tasks:rec.tasks};
   {let nv='';if(opt.notes!=null)nv=opt.notes;else if(opt.keepHist)nv=S.notes||'';else if(!opt.isNew&&!opt.sample){try{nv=storeGet(':notes')||''}catch(e){}}notesSet(nv);let tv=[];if(opt.tasks!=null)tv=opt.tasks;else if(opt.keepHist)tv=S.tasks||[];else if(!opt.isNew&&!opt.sample){try{tv=JSON.parse(storeGet(':tasks')||'[]')}catch(e){}}tasksSet(tv);tasksMigrate()}
   if(opt.objs)sanPages(opt.objs,S.pages.length).forEach((o,i)=>S.pages[i]&&(S.pages[i].objs=o));
-  else{try{const js=storeGet('');if(js&&js.length<64e6){sanPages(JSON.parse(js),S.pages.length).forEach((o,i)=>S.pages[i]&&(S.pages[i].objs=o));back=S.pages.some(P=>P.objs.length);toast('Deine letzten Beschriftungen zu dieser Datei sind wiederhergestellt.')}}catch(e){}}
+  else{try{const js=storeGet('');if(js&&js.length<64e6){const none=snapshot();sanPages(JSON.parse(js),S.pages.length).forEach((o,i)=>S.pages[i]&&(S.pages[i].objs=o));if(S.pages.some(P=>P.objs.length)){back=none;H.u.push(none)}toast('Deine letzten Beschriftungen zu dieser Datei sind wiederhergestellt.')}}catch(e){}}
   if(rec){H.u.push(snapshot());rec.objs.forEach((o,i)=>S.pages[i]&&(S.pages[i].objs=o))}   // Undo leads back to the saved version
   for(const P of S.pages)for(const o of P.objs)delete o._editing;
   {const used=new Set();for(const P of S.pages)for(const o of P.objs)if(o.type==='text'&&o.font)used.add(o.font);used.forEach(k=>ensureFont(k))}
   S.dirty=false;setSaveState();if(!opt.keepHist)fitZoom(false);buildPages();if(!opt.keepHist)viewer.scrollTop=0;updPg();buildThumbs();
   if(rec){updUndo();markDirty();toast('Nicht gespeicherte Änderungen an dieser Datei sind wiederhergestellt. Rückgängig mit Strg+Z.')}
-  else if(back)markDirty();   // the file on disk has none of these objects (a file with Layr data comes with opt.objs)
+  else if(back){updUndo();markDirty();S.recHold={sigs:[recSig(snapshot()),recSig(back)],touched:false}}   // the file on disk has none of these objects (a file with Layr data comes with opt.objs)
   else if(fromLayr)toast('Deine Beschriftungen sind wieder bearbeitbar.');
   try{if(FD.open)findSoon(false)}catch(e){}
   formsInit(opt.form!==undefined?opt.form:(opt.keepHist?S.form:null));try{rdBar()}catch(e){}if(!opt.keepHist){ocrHint();lkOnOpen()}try{spvDocChanged()}catch(e){}
@@ -6437,7 +6442,7 @@ async function save0(saveAs){
     const rev=S.rev,cr=S.crypt,b0=S.bytes,raw=await buildOutput(),out=await crSeal(raw,cr),name=outName();
     if(TAB!==tab)return false;   // the tab changed while the file was built: these bytes belong to the other one
     if(S.bytes!==b0){toast(tr('Bitte kurz warten, es läuft noch eine Seitenänderung.'));return false}   // pages rebuilt or undone meanwhile: the file mixes both states
-    const clean=()=>{if(S.rev===rev)S.dirty=false;if(TAB){TAB.autoFail=0;TAB.extPaused=false}setSaveState();rdPurge()};
+    const clean=()=>{S.recHold=null;if(S.rev===rev)S.dirty=false;if(TAB){TAB.autoFail=0;TAB.extPaused=false}setSaveState();rdPurge()};
     const dl=window.claude&&window.claude.use?await window.claude.use('downloads').catch(()=>null):null;
     if(dl){
       try{await dl.save({filename:name,data:new Blob([out],{type:'application/pdf'})});clean();toast(`„${name}“ gespeichert. Das Original ist unverändert.`);return true}
@@ -6487,7 +6492,7 @@ function setSaveState(text){{const ns=document.getElementById('ntState');if(ns){
   el.textContent=!window.werkbank?'Beschriftungen werden im Browser zwischengespeichert.':!S.autoSave?'Automatisch speichern ist aus.':S.dirty?'Ungespeicherte Änderungen …':(S.savedName?`Automatisch gespeichert in „${S.savedName}“.`:'Speichert automatisch in die geöffnete Datei.')}
 function scheduleAutoSave(){if(!window.werkbank||!S.autoSave||S.sample||!S.bytes)return;clearTimeout(autoT);autoT=setTimeout(autoSaveNow,2500)}
 async function autoSaveNow(){
-  if(!window.werkbank||!S.bytes||S.sample)return false;if(!S.dirty)return true;
+  if(!window.werkbank||!S.bytes||S.sample)return false;if(!S.dirty)return true;if(recHeld())return false;
   if(saveLock||editorEl||autoBusy||rbBusy||dsBusy||ovBusyPtr()||DRAG||tabArm===TAB){scheduleAutoSave();return false}
   autoBusy=true;setSaveState('Speichert …');
   const tab=TAB;
@@ -6497,7 +6502,7 @@ async function autoSaveNow(){
     if(r&&r.later){scheduleAutoSave();setSaveState();return false}
     if(r&&r.ext){if(r.first)toast(tr('Diese Datei wurde außerhalb von Layr geändert. Automatisches Speichern überschreibt sie nicht. Mit „Speichern“ entscheidest du, was passiert.'),1);if(tab)tab.extPaused=true;setSaveState();return false}
     if(r&&r.ro){if(!S.roTold){S.roTold=1;toast(`„${r.ro}“ ist schreibgeschützt und wurde nicht überschrieben. Mit „Speichern unter“ sicherst du eine Kopie.`,1)}setSaveState();return false}
-    if(r){S.savedName=r;S.recB=OUT_ID.get(raw)||'';recSaved(rev,'',pk);if(S.rev===rev)S.dirty=false;rdPurge();if(tab){tab.autoFail=0;tab.extPaused=false}setSaveState()}else{setSaveState('Automatisches Speichern fehlgeschlagen.');autoRetry(tab)}return!!r}
+    if(r){S.savedName=r;S.recHold=null;S.recB=OUT_ID.get(raw)||'';recSaved(rev,'',pk);if(S.rev===rev)S.dirty=false;rdPurge();if(tab){tab.autoFail=0;tab.extPaused=false}setSaveState()}else{setSaveState('Automatisches Speichern fehlgeschlagen.');autoRetry(tab)}return!!r}
   catch(e){console.error(e);setSaveState('Automatisches Speichern fehlgeschlagen.');if(TAB===tab)autoRetry(tab);return false}
   finally{autoBusy=false}
 }
@@ -8558,7 +8563,7 @@ const tabSleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function strokeWait(){while(ovPtrT&&performance.now()-ovPtrSeen<15000)await tabSleep(25)}
 function tabCapture(){return{bytes:S.bytes,fp:S.fp,pk:S.pk||'',name:S.name,isNew:S.isNew,bg:S.bg,paper:S.paper,sample:S.sample,objs:JSON.parse(snapshot()),notes:S.notes||'',
   tasks:JSON.parse(JSON.stringify(S.tasks||[])),form:S.form?Object.assign(Object.create(null),S.form):null,hu:H.u.slice(),hr:H.r.slice(),dirty:!!S.dirty,
-  savedName:S.savedName||null,recOld:(S.recOld||[]).slice(),recB:S.recB||'',zoom:S.zoom,autoFit:S.autoFit,scroll:viewer.scrollTop,crypt:S.crypt||null,cards:S.cards?JSON.parse(JSON.stringify(S.cards)):null,rdPurge:!!S.rdPurge}}
+  savedName:S.savedName||null,recOld:(S.recOld||[]).slice(),recB:S.recB||'',recHold:S.recHold||null,zoom:S.zoom,autoFit:S.autoFit,scroll:viewer.scrollTop,crypt:S.crypt||null,cards:S.cards?JSON.parse(JSON.stringify(S.cards)):null,rdPurge:!!S.rdPurge}}
 const tabPristine=()=>!!S.isNew&&!S.dirty&&!S.savedName&&S.pages.every(P=>!P.objs.length)&&!String(S.notes||'').trim()&&!(S.tasks&&S.tasks.length)&&!H.u.length;
 async function tabMain(id){if(window.werkbank&&werkbank.tabActivate){try{await werkbank.tabActivate(id)}catch(e){}}}
 const tabMainClose=id=>{try{window.werkbank&&werkbank.tabClose&&werkbank.tabClose(id)}catch(e){}};
@@ -8591,7 +8596,7 @@ async function tabBack(h){
   await tabMain(h.prev.id);tabMainClose(h.t.id);
   if(!replaced){if(S.bytes)h.prev.snap=null}else if(h.prev.snap&&await tabRestore(h.prev.snap))h.prev.snap=null;else mdParkS()}
 async function tabRestore(sn){S.autoFit=sn.autoFit;S.zoom=sn.zoom;const doc0=S.doc;
-  try{await openPdf(sn.bytes,sn.name,{isNew:sn.isNew,bg:sn.bg,paper:sn.paper,sample:sn.sample,objs:sn.objs,notes:sn.notes,tasks:sn.tasks,form:sn.form,crypt:sn.crypt||null,cards:sn.cards||null,keepHist:true,restore:true,recOld:sn.recOld,recB:sn.recB,pk:sn.pk})}catch(e){console.error(e);toast(tr('Diese Datei lässt sich nicht öffnen.'),1);return false}
+  try{await openPdf(sn.bytes,sn.name,{isNew:sn.isNew,bg:sn.bg,paper:sn.paper,sample:sn.sample,objs:sn.objs,notes:sn.notes,tasks:sn.tasks,form:sn.form,crypt:sn.crypt||null,cards:sn.cards||null,keepHist:true,restore:true,recOld:sn.recOld,recB:sn.recB,recHold:sn.recHold,pk:sn.pk})}catch(e){console.error(e);toast(tr('Diese Datei lässt sich nicht öffnen.'),1);return false}
   if(S.doc===doc0||S.bytes!==sn.bytes)return false;
   if(sn.autoFit)fitZoom();H.u=sn.hu;H.r=sn.hr;S.rdPurge=!!sn.rdPurge;updUndo();S.savedName=sn.savedName;S.dirty=sn.dirty;setSaveState();if(S.dirty)scheduleAutoSave();
   viewer.scrollTop=sn.scroll;requestAnimationFrame(()=>{viewer.scrollTop=sn.scroll;try{updPg()}catch(e){}});return true}

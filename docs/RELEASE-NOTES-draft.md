@@ -83,7 +83,7 @@ Versions 3.10.1 to 3.11.0 were not published; everything since 3.10.0 is listed 
 - The comparison view and the "Compare PDFs" dialog close when you switch tabs (e.g. Ctrl+Tab) or another file opens in a new tab instead of staying over the other document.
 - Side by side: after choosing a file that cannot be read, "Swap" still opens the file that is shown.
 - Side by side: no stray blank page any more when the content of the right column changes while it is still loading.
-- Annotations that come back from local recovery into a PDF that does not contain them are now shown as unsaved, so they are saved or asked about when closing.
+- Annotations that come back from local recovery into a PDF that does not contain them are now shown as unsaved and asked about when closing. Autosave writes them only after you change something yourself, and undo removes them.
 - Linux: on Wayland desktops Layr now starts through X11 (XWayland) as intended. Before, the setting came too late, so on some Wayland sessions the app did not open at all. Set `LAYR_WAYLAND=1` to run native Wayland. The .deb and AppImage launchers pass the flag.
 - Large dialogs and panels (New sheet, Diagram, Signature, Calculators, Card dialog, Images to PDF, Rack, Dictation setup and others) now fit small windows and screens: the card scrolls inside the window and its button row stays visible.
 - The notes panel keeps a usable text area.
