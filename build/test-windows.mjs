@@ -388,6 +388,16 @@ try {
   pick('two.md'); const still = await d2.ev(`werkbank.mdOpen(tabNewId(),null)`);
   ok('Move: if the new window cannot open the file it closes, the tab keeps the file', J(lateR) === J(['string', false]) && left === 2 && !!still?.dup && (await all(d1)).includes('two.md'), [lateR, left, still]);
   fs.writeFileSync(D('two.md'), good);
+
+  // the new window has the answer but cannot show the file, or its page crashes: the source keeps tab and file
+  const fault = D('move-fault'); fs.writeFileSync(D('three.md'), 'three\n'); await d1.open('three.md');
+  for (const [how, name] of [['fail', 'three.md']]) {
+    fs.writeFileSync(fault, how); const t0 = Date.now();
+    const r = await d1.run(`__t=[];await tabMove(md(${J(name)}));return __t`), took = Date.now() - t0;
+    const left = await count(2); pick(name); const held = await d2.ev(`werkbank.mdOpen(tabNewId(),null)`);
+    ok(`Move: a ${how === 'fail' ? 'render failure' : 'crash'} in the new window keeps the source tab and its file`, r.some(x => /nicht verschieben|could not be moved/.test(x)) && took < 15000 && left === 2 && !!held?.dup && (await all(d1)).includes(name), [r, took, left, held]);
+  }
+  fs.rmSync(fault);
   }
 
   // second start and close all while a window asks "save changes?"

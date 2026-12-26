@@ -361,7 +361,7 @@ handle('tab-activate', (ctx, id) => {
   while (DOCS.size > 200) DOCS.delete(DOCS.keys().next().value);
   return true;
 });
-listen('tab-close', (ctx, id) => { if (typeof id === 'string' && id !== ctx.activeTab) { if (ctx.MDS.has(id)) ctx.mdGen++; ctx.DOCS.delete(id); ctx.MDS.delete(id); } });
+listen('tab-close', (ctx, id) => { if (ctx.moveIn && ctx.moveIn.tab === id) return ctx.moveIn.end(false); if (typeof id === 'string' && id !== ctx.activeTab) { if (ctx.MDS.has(id)) ctx.mdGen++; ctx.DOCS.delete(id); ctx.MDS.delete(id); } });
 handle('tab-claim', (ctx, t) => {
   const k = typeof t === 'string' ? ctx.TICKETS.get(t) : null; if (!k || k.doc) return null; ctx.TICKETS.delete(t); const p = k.p;
   const dup = dupOf(ctx, p); if (dup) { showHolder(ctx, p); addRecent(p); return { dup }; }
@@ -408,7 +408,7 @@ const MOVE_WAIT_MS = 30000;
 function docWindow(ctx, m) {
   let n; try { n = createWindow(null, false, null, null, dropPlace(ctx, m)); } catch (e) { crashLog('Neues Fenster: ' + e.message); return false; }
   return new Promise(res => {
-    const end = ok => { if (!n.moveIn) return; n.moveIn = null; clearTimeout(timer); res(ok); if (!ok && !n.win.isDestroyed()) n.win.close(); };
+    const end = ok => { const v = n.moveIn; if (!v) return; n.moveIn = null; clearTimeout(timer); if (!ok && v.undo) v.undo(); res(ok); if (!ok && !n.win.isDestroyed()) n.win.close(); };
     const timer = setTimeout(() => end(false), MOVE_WAIT_MS);
     n.moveIn = { p: m.p, id: m.id, from: ctx, end };
     n.win.once('closed', () => end(false));
@@ -417,16 +417,28 @@ function docWindow(ctx, m) {
 }
 // The file changes hands in one step: no other request runs in between, so it never belongs to two windows or to none
 async function docMoveIn(ctx, id, kind) {
-  const { p, id: old, from, end } = ctx.moveIn, m = from.MDS.get(old);
+  const move = ctx.moveIn, { p, id: old, from, end } = move, m = from.MDS.get(old);
   let r = null;
   if (m && m.p === p && mdSigSame(m.sig, mdStatSig(p))) {
     from.MDS.delete(old);
     try { r = await docOpen(ctx, id, p, kind); } catch (e) {}
     if (!r || !r.ok) from.MDS.set(old, m);
+    else {   // the move counts only once the page shows the tab (md-moved); until then end(false) gives the entry back
+      move.tab = id; move.undo = () => { ctx.MDS.delete(id); from.MDS.set(old, m); };
+    }
   }
-  end(!!r && !!r.ok);
+  if (WIN_TEST && MD_TEST_DIR) r = await moveFault(ctx, r);
+  if (!r || !r.ok) end(false);
   return r;
 }
+// test hook (unpackaged only): <dir>/move-fault holds the answer to the new window back ('hold'), spoils it ('fail') or crashes the page ('crash')
+async function moveFault(ctx, r) {
+  const how = () => { try { return fs.readFileSync(path.join(MD_TEST_DIR, 'move-fault'), 'utf8'); } catch (e) { return ''; } };
+  while (how() === 'hold') await new Promise(res => setTimeout(res, 50));
+  if (how() === 'crash') ctx.win.webContents.forcefullyCrashRenderer();
+  return how() === 'fail' ? { ...r, text: null, parts: null, images: [] } : r;
+}
+listen('md-moved', (ctx, id) => { if (ctx.moveIn && ctx.moveIn.tab === id) ctx.moveIn.end(true); });
 // the page says which tab the bytes belong to; a write for any other tab than the active one is refused
 const otherTab = (ctx, tab) => typeof tab === 'string' && tab !== '' && ctx.activeTab !== null && tab !== ctx.activeTab;
 handle('save', async (ctx, name, data, saveAs, tab) => {
@@ -682,6 +694,7 @@ async function mdOpen(ctx, id, p, kind) {
 handle('md-save', async (ctx, id, text, saveAs, auto) => {
   const { win, MDS } = ctx;
   if (typeof id !== 'string' || !TAB_RX.test(id) || !MDS.has(id)) return { error: 'tab' };
+  if (ctx.moveIn && ctx.moveIn.tab === id) return { error: 'tab' };   // moved tab: the old window still owns it until md-moved
   if (MDS.get(id).ro) return { error: 'ro' };   // Word documents are read only: no dialog, no write
   if (typeof text !== 'string' || typeof saveAs !== 'boolean' || (auto !== undefined && typeof auto !== 'boolean') || (auto && saveAs)) return { error: 'arg' };
   if (text.length > MD_MAX + MD_SLACK) return { error: 'size' };
