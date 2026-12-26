@@ -410,6 +410,16 @@ try {
     const gone = await a.run(`window.__k=[];${grow};const o=TABS.find(t=>t!==TAB),t=TAB;await tabSwitch(o);await tabClose(t);await tabClose(t);return [TABS.length,__k.filter(k=>localStorage.getItem(k)!==null).length,typeof recGone==="undefined"?0:recGone.size]`);
     ok('Discard: a tab that is closed gets no entries back', J(gone) === J([1, 0, 0]), gone);
   });
+  await part('Restored objects after a filled form', async () => {
+    let a = await start(D('b.pdf'));
+    const form = Buffer.from(await a.run(`const d=await PDFLib.PDFDocument.create(),p=d.addPage([300,300]),t=d.getForm().createTextField('n1');t.setText('x');t.addToPage(p,{x:20,y:200,width:120,height:24});return Array.from(await d.save())`)); await kill();
+    fs.writeFileSync(D('form.pdf'), form);
+    a = await start(D('form.pdf')); const f = path.join(D('copy4'), 'a.pdf'); fs.rmSync(D('copy4'), { recursive: true, force: true }); fs.mkdirSync(D('copy4')); fs.writeFileSync(f, orig);
+    // the file of the look-alike is not the one that is open: its 3.10 key needs the length and fingerprint of its own bytes
+    const filled = await a.run(`flip(true);const b=new Uint8Array(${J([...orig])});localStorage.setItem('pdfwerkbank:a.pdf:'+b.length+':'+await docFp(b,1),JSON.stringify([[{type:'text',x:20,y:20,w:120,h:20,text:'FOREIGN',fs:14,color:'#000000',lw:0,orient:'h'}]]));fmSet('n1','CHANGED');await w(4000);return [S.form.n1,S.formInit.n1]`);
+    await second(f); const r = await a.run(`await w(1500);markDirty();const r=[S.name,recHeld()];await w(3500);return [...r,...${held}]`);
+    ok('Restored objects: opened after a filled form, a click without a change still writes nothing', J(filled) === J(['CHANGED', 'x']) && J(r) === J(['a.pdf', true, ...HELD]) && fs.readFileSync(f).equals(orig), [filled, r]);
+  });
   // NEXT PART
 } catch (e) { ok('test run', false, String(e && e.stack || e)); }
 finally {

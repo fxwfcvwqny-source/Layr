@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-gRRpue0+C/ZYCUeK+AcXyTMdFMBLLpAE1jVlHloCQxw=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-QHmMBa55YwGPca25f1Op5HH0/kpS9zcsuzE+rWE7PL0=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -6304,10 +6304,12 @@ async function openPdf(bytes,name,opt={}){
   {const used=new Set();for(const P of S.pages)for(const o of P.objs)if(o.type==='text'&&o.font)used.add(o.font);used.forEach(k=>ensureFont(k))}
   S.dirty=false;setSaveState();if(!opt.keepHist)fitZoom(false);buildPages();if(!opt.keepHist)viewer.scrollTop=0;updPg();buildThumbs();
   if(rec){updUndo();markDirty();toast('Nicht gespeicherte Änderungen an dieser Datei sind wiederhergestellt. Rückgängig mit Strg+Z.')}
-  else if(back){updUndo();markDirty();S.recHold={sigs:[recSig(snapshot()),recSig(back)],touched:false}}   // the file on disk has none of these objects (a file with Layr data comes with opt.objs)
+  else if(back){updUndo();markDirty()}
   else if(fromLayr)toast('Deine Beschriftungen sind wieder bearbeitbar.');
   try{if(FD.open)findSoon(false)}catch(e){}
-  formsInit(opt.form!==undefined?opt.form:(opt.keepHist?S.form:null));try{rdBar()}catch(e){}if(!opt.keepHist){ocrHint();lkOnOpen()}try{spvDocChanged()}catch(e){}
+  formsInit(opt.form!==undefined?opt.form:(opt.keepHist?S.form:null));
+  if(back)S.recHold={sigs:[recSig(snapshot()),recSig(back)],touched:false};   // after formsInit: until then S.form belongs to the previous document. The file on disk has none of these objects (a file with Layr data comes with opt.objs)
+  try{rdBar()}catch(e){}if(!opt.keepHist){ocrHint();lkOnOpen()}try{spvDocChanged()}catch(e){}
 }
 // Doherty: opening a document that takes longer than a moment shows a slim indeterminate bar at the top (appears after 120 ms, so quick opens do not flicker)
 let ldN=0,ldT=0,ldH=0;
