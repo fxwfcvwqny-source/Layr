@@ -310,6 +310,13 @@ try {
     const r = [await count(1), await a.run(`return [window.__off,recOff,__b[0],__b[1],localStorage.getItem(storeKey()+':b')!==null]`)];
     ok('Close: a window that stays open after a discard writes recovery snapshots again', J(r) === J([1, [true, false, true, false, true]]), r);
   });
+  await part('Recovery of a PDF without Layr data', async () => {
+    let a = await start(D('a.pdf')); await a.run(`flip(false);add('WORK');await w(1200)`); await sleep(7000); await kill();
+    a = await start(D('a.pdf')); const got = await a.run('return [texts(),S.dirty,TABS.some(tabDirty)]');
+    await a.run(`S.pages[0].objs=[];markDirty();await w(1200)`); await sleep(7000); await kill();
+    const empty = await (await start(D('a.pdf'))).run('return [texts(),S.dirty]');
+    ok('Recovery: objects that the file lacks come back unsaved, an empty snapshot changes nothing', J(got) === J([['WORK'], true, true]) && J(empty) === J([[], false]) && fs.readFileSync(D('a.pdf')).equals(orig), [got, empty]);
+  });
   // NEXT PART
 } catch (e) { ok('test run', false, String(e && e.stack || e)); }
 finally {

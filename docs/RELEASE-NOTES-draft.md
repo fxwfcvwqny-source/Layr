@@ -80,6 +80,7 @@ Versions 3.10.1 to 3.11.0 were not published; everything since 3.10.0 is listed 
 - Calculator: numbers in exponent form no longer carry trailing zeros.
 - Model and dictionary downloads stop with a message after 30 seconds without data.
 - Closing a tab and discarding its changes also removes its local recovery copy.
+- Annotations that come back from local recovery into a PDF that does not contain them are now shown as unsaved, so they are saved or asked about when closing.
 - Linux: on Wayland desktops Layr now starts through X11 (XWayland) as intended. Before, the setting came too late, so on some Wayland sessions the app did not open at all. Set `LAYR_WAYLAND=1` to run native Wayland. The .deb and AppImage launchers pass the flag.
 - Large dialogs and panels (New sheet, Diagram, Signature, Calculators, Card dialog, Images to PDF, Rack, Dictation setup and others) now fit small windows and screens: the card scrolls inside the window and its button row stays visible.
 - The notes panel keeps a usable text area.

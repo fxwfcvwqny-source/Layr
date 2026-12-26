@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-2ITgtDvf0Y0h2Yy9yOhPRFr2g22nGWYrRQCdMryRKjE=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-UDOnBDntXaUhzCcuL0hZGyLuir0Nqbptwo2+r9mblj4=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -6263,7 +6263,7 @@ async function openPdf(bytes,name,opt={}){
     if(enc){let r;try{r=await pdfDecrypt(bytes,'')}catch(e){toast(e&&e.message?e.message:String(e));pdfClose(doc);return}
       if(r===null){const u=await crUnlock(bytes,name);if(!u){pdfClose(doc);return}r=u}
       if(r.crypt){pdfClose(doc);bytes=r.bytes;crypt=r.crypt;doc=await pdfOpen(bytes.slice())}}}
-  let fromLayr=false,recB='';
+  let fromLayr=false,recB='',back=false;
   if(!opt.objs){try{const ac=await pdfAttachment(doc,LAYR_ORIG),jc=ac&&await pdfAttachment(doc,LAYR_DATA);
     if(ac&&jc&&jc.length<64e6&&ac.length<1.5e9){const data=JSON.parse(new TextDecoder().decode(jc));if(!data||typeof data!=='object'||Array.isArray(data))throw new Error('layr-data');
       const ob=new Uint8Array(ac);const d2=await pdfOpen(ob.slice());
@@ -6284,12 +6284,13 @@ async function openPdf(bytes,name,opt={}){
   const rec=fromLayr?recNewer(opt):null;if(rec)opt={...opt,notes:rec.notes,tasks:rec.tasks};
   {let nv='';if(opt.notes!=null)nv=opt.notes;else if(opt.keepHist)nv=S.notes||'';else if(!opt.isNew&&!opt.sample){try{nv=storeGet(':notes')||''}catch(e){}}notesSet(nv);let tv=[];if(opt.tasks!=null)tv=opt.tasks;else if(opt.keepHist)tv=S.tasks||[];else if(!opt.isNew&&!opt.sample){try{tv=JSON.parse(storeGet(':tasks')||'[]')}catch(e){}}tasksSet(tv);tasksMigrate()}
   if(opt.objs)sanPages(opt.objs,S.pages.length).forEach((o,i)=>S.pages[i]&&(S.pages[i].objs=o));
-  else{try{const js=storeGet('');if(js&&js.length<64e6){sanPages(JSON.parse(js),S.pages.length).forEach((o,i)=>S.pages[i]&&(S.pages[i].objs=o));toast('Deine letzten Beschriftungen zu dieser Datei sind wiederhergestellt.')}}catch(e){}}
+  else{try{const js=storeGet('');if(js&&js.length<64e6){sanPages(JSON.parse(js),S.pages.length).forEach((o,i)=>S.pages[i]&&(S.pages[i].objs=o));back=S.pages.some(P=>P.objs.length);toast('Deine letzten Beschriftungen zu dieser Datei sind wiederhergestellt.')}}catch(e){}}
   if(rec){H.u.push(snapshot());rec.objs.forEach((o,i)=>S.pages[i]&&(S.pages[i].objs=o))}   // Undo leads back to the saved version
   for(const P of S.pages)for(const o of P.objs)delete o._editing;
   {const used=new Set();for(const P of S.pages)for(const o of P.objs)if(o.type==='text'&&o.font)used.add(o.font);used.forEach(k=>ensureFont(k))}
   S.dirty=false;setSaveState();if(!opt.keepHist)fitZoom(false);buildPages();if(!opt.keepHist)viewer.scrollTop=0;updPg();buildThumbs();
   if(rec){updUndo();markDirty();toast('Nicht gespeicherte Änderungen an dieser Datei sind wiederhergestellt. Rückgängig mit Strg+Z.')}
+  else if(back)markDirty();   // the file on disk has none of these objects (a file with Layr data comes with opt.objs)
   else if(fromLayr)toast('Deine Beschriftungen sind wieder bearbeitbar.');
   try{if(FD.open)findSoon(false)}catch(e){}
   formsInit(opt.form!==undefined?opt.form:(opt.keepHist?S.form:null));try{rdBar()}catch(e){}if(!opt.keepHist){ocrHint();lkOnOpen()}try{spvDocChanged()}catch(e){}
