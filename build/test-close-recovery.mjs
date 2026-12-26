@@ -420,6 +420,19 @@ try {
     await second(f); const r = await a.run(`await w(1500);markDirty();const r=[S.name,recHeld()];await w(3500);return [...r,...${held}]`);
     ok('Restored objects: opened after a filled form, a click without a change still writes nothing', J(filled) === J(['CHANGED', 'x']) && J(r) === J(['a.pdf', true, ...HELD]) && fs.readFileSync(f).equals(orig), [filled, r]);
   });
+  await part('Discarded tab whose neighbour does not load', async () => {
+    let a = await start(D('b.pdf')); await second(D('a.pdf'));
+    // the file on disk still has one page, so only the entries under the key of its bytes can bring the work back
+    const r = await a.run(`flip(false);add('BEFORE');await w(700);const k=storeKey(),sfx=['',':notes',':tasks',':b'],due=()=>JSON.parse(localStorage.getItem('pdfwerkbank:cardsdue')||'{}'),has=()=>[...sfx.map(x=>localStorage.getItem(k+x)),due()[k]?.n];
+      const d=await PDFLib.PDFDocument.load(S.bytes);d.addPage([300,300]);await openPdf(await d.save(),S.name,{objs:S.pages.map(p=>p.objs).concat([[]]),keepHist:true});markDirty();await w(700);
+      localStorage.setItem(k+':notes','old note');localStorage.setItem(k+':tasks','[{"t":"old","d":false}]');localStorage.setItem(k+':b','{"b":"x"}');localStorage.setItem('pdfwerkbank:cardsdue',JSON.stringify({...due(),[k]:{name:'a.pdf',n:3,due:3,next:'2020-01-01',day:'2020-01-01',t:1}}));
+      const before=has(),nb=TABS.find(x=>x!==TAB),good=nb.snap.bytes;nb.snap.bytes=new Uint8Array([1,2,3]);const t=TAB;await tabClose(t);await tabClose(t);await w(1000);
+      const r=[TABS.length,TAB===t,S.dirty,before.every(v=>v!=null),JSON.stringify(has())===JSON.stringify(before),localStorage.getItem(storeKey())!==null,typeof recGone==='undefined'?0:recGone.size];
+      window.__close=async()=>{nb.snap.bytes=good;const c=storeKey();await tabClose(t);await tabClose(t);await w(500);return [TABS.length,S.name,has().every(v=>v==null),localStorage.getItem(c),recGone.size]};return r`);
+    ok('Discard: a tab that stays because its neighbour does not load keeps all its recovery entries', J(r) === J([2, true, true, true, true, true, 0]), r);
+    const gone = await a.run('return await __close()');
+    ok('Discard: once the neighbour loads, the closed tab leaves nothing behind', J(gone) === J([1, 'b.pdf', true, null, 0]), gone);
+  });
   // NEXT PART
 } catch (e) { ok('test run', false, String(e && e.stack || e)); }
 finally {
