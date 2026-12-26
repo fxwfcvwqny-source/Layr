@@ -305,6 +305,7 @@ function createWindow(file, saved = false, data = null, sig = null, place = null
   win.webContents.on('render-process-gone', (_e, d) => {
     crashLog(`Seite abgestürzt: ${d.reason} (Code ${d.exitCode})`); ctx.opens.setReady(false); ctx.micArmed = false;
     setTimeout(copyLatestDump, 2500);
+    if (ctx.moveIn) { ctx.moveIn.end(false); if (!win.isDestroyed()) win.destroy(); return; }   // the new window of a move: the tab stays where it was
     if (Date.now() - ctx.lastCrash < 15000) { ctx.opens.close(); crashLog('zweiter Absturz kurz hintereinander, kein automatisches Neuladen'); ctx.dead = true; return; }
     ctx.lastCrash = Date.now();
     // a file the page has not asked for yet stays as it is; after "save as" the copy is the document, not the original

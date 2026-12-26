@@ -391,7 +391,7 @@ try {
 
   // the new window has the answer but cannot show the file, or its page crashes: the source keeps tab and file
   const fault = D('move-fault'); fs.writeFileSync(D('three.md'), 'three\n'); await d1.open('three.md');
-  for (const [how, name] of [['fail', 'three.md']]) {
+  for (const [how, name] of [['fail', 'three.md'], ['crash', 'three.md']]) {
     fs.writeFileSync(fault, how); const t0 = Date.now();
     const r = await d1.run(`__t=[];await tabMove(md(${J(name)}));return __t`), took = Date.now() - t0;
     const left = await count(2); pick(name); const held = await d2.ev(`werkbank.mdOpen(tabNewId(),null)`);
