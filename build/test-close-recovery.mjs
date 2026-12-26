@@ -396,6 +396,20 @@ try {
     a = await start(f); all.push(await a.run('return [texts(),S.dirty]'));
     ok('Restored objects: closing everything asks, only "Save" writes them', J(all) === J([2, true, true, 0, false, [['FOREIGN'], false]]), all);
   });
+  await part('Cancelled discard after a page change', async () => {
+    let a = await start(D('a.pdf'));
+    // the file on disk still has one page, so only the entry under the key of its bytes can bring the work back
+    const grow = `add('BEFORE '+S.name);await w(700);{const d=await PDFLib.PDFDocument.load(S.bytes);d.addPage([300,300]);const nb=await d.save(),objs=S.pages.map(p=>p.objs).concat([[]]);__k.push(storeKey());await openPdf(nb,S.name,{objs,keepHist:true});markDirty();await w(700)}`;
+    await a.run(`flip(false);window.__k=[];${grow}`); await second(D('b.pdf'));
+    await a.run(`${grow};const f=__wbDiscard;__wbDiscard=(r,u)=>{f(r,u);window.__n=__k.filter(k=>localStorage.getItem(k)!==null).length;return false}`);
+    answer('1 2000'); await close(a); await sleep(1000); answer('2'); await sleep(4000);
+    const n = [await count(1), await a.run('return [__k.length,__n,__k.filter(k=>localStorage.getItem(k)!==null).length,typeof recGone==="undefined"?0:recGone.size]')]; await sleep(7000); await kill();
+    a = await start(D('a.pdf')); const got = [await a.run('flip(false);return [texts(),S.dirty]')]; await second(D('b.pdf')); got.push(await a.run('return [texts(),S.dirty]'));
+    ok('Discard: when the window stays open, the entries of earlier page versions come back too', J(n) === J([1, [2, 0, 2, 0]]) && J(got) === J([[['BEFORE a.pdf'], true], [['BEFORE b.pdf'], true]]), [n, got]);
+    // a tab that is really closed gets nothing back
+    const gone = await a.run(`window.__k=[];${grow};const o=TABS.find(t=>t!==TAB),t=TAB;await tabSwitch(o);await tabClose(t);await tabClose(t);return [TABS.length,__k.filter(k=>localStorage.getItem(k)!==null).length,typeof recGone==="undefined"?0:recGone.size]`);
+    ok('Discard: a tab that is closed gets no entries back', J(gone) === J([1, 0, 0]), gone);
+  });
   // NEXT PART
 } catch (e) { ok('test run', false, String(e && e.stack || e)); }
 finally {

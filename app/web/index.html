@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-pFb9Vf3cdxWiiIZ67FymFmnIkhWXChjmYqw688ERUSs=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-gRRpue0+C/ZYCUeK+AcXyTMdFMBLLpAE1jVlHloCQxw=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -5231,13 +5231,17 @@ function recKeys(){return[storeKey(),...(S.pk&&S.fp?[storeKeyOld()+':'+S.fp]:[])
 // keys of the other open tabs: a tab with the same file shares its recovery snapshot
 const recUsed=(t=TAB)=>new Set(TABS.filter(x=>x!==t).map(x=>x===TAB&&S.bytes?S:x.snap).filter(d=>d&&d.bytes).map(d=>snapKey(d)));
 // changes thrown away on purpose: the snapshot must not come back over the file. d: S or the captured state of a tab, used: keys other tabs still need
-function recDiscard(d,used){try{for(const k of[snapKey(d),...(d.recOld||[])])if(!used||!used.has(k)){localStorage.removeItem(k);localStorage.removeItem(k+':b')}}catch(e){}}
+// recGone: what was removed, until recPut knows which documents stay open
+const recGone=new Map(),recKeysOf=d=>[snapKey(d),...(d.recOld||[])];
+function recDiscard(d,used){try{for(const k of recKeysOf(d))if(!used||!used.has(k))for(const e of[k,k+':b']){const v=localStorage.getItem(e);if(v!=null)recGone.set(e,v);localStorage.removeItem(e)}}catch(e){}}
 // every open document with unsaved changes, the one in front last
+const recBusy=()=>S.bytes&&(rbBusy||dsBusy)?[S]:[];   // pages are being rebuilt: S counts as unsaved although S.dirty is not set yet
 const recDirty=()=>[...TABS.map(t=>t.snap),S].filter(d=>d&&d.bytes&&d.dirty&&!d.sample&&!(d.crypt&&d.crypt.pw));
 // a discard that did not close everything: what is still open and unsaved gets its snapshot (back)
-function recPut(){for(const d of recDirty())if(d===S)saveRun();else try{recWrite(d,JSON.stringify(d.objs))}catch(e){}}
+function recPut(){for(const d of[...recDirty(),...recBusy()])for(const k of recKeysOf(d))for(const e of[k,k+':b'])try{if(recGone.has(e)&&localStorage.getItem(e)==null)localStorage.setItem(e,recGone.get(e))}catch(x){}
+  recGone.clear();for(const d of recDirty())if(d===S)saveRun();else try{recWrite(d,JSON.stringify(d.objs))}catch(e){}}
 // rev: what the user agreed to throw away (see __wbState); refused when something was changed since, or when this runs after main stopped waiting (until)
-window.__wbDiscard=(rev,until)=>{if(Date.now()>until)return false;closeEditor();tkFlush();ntFlush();if(Date.now()>until||(S.rev||0)+mdRev!==rev)return false;recOff=true;clearTimeout(saveT);saveT=0;[...recDirty(),...(S.bytes&&(rbBusy||dsBusy)?[S]:[])].forEach(d=>recDiscard(d));return true};
+window.__wbDiscard=(rev,until)=>{if(Date.now()>until)return false;closeEditor();tkFlush();ntFlush();if(Date.now()>until||(S.rev||0)+mdRev!==rev)return false;recOff=true;clearTimeout(saveT);saveT=0;[...recDirty(),...recBusy()].forEach(d=>recDiscard(d));return true};
 function recForget(){try{const k=storeKey();if(!recUsed().has(k)){localStorage.removeItem(k);localStorage.removeItem(k+':b')}}catch(e){}}
 function recDrop(keys){try{const used=recUsed();
   keys=keys.filter(k=>!used.has(k)); // another open tab still needs its own
