@@ -23,6 +23,7 @@ const steps = [
   ['Close timeout', ['build/test-close-timeout.mjs', bin], 5 * 60e3],
   ['Markdown drafts and recovery', ['build/test-md-recovery.mjs', bin], 10 * 60e3],
   ['Markdown and Word surface', ['build/test-md-ui.mjs', bin], 5 * 60e3],
+  ['Word editing', ['build/test-docx-edit.mjs', bin], 10 * 60e3],
   ['Multiple windows', ['build/test-windows.mjs', bin], 5 * 60e3],
   ['Open with (command line)', ['build/test-open-args.mjs', bin], 5 * 60e3],
   ['Closing and recovery', ['build/test-close-recovery.mjs', bin], 10 * 60e3],

@@ -13,6 +13,7 @@
   "productName": "Layr",
   "desktopName": "layr.desktop",
   "dependencies": {
+    "docxodus": "17.3.0",
     "sherpa-onnx-node": "1.13.8"
   },
   "devDependencies": {
@@ -29,7 +30,9 @@
     },
     "files": [
       "app/**/*",
-      "package.json"
+      "package.json",
+      "!node_modules/docxodus/dist/!(embed.iife.js|wasm)",
+      "!node_modules/docxodus/dist/wasm/_framework/!(*.js|*.wasm)"
     ],
     "extraResources": [
       {

@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-qPuJZ8kvdD4yaZzO1Uz/P7DO7gLOqjPVHFK4IUrSacM=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-hR2idk/2g9ESzgL5xPgNCcF5maDMO3MVvjdOTr2hbRg=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -8788,6 +8788,15 @@ function mdEnterNew(id,r,dx){const from=TAB;mdLeavePdf();
   if(dx)Object.assign(t.md,{ro:true,fmt:'docx',base:'',frag:dx.frag,notes:dx.notes,images:dx.images});
   TABS.splice(from?TABS.indexOf(from)+1:TABS.length,0,t);TAB=t;mdBuild(t);mdShow(t);
   if(t.md.paused){mdDirtyCheck(t,true);mdBar(t);werkbank.mdDraftShown(id)}return t}
+/* ---------- Word editing (3.13): Docxodus ----------
+   The npm package docxodus (.docx editor, .NET in WebAssembly) runs in the page. It is loaded only when a Word file is edited for the first time;
+   main.js lets the page read exactly these files (webFileOk). */
+const DXE_DIR='../../node_modules/docxodus/dist/';
+let dxeP=null;
+function dxeLoad(){if(!dxeP){dxeP=new Promise((res,rej)=>{const s=document.createElement('script');s.src=DXE_DIR+'embed.iife.js';s.onload=res;s.onerror=()=>rej(new Error('docxodus'));document.head.appendChild(s)})
+    .then(async()=>{await window.Docxodus.initialize(new URL(DXE_DIR+'wasm/',document.baseURI).href);return window.Docxodus});
+    dxeP.catch(()=>{dxeP=null})}   // the next try starts again
+  return dxeP}
 function mdDrop(t){const m=t.md;if(!m)return;clearTimeout(m.dT);m.dT=0;clearTimeout(m.aT);m.aT=0;if(MF.t===t)mdFindClose(true);try{m.pane&&m.pane.remove()}catch(e){}
   if(m.urls){for(const u of m.urls)u&&URL.revokeObjectURL(u);m.urls=null}
   m.pane=m.rd=m.doc=m.ta=null}

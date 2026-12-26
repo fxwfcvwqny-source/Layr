@@ -80,8 +80,12 @@ const samePage = u => typeof u === 'string' && u.split(/[?#]/)[0] === APP_PAGE()
 // 3.6.1: Die Seite darf über file:// nur die eigenen Programmdateien (Ordner web) laden – keine anderen Dateien auf dem Rechner.
 // Geöffnete PDFs kommen nie über file://, sondern als Daten vom Hauptprozess oder über die Dateiauswahl.
 const WEB_DIR = path.join(__dirname, 'web');
+// 3.13: plus the runtime files of the Word editor (npm package docxodus), nothing else from node_modules
+const DOCXODUS_DIR = path.join(__dirname, '..', 'node_modules', 'docxodus', 'dist');
+const DOCXODUS_FILE = /^(embed\.iife\.js|wasm[\\/]_framework[\\/][\w.-]+\.(js|wasm))$/i;
 function webFileOk(u) {
-  try { const p = path.resolve(fileURLToPath(u)); const a = process.platform === 'win32' ? p.toLowerCase() : p, b = process.platform === 'win32' ? WEB_DIR.toLowerCase() : WEB_DIR;
+  try { const p = path.resolve(fileURLToPath(u)); const low = x => process.platform === 'win32' ? x.toLowerCase() : x, a = low(p), b = low(WEB_DIR), d = low(DOCXODUS_DIR) + path.sep;
+    if (a.startsWith(d)) return DOCXODUS_FILE.test(p.slice(d.length));
     return a.startsWith(b + path.sep) && !/[\\/]\.\.?([\\/]|$)/.test(p); } catch (e) { return false; }
 }
 // Returns the context of the calling window, or null; handlers get it as first argument
