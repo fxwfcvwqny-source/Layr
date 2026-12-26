@@ -247,6 +247,10 @@ try {
     await step('qa.pdf');cmpStart(byName('qb.pdf').snap.bytes,'qb.pdf');await w(800);r.push(cv());await step('qb.pdf');r.push(cv());cmpClose();
     cmpOpen();await w(400);r.push(!$i('cmpDlg').hidden);await step('qa.pdf');r.push(!$i('cmpDlg').hidden);animHide($i('cmpDlg'));return r`);
   ok('Compare: the view and the dialog close when another PDF tab comes to the front', J(cp) === J(['qa.pdf', true, 'qb.pdf', false, true, 'qa.pdf', false]), cp);
+  const cn = await run(`${NAME}const r=[],cv=()=>!!$i('cmpView')&&!$i('cmpView').hidden,b=S.bytes.slice();
+    cmpStart(byName('qb.pdf').snap.bytes,'qb.pdf');await w(800);r.push(cv());await openSecond('qc.pdf',b.slice());await w(500);r.push(nameOf(TAB),cv());cmpClose();
+    cmpOpen();await w(400);r.push(!$i('cmpDlg').hidden);await openSecond('qd.pdf',b.slice());await w(500);r.push(nameOf(TAB),!$i('cmpDlg').hidden);animHide($i('cmpDlg'));return r`);
+  ok('Compare: the view and the dialog close when a file from a second start opens in a new tab', J(cn) === J([true, 'qc.pdf', false, true, 'qd.pdf', false]), cn);
 } catch (e) { ok('Lauf ohne Ausnahme', false, String(e && e.stack || e)); }
 await kill();
 for (const d of [profile, dir]) try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) {}

@@ -80,7 +80,7 @@ Versions 3.10.1 to 3.11.0 were not published; everything since 3.10.0 is listed 
 - Calculator: numbers in exponent form no longer carry trailing zeros.
 - Model and dictionary downloads stop with a message after 30 seconds without data.
 - Closing a tab, a window or the app and discarding the changes also removes their local recovery copies, so discarded annotations do not come back the next time the file is opened.
-- The comparison view and the "Compare PDFs" dialog close when you switch tabs (e.g. Ctrl+Tab) instead of staying over the other document.
+- The comparison view and the "Compare PDFs" dialog close when you switch tabs (e.g. Ctrl+Tab) or another file opens in a new tab instead of staying over the other document.
 - Side by side: after choosing a file that cannot be read, "Swap" still opens the file that is shown.
 - Side by side: no stray blank page any more when the content of the right column changes while it is still loading.
 - Annotations that come back from local recovery into a PDF that does not contain them are now shown as unsaved, so they are saved or asked about when closing.

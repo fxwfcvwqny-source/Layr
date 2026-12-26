@@ -135,7 +135,7 @@ Windows-Skalierung: vorab notieren (Einstellungen, Anzeige) und möglichst bei 1
 - [ ] "Jetzt nach Updates suchen" → keine Fehlermeldung.
 - [ ] Hell/Dunkel/System umschalten → kein Ruckeln, Schrift lesbar.
 - [ ] Geteilte Ansicht → zwei Spalten, Mitscrollen.
-- [ ] Zwei PDFs offen, "PDFs vergleichen" → Strg+Tab: Vergleich schließt, der andere Tab ist zu sehen; ebenso bei offenem Auswahldialog.
+- [ ] Zwei PDFs offen, "PDFs vergleichen" → Strg+Tab: Vergleich schließt, der andere Tab ist zu sehen; ebenso bei offenem Auswahldialog und wenn per Doppelklick im Dateimanager eine weitere PDF aufgeht.
 - [ ] Rückgängig/Wiederholen über mehrere Schritte (Vorlage, Gruppe, Formatierung, Zuschnitt).
 
 ## 11. Korrekturen 3.10.1
