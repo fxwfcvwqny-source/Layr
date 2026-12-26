@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-kMxG8I02qZqWi2Lpiz36V8VjY7i7h1G1/w8qIXanpfY=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-ph91lCc4oapDc9sCmbCKuLs7R6BGncYchOrUkjc+tso=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -9588,7 +9588,7 @@ $('#nOk').onclick=async()=>{
     rebuildPages(entries,`${w} eingefügt (Seite ${at+1}${cnt>1?'–'+(at+cnt):''}). Rückgängig mit Strg+Z.`,at);return}
   const name=($('#nName').value.trim()||docBase()).replace(/[\\/:*?"<>|]/g,'-').replace(/\.pdf$/i,'')+'.pdf';
   const d=await PDFLib.PDFDocument.create();d.setTitle(name.replace(/\.pdf$/,''));for(let i=0;i<cnt;i++)paintBg(d.addPage(FMT[NS.fmt]),NS.bg,NS.paper);
-  {const bytes=await d.save();await tabGate(()=>tabOpenWith(()=>{window.werkbank&&werkbank.newDoc&&werkbank.newDoc();return tabLoad(bytes,name,{isNew:true,bg:NS.bg,paper:NS.paper,objs:[]})}))}
+  {const bytes=await d.save();if(!await tabGate(()=>tabOpenWith(()=>{window.werkbank&&werkbank.newDoc&&werkbank.newDoc();return tabLoad(bytes,name,{isNew:true,bg:NS.bg,paper:NS.paper,objs:[]})})))return}   // refused or not loaded: nothing was created
   if(S.pages[0]&&S.pages[0].el)popEl(S.pages[0].el);
   if(S.tool==='select'){S.cat='UML';buildCats()}
   toast(`„${name}“ ist angelegt. Gespeichert wird unter diesem Namen.`);

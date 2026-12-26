@@ -233,6 +233,9 @@ try {
     const r=[open,nameOf(TAB),!MDON(),S.isNew,S.pages.length,S.dirty,had.every(n=>byName(n)),byName('m2.md').md.ta.value===text];await tabClose(TAB);await w(400);r.push(TABS.length===had.length);return r`));
   ok('New sheet: "+", File menu and Ctrl+Alt+N open a blank PDF in a new tab, also from a Markdown or Word tab', ns.every(r => J(r) === J([true, 'Leer.pdf', true, true, 1, false, true, true, true])), ns);
 
+  const nr = await run(`const real=toast,seen=[],n=TABS.length;toast=(t,e)=>{seen.push(t);return real(t,e)};try{openNewDlg('doc');$i('nName').value='Nie';tabBusy=true;$i('nOk').click();await w(1200)}finally{tabBusy=false;toast=real}return[seen.some(t=>/Bitte kurz warten/.test(t)),seen.some(t=>/ist angelegt/.test(t)),TABS.length===n]`);
+  ok('New sheet: refused while another tab action runs, no message that it was created', J(nr) === '[true,false,true]', nr);
+
   // ---- messages: nothing is said about annotations being editable again; "Show hints" off hides tips only
   const say = await run(`${NAME}await tabSwitch(byName('pb.pdf'));const real=toast,seen=[];toast=(t,e)=>{seen.push(t);return real(t,e)};const r={};
     try{pushHist();S.pages[0].objs.push({type:'rect',x:20,y:20,w:50,h:30,color:'#000000',lw:1,fill:'none'});markDirty();const out=await buildOutput();await tabOpenWith(()=>tabLoad(out,'again.pdf'));await w(300);r.open=[S.pages[0].objs.length,seen.slice()];await tabClose(TAB);await w(200);
