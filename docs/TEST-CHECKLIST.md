@@ -186,7 +186,7 @@ Windows-Skalierung: vorab notieren (Einstellungen, Anzeige) und möglichst bei 1
 
 ## 17. Tab in eigenes Fenster (3.12)
 - [ ] Zwei PDFs offen → Rechtsklick auf einen gespeicherten, unveränderten Tab → "In neuem Fenster öffnen": Tab verschwindet, neues Fenster zeigt dieselbe Datei. Bei ungespeicherten Änderungen und bei neuem Blatt ist der Punkt grau mit "Bitte zuerst speichern."; bei nur einem Tab fehlt er.
-- [ ] Dasselbe mit einem Markdown- und einem Word-Tab → Tab verschwindet erst, wenn das neue Fenster die Datei zeigt. Ungespeicherte oder wiederhergestellte Texte bleiben mit "Bitte zuerst speichern.".
+- [ ] Dasselbe mit einem Markdown- und einem Word-Tab → Tab verschwindet erst, wenn das neue Fenster die Datei zeigt. Ungespeicherte oder wiederhergestellte Texte bleiben mit "Bitte zuerst speichern.". Bekannte Grenze: Der Rückgängig-Verlauf eines Markdown-Tabs geht beim Verschieben verloren.
 - [ ] Tab aus der Leiste seitlich, nach unten und nach oben über die Titelleiste aus dem Fenster ziehen → am Tab steht "In neuem Fenster öffnen", beim Loslassen erscheint das neue Fenster am Mauszeiger, so groß wie das alte. Knapp am Rand (innerhalb) dockt der Tab weiter links/rechts an, in der Leiste wird sortiert.
 - [ ] Beim Ziehen Esc drücken → nichts passiert. Einziger Tab (Markdown) hinausgezogen → Hinweis, kein neues Fenster. Ungespeicherter Tab → "Bitte zuerst speichern.".
 - [ ] [Windows] Dasselbe aus einem maximierten Fenster (nach oben über die Titelleiste) → neues Fenster ist nicht maximiert und ganz sichtbar, auch über der Taskleiste.

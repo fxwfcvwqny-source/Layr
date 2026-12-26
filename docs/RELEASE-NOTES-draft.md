@@ -114,7 +114,7 @@ Versions 3.10.1 to 3.11.0 were not published; everything since 3.10.0 is listed 
 
 ## Known limits
 
-- A tab cannot be dragged back into another window; open the file there after closing the other window. Undo history, zoom and scroll position do not move along.
+- A tab cannot be dragged back into another window; open the file there after closing the other window. Undo history (also of a Markdown tab), zoom and scroll position do not move along.
 - Gantt: no weekends or holidays (periods are equal), only end-to-start dependencies with optional lag, no automatic rotation on portrait pages (a hint is shown), at most 60 tasks.
 - Markdown: images are not loaded (a placeholder with the alt text is shown), UTF-8 only up to 10 MB, `.md` is not registered as a file type and files do not appear in "Recently opened".
 - Word reader: read only; `.docx` is not registered as a file type and files do not appear in "Recently opened".
