@@ -187,6 +187,26 @@ try {
   const live = await run(`${NAME}await tabSwitch(byName('m2.md'));spvOpenSrc('self');type(TAB,'# Vorschau\\n');await w(500);const r=[$i('spvBody').innerText.trim(),SPV.src,!!$i('spvBody').querySelector('input:not(:disabled),textarea')];spvOpen(false);return r`);
   ok('Split view: the text on the left and its own preview on the right, which follows the typing', J(live) === J(['Vorschau', 'self', false]), live);
 
+  // ---- task boxes in the right column: they change the document shown there, never the one on the left
+  fs.writeFileSync(D('t1.md'), '- [ ] links a\n- [ ] links b\n'); fs.writeFileSync(D('t2.md'), 'Text\n\n- [ ] rechts a\n- [x] rechts b\n');
+  await open('t1.md'); await open('t2.md');
+  const TX = `${NAME}const t1=byName('t1.md'),t2=byName('t2.md'),st=()=>[t1.md.ta.value,t1.md.dirty,t2.md.ta.value,t2.md.dirty],box=i=>$i('spvBody').querySelectorAll('input[type=checkbox]')[i];`;
+  const tick = async i => { const p = await run(`${TX}const r=box(${i}).getBoundingClientRect();return[r.x+r.width/2,r.y+r.height/2]`); await mouse('mousePressed', p[0], p[1], 1); await mouse('mouseReleased', p[0], p[1], 0); await sleep(400); };
+  const T1 = '- [ ] links a\n- [ ] links b\n', T2 = 'Text\n\n- [ ] rechts a\n- [x] rechts b\n', T2x = T2.replace('[ ]', '[x]');
+  for (const left of ['t1.md', 'pa.pdf']) {
+    await run(`${TX}await tabSwitch(byName(${J(left)}));spvOpenSrc('tab:'+t2.id);${left === 't1.md' ? "mdView(t1,'edit',true);" : 'window.__pd=[S.dirty,H.u.length];'}await w(200)`); await tick(0);
+    const a = await run(`${TX}return[...st(),box(0).checked,document.activeElement===box(0)]`);
+    const u = await run(`${TX}const k=key('z',{ctrlKey:true});return[k,...st(),box(0).checked,$i('spvBody').contains(document.activeElement)]`);
+    const y = await run(`${TX}const k=key('y',{ctrlKey:true});return[k,...st(),box(0).checked]`);
+    const s = await run(`${TX}const k=key('s',{ctrlKey:true});await w(500);return[k,...st()${left === 't1.md' ? '' : ',J2(__pd)===J2([S.dirty,H.u.length])'}]`.replaceAll('J2', 'JSON.stringify'));
+    ok(`Task boxes on the right (left: ${left}): a click, undo, redo and save change only the right document`, J(a) === J([T1, false, T2x, true, true, true]) && J(u) === J([true, T1, false, T2, false, false, true]) && J(y) === J([true, T1, false, T2x, true, true]) && J(s) === J([true, T1, false, T2x, false, ...(left === 't1.md' ? [] : [true])]) && rd('t2.md') === T2x && rd('t1.md') === T1, [a, u, y, s]);
+    await tick(0); await run(`${TX}await mdSaveTab(t2,false,true);spvOpen(false)`);
+  }
+  await run(`${TX}await tabSwitch(t1);mdView(t1,'read');spvOpenSrc('self');await w(100)`); await tick(1);
+  const own = await run(`${TX}const r=[...st().slice(0,2),t1.md.doc.querySelectorAll('input')[1].checked];t1.md.doc.querySelectorAll('input')[0].click();await w(400);r.push(box(0).checked,box(1).checked);flip(true);mdPlan(t1);await w(3300);flip(false);r.push(t1.md.dirty);spvOpen(false);return r`);
+  ok('Task boxes on the right: the same document in both columns stays in step, autosave writes it', J(own) === J([T1.replace('[ ] links b', '[x] links b'), true, true, true, true, false]) && rd('t1.md') === T1.replaceAll('[ ]', '[x]'), [own, rd('t1.md')]);
+  await run(`${TX}await tabClose(t1);await tabClose(t2)`);
+
   // ---- paper colours: Word white, Markdown like Layr, never dark only because the system is
   const paper = {}, WHITE = 'rgb(255, 255, 255)';
   for (const sys of ['light', 'dark']) { await media(['prefers-color-scheme', sys]); Object.assign(paper, await run(`${NAME}const lum=c=>{const e=document.createElement('canvas').getContext('2d');e.fillStyle=c;e.fillRect(0,0,1,1);const d=e.getImageData(0,0,1,1).data;return(d[0]+d[1]+d[2])/3},of=e=>{const c=getComputedStyle(e);return[lum(c.backgroundColor)>200,lum(c.color)<90]},r={},m=byName('m2.md').md;

@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-1tLLEEWtycSvOPqvxHATqkH32N5X9cnq3pioo+tlC/Q=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-3+kIu3HS7A9Q0G/nXaMtnsX6P1PF6akjVcWCaCmNHu4=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -8753,11 +8753,13 @@ function mdRenderRead(t){const m=t.md;if(m.ro)return;const v=m.ta.value;if(m.rte
   if(!m.locked)for(const c of m.doc.querySelectorAll('input[data-md-line]'))c.disabled=false;
   if(MF.t===t)mfSoon(true)}
 /* a task box clicked in the reading view: flip exactly the one character between the brackets in the text */
-function mdTaskSet(m,cb){const ta=m.ta,v=ta&&ta.value;if(m.ro||m.locked||!ta||v!==m.rtext)return false;
+// right: the box stands in the copy shown in the split view
+function mdTaskSet(m,cb,right){const ta=m.ta,v=ta&&ta.value;if(m.ro||m.locked||!ta||v!==(right?SPV.rt:m.rtext))return false;
   let s=0;for(let k=+cb.getAttribute('data-md-line');k>0;k--){s=v.indexOf('\n',s)+1;if(!s)return false}
   let e=v.indexOf('\n',s);if(e<0)e=v.length;const p=e-+cb.getAttribute('data-md-tail');
   if(p<s||!/^\[[ xX]\]([ \t]|$)/.test(v.slice(p,Math.min(e,p+4)))||(v[p+1]!==' ')===cb.checked)return false;   // not (or no longer) this box
   const c=cb.checked?'x':' ',ss=ta.selectionStart,se=ta.selectionEnd;
+  if(right){ta.setRangeText(c,p+1,p+2);SPV.rt=ta.value;return true}   // its text field may be hidden and cannot take the focus: execCommand would write into whatever has it
   ta.hidden=false;ta.focus({preventScroll:true});ta.setSelectionRange(p+1,p+2);document.execCommand('insertText',false,c);   // as an edit of the text field, so Ctrl+Z there takes it back
   if(ta.value[p+1]!==c)ta.setRangeText(c,p+1,p+2);
   ta.setSelectionRange(ss,se);ta.hidden=true;m.rtext=ta.value;return true}   // the view already shows the new state: no render, scroll position stays
@@ -8797,7 +8799,7 @@ function mdHist(m){const o=m.hv,v=m.ta.value;if(v===o)return;const n=Math.min(o.
   else if(j&&!b&&!L.b&&p+a.length===L.p){L.a=a+L.a;L.p=p;L.t=now}
   else{m.hu.push({p,a,b,t:now});if(m.hu.length>MH_MAX)m.hu.shift()}
   m.hr=[];m.hv=v}
-function mdHistGo(d){const t=TAB,m=t&&t.md;if(!m||!m.ta)return;mdHist(m);const e=(d<0?m.hu:m.hr).pop();if(!e)return;(d<0?m.hr:m.hu).push(e);e.t=-1e9;
+function mdHistGo(d,t=TAB){const m=t&&t.md;if(!m||!m.ta)return;mdHist(m);const e=(d<0?m.hu:m.hr).pop();if(!e)return;(d<0?m.hr:m.hu).push(e);e.t=-1e9;
   const x=d<0?e.b:e.a,y=d<0?e.a:e.b;m.ta.setRangeText(y,e.p,e.p+x.length,'end');m.hv=m.ta.value;mdChanged(t);
   if(m.view==='read')mdRenderRead(t);else{m.ta.blur();m.ta.focus()}}   // focus scrolls to the caret
 // Large text of the same length as the saved one is compared debounced (150 ms), not on every input; now=true forces the exact answer (save, tab state, quit)
@@ -8935,7 +8937,7 @@ async function mdSaveTab(t,saveAs,quiet){const m=t&&t.md,W=window.werkbank;if(m&
   if(r.ro){toast(`„${r.ro}“ ist schreibgeschützt und wurde nicht überschrieben. Mit „Speichern unter“ sicherst du eine Kopie.`,1);return false}
   if(r.error||!r.ok){toast(mdErrText(r.error,true),1);return false}
   m.base=text;if(r.name)m.name=r.name;if(r.normalized)m.mixed=false;m.told=null;m.fail=0;m.hasDraft=false;m.paused=false;m.force=false;
-  if(m.locked){m.locked=false;m.rtext=null;if(m.view==='read')mdRenderRead(t)}   // Save as made a writable copy
+  if(m.locked){m.locked=false;m.rtext=null;if(m.view==='read')mdRenderRead(t);spvMdSoon(t)}   // Save as made a writable copy
   mdDirtyCheck(t,true);tabRender();mdBar(t);if(SPV.on)spvOpts();
   toast(r.normalized?`Gespeichert in „${m.name}“. Die Zeilenenden wurden vereinheitlicht.`:`Gespeichert in „${m.name}“.`);return !m.dirty}
 function mdSaveCur(saveAs){return TAB&&TAB.kind==='md'?mdSaveTab(TAB,!!saveAs):false}
@@ -9062,7 +9064,7 @@ for(const[id,f]of[['bUndo',()=>mdHistGo(-1)],['bRedo',()=>mdHistGo(1)],['bZoomOu
   const b=$('#'+id),pdf=b.onclick;b.onclick=e=>MDON()?f():pdf(e)}
 $('#mdDiscard').onclick=()=>mdDiscard(TAB);$('#mdUndisc').onclick=()=>mdUndiscard(TAB);
 $('#mdSave').onclick=()=>mdSaveCur(false);$('#mdSaveAs').onclick=()=>mdSaveCur(true);
-{const sl=setLang;setLang=function(l){sl(l);mdHdr();for(const t of TABS)if(t.md&&t.md.ro&&t.md.doc){dxRelabel(t.md.doc);dxRegion(t.md.rd,t.md)}spvMdSoon(SPV.md);mfRun(true)}}
+{const sl=setLang;setLang=function(l){sl(l);mdHdr();for(const t of TABS)if(t.md&&t.md.ro&&t.md.doc){dxRelabel(t.md.doc);dxRegion(t.md.rd,t.md)}SPV.rt=null;spvMdSoon(SPV.md);mfRun(true)}}
 Object.assign(I18N_EN,{
   'Auf Seite verschieben':'Move to page','Auf nächste Seite verschieben':'Move to next page','Auf vorherige Seite verschieben':'Move to previous page','Tabellenzeile markieren':'Mark table row','Tabellenspalte markieren':'Mark table column','Auswahl löschen':'Delete selection','Diese Taste ist fest vergeben.':'This key is fixed.','Die Datei wird nach der Texterkennung geöffnet.':'The file opens after text recognition.','Dateien aus Netzwerkordnern öffnet Layr nicht. Bitte die Datei zuerst auf diesen Computer kopieren.':'Layr does not open files from network folders. Please copy the file to this computer first.','Tasten mit AltGr gehen nicht als Kürzel. Bitte eine andere wählen.':'Keys with AltGr cannot be used as shortcuts. Please choose another one.',
   'Word öffnen':'Open Word','Word-Dokument (.docx), nur lesen':'Word document (.docx), read only','Word-Dokument':'Word document','Nur lesen':'Read only','Word-Dokument, nur lesen':'Word document, read only',
@@ -9914,6 +9916,7 @@ const kbTyping=t=>!!editorEl||!!(t&&(t.tagName==='TEXTAREA'||t.isContentEditable
 const kbModalOpen=()=>[...document.querySelectorAll('.modal')].some(m=>!m.hidden&&!m._ah)||(typeof studioIsOpen==='function'&&studioIsOpen());
 addEventListener('keydown',e=>{
   if(kbRec){e.preventDefault();e.stopImmediatePropagation();kbRecKey(e);return}
+  if(!kbModalOpen()&&spvKey(e)){e.preventDefault();e.stopImmediatePropagation();return}
   if(MDON()){   // Markdown tab: S is parked, only tab/file/save actions may run (own bindings included); everything else stays with the text field
     if(e.key==='Escape'||(e.repeat&&!e.ctrlKey&&!e.altKey)||kbModalOpen())return;
     const c=kbCombo(e),a=c&&KB_DEF.find(x=>kbGet(x)===c&&(!x.when||x.when()));
@@ -11865,9 +11868,9 @@ function nightSet(on){on=!!on;if(on===NIGHT)return;
   if(on){NIGHT_PREV=design.theme;design.theme='dark';NIGHT=true}
   else{NIGHT=false;if(design.theme==='dark'&&NIGHT_PREV!=='dark')design.theme=NIGHT_PREV}
   applyDesign(true)}
-// geteilte Ansicht: zweite Spalte (nur lesen) mit diesem Dokument, einem anderen Tab oder einer Datei
-// pc: the PDF pages shown there, md: the Markdown or Word tab shown there (a rendered copy, the text stays with its tab), n: counts the changes of the content
-const SPV={on:false,md:null,n:0,pc:null,src:'self',doc:null,own:false,sync:true,lock:0,t:0};
+// geteilte Ansicht: zweite Spalte (nur lesen, bis auf die Aufgaben-Kästchen in Markdown) mit diesem Dokument, einem anderen Tab oder einer Datei
+// pc: the PDF pages shown there, md: the Markdown or Word tab shown there (a rendered copy, the text stays with its tab), rt, rl: the text and the write protection that copy was made from, n: counts the changes of the content
+const SPV={on:false,md:null,rt:null,rl:false,n:0,pc:null,src:'self',doc:null,own:false,sync:true,lock:0,t:0};
 function spvEl(){let el=document.getElementById('spvPane');if(el)return el;el=document.createElement('div');el.id='spvPane';el.className='spv';el.hidden=true;
   el.innerHTML='<div class="spv-h"><select id="spvSrc" aria-label="'+tr('Inhalt der zweiten Spalte')+'"></select><label class="tgl spv-sync"><input type="checkbox" id="spvSync" role="switch" aria-label="'+tr('Mitscrollen')+'" checked><span class="knob"></span><span class="tl">'+tr('Mitscrollen')+'</span></label>'+
     '<button type="button" class="ib" id="spvX" title="'+tr('Geteilte Ansicht schließen')+'"><svg class="ph" aria-hidden="true"><use href="#ph-x"/></svg></button></div><div class="spv-b" id="spvBody"></div><input type="file" id="spvIn" accept="application/pdf,.pdf" hidden>';
@@ -11877,7 +11880,7 @@ function spvEl(){let el=document.getElementById('spvPane');if(el)return el;el=do
   $('#spvIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let bytes=new Uint8Array(await f.arrayBuffer()),doc=null;
     try{doc=await pdfOpen(bytes.slice())}catch(err){if(err&&err.name==='PasswordException'){const r=await crUnlock(bytes,f.name);if(r)try{doc=await pdfOpen(r.bytes.slice())}catch(e2){}}}
     if(!doc){toast(tr('Die Datei lässt sich nicht als PDF lesen. Ist sie beschädigt?'));spvOpts();return}SPV.file=f;spvSet(doc,'file:'+f.name,true,null)};   // SPV.file: what "swap" opens in a tab, only a file that could be read
-  for(const[ev,f]of[['click',mdLinkClick],['auxclick',mdLinkAux],['keydown',mdLinkKey]])$('#spvBody').addEventListener(ev,f);
+  for(const[ev,f]of[['click',mdLinkClick],['auxclick',mdLinkAux],['keydown',mdLinkKey],['click',spvTask]])$('#spvBody').addEventListener(ev,f);
   new ResizeObserver(()=>requestAnimationFrame(()=>{if(MDON())spvZoom()})).observe($('#spvBody'));
   $('#spvBody').addEventListener('scroll',()=>{if(!SPV.sync||SPV.lock||!SPV.pc||MDON())return;SPV.lock++;vwGo(pcPos(SPV.pc));requestAnimationFrame(()=>SPV.lock--)},{passive:true});
   return el}
@@ -11894,12 +11897,21 @@ function spvOpts(){const s=$('#spvSrc');s.innerHTML='';const add=(v,t)=>{const o
 const spvCan=t=>!!t&&t!==TAB&&(t.kind==='md'?!!(t.md&&t.md.doc):!!(t.snap&&t.snap.bytes));
 const spvReady=()=>MDON()||!!(S.doc&&S.pages.length);
 function spvClear(){SPV.n++;if(SPV.own&&SPV.doc)try{pdfClose(SPV.doc)}catch(e){}pcDestroy(SPV.pc);SPV.pc=null;SPV.doc=null;SPV.own=false;
-  if(SPV.md){SPV.md=null;clearTimeout(SPV.mT);const b=$('#spvBody');b.textContent='';b.classList.remove('spv-md')}}
+  if(SPV.md){SPV.md=SPV.rt=null;clearTimeout(SPV.mT);const b=$('#spvBody');b.textContent='';b.classList.remove('spv-md')}}
 function spvSetMd(t,src){spvClear();SPV.md=t;SPV.src=src;const b=$('#spvBody'),rd=mdEl('div','md-read');b.classList.add('spv-md');
   rd.tabIndex=0;rd.setAttribute('data-noi18n','');rd.setAttribute('role','region');rd.setAttribute('aria-label',t.md.name);b.appendChild(rd);spvMdDraw();spvOpts()}
-function spvMdDraw(){const m=SPV.md&&SPV.md.md,rd=$('#spvBody').firstChild;if(!m||!m.doc||!rd)return;const y=rd.scrollTop;let d;
-  if(m.ro)d=m.doc.cloneNode(true);else{d=mdEl('div','md-doc');d.appendChild(mdRender(m.ta.value));for(const a of d.querySelectorAll('a[data-md-url]'))a.title=a.getAttribute('data-md-url')}
-  rd.replaceChildren(d);rd.scrollTop=y}
+function spvMdDraw(){const m=SPV.md&&SPV.md.md,rd=$('#spvBody').firstChild;if(!m||!m.doc||!rd||(!m.ro&&SPV.rt===m.ta.value&&SPV.rl===m.locked))return;const y=rd.scrollTop,f=rd.contains(document.activeElement)?document.activeElement.getAttribute('data-md-line'):undefined;let d;
+  if(m.ro)d=m.doc.cloneNode(true);else{d=mdEl('div','md-doc');SPV.rt=m.ta.value;SPV.rl=m.locked;d.appendChild(mdRender(SPV.rt));for(const a of d.querySelectorAll('a[data-md-url]'))a.title=a.getAttribute('data-md-url');
+    if(!m.locked)for(const c of d.querySelectorAll('input[data-md-line]'))c.disabled=false}
+  rd.replaceChildren(d);rd.scrollTop=y;if(f!==undefined)(f&&d.querySelector('input[data-md-line="'+f+'"]')||rd).focus({preventScroll:true})}   // the focus stays on the right, also when its element was replaced
+// a task box ticked on the right: changes the text of its own tab like a tick in the reading view (unsaved state, autosave, undo)
+function spvTask(e){const t=SPV.md,cb=e.target;if(!t||!cb.matches('input[data-md-line]'))return;
+  if(!mdTaskSet(t.md,cb,true)){e.preventDefault();return}
+  mdHist(t.md);mdChanged(t);if(t===TAB&&t.md.view==='read')mdRenderRead(t)}
+// keys while the focus is in a Markdown document on the right: undo, redo and save belong to it, not to the document on the left
+function spvKey(e){const t=SPV.md,m=t&&t.md;if(!m||!m.ta||!$('#spvBody').contains(e.target))return false;
+  const c=kbCombo(e),a=c==='Ctrl+Shift+Z'?'redo':c&&['undo','redo','save','saveAs'].find(id=>kbOf(id)===c);if(!a)return false;
+  if(a==='undo'||a==='redo'){mdHistGo(a==='undo'?-1:1,t);e.target.focus({preventScroll:true});spvMdDraw()}else mdSaveTab(t,a==='saveAs');return true}
 function spvMdSoon(t){if(!t||SPV.md!==t)return;clearTimeout(SPV.mT);SPV.mT=setTimeout(spvMdDraw,250)}
 // a Markdown or Word tab came to the front
 function spvMdFront(){if(!SPV.on)return;if(SPV.src==='self')spvShow('self');else{spvOpts();spvZoom()}}
