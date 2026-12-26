@@ -120,7 +120,7 @@ function idleGuard(ac) { let t = null, hit = false;
 // Sprache der Programm-Dialoge (Deutsch/English). Kommt aus der Oberfläche; beim allerersten Start aus dem Windows-Installer.
 const DLG_EN = { 'Ohne Speichern schließen': 'Close without saving', 'Abbrechen': 'Cancel', 'Es gibt ungespeicherte Beschriftungen.': 'There are unsaved annotations.',
   'Sie bleiben im Zwischenspeicher und kommen beim nächsten Öffnen derselben Datei wieder.': 'They stay in the cache and come back the next time you open the same file.',
-  'Word-Dateien werden nie überschrieben.': 'Word files are never overwritten.',
+  'Word-Dateien werden nie überschrieben.': 'Word files are never overwritten.', 'Kopie speichern': 'Save a copy', ' - Kopie': ' - copy',
   'Speichern unter': 'Save as', 'Speichern': 'Save', 'Nicht speichern': "Don't save", 'Änderungen speichern?': 'Save changes?',
   'Es gibt ungespeicherte Änderungen.': 'There are unsaved changes.',
   'Schließen': 'Close', 'Dieses Fenster antwortet nicht.': 'This window is not responding.',
@@ -660,6 +660,35 @@ handle('docx-parts', (ctx, id, data) => {
   const r = readDocx(Buffer.from(data.buffer, data.byteOffset, data.byteLength));
   return r.ok ? { ok: true, parts: r.parts, images: r.images } : { error: 'docx-' + r.error };
 });
+// "Save a copy": the only way a .docx is ever written. The place always comes from the system dialog; the original and every open file are refused.
+handle('docx-copy', async (ctx, id, data) => {
+  const { win, MDS } = ctx, m = docxTab(ctx, id);
+  if (!m) return { error: 'tab' };
+  if (!(data instanceof Uint8Array)) return { error: 'arg' };
+  const buf = Buffer.from(data);
+  if (buf.length > DOCX_MAX_FILE) return { error: 'docx-copy-size' };
+  if (!readDocx(buf).ok) return { error: 'write' };   // never write what Layr could not open again
+  if (ctx.docxBusy) return { error: 'busy' };
+  ctx.docxBusy = true;
+  try {
+    const name = path.basename(m.p).replace(DOCX_EXT, '') + T(' - Kopie') + '.docx';
+    let target;
+    if (MD_TEST_DIR) { while (fs.existsSync(path.join(MD_TEST_DIR, 'hold'))) await new Promise(r => setTimeout(r, 50)); target = mdTestPick(); }
+    else { const r = await dialog.showSaveDialog(win, { title: T('Kopie speichern'), defaultPath: path.join(path.dirname(m.p), name), filters: [{ name: T('Word-Dokument'), extensions: ['docx'] }], properties: ['showOverwriteConfirmation', 'createDirectory'] }); target = r.canceled || !r.filePath ? null : r.filePath; }
+    if (!target) return null;
+    target = path.resolve(target);
+    const appended = !DOCX_EXT.test(target); if (appended) target += '.docx';
+    if (process.platform === 'win32' && mdWinNameBad(path.basename(target))) return { error: 'name' };
+    const refuse = () => MDS.get(id) !== m ? { error: 'tab' } : samePath(target, m.p) ? { error: 'docx-original' } : mdClash(ctx, target, id) || dupOf(ctx, target) ? { error: 'dup' }
+      : !DOCX_EXT.test(realOf(target) || target) || isReadOnly(target) ? { error: 'write' } : null;
+    let no = refuse(); if (no) return no;
+    // the system dialog only asks for the name as typed
+    if (appended && !MD_TEST_DIR && fs.existsSync(target) && (await dialog.showMessageBox(win, { type: 'warning', buttons: [T('Überschreiben'), T('Abbrechen')], defaultId: 1, cancelId: 1, message: T('Die Datei existiert bereits. Überschreiben?') })).response !== 0) return null;
+    no = refuse(); if (no) return no;
+    try { writeSafe(target, buf, false, () => !refuse(), true); } catch (e) { return { error: 'write' }; }
+    return { ok: true, name: path.basename(target) };
+  } finally { ctx.docxBusy = false; }
+});
 // Line endings on save: the page only gets LF text, the per-line original endings of a file with mixed endings cannot be rebuilt.
 // So the whole file is written in the majority style recorded at open (eol) and the answer carries normalized:true when the file was mixed
 // (the page should not write back an unchanged document; that is the UI's job). After a successful save the file is uniform, so the tab is no longer mixed.
@@ -753,9 +782,9 @@ function isReadOnly(p) {
   try { if (!(fs.statSync(p).mode & 0o200)) return true; fs.accessSync(p, fs.constants.W_OK); return false; }
   catch (e) { return e.code === 'EACCES' || e.code === 'EPERM' || e.code === 'EROFS'; }
 }
-function writeSafe(t, data, noReplace, check) {   // check(): runs right before every replace attempt, false = leave the file (CHANGED)
+function writeSafe(t, data, noReplace, check, docxCopy) {   // check(): runs right before every replace attempt, false = leave the file (CHANGED); docxCopy: only docx-copy may write a Word file
   if (!noReplace) { try { t = fs.realpathSync(t); } catch (e) {} }   // save through a symlink: replace the target, keep the link
-  if (DOCX_EXT.test(t)) throw new Error(T('Word-Dateien werden nie überschrieben.'));   // every save and export goes through here
+  if (DOCX_EXT.test(t) !== !!docxCopy) throw new Error(T('Word-Dateien werden nie überschrieben.'));   // every save and export goes through here
   const dir = path.dirname(t), tmp = path.join(dir, `.${path.basename(t).slice(0, 40)}.${crypto.randomBytes(8).toString('hex')}.layr-tmp`);   // a long name plus the suffix would pass the 255 limit
   const fd = fs.openSync(tmp, 'wx', 0o600);
   try { let off = 0; while (off < data.length) off += fs.writeSync(fd, data, off, data.length - off); fs.fsyncSync(fd); }

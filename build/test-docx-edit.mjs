@@ -61,7 +61,8 @@ const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 const R = (t, pr = '') => `<w:r>${pr ? `<w:rPr>${pr}</w:rPr>` : ''}<w:t xml:space="preserve">${t}</w:t></w:r>`, PP = (c, pr = '') => `<w:p>${pr ? `<w:pPr>${pr}</w:pPr>` : ''}${c}</w:p>`;
 const BODY = PP(R('Titelzeile'), '<w:pStyle w:val="Heading1"/>') + PP(R('Erster Absatz mit Text.')) + PP(R('Zweiter Absatz ') + R('kursiv', '<w:i/>') + R(' Ende.')) +
-  PP(`<w:hyperlink r:id="rId5">${R('Weblink')}</w:hyperlink>` + R(' danach')) + PP(R('Letzter Absatz.'));
+  PP(`<w:hyperlink r:id="rId5">${R('Weblink')}</w:hyperlink>` + R(' danach')) + PP(R('Letzter Absatz.')) +
+  PP('<w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" distT="0" distB="0" distL="0" distR="0"><wp:extent cx="360000" cy="360000"/><wp:docPr id="1" name="Bild"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="1" name="Bild"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rId3"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="360000" cy="360000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>');
 const docx = (body = BODY, extra = []) => zip([
   { name: '[Content_Types].xml', data: `${X}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="${CT}.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="${CT}.styles+xml"/><Override PartName="/word/header1.xml" ContentType="${CT}.header+xml"/></Types>` },
   { name: '_rels/.rels', data: `${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/officeDocument" Target="word/document.xml"/></Relationships>` },
@@ -73,6 +74,12 @@ const docx = (body = BODY, extra = []) => zip([
 const openWord = async (n, buf) => { fs.writeFileSync(D(n), buf); return await open(n, 'docx'); };
 // switches the active tab to editing and waits for the pages
 const edit = async () => await run(`$i('mdBtnEdit').click();for(let i=0;i<300&&!(TAB.md.view==='edit'&&TAB.md.ew)&&!TAB.md.noEdit;i++)await w(100);await w(300);return{view:TAB.md.view,ed:!!TAB.md.ed,boxes:TAB.md.ew?TAB.md.ew.querySelectorAll('.page-box').length:0,no:!!TAB.md.noEdit}`);
+const { readIndex, inflate } = createRequire(import.meta.url)('../app/docx.js');
+// XML parts without the declaration and the space some writers put before "/>"
+const partsOf = b => new Map(Array.from(readIndex(b).entries, ([n, e]) => { const d = inflate(b, e); return [n, /\.(xml|rels)$/.test(n) ? d.toString('utf8').replace(/^\ufeff?<\?xml[^>]*\?>\s*/, '').replace(/\s+\/>/g, '/>') : d.toString('latin1')]; }));
+// names of the parts that differ between two packages, added and removed ones included
+const changed = (a, b) => { const x = partsOf(a), y = partsOf(b); return [...new Set([...x.keys(), ...y.keys()])].filter(n => x.get(n) !== y.get(n)).sort(); };
+const textOf = b => partsOf(b).get('word/document.xml').replace(/<w:p[ >]/g, '\n$&').replace(/<[^>]*>/g, '').trim();
 const root = fileURLToPath(new URL('..', import.meta.url));
 
 // ---- the package: exact version, known content, nothing that runs at install time
@@ -99,9 +106,9 @@ try {
   // ---- edit mode
   await cdp('Network.enable', {}); await cdp('Page.enable', {}); const reqs = []; ws.addEventListener('message', e => { const m = JSON.parse(e.data); if (m.method === 'Network.requestWillBeSent' && !/^(file|data|blob):/.test(m.params.request.url)) reqs.push(m.params.request.url); });
   await openWord('eins.docx', docx());
-  const bar = () => run(`return{view:TAB.md.view,edit:shown('mdBtnEdit'),tools:shown('dxTools'),undo:!$i('bUndo').disabled&&shown('bUndo'),dirty:tabDirty(TAB),state:$i('mdState').textContent,save:shown('mdSave')||shown('mdSaveAs')}`);
+  const bar = () => run(`return{view:TAB.md.view,edit:shown('mdBtnEdit'),tools:shown('dxTools'),undo:!$i('bUndo').disabled&&shown('bUndo'),dirty:tabDirty(TAB),state:$i('mdState').textContent,save:shown('mdSave')||shown('mdSaveAs'),copy:shown('dxSave')}`);
   const r0 = await bar(), e0 = await edit(), r1 = await bar(); await shot('edit');
-  ok('A Word tab opens in the reading view and switches to white pages with an own toolbar, unchanged', r0.view === 'read' && r0.edit && !r0.tools && !r0.undo && e0.ed && e0.boxes === 1 && r1.view === 'edit' && r1.tools && !r1.undo && !r1.dirty && !r1.save, [r0, e0, r1]);
+  ok('A Word tab opens in the reading view and switches to white pages with an own toolbar, unchanged', r0.view === 'read' && r0.edit && !r0.tools && !r0.undo && e0.ed && e0.boxes === 1 && r1.view === 'edit' && r1.tools && !r1.undo && !r1.dirty && !r1.save && r1.copy, [r0, e0, r1]);
   const look = await run(`document.documentElement.setAttribute('data-theme','dark');await w(200);const b=TAB.md.ew.querySelector('.page-box'),c=getComputedStyle(b),r={bg:c.backgroundColor,ink:getComputedStyle(b.querySelector('p,h1')).color,font:c.fontFamily,desk:getComputedStyle(TAB.md.ew.querySelector('#pagination-container')).backgroundColor};document.documentElement.removeAttribute('data-theme');return r`);
   ok('The paper stays white with dark text in the dark design', look.bg === 'rgb(255, 255, 255)' && look.ink === 'rgb(0, 0, 0)' && look.desk === 'rgba(0, 0, 0, 0)', look);
   await clickAt('Erster Absatz', 0); await typeText('NEU ');
@@ -116,6 +123,10 @@ try {
   await clickAt('Letzter', 3); await run(`$i('dxUl').click();await w(300)`); await shot('list');
   const z = await run(`const m=TAB.md,wd=()=>m.ew.querySelector('.page-box').getBoundingClientRect().width,a=wd();$i('dxOut').click();$i('dxOut').click();await w(200);const b=wd(),t=$i('dxZ').textContent;mdZoom(1);await w(200);return[a,b,t,wd()]`);
   ok('Zoom changes the size of the pages', Math.abs(z[1] / z[0] - .8) < .02 && z[2] === '80 %' && Math.abs(z[3] - z[0]) < 1, z);
+  await cdp('Emulation.setDeviceMetricsOverride', { width: 420, height: 800, deviceScaleFactor: 1, mobile: false }); await sleep(400); await shot('narrow');
+  const nw = await run(`const f=[...$i('mdBar').querySelectorAll('button')].filter(b=>b.offsetWidth).map(b=>b.getBoundingClientRect()),p=TAB.md.ew.querySelector('.page-box').getBoundingClientRect();return[f.length,f.every(b=>b.right<=innerWidth&&b.left>=0),f.every(b=>Math.abs(b.top+b.height/2-f[0].top-f[0].height/2)<2),p.width<=420,$i('dxTools').scrollWidth>=$i('dxTools').clientWidth]`);
+  await cdp('Emulation.clearDeviceMetricsOverride', {}); await sleep(300);
+  ok('Narrow window (420 px): one row of buttons, the page is fitted to the width', nw[0] === 3 && nw.slice(1).every(Boolean), nw);
   await run(`await werkbank.mdLinkTest('reset')`); await clickAt('Weblink', 2); const l0 = await run(`return await werkbank.mdLinkTest('get')`); await clickAt('Weblink', 2, 1, 2); const l1 = await run(`await w(200);return{...await werkbank.mdLinkTest('get'),url:location.href.split('/').pop()}`);
   ok('A click on a link does nothing, Ctrl+click asks through the dialog of the main process', l0.dialogs.length === 0 && l1.dialogs.length === 1 && l1.opened[0] === 'https://example.org/seite' && l1.url === 'index.html', [l0, l1]);
   const f = await run(`key('f',{ctrlKey:true});$i('mdFindIn').value='absatz';mfRun();const a=MF.hits.length;mdFindClose();$i('mdBtnRead').click();for(let i=0;i<50&&TAB.md.view!=='read';i++)await w(100);return{a,view:TAB.md.view,text:TAB.md.doc.textContent,strong:[...TAB.md.doc.querySelectorAll('strong')].map(x=>x.textContent.trim()),li:TAB.md.doc.querySelectorAll('li').length,dirty:tabDirty(TAB),undo:shown('bUndo')}`);
@@ -128,6 +139,35 @@ try {
   ok('Text typed right before a tab switch is kept in both documents', e2.ed && back.a && back.b && !back.b2 && back.view === 'edit' && J(back.dirty) === '["eins.docx","zwei.docx"]' && !back.typed.some(Boolean) && back.width > 300, back);
   const cl = await run(`const n=TABS.length,b=TAB;await tabClose(b);const r=[TABS.length===n,toastText()];await tabClose(b);return[...r,TABS.length===n-1,b.md.ed]`);
   ok('Closing an unsaved Word tab needs a second click', cl[0] && /Nicht gespeichert/.test(cl[1]) && cl[2] && cl[3] === null, cl);
+
+  // ---- "save a copy"
+  const orig = docx(); await openWord('quelle.docx', orig); await edit();
+  const save = async n => { pick(n); return await run(`document.querySelectorAll('.toast').forEach(x=>x.remove());const ok=await mdSaveCur(false);return{ok,dirty:tabDirty(TAB),toast:toastText(),name:TAB.md.name}`); };
+  const s0 = await save('gleich.docx'), c0 = changed(orig, fs.readFileSync(D('gleich.docx')));
+  ok('A copy without changes keeps every part of the package', s0.ok && !s0.dirty && c0.length === 0, [s0, c0]);
+  await clickAt('Erster Absatz', 0); await typeText('GETIPPT '); const s1 = await save('kopie.docx'), b1 = fs.readFileSync(D('kopie.docx')), c1 = changed(orig, b1);
+  ok('The paragraph that is still being typed is in the copy; only the text part changed, header, styles, picture, links and custom data are the same', s1.ok && !s1.dirty && s1.name === 'quelle.docx' && /Das Original ist unver\u00e4ndert/.test(s1.toast) && textOf(b1).includes('GETIPPT Erster Absatz mit Text.') && J(c1) === '["word/document.xml"]', [s1, c1]);
+  ok('The original file was not touched', fs.readFileSync(D('quelle.docx')).equals(orig));
+  await typeText('MEHR '); const x1 = await run('return tabDirty(TAB)'); await press('z', 'KeyZ', 90, 2); await press('z', 'KeyZ', 90, 2); const x2 = await run(`return[tabDirty(TAB),TAB.md.ew.textContent.includes('GETIPPT')]`);
+  ok('Changes and undo after saving make the tab unsaved again', x1 === true && x2[0] === true && x2[1] === false, [x1, x2]);
+  const before = fs.readdirSync(dir).sort().join(), s2 = await save('quelle.docx'), s3 = await save('eins.docx'), s4 = await save(''); fs.symlinkSync(D('quelle.docx'), D('link.docx')); const s5 = await save('link.docx'); fs.unlinkSync(D('link.docx'));
+  ok('The original (also through a link), a file open in another tab and a cancelled dialog write nothing, the tab stays unsaved', [s2, s3, s4, s5].every(x => x.ok === false && x.dirty) && /Original wird nicht/.test(s2.toast) && /anderen Tab/.test(s3.toast) && s4.toast === '' && /Original wird nicht/.test(s5.toast) && fs.readFileSync(D('quelle.docx')).equals(orig) && fs.readdirSync(dir).sort().join() === before, [s2, s3, s4, s5]);
+  const raw = await run(`const id=TAB.id,u=s=>new TextEncoder().encode(s),b=TAB.md.ed.save();return[await werkbank.docxCopy(id,u('kein zip')),await werkbank.docxCopy('fremd1',b),await werkbank.mdSave(id,'x',true)]`);
+  ok('The channel takes only Word data of a Word tab; saving as Markdown stays refused', raw[0].error === 'write' && raw[1].error === 'tab' && raw[2].error === 'ro', raw);
+  await fs.promises.writeFile(D('hold'), ''); pick('waehrend.docx'); await run(`window.__p=mdSaveCur(false);return 1`); await sleep(300); await clickAt('Letzter', 0); await typeText('SPAET '); fs.unlinkSync(D('hold'));
+  const wh = await run(`const r=await __p;return[r,tabDirty(TAB)]`);
+  ok('Text typed while the dialog is open is not in the copy and stays unsaved', wh[1] === true && !textOf(fs.readFileSync(D('waehrend.docx'))).includes('SPAET'), wh);
+
+  // ---- moving and closing
+  const mv = await run(`const n=TABS.length,t=TAB;await tabMove(t);return[TABS.length===n,TAB===t,tabDirty(t),toastText()]`);
+  ok('An unsaved Word tab does not move into another window', mv[0] && mv[1] && mv[2], mv);
+  await clickAt('Titelzeile', 0); await typeText('ENDE ');
+  const st = await run(`const a=await __wbState(),b=await __wbState();return[a.dirty,a.rev===b.rev,TAB.md.typed]`);
+  ok('The close question counts typed text and its revision stays the same', st[0] && st[1] && st[2] === false, st);
+  pick(''); const q0 = await run('return await __wbSaveForClose()');
+  await run(`for(const t of TABS.slice())if(t.md&&t!==TAB){t.md.typed=false;t.md.base=t.md.ver;t.md.dirty=false}`); pick('schluss.docx'); const q1 = await run('return[await __wbSaveForClose(),(await __wbState()).dirty]');
+  ok('Save on closing asks for the copy: cancelled keeps the window open, saved lets it close', q0 === false && q1[0] === true && q1[1] === false && textOf(fs.readFileSync(D('schluss.docx'))).includes('ENDE Titelzeile'), [q0, q1]);
+  await openWord('wieder.docx', fs.readFileSync(D('schluss.docx'))); ok('The copy opens in Layr again', (await run('return TAB.md.doc.textContent')).includes('ENDE Titelzeile'));
 
   // ---- files that may only be read
   const no = async (n, buf) => { const o = await openWord(n, buf); const r = await edit(); return { o, ...r, ro: await run(`return[shown('dxRo'),$i('mdBtnEdit').disabled,toastText(),TAB.md.doc.textContent.length>0]`) }; };

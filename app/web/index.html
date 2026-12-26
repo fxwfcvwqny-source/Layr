@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-rH/JFlA240J8ogBBUb59ek7HuGjxD5fW+YicK+CHwJQ=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-QLZ9msI0p6Dgxmj4bOKHcaIQ2qLLMRUf/EBDZk6GCtY=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -1745,7 +1745,7 @@ body.md-on .spv-sync,.spv:has(.spv-md) .spv-sync{display:none}
 .md-act{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
 /* narrow window: one row, icons only (the names stay as aria-label), the state stays readable for screen readers */
 @media (max-width:860px){.md-bar{gap:6px;padding-inline:8px}.md-bar .seg button span{display:none}.md-bar .seg button{padding:0 8px}.md-state{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}
-@media (max-width:560px){#mdSave span{display:none}}
+@media (max-width:560px){:is(#mdSave,#dxSave) span{display:none}}
 /* the same in a narrow left column of the split view */
 #wrap.split #mdArea{container-type:inline-size}
 @container (max-width:620px){.md-bar{gap:6px;padding-inline:8px}.md-bar .seg button span{display:none}.md-bar .seg button{padding:0 8px}.md-state{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}
@@ -1875,6 +1875,7 @@ html.night .dx-doc{filter:invert(.88) hue-rotate(180deg)}
         <span class="md-name" id="mdName" data-noi18n></span><span class="dx-ro" id="dxRo" hidden>Nur lesen</span><span class="md-dot" id="mdDot" aria-hidden="true" hidden></span><span class="md-state" id="mdState" role="status"></span>
         <span class="md-sp"></span>
         <button type="button" class="btn primary" id="mdSave" aria-label="Speichern" title="Speichern (Strg+S)"><svg class="ph" aria-hidden="true"><use href="#ph-floppy-disk"/></svg><span>Speichern</span></button>
+        <button type="button" class="btn primary" id="dxSave" aria-label="Kopie speichern" title="Die bearbeitete Fassung als neue Word-Datei speichern, das Original bleibt unverändert (Strg+S)" hidden><svg class="ph" aria-hidden="true"><use href="#ph-floppy-disk"/></svg><span>Kopie speichern</span></button>
         <button type="button" class="btn" id="mdSaveAs" title="Speichern unter (Strg+Umschalt+S)"><span>Speichern unter</span></button>
       </div>
       <div class="md-note" id="mdNote" role="note" hidden>Diese Datei hat gemischte oder veraltete Zeilenenden (Windows, Linux, alter Mac). Beim Speichern werden sie vereinheitlicht.</div>
@@ -8729,7 +8730,7 @@ function mdBar(t){t=t||TAB;if(!t||t!==TAB||t.kind!=='md'||!t.md||!t.md.rd)return
   const disc=m.disc!=null,st=m.ro&&!m.dirty?'':m.dirty?'Nicht gespeichert':'Gespeichert',sEl=$('#mdState');$('#mdResTx').hidden=disc;$('#mdDiscTx').hidden=$('#mdUndisc').hidden=!disc;$('#mdDiscard').hidden=disc||!!m.force;   // without a readable original there is nothing to go back to
   $('#mdRestored').hidden=!m.paused&&!disc;if(sEl.dataset.st!==st){sEl.dataset.st=st;sEl.textContent=st}   // a status speaks on every change of its text
   for(const id of ['mdSave','mdSaveAs'])$('#'+id).hidden=!!m.ro;   // a Word file is never written back
-  $('#dxRo').hidden=!m.noEdit;$('#dxTools').hidden=!m.ew||m.view!=='edit';$('#mdBtnEdit').disabled=!!m.noEdit;dxeBar(m);$('#mdBar').setAttribute('aria-label',m.ro?'Word-Dokument':'Markdown');
+  $('#dxSave').hidden=!m.ed;$('#dxRo').hidden=!m.noEdit;$('#dxTools').hidden=!m.ew||m.view!=='edit';$('#mdBtnEdit').disabled=!!m.noEdit;dxeBar(m);$('#mdBar').setAttribute('aria-label',m.ro?'Word-Dokument':'Markdown');
   const notes=$('#dxNote');notes.replaceChildren(...(m.ro?m.notes:[]).map(s=>{const d=mdEl('div');d.textContent=s;return d}));notes.hidden=!notes.firstChild;
   const f=$('#fname');if(f.textContent!==m.name){f.textContent=m.name;f.title=m.name}}
 function mdHdr(){hdrZoom();const b=$('#bFit');b.title=tr(MDON()?'Zoom auf 100 % setzen':'An Breite anpassen');b.__dA=null;b.__sA=null;updUndo()}
@@ -8844,9 +8845,7 @@ function dxeSync(t){const m=t.md;if(!m.ed)return;const v=m.ed.version;if(v!==m.v
 function dxeCheck(t){const m=t.md;if(!m||!m.ed)return;const was=m.dirty;dxeSync(t);m.hu=m.end?[]:[1];m.hr=Array(m.redo).fill(1);
   if(m.dirty!==was){tabRender();mdBar(t)}if(t===TAB){updUndo();dxeBar(m)}if(MF.t===t&&m.view==='edit')mfSoon(true)}
 // takes over the paragraph that is being typed; false = Docxodus refused it (it has put the old text back)
-function dxeCommit(t){const m=t.md;if(!m.ed)return true;const a=document.activeElement,typed=m.typed;
-  if(a&&a!==m.ew&&m.ew.contains(a))a.blur();
-  const ok=m.ed.flushActiveBlock()!==false;if(ok)m.typed=false;dxeCheck(t);return ok||!typed}
+function dxeCommit(t){const m=t.md;if(!m.ed)return true;const typed=m.typed,ok=m.ed.flushActiveBlock()!==false;if(ok)m.typed=false;dxeCheck(t);return ok||!typed}   // the caret stays where it is
 function dxeFlush(){for(const t of TABS)if(t.md&&t.md.ed&&t.md.typed)dxeCommit(t)}
 function dxeHist(t,d){const m=t.md;if(m.view!=='edit')return;const v=m.ed.version,n=m.redo,typed=m.typed;m.hist=true;
   try{d<0?m.ed.undo():m.ed.redo();m.typed=false;dxeSync(t);const moved=m.ed.version!==v||typed;
@@ -8864,6 +8863,14 @@ function dxeLink(e){const a=e.target&&e.target.closest?e.target.closest('a[href]
 function dxeBar(m){if(!m.ed||m.view!=='edit')return;let q={};try{q=dxeSel(m)?m.ed.queryFormatState():{}}catch(e){}
   for(const[id,k]of[['dxB','bold'],['dxI','italic'],['dxU','underline']])$('#'+id).setAttribute('aria-pressed',q[k]?'true':'false');
   $('#dxUndo').disabled=!m.hu.length;$('#dxRedo').disabled=!m.hr.length;$('#dxZ').textContent=Math.round(mdZ*100)+' %'}
+// "Save a copy": the paragraph being typed goes in first; what is typed while the dialog is open stays unsaved
+async function dxeSave(t){const m=t.md;if(m.busy)return false;if(!dxeCommit(t)){toast('Der letzte Absatz ließ sich nicht übernehmen. Bitte prüfen und noch einmal versuchen.',1);return false}
+  m.busy=true;let r=null;const v=m.ver;
+  try{r=await werkbank.docxCopy(t.id,m.ed.save())||{none:true}}catch(e){console.error(e)}finally{m.busy=false}
+  if(r&&r.none)return false;                           // dialog cancelled
+  if(!r||!r.ok){toast(mdErrText(r&&r.error,true),1);return false}
+  if(!m.ed)return true;                                // tab was closed meanwhile
+  m.base=v;dxeCheck(t);toast(`Gespeichert als „${r.name}“. Das Original ist unverändert.`);return !m.dirty}
 // the reading view shows the edited document: false = it stays in the editor for now (the switch follows when the text is ready, or a message says why not)
 function dxeToRead(t){const m=t.md;if(!dxeCommit(t)){toast('Der letzte Absatz ließ sich nicht übernehmen. Bitte prüfen und noch einmal versuchen.',1);return false}
   if(m.ver===m.shown)return true;if(m.reading)return false;m.reading=true;
@@ -8909,6 +8916,8 @@ function mdErrText(code,saving,word){
     case 'docx-macro':return 'Die Word-Datei enthält Makros und wird aus Sicherheitsgründen nicht geöffnet.';
     case 'docx-limit':return 'Die Word-Datei ist zu groß und wird nicht geöffnet.';
     case 'docx-tabs':return 'Zu viele Word-Tabs geöffnet (höchstens 20).';
+    case 'docx-original':return 'Das Original wird nicht überschrieben. Bitte für die Kopie einen anderen Namen wählen.';
+    case 'docx-copy-size':return 'Das Dokument ist zu groß zum Speichern (höchstens 25 MB).';
     case 'docx-changed':return 'Die Word-Datei wurde außerhalb von Layr geändert. Bitte den Tab schließen und die Datei neu öffnen.';
     case 'docx-edit':case 'docx-edit-bad':case 'docx-edit-limit':return 'Diese Word-Datei lässt sich in Layr nicht bearbeiten. Lesen geht weiterhin.';
     case 'busy':return 'Es wird gerade eine andere Datei gelesen. Bitte kurz warten und noch einmal versuchen.';
@@ -8980,7 +8989,7 @@ function mdLinkAux(e){const a=e.target&&e.target.closest?e.target.closest('a[dat
 function mdLinkKey(e){const a=e.target;if((e.key==='Enter'||e.key===' ')&&a&&a.matches&&a.matches('a[data-md-url]'))mdLinkGo(e,a)}
 // Saving: a document that was not changed is never written back (Save as still allows a copy). Mixed line endings are announced once before the first save.
 // quiet = called while closing the app (no hints, no second click)
-async function mdSaveTab(t,saveAs,quiet){const m=t&&t.md,W=window.werkbank;if(m&&m.saving)await m.saving;if(m&&m.ro){if(!quiet)toast('Word-Dateien werden nur gelesen.');return false}if(!m||!m.ta||!W||!W.mdSave||m.busy)return false;
+async function mdSaveTab(t,saveAs,quiet){const m=t&&t.md,W=window.werkbank;if(m&&m.saving)await m.saving;if(m&&m.ed)return dxeSave(t);if(m&&m.ro){if(!quiet)toast('Keine Änderungen zu speichern.');return false}if(!m||!m.ta||!W||!W.mdSave||m.busy)return false;
   mdDirtyCheck(t,true);
   if(!saveAs&&!m.dirty){if(m.paused){m.paused=false;mdBar(t)}if(!quiet)toast('Keine Änderungen zu speichern.');return true}
   if(!quiet&&m.mixed&&!m.warned){m.warned=true;toast('Diese Datei hat gemischte oder veraltete Zeilenenden. Beim Speichern werden sie vereinheitlicht. Zum Speichern noch einmal auf Speichern klicken.');return false}
@@ -9117,17 +9126,19 @@ $('#mdBtnEdit').onclick=()=>{if(TAB&&TAB.kind==='md')mdView(TAB,'edit',true)};
 for(const[id,f]of[['bUndo',()=>mdHistGo(-1)],['bRedo',()=>mdHistGo(1)],['bZoomOut',()=>mdZoom(mdZ-.1)],['bZoomIn',()=>mdZoom(mdZ+.1)],['bFit',()=>mdZoom(1)]]){
   const b=$('#'+id),pdf=b.onclick;b.onclick=e=>MDON()?f():pdf(e)}
 $('#mdDiscard').onclick=()=>mdDiscard(TAB);$('#mdUndisc').onclick=()=>mdUndiscard(TAB);
-$('#mdSave').onclick=()=>mdSaveCur(false);$('#mdSaveAs').onclick=()=>mdSaveCur(true);
+$('#mdSave').onclick=$('#dxSave').onclick=()=>mdSaveCur(false);$('#mdSaveAs').onclick=()=>mdSaveCur(true);
 {const sl=setLang;setLang=function(l){sl(l);mdHdr();for(const t of TABS)if(t.md&&t.md.ro&&t.md.doc){dxRelabel(t.md.doc);dxRegion(t.md.rd,t.md)}spvMdSoon(SPV.md);mfRun(true)}}
 Object.assign(I18N_EN,{
   'Auf Seite verschieben':'Move to page','Auf nächste Seite verschieben':'Move to next page','Auf vorherige Seite verschieben':'Move to previous page','Tabellenzeile markieren':'Mark table row','Tabellenspalte markieren':'Mark table column','Auswahl löschen':'Delete selection','Diese Taste ist fest vergeben.':'This key is fixed.','Die Datei wird nach der Texterkennung geöffnet.':'The file opens after text recognition.','Dateien aus Netzwerkordnern öffnet Layr nicht. Bitte die Datei zuerst auf diesen Computer kopieren.':'Layr does not open files from network folders. Please copy the file to this computer first.','Tasten mit AltGr gehen nicht als Kürzel. Bitte eine andere wählen.':'Keys with AltGr cannot be used as shortcuts. Please choose another one.',
   'Word öffnen':'Open Word','Word-Dokument (.docx) lesen und bearbeiten':'Read and edit a Word document (.docx)','Word-Dokument':'Word document','Nur lesen':'Read only','Word-Dokument, nur lesen':'Word document, read only',
-  'Word-Dateien werden nur gelesen.':'Word files are read only.',
   'Nicht gespeicherte Änderungen wurden wiederhergestellt. Automatisches Speichern pausiert, bis du einmal selbst speicherst.':'Unsaved changes have been restored. Autosave is paused until you save once yourself.',
   'Die Originaldatei lässt sich nicht lesen. Beim Speichern fragt Layr, ob sie überschrieben werden soll.':'The original file cannot be read. When saving, Layr asks whether to overwrite it.',
   'Die Originaldatei gibt es nicht mehr. Beim Speichern wird sie neu angelegt.':'The original file no longer exists. Saving creates it again.',
   'Die Word-Datei wurde außerhalb von Layr geändert. Bitte den Tab schließen und die Datei neu öffnen.':'The Word file was changed outside Layr. Please close the tab and open the file again.',
   'Diese Word-Datei lässt sich in Layr nicht bearbeiten. Lesen geht weiterhin.':'This Word file cannot be edited in Layr. You can still read it.',
+  'Kopie speichern':'Save a copy','Die bearbeitete Fassung als neue Word-Datei speichern, das Original bleibt unverändert (Strg+S)':'Save the edited version as a new Word file, the original stays unchanged (Ctrl+S)',
+  'Das Original wird nicht überschrieben. Bitte für die Kopie einen anderen Namen wählen.':'The original is not overwritten. Please choose a different name for the copy.',
+  'Das Dokument ist zu groß zum Speichern (höchstens 25 MB).':'The document is too large to save (25 MB at most).',
   'Word-Bearbeitung wird geladen…':'Loading Word editing…','Text formatieren':'Format text','Fett (Strg+B)':'Bold (Ctrl+B)','Kursiv (Strg+I)':'Italic (Ctrl+I)','Unterstrichen (Strg+U)':'Underline (Ctrl+U)','Aufzählung':'Bulleted list','Nummerierte Liste':'Numbered list',
   'Bitte zuerst Text markieren.':'Please select text first.','Diese Änderung ist an dieser Stelle nicht möglich.':'This change is not possible here.','Word-Dokument bearbeiten':'Edit Word document',
   'Der letzte Absatz ließ sich nicht übernehmen. Bitte prüfen und noch einmal versuchen.':'The last paragraph could not be applied. Please check it and try again.',

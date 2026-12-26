@@ -339,4 +339,4 @@ function checkDocxForEdit(buffer) {
     return r;
   } catch (e) { return fail('bad'); }
 }
-module.exports = { readDocx, checkDocxForEdit, DOCX_MAX_FILE };
+module.exports = { readDocx, checkDocxForEdit, DOCX_MAX_FILE, readIndex, inflate };   // the last two: tests
