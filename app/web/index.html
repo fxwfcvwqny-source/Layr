@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-JLd4nRF4ASrZbgt9alBjEPPTvmNR2JWaTWfX1/yDsKc=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-KV8/Se1BS8ZflB+fDv/wvJ4/AZvZ0S8jPYye7ZUtuVM=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -1765,10 +1765,11 @@ body.md-on .spv-sync,.spv:has(.spv-md) .spv-sync{display:none}
 .md-ta:focus-visible{outline:none;box-shadow:inset 0 2px 0 color-mix(in srgb,var(--accent) 60%,transparent)}   /* the caret shows the focus as well */
 .md-ta{position:absolute;inset:0;width:100%;height:100%;resize:none;border:0;border-radius:0;margin:0;padding:20px max(20px,calc((100% - 860px)/2));background:var(--panel);color:var(--ink);font:calc(14px*var(--mdz,1))/1.6 var(--f-mono);tab-size:4;white-space:pre-wrap;overflow-wrap:anywhere}
 .md-doc{max-width:860px;margin:0 auto;padding:28px 36px 36px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);font-size:calc(15px*var(--mdz,1));line-height:1.65;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
-/* Paper: a Word document is white like a PDF page in every design (Night turns it dark like the PDF pages). A Markdown page follows the design of Layr:
-   dark only when Layr itself is set to Dark, not because the system is dark; "Immer hell" (data-mdpage) keeps it light there as well */
-.dx-doc,:root[data-mdpage="light"] :is(.md-doc,.md-ta){--panel:#fff;--line:#d4d8dd;--ink:#1b2026;--muted:#59626c;--hover:#eaecef;--accent:var(--a-l);--accent-soft:color-mix(in srgb,var(--accent) 10%,var(--panel));--on-accent:#fff;--fill:color-mix(in srgb,var(--ink) 9%,var(--panel));color-scheme:light}
-@media (prefers-color-scheme:dark){:root:not([data-theme]) :is(.md-doc,.md-ta){--panel:#fff;--line:#d4d8dd;--ink:#1b2026;--muted:#59626c;--hover:#eaecef;--accent:var(--a-l);--accent-soft:color-mix(in srgb,var(--accent) 10%,var(--panel));--on-accent:#fff;--fill:color-mix(in srgb,var(--ink) 9%,var(--panel));color-scheme:light}}
+/* Paper: independent of the design of Layr. A Word document is white like a PDF page (the page night mode turns it dark like the PDF pages).
+   A Markdown page has the colour chosen for the sheet (data-sheet); it is dark with the sheet "Nacht", in the page night mode and with "Immer dunkel" (data-mdpage) */
+:is(.md-doc,.md-ta){--panel:#fff;--line:#d4d8dd;--ink:#1b2026;--muted:#59626c;--hover:#eaecef;--accent:var(--a-l);--accent-soft:color-mix(in srgb,var(--accent) 10%,var(--panel));--on-accent:#fff;--fill:color-mix(in srgb,var(--ink) 9%,var(--panel));color-scheme:light}
+:root[data-sheet="paper"] :is(.md-doc:not(.dx-doc),.md-ta){--panel:#fbf4e2}:root[data-sheet="gray"] :is(.md-doc:not(.dx-doc),.md-ta){--panel:#eceef1}:root[data-sheet="mint"] :is(.md-doc:not(.dx-doc),.md-ta){--panel:#e8f5ee}
+:root:is([data-sheet="night"],[data-mdpage="dark"],.night) :is(.md-doc:not(.dx-doc),.md-ta){--panel:#20262d;--line:#38414b;--ink:#e3e6ea;--muted:#a5adb7;--hover:#2b323a;--accent:var(--a-d);--on-accent:#0b0f14;--fill:color-mix(in srgb,var(--ink) 16%,var(--panel));color-scheme:dark}
 html.night .dx-doc{filter:invert(.88) hue-rotate(180deg)}
 .md-doc>:first-child{margin-top:0}.md-doc>:last-child{margin-bottom:0}
 .md-doc :is(h1,h2,h3,h4,h5,h6){line-height:1.25;margin:1.6em 0 .55em;font-weight:700}
@@ -2438,8 +2439,8 @@ html.night .dx-doc{filter:invert(.88) hue-rotate(180deg)}
     <section><h3>Blatt auf dem Bildschirm</h3><div class="sheets" id="dSheet"><button type="button" class="sht" data-v="white" style="--s:#ffffff"><span><i></i><i></i><i></i></span>Weiß</button><button type="button" class="sht" data-v="paper" style="--s:#fbf4e2"><span><i></i><i></i><i></i></span>Papier</button><button type="button" class="sht" data-v="gray" style="--s:#eceef1"><span><i></i><i></i><i></i></span>Grau</button><button type="button" class="sht" data-v="mint" style="--s:#e8f5ee"><span><i></i><i></i><i></i></span>Mint</button><button type="button" class="sht" data-v="night" style="--s:#20262d"><span><i></i><i></i><i></i></span>Nacht</button></div>
       <div class="seg" id="dShadow"><button data-v="soft">Weicher Schatten</button><button data-v="strong">Kräftig</button><button data-v="flat">Flach</button></div>
       <p class="hint">Färbt nur die Ansicht ein, zum Beispiel augenschonend oder als Nachtmodus. Die gespeicherte PDF bleibt, wie sie ist.</p>
-      <span class="lbl">Markdown-Seite</span><div class="seg" id="dMdPage"><button data-v="app">Wie Layr</button><button data-v="light">Immer hell</button></div>
-      <p class="hint">„Wie Layr“ ist nur dunkel, wenn das Erscheinungsbild auf „Dunkel“ steht. Word-Dokumente sind weiß wie eine PDF-Seite.</p></section>
+      <span class="lbl">Markdown-Seite</span><div class="seg" id="dMdPage"><button data-v="sheet">Wie das Blatt</button><button data-v="dark">Immer dunkel</button></div>
+      <p class="hint">„Wie das Blatt“ nimmt die oben gewählte Blattfarbe, auch wenn Layr dunkel ist. „Immer dunkel“ gilt bei jeder Blattfarbe. Word-Dokumente bleiben weiß.</p></section>
     <section><h3>Oberfläche</h3>
       <span class="lbl">Ecken</span><div class="seg" id="dCorners"><button data-v="square">Eckig</button><button data-v="round">Abgerundet</button><button data-v="pill">Sehr rund</button></div>
       <span class="lbl">Werkzeuge</span><div class="seg" id="dDensity"><button data-v="compact">Kompakt</button><button data-v="normal">Normal</button><button data-v="large">Groß</button></div>
@@ -3071,7 +3072,7 @@ const I18N_EN={'12,5':'12.5','Passt nicht auf die Seite':'Does not fit on the pa
 'Indigo':'Indigo','Violett':'Violet','Beere':'Berry','Koralle':'Coral','Gold':'Gold','Schiefer':'Slate',
 'Schreibtisch':'Desk','Sand':'Sand','Himmel':'Sky','Salbei':'Sage','Flieder':'Lilac','Tinte':'Ink','Nachtblau':'Navy','Moos':'Moss','Wein':'Wine','Kakao':'Cocoa','Raster':'Grid','Schlicht':'Plain',
 'Blatt auf dem Bildschirm':'Sheet on screen','Mint':'Mint','Nacht':'Night','Weicher Schatten':'Soft shadow','Kräftig':'Strong','Flach':'Flat',
-'Markdown-Seite':'Markdown page','Wie Layr':'Like Layr','Immer hell':'Always light','„Wie Layr“ ist nur dunkel, wenn das Erscheinungsbild auf „Dunkel“ steht. Word-Dokumente sind weiß wie eine PDF-Seite.':'“Like Layr” is dark only when the appearance is set to “Dark”. Word documents are white like a PDF page.',
+'Markdown-Seite':'Markdown page','Wie das Blatt':'Like the sheet','Immer dunkel':'Always dark','„Wie das Blatt“ nimmt die oben gewählte Blattfarbe, auch wenn Layr dunkel ist. „Immer dunkel“ gilt bei jeder Blattfarbe. Word-Dokumente bleiben weiß.':'“Like the sheet” uses the sheet colour chosen above, even when Layr itself is dark. “Always dark” applies to every sheet colour. Word documents stay white.',
 'Färbt nur die Ansicht ein, zum Beispiel augenschonend oder als Nachtmodus. Die gespeicherte PDF bleibt, wie sie ist.':'Only tints the view, for example to be easier on the eyes or as a night mode. The saved PDF stays as it is.',
 'Oberfläche':'Interface','Text-Leiste':'Text bar','Text-Leiste zurücksetzen':'Reset text bar','Text-Leiste: Stil':'Text bar: look','Werkzeugleiste':'Toolbar','Stil':'Look','Knöpfe':'Buttons','Unterstreichen':'Underline','Texthintergrund':'Text background','Hintergrund gibt es nicht für gestapelten Text':'No background for stacked text','Rosa':'Pink','Kein Hintergrund':'No background','Kursiv':'Italic','Kursiv (Strg+I)':'Italic (Ctrl+I)','Listen':'Lists','Einrücken':'Indent','Ecken':'Corners','Eckig':'Square','Abgerundet':'Rounded','Sehr rund':'Very round','Kompakt':'Compact','Normal':'Normal','Groß':'Large','Mittig':'Centred','Links':'Left',
 'Meldungen':'Notifications','Akzent':'Accent','Glas':'Glass','Eigene Meldungsfarbe wählen':'Choose custom notification colour','Unten mittig':'Bottom centre','Unten rechts':'Bottom right','Oben':'Top',
@@ -6531,7 +6532,7 @@ $('#bZoomIn').onclick=()=>zoomTo(S.zoom*1.2);$('#bZoomOut').onclick=()=>zoomTo(S
 $('#bPanel').onclick=()=>$('#panel').classList.toggle('open');
 // Design-Einstellungen (nur Oberfläche, pro Gerät gemerkt)
 let _acc='';function accentCol(){return _acc||(_acc=getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()||'#0b6570')}
-const DDEF={theme:'system',accent:'petrol',accentC:'',toolbar:'center',density:'normal',corners:'round',desk:'plain',deskc:'standard',sheet:'white',mdpage:'app',shadow:'soft',motion:'on',light:'standard',dark:'standard',bars:'standard',barsC:'',tbstyle:'bar',toast:'standard',toastC:'',toastPos:'bc',toastDur:'normal',qbar:'m',qbarOrder:['font','size','bold','it','ul','lists','indent','col','bg','chars','del'],qbarHide:[],qbarStyle:'panel',saveStyle:'icon',hints:'on',pager:'float',pagerPos:'left'};
+const DDEF={theme:'system',accent:'petrol',accentC:'',toolbar:'center',density:'normal',corners:'round',desk:'plain',deskc:'standard',sheet:'white',mdpage:'sheet',shadow:'soft',motion:'on',light:'standard',dark:'standard',bars:'standard',barsC:'',tbstyle:'bar',toast:'standard',toastC:'',toastPos:'bc',toastDur:'normal',qbar:'m',qbarOrder:['font','size','bold','it','ul','lists','indent','col','bg','chars','del'],qbarHide:[],qbarStyle:'panel',saveStyle:'icon',hints:'on',pager:'float',pagerPos:'left'};
 const QB_IDS=['font','size','bold','it','ul','lists','indent','col','bg','chars','del']; // text quick bar buttons in default order
 const QB_GRP={font:0,size:1,bold:2,it:2,ul:2,lists:3,indent:3,col:3,bg:3,chars:3,del:3}; // a separator goes between visible buttons of different groups
 // Returns a sanitised copy of the text quick bar keys; never mutates the input
@@ -6540,7 +6541,8 @@ const qbSan=d=>{const known=a=>Array.isArray(a)?[...new Set(a.filter(x=>QB_IDS.i
   // IDs missing from an older saved design go after their default predecessor (or first), not at the end behind Delete
   QB_IDS.forEach((id,k)=>{if(o.includes(id))return;let j=k-1;while(j>=0&&!o.includes(QB_IDS[j]))j--;o.splice(j<0?0:o.indexOf(QB_IDS[j])+1,0,id)});
   return{...d,qbarOrder:o,qbarHide:h.length<QB_IDS.length?h:[],qbar:['s','m','l'].includes(d.qbar)?d.qbar:'m',qbarStyle:['panel','tint','contrast'].includes(d.qbarStyle)?d.qbarStyle:'panel'}};
-// Resets invalid values of known design keys to DDEF (dialog option buttons, accent list); unknown keys are left alone. Custom colours must be #rrggbb.
+// Resets invalid values of known design keys to DDEF (this also moves mdpage 'app' and 'light' of earlier versions to 'sheet';
+// dialog option buttons, accent list); unknown keys are left alone. Custom colours must be #rrggbb.
 const dSan=d=>{const o={...d},opts=id=>[...document.querySelectorAll('#'+id+' button')].map(b=>b.dataset.v);
   for(const [id,k] of DKEYS)if(!opts(id).includes(o[k]))o[k]=DDEF[k];
   if(o.accent!=='custom'&&!ACCENTS.some(a=>a[0]===o.accent))o.accent=DDEF.accent;

@@ -223,17 +223,18 @@ try {
     const r=[open,nameOf(TAB),!MDON(),S.isNew,S.pages.length,S.dirty,had.every(n=>byName(n)),byName('m2.md').md.ta.value===text];await tabClose(TAB);await w(400);r.push(TABS.length===had.length);return r`));
   ok('New sheet: "+", File menu and Ctrl+Alt+N open a blank PDF in a new tab, also from a Markdown or Word tab', ns.every(r => J(r) === J([true, 'Leer.pdf', true, true, 1, false, true, true, true])), ns);
 
-  // ---- paper colours: Word white, Markdown like Layr, never dark only because the system is
-  const paper = {}, WHITE = 'rgb(255, 255, 255)';
-  for (const sys of ['light', 'dark']) { await media(['prefers-color-scheme', sys]); Object.assign(paper, await run(`${NAME}const lum=c=>{const e=document.createElement('canvas').getContext('2d');e.fillStyle=c;e.fillRect(0,0,1,1);const d=e.getImageData(0,0,1,1).data;return(d[0]+d[1]+d[2])/3},of=e=>{const c=getComputedStyle(e);return[lum(c.backgroundColor)>200,lum(c.color)<90]},r={},m=byName('m2.md').md;
-    const keep=design.theme,set=(t,p)=>{design.theme=t;design.mdpage=p;applyDesign(false)};await tabSwitch(byName('one.docx'));spvOpenSrc('tab:'+byName('m2.md').id);
-    for(const t of['system','light','dark']){set(t,'app');r['${sys} '+t]=[getComputedStyle(byName('one.docx').md.doc).backgroundColor,of(byName('one.docx').md.doc)[1],of(m.doc),of(m.ta),of($i('spvBody').querySelector('.md-doc'))]}
-    set('dark','light');r['${sys} dark, always light']=[of(m.doc),of(m.ta)];set(keep,'app');spvOpen(false);return r`)); }
+  // ---- paper colours: Word white, Markdown in the colour of the sheet, whatever the design of Layr or of the system
+  const paper = [], SH = { white: 'rgb(255, 255, 255)', paper: 'rgb(251, 244, 226)', gray: 'rgb(236, 238, 241)', mint: 'rgb(232, 245, 238)', night: 'rgb(32, 38, 45)' };
+  for (const sys of ['light', 'dark']) { await media(['prefers-color-scheme', sys]); paper.push(...await run(`${NAME}const lum=c=>{const e=document.createElement('canvas').getContext('2d');e.fillStyle=c;e.fillRect(0,0,1,1);const d=e.getImageData(0,0,1,1).data.slice(0,3).map(v=>v);const f=v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4};return .2126*f(d[0])+.7152*f(d[1])+.0722*f(d[2])};
+    const con=(a,b)=>{const x=lum(a),y=lum(b);return(Math.max(x,y)+.05)/(Math.min(x,y)+.05)},SH=${J(SH)},bad=[],keep={...design},m=byName('m2.md').md;await tabSwitch(byName('one.docx'));spvOpenSrc('tab:'+byName('m2.md').id);
+    const chk=(name,want,word)=>{for(const e of[m.doc,m.ta,$i('spvBody').querySelector('.md-doc')]){const c=getComputedStyle(e);if(c.backgroundColor!==want||con(c.color,c.backgroundColor)<7)bad.push(name+' '+e.className+' '+c.backgroundColor+' '+c.color)}
+      const w=getComputedStyle(byName('one.docx').md.doc);if(w.backgroundColor!==SH.white||con(w.color,w.backgroundColor)<7)bad.push(name+' word '+w.backgroundColor)};
+    for(const t of['system','light','dark'])for(const s in SH)for(const p of['sheet','dark']){Object.assign(design,{theme:t,sheet:s,mdpage:p});applyDesign(false);chk(['${sys}',t,s,p].join(' '),p==='dark'?SH.night:SH[s])}
+    Object.assign(design,{sheet:'white',mdpage:'sheet'});nightSet(true);chk('${sys} night mode',SH.night);nightSet(false);design=keep;applyDesign(true);spvOpen(false);return bad`)); }
   await media();
-  const li = [true, true], dk = [false, false], all = c => [WHITE, true, c, c, c];
-  ok('Paper: Word is white with dark text in every design; Markdown is dark only when Layr is set to Dark, "always light" keeps it light', J(paper) === J({ 'light system': all(li), 'light light': all(li), 'light dark': all(dk), 'light dark, always light': [li, li], 'dark system': all(li), 'dark light': all(li), 'dark dark': all(dk), 'dark dark, always light': [li, li] }), paper);
-  const pg = await run(`$i('dMdPage').querySelector('[data-v=light]').click();const r=[document.documentElement.dataset.mdpage,JSON.parse(localStorage.getItem('pdfwerkbank:design')).mdpage];$i('dMdPage').querySelector('[data-v=app]').click();r.push(document.documentElement.dataset.mdpage);return r`);
-  ok('Paper: the choice for Markdown pages is applied and stored', J(pg) === '["light","light","app"]', pg);
+  ok('Paper: Markdown has the colour of the sheet in every design, "always dark" and the page night mode make it dark, Word stays white, text readable', paper.length === 0, paper);
+  const pg = await run(`const r=[];for(const v of['dark','sheet']){$i('dMdPage').querySelector('[data-v='+v+']').click();r.push(document.documentElement.dataset.mdpage,JSON.parse(localStorage.getItem('pdfwerkbank:design')).mdpage)}for(const v of['app','light'])r.push(dSan({...design,mdpage:v}).mdpage);return r`);
+  ok('Paper: the choice for Markdown pages is applied and stored; the values of earlier versions become "like the sheet"', J(pg) === '["dark","dark","sheet","sheet","sheet","sheet"]', pg);
 
   // ---- header buttons of Markdown and Word tabs, undo per tab
   const HDR = `const see=()=>['bUndo','bRedo','bZoomOut','bFit','bZoomIn','bSplit'].filter(shown).join(),dis=()=>[$i('bUndo').disabled,$i('bRedo').disabled];`;
