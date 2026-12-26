@@ -169,6 +169,12 @@ try {
   ok('Save on closing asks for the copy: cancelled keeps the window open, saved lets it close', q0 === false && q1[0] === true && q1[1] === false && textOf(fs.readFileSync(D('schluss.docx'))).includes('ENDE Titelzeile'), [q0, q1]);
   await openWord('wieder.docx', fs.readFileSync(D('schluss.docx'))); ok('The copy opens in Layr again', (await run('return TAB.md.doc.textContent')).includes('ENDE Titelzeile'));
 
+  // ---- a refused paragraph: Docxodus puts the old text back, so the next attempt would succeed without it
+  await openWord('abgelehnt.docx', docx()); await edit(); await clickAt('Erster', 0); await typeText('VERLOREN '); pick('nach-ablehnung.docx');
+  const lost = await run(`const m=TAB.md,f=m.ed.flushActiveBlock;m.ed.flushActiveBlock=()=>{delete m.ed.flushActiveBlock;return false};document.querySelectorAll('.toast').forEach(x=>x.remove());
+    const a=await __wbState(),b=await __wbState();const r={own:Object.hasOwn(m.ed,'flushActiveBlock'),dirty:[a.dirty,b.dirty,tabDirty(TAB)],first:await __wbSaveForClose(),msg:toastText()};r.file=await mdSaveCur(false);return r`);
+  ok('Save and close stops once with a message when the last paragraph was refused, the next attempt saves', lost.own === false && lost.dirty.every(x => x === true) && lost.first === false && /letzte Absatz/.test(lost.msg) && lost.file === true && fs.existsSync(D('nach-ablehnung.docx')), lost);
+
   // ---- Docxodus crashes: only its own tab is affected
   await openWord('nachbar.docx', docx(PP(R('Nachbar.')))); await edit(); await openWord('absturz.docx', docx()); await edit(); await clickAt('Erster', 0); await typeText('WEG ');
   const dead = await run(`const n=TABS.find(t=>t.md&&t.md.name==='nachbar.docx'),a=TAB,ds=[];const say=toast;toast=(...x)=>{if(/abgest\u00fcrzt/.test(x[0]))ds.push(1);return say(...x)};

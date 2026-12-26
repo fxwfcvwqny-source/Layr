@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-uccpEvrNLLSHnBxSogsZDCitW5EiaHfea4ZPROZmBEI=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-OmapezT2+3fzcFBEZWued82uAfBpKzhWg0watpm03QI=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -8841,16 +8841,16 @@ async function dxeOpen(t){const m=t.md;if(m.opening||m.noEdit)return;m.opening=t
   finally{m.opening=false}}
 // brings m.dirty up to date without drawing anything
 function dxeSync(t){const m=t.md;if(!m.ed)return;if(!m.dead)try{const v=m.ed.version;if(v!==m.ver){m.ver=v;m.end=false;mdRev++;if(!m.hist)m.redo=0}}catch(e){dxeDead(t,e)}
-  m.dirty=!!m.dead||m.typed||m.ver!==m.base}
+  m.dirty=!!m.dead||!!m.lost||m.typed||m.ver!==m.base}
 // Docxodus threw an exception: nothing can be read from it any more. The tab stays unsaved and is not asked again, so the other tabs go on working
 const DXE_DEAD='Die Word-Bearbeitung ist abgestürzt. Bitte neuen Text herauskopieren, den Tab schließen und die Datei neu öffnen.';
 function dxeDead(t,e){const m=t.md;console.error(e);if(m.dead)return;m.dead=true;toast(DXE_DEAD,1)}
-const dxeNo=m=>{toast(m.dead?DXE_DEAD:'Der letzte Absatz ließ sich nicht übernehmen. Bitte prüfen und noch einmal versuchen.',1);return false};
+const dxeNo=t=>{const m=t.md;m.lost=false;dxeCheck(t);toast(m.dead?DXE_DEAD:'Der letzte Absatz ließ sich nicht übernehmen. Bitte prüfen und noch einmal versuchen.',1);return false};
 function dxeZoom(t){const m=t.md;if(!m.dead)try{m.ed.setZoom(mdZ)}catch(e){dxeDead(t,e)}}
 function dxeCheck(t){const m=t.md;if(!m||!m.ed)return;const was=m.dirty;dxeSync(t);m.hu=m.end?[]:[1];m.hr=Array(m.redo).fill(1);
   if(m.dirty!==was){tabRender();mdBar(t)}if(t===TAB){updUndo();dxeBar(m)}if(MF.t===t&&m.view==='edit')mfSoon(true)}
 // takes over the paragraph that is being typed; false = Docxodus refused it (it has put the old text back)
-function dxeCommit(t){const m=t.md;if(!m.ed)return true;if(m.dead)return false;const typed=m.typed;let ok=false;try{ok=m.ed.flushActiveBlock()!==false}catch(e){dxeDead(t,e);dxeCheck(t);return false}if(ok)m.typed=false;dxeCheck(t);return ok||!typed}   // the caret stays where it is
+function dxeCommit(t){const m=t.md;if(!m.ed)return true;if(m.dead)return false;const typed=m.typed;let ok=false;try{ok=m.ed.flushActiveBlock()!==false}catch(e){dxeDead(t,e);dxeCheck(t);return false}if(ok)m.typed=false;else if(typed)m.lost=true;dxeCheck(t);return ok||!typed}   // the caret stays where it is; lost: the next attempt finds the old text and succeeds, so the refusal is remembered until dxeNo has told it
 function dxeFlush(){for(const t of TABS)if(t.md&&t.md.ed&&t.md.typed)dxeCommit(t)}
 function dxeHist(t,d){const m=t.md;if(m.view!=='edit'||m.dead)return;const v=m.ed.version,n=m.redo,typed=m.typed;m.hist=true;
   try{d<0?m.ed.undo():m.ed.redo();m.typed=false;dxeSync(t);const moved=m.ed.version!==v||typed;
@@ -8869,7 +8869,7 @@ function dxeBar(m){if(!m.ed||m.view!=='edit')return;let q={};try{q=dxeSel(m)?m.e
   for(const[id,k]of[['dxB','bold'],['dxI','italic'],['dxU','underline']])$('#'+id).setAttribute('aria-pressed',q[k]?'true':'false');
   $('#dxUndo').disabled=!m.hu.length;$('#dxRedo').disabled=!m.hr.length;$('#dxZ').textContent=Math.round(mdZ*100)+' %'}
 // "Save a copy": the paragraph being typed goes in first; what is typed while the dialog is open stays unsaved
-async function dxeSave(t){const m=t.md;if(m.busy)return false;if(!dxeCommit(t))return dxeNo(m);
+async function dxeSave(t){const m=t.md;if(m.busy)return false;if(!dxeCommit(t)||m.lost)return dxeNo(t);
   m.busy=true;let r=null;const v=m.ver;
   try{r=await werkbank.docxCopy(t.id,m.ed.save())||{none:true}}catch(e){console.error(e)}finally{m.busy=false}
   if(r&&r.none)return false;                           // dialog cancelled
@@ -8877,7 +8877,7 @@ async function dxeSave(t){const m=t.md;if(m.busy)return false;if(!dxeCommit(t))r
   if(!m.ed)return true;                                // tab was closed meanwhile
   m.base=v;dxeCheck(t);toast(`Gespeichert als „${r.name}“. Das Original ist unverändert.`);return !m.dirty}
 // the reading view shows the edited document: false = it stays in the editor for now (the switch follows when the text is ready, or a message says why not)
-function dxeToRead(t){const m=t.md;if(!dxeCommit(t))return dxeNo(m);
+function dxeToRead(t){const m=t.md;if(!dxeCommit(t)||m.lost)return dxeNo(t);
   if(m.ver===m.shown)return true;if(m.reading)return false;m.reading=true;
   (async()=>{try{const v=m.ver,r=await werkbank.docxParts(t.id,m.ed.save());if(!m.rd)return;let dx=null;if(r&&r.ok)dx=docxRender(r.parts,r.images);
     if(!dx){toast(mdErrText(r&&r.error||'docx-bad',false,true),1);return}
