@@ -104,7 +104,7 @@ try {
   const bad = await run(`const t=md('bad.md');if(!t)return null;await tabSwitch(t);return{v:t.md.ta.value,dirty:t.md.dirty,paused:t.md.paused,note:!!document.getElementById('mdUnread')&&!document.getElementById('mdUnread').hidden}`);
   ok('Recovery: an unreadable original still shows the draft, with a note', bad?.v === 'bad.md draft\n' && bad.dirty && bad.paused && bad.note && rd('bad.md') === 'a\u0000b', bad);
   ok('Recovery: after two failed tries a draft is left alone; a shown draft counts from zero again', !of('open.md') && draftOf('link.md').tries === 1 && draftOf('r.md').tries === 0, [draftOf('link.md')?.tries, draftOf('r.md')?.tries]);
-  const h = await run(`await tabSwitch(md('r.md'));const a={note:!document.getElementById('mdRestored').hidden,dot:!document.getElementById('mdDot').hidden};flip(true);type(md('r.md'),'r.md more\\n');await w(3500);return a`);
+  const h = await run(`await tabSwitch(md('r.md'));const a={note:!document.getElementById('mdRestored').hidden,dot:document.getElementById('hdrSave').dataset.st==='dirty'};flip(true);type(md('r.md'),'r.md more\\n');await w(3500);return a`);
   ok('Recovery: note shown; no autosave before a manual save, the draft follows the text', h.note && h.dot && rd('r.md') === 'r.md original\n' && draftOf('r.md').text === 'r.md more\n', [h, rd('r.md')]);
   const m = await run(`await mdSaveTab(md('r.md'),false,true);const note=!document.getElementById('mdRestored').hidden;type(md('r.md'),'r.md after\\n');await w(3500);return{note,dirty:md('r.md').md.dirty}`);
   ok('Recovery: the first manual save writes, removes the draft and autosave runs again', m.note === false && m.dirty === false && rd('r.md') === 'r.md after\n' && !draftOf('r.md'), [m, rd('r.md')]);

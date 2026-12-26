@@ -4697,7 +4697,7 @@ else {
             r.iso={tool:S.tool===__ms.tool,bytes:S.bytes===null,dirty:S.dirty,sel:S.sel,u:H.u.length,find:FD.open,notes:notesIsOpen(),dlg:!!document.querySelector('.modal:not([hidden])'),snapSame:JSON.stringify(__ms.p1.snap.objs)===snapObjs,still:TAB===t,on:MDON(),print:pc.n===0,bars:JSON.stringify(bars)===bars0};window.prOpen=po;
             document.getElementById('mdBtnEdit').click();r.edit={view:m.view,ta:!m.ta.hidden,rd:m.rd.hidden,focus:document.activeElement===m.ta};
             m.ta.value=m.ta.value+'Neue Zeile'+String.fromCharCode(10);m.ta.dispatchEvent(new Event('input'));
-            r.dirty={m:m.dirty,dot:!document.getElementById('mdDot').hidden,tab:!!document.querySelector('.tab.on .td'),wb:window.__wbState().dirty,tabDirty:tabDirty(t)};
+            r.dirty={m:m.dirty,dot:document.getElementById('hdrSave').dataset.st==='dirty',tab:!!document.querySelector('.tab.on .td'),wb:window.__wbState().dirty,tabDirty:tabDirty(t)};
             document.getElementById('mdBtnRead').click();r.read={new:m.doc.textContent.includes('Neue Zeile'),view:m.view};
             m.ta.value=m.base;m.ta.dispatchEvent(new Event('input'));r.reverted={dirty:m.dirty,wb:window.__wbState().dirty};__ms.p1.snap.dirty=pd0;
             return r})()`, 60000);
@@ -4769,7 +4769,7 @@ else {
           await sleep0(150);
           ok('Markdown-UI: ein unveraendertes Dokument wird nicht zurueckgeschrieben (Datei und Zeitstempel gleich, Hinweis)', s3 && s3.r === true && /Keine Änderungen|No changes/.test(s3.toast) && fs.statSync(D + 'sm1.md').mtimeMs === mt0 && rd('sm1.md').equals(b0), s3);
           const s4 = await ev(`(async()=>{${KD}const t=TAB,m=t.md;document.getElementById('mdBtnEdit').click();m.ta.value='# Neu'+String.fromCharCode(10)+'zwei'+String.fromCharCode(10);m.ta.dispatchEvent(new Event('input'));
-            const e=kd(m.ta,'\u044b',{ctrlKey:true,code:'KeyS'});await w(700);return{prevented:e.defaultPrevented,dirty:m.dirty,toast:${toastTx},dot:!document.getElementById('mdDot').hidden}})()`, 30000);
+            const e=kd(m.ta,'\u044b',{ctrlKey:true,code:'KeyS'});await w(700);return{prevented:e.defaultPrevented,dirty:m.dirty,toast:${toastTx},dot:document.getElementById('hdrSave').dataset.st==='dirty'}})()`, 30000);
           ok('Markdown-UI: Strg+S mit kyrillischer Tastaturbelegung (Taste ы, Code KeyS) speichert im Markdown-Tab', s4 && s4.prevented === true && s4.dirty === false && s4.dot === false && rd('sm1.md').toString() === '# Neu\nzwei\n', s4);
           const s5 = await ev(`(async()=>{${KD}const r={},md1=TAB;
             const e1=kd(document.body,'Tab',{ctrlKey:true,shiftKey:true});await w(600);r.toPdf={prevented:e1.defaultPrevented,pdf:TAB===__ms.p1,on:MDON(),same:S.bytes===__ms.ref,lenOk:!!S.bytes&&S.bytes.length===__ms.len,cnt:S.pages.reduce((n,p)=>n+p.objs.length,0),u:H.u.length,rr:H.r.length,dirty:S.dirty,areaHidden:document.getElementById('mdArea').hidden,viewer:getComputedStyle(document.getElementById('viewer')).display};
@@ -5175,7 +5175,7 @@ else {
             const pos = await ev(`(async()=>{const m=__tk.md,c=m.doc.querySelectorAll('input[type=checkbox]')[1];m.base=m.ta.value;mdDirtyCheck(__tk,true);c.scrollIntoView({block:'center'});c.focus({preventScroll:true});await new Promise(r=>setTimeout(r,200));window.__tkS=m.rd.scrollTop;return{top:__tkS,dirty:m.dirty}})()`);
             for (const type of ['keyDown', 'keyUp']) await cdp('Input.dispatchKeyEvent', { type, key: ' ', code: 'Space', windowsVirtualKeyCode: 32, ...(type === 'keyDown' ? { text: ' ' } : {}) });
             await sleep0(300);
-            const k2 = await ev(`(()=>{const m=__tk.md,c=m.doc.querySelectorAll('input[type=checkbox]')[1];return{checked:c.checked,focus:document.activeElement===c,same:m.rd.scrollTop===__tkS,line:m.ta.value.split(String.fromCharCode(10))[${head + 1}],dirty:m.dirty,dot:!document.getElementById('mdDot').hidden,xy:(b=>[b.x+b.width/2,b.y+b.height/2])(c.getBoundingClientRect())}})()`);
+            const k2 = await ev(`(()=>{const m=__tk.md,c=m.doc.querySelectorAll('input[type=checkbox]')[1];return{checked:c.checked,focus:document.activeElement===c,same:m.rd.scrollTop===__tkS,line:m.ta.value.split(String.fromCharCode(10))[${head + 1}],dirty:m.dirty,dot:document.getElementById('hdrSave').dataset.st==='dirty',xy:(b=>[b.x+b.width/2,b.y+b.height/2])(c.getBoundingClientRect())}})()`);
             ok('Aufgaben: Leertaste hakt ab, Fokus und Scrollposition bleiben, Tab ist ungespeichert', pos.top > 0 && pos.dirty === false && k2 && k2.checked && k2.focus && k2.same && k2.line === '- [x] same' && k2.dirty && k2.dot, [pos, k2]);
             await pressAt(k2.xy[0], k2.xy[1]); await releaseAt(k2.xy[0], k2.xy[1]); await sleep0(300);
             const k3 = await ev(`(()=>{const m=__tk.md;return{same:m.rd.scrollTop===__tkS,line:m.ta.value.split(String.fromCharCode(10))[${head + 1}],dirty:m.dirty,taHidden:m.ta.hidden}})()`);
