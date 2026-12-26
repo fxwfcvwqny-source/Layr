@@ -51,7 +51,7 @@ const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/mai
 const T = t => `<w:r><w:t>${t}</w:t></w:r>`, P = (t, ppr = '') => `<w:p><w:pPr>${ppr}</w:pPr>${T(t)}</w:p>`;
 const docXml = body => `<w:document ${NS}><w:body>${body}</w:body></w:document>`;
 // renders in the page; expr builds the body there, so large documents need no large message
-const render = (body, parts = {}, ask = 'box.innerHTML') => run(`const t=performance.now(),d=docxRender({'word/document.xml':${J(docXml('@'))}.replace('@',()=>${body}),...${typeof parts === 'string' ? parts : J(parts)}},[]);
+const render = (body, parts = {}, ask = `[...box.children].map(e=>e.innerHTML).join('|')`) => run(`const t=performance.now(),d=docxRender({'word/document.xml':${J(docXml('@'))}.replace('@',()=>${body}),...${typeof parts === 'string' ? parts : J(parts)}},[]);
   const box=document.createElement('div');box.appendChild(d.frag);return{ms:Math.round(performance.now()-t),cut:d.notes.some(n=>/gekürzt/.test(n)),got:${ask}}`);
 
 try {
@@ -78,13 +78,45 @@ try {
     + `<w:abstractNum w:abstractNumId="3">${lvl(0, 'upperRoman', '%1.') + lvl(1, 'lowerLetter', '%1.%2)') + lvl(2, 'decimal', '%1.%2.%3', '<w:isLgl/>') + lvl(3, 'bullet', 'o')}</w:abstractNum>`
     + `<w:num w:numId="1"><w:abstractNumId w:val="1"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="2"/></w:num><w:num w:numId="3"><w:abstractNumId w:val="2"/><w:lvlOverride w:ilvl="0">${lvl(0, 'upperRoman', '', '', 4)}</w:lvlOverride></w:num><w:num w:numId="4"><w:abstractNumId w:val="3"/></w:num></w:numbering>` };
   const link = await render(J(P('a', num(1)) + P('b', num(1))), numbering);
-  ok('Word: a list whose levels come from a list style (numStyleLink) is numbered', link.got === '<ol><li>a</li><li>b</li></ol>', link.got);
+  ok('Word: a list whose levels come from a list style (numStyleLink) is numbered', link.got === '<ol><li data-dx-mark="1.">a</li><li data-dx-mark="2.">b</li></ol>', link.got);
   const over = await render(J(P('a', num(3)) + P('b', num(3))), numbering);
-  ok('Word: w:lvlOverride with its own level wins (format and start)', over.got === '<ol type="I" start="4"><li>a</li><li>b</li></ol>', over.got);
+  ok('Word: w:lvlOverride with its own level wins (format and start)', over.got === '<ol type="I" start="4"><li data-dx-mark="">a</li><li data-dx-mark="">b</li></ol>', over.got);
   const H = (n, t, p = '') => P(t, `<w:pStyle w:val="H${n}"/>${p}`);
   const heads = await render(J(H(2, 'früh') + H(1, 'Eins') + H(2, 'A') + H(2, 'B') + H(3, 'tief') + H(1, 'Zwei') + H(2, 'C') + H(1, 'ohne', '<w:numPr><w:numId w:val="0"/></w:numPr>') + H(4, 'Punkt')),
-    { ...numbering, 'word/styles.xml': `<w:styles ${NS}>${[1, 2, 3, 4].map(n => st('H' + n, 'heading ' + n, '', num(4, n - 1))).join('')}</w:styles>` }, `[...box.children].map(e=>e.tagName+' '+e.textContent)`);
+    { ...numbering, 'word/styles.xml': `<w:styles ${NS}>${[1, 2, 3, 4].map(n => st('H' + n, 'heading ' + n, '', num(4, n - 1))).join('')}</w:styles>` }, `[...box.firstChild.children].map(e=>e.tagName+' '+e.textContent)`);
   ok('Word: numbered headings show their number as text', J(heads.got) === J(['H2 I.a) früh', 'H1 I. Eins', 'H2 I.a) A', 'H2 I.b) B', 'H3 1.2.1 tief', 'H1 II. Zwei', 'H2 II.a) C', 'H1 ohne', 'H4 Punkt']), heads.got);
+
+  // ---- Word reader: layout taken over from the document
+  const lay = (body, parts, ask) => render(J(body), parts, ask);
+  const sect = (w, h, more = '', mar = '') => `<w:sectPr>${more}<w:pgSz w:w="${w}" w:h="${h}"/>${mar}</w:sectPr>`, BR = '<w:r><w:br w:type="page"/></w:r>';
+  const sheets = `[...box.children].map(e=>[e.className,...['w','h','t','r','b','l'].map(k=>e.style.getPropertyValue('--dx'+k)),e.innerText||e.textContent].join())`;
+  const sh = [await lay(P('x'), {}, sheets), await lay(P('x') + sect(8391, 11906, '', '<w:pgMar w:top="-720" w:right="30000" w:bottom="1in" w:left="2cm"/>'), {}, sheets), await lay(P('x') + sect('1;color:red', 'calc(1px)', '', '<w:pgMar w:top="99999999" w:left="url(x)"/>'), {}, sheets),
+    await lay(P('eins', sect(11906, 16838)) + P('zwei', sect(16838, 11906)) + P('drei') + sect(11906, 16838, '<w:type w:val="continuous"/>'), {}, sheets)];
+  ok('Word layout: size and margins of the sheet from w:sectPr, else A4; bad values are dropped, large ones clamped; a section starts a sheet unless continuous', J(sh.map(r => r.got)) === J([['dx-page,793.73,1122.53,94.47,94.47,94.47,94.47,x'], ['dx-page,559.4,793.73,48,223.76,96,75.6,x'], ['dx-page,793.73,1122.53,449.01,94.47,94.47,94.47,x'],
+    ['dx-page,793.73,1122.53,94.47,94.47,94.47,94.47,eins', 'dx-page,1122.53,793.73,94.47,94.47,94.47,94.47,zweidrei']]), sh.map(r => r.got));
+  const brk = await lay(`<w:p>${T('vor')}<w:r><w:rPr><w:b/></w:rPr><w:t>fett</w:t><w:br w:type="page"/><w:t>nach</w:t></w:r></w:p><w:p>${BR}</w:p>${P('drei')}<w:p><w:pPr><w:pStyle w:val="H"/></w:pPr>${BR}${T('Titel')}</w:p>${P('fünf', '<w:pageBreakBefore/>')}`
+    + `<w:tbl><w:tr><w:tc><w:p>${T('z')}${BR}</w:p></w:tc></w:tr></w:tbl>`, { 'word/styles.xml': `<w:styles ${NS}>${st('H', 'heading 1', '', '')}</w:styles>` }, `[...box.children].map(e=>e.innerHTML)`);
+  ok('Word layout: a manual page break starts a new sheet, also inside a paragraph, a bold run and before a heading; not in a table', J(brk.got.slice(0, 4)) === J(['<p>vor<strong>fett</strong></p>', '<p><strong>nach</strong></p>', '<p>drei</p>', '<h1>Titel</h1>']) && brk.got.length === 5 && brk.got[4].startsWith('<p>fünf</p>') && brk.got[4].includes('<p>z<hr class="dx-pb"></p>'), brk.got);
+  const css = `[...box.querySelectorAll('p,li')].map(e=>[e.textContent,e.className,e.getAttribute('style')||''].join('/'))`;
+  const DEF = `<w:docDefaults><w:pPrDefault><w:pPr><w:spacing w:after="150" w:line="360" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>`;
+  const al = await lay(['left', 'center', 'right', 'end', 'both', 'constructor'].map(v => P(v, `<w:jc w:val="${v}"/>`)).join('') + P('ind', '<w:ind w:left="907" w:right="9in" w:hanging="99999"/>') + P('bad', '<w:ind w:left="1px;x" w:firstLine="red"/><w:spacing w:before="1e9" w:after="-5" w:line="x"/>'), {}, css);
+  ok('Word layout: alignment and indents are classes and clamped numbers, nothing else', J(al.got) === J(['left//', 'center/dx-al-center/', 'right/dx-al-right/', 'end/dx-al-right/', 'both/dx-al-just/', 'constructor//', 'ind//margin-left: 9.998cqw; margin-right: 70.002cqw; text-indent: -25.617cqw;', 'bad//']), al.got);
+  const sp = await lay(P('a') + '<w:p/>' + P('b', '<w:spacing w:before="300" w:after="0" w:line="240"/>') + P('c', '<w:pStyle w:val="C"/>') + P('d', '<w:pStyle w:val="C"/>'), { 'word/styles.xml': `<w:styles ${NS}>${DEF}${st('C', 'C', '', '<w:contextualSpacing/>')}</w:styles>` }, css);
+  const s10 = 'margin-bottom: calc(10px*var(--mdz,1));';
+  ok('Word layout: empty paragraphs stay, spacing from the document defaults, own values win, none between paragraphs with contextual spacing', J(sp.got) === J([`a//${s10} line-height: 1.83;`, `//${s10} line-height: 1.83;`, 'b//margin-top: calc(20px*var(--mdz,1));', 'c//line-height: 1.83;', `d//${s10} line-height: 1.83;`]), sp.got);
+  const mk = [['bullet', ''], ['bullet', ' '], ['bullet', '-'], ['bullet', '\uf0b7', 'Symbol'], ['bullet', '\uf0fc', 'Wingdings'], ['bullet', '§', 'Wingdings'], ['bullet', '\uf020', 'Symbol'], ['bullet', 'o', 'Courier New'], ['none', ''], ['none', '%1.'], ['decimal', ''], ['decimal', '(%1)'], ['bullet', '•', '', '<w:vanish/>']];
+  const marks = await lay(mk.map((m, i) => P('x', num(i + 1))).join(''), { 'word/numbering.xml': `<w:numbering ${NS}>${mk.map(([f, t, font, r = ''], i) => `<w:abstractNum w:abstractNumId="${i}"><w:lvl w:ilvl="0"><w:numFmt w:val="${f}"/><w:lvlText w:val="${t}"/><w:rPr>${font ? `<w:rFonts w:ascii="${font}"/>` : ''}${r}</w:rPr></w:lvl></w:abstractNum>`).join('')}${mk.map((m, i) => `<w:num w:numId="${i + 1}"><w:abstractNumId w:val="${i}"/></w:num>`).join('')}</w:numbering>` }, `[...box.querySelectorAll('li')].map(e=>e.dataset.dxMark)`);
+  ok('Word layout: list markers as in the document: blank, hidden and "none" show nothing, a dash stays a dash, symbol fonts get a common character', J(marks.got) === J(['', '', '-', '•', '✓', '▪', '', '◦', '', '', '', '(1)', '']), marks.got);
+  const TB = (tblPr, tc = '') => `<w:tbl><w:tblPr>${tblPr}</w:tblPr>${[0, 1].map(r => `<w:tr>${[0, 1].map(c => `<w:tc><w:tcPr>${r + c ? '' : tc}</w:tcPr>${P('' + r + c)}</w:tc>`).join('')}</w:tr>`).join('')}</w:tbl>`, B = (...e) => e.map(k => `<w:${k} w:val="single"/>`).join('');
+  const tb = await lay(TB('') + TB('<w:tblStyle w:val="G"/>') + TB(`<w:tblStyle w:val="G"/><w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(k => `<w:${k} w:val="none"/>`).join('')}</w:tblBorders>`) + TB('', `<w:tcBorders>${B('bottom')}</w:tcBorders>`),
+    { 'word/styles.xml': `<w:styles ${NS}><w:style w:type="table" w:styleId="G"><w:name w:val="Table Grid"/><w:tblPr><w:tblBorders>${B('top', 'start', 'bottom', 'end', 'insideH', 'insideV')}</w:tblBorders></w:tblPr></w:style></w:styles>` }, `[...box.querySelectorAll('table')].map(t=>[t,...t.querySelectorAll('td')].map(e=>e.className).join())`);
+  ok('Word layout: a table has the lines of the document: none without borders, a grid from its style, single lines of a cell', J(tb.got) === J([',,,,', 'dx-br dx-bb,dx-bt dx-bl,dx-bt dx-bl,dx-bt dx-bl,dx-bt dx-bl', ',,,,', ',dx-bb,,,']), tb.got);
+  const MC = 'xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:v="urn:v"', TXB = b => `<w:txbxContent>${b}</w:txbxContent>`;
+  const box = b => `<w:r><mc:AlternateContent ${MC}><mc:Choice Requires="wps"><w:drawing>${TXB(b)}</w:drawing></mc:Choice><mc:Fallback><w:pict><v:shape>${TXB(b)}</v:shape></w:pict></mc:Fallback></mc:AlternateContent></w:r>`;
+  const nested = await lay(`<w:p>${box(P('&lt;b&gt;eins') + P('zwei'))}${T('Text')}${box(`<w:p>${box(P('innen'))}</w:p>`)}</w:p><w:p>${box('<w:p/>')}</w:p>`, {});
+  ok('Word layout: text boxes are shown once as text in front of their paragraph, nested ones too; an empty shape stays a placeholder', nested.got === '<div class="dx-tx"><p>&lt;b&gt;eins</p><p>zwei</p></div><div class="dx-tx"><div class="dx-tx"><p>innen</p></div><p></p></div><p>Text</p><p><span class="md-img" data-dx="[Objekt nicht angezeigt]">[Objekt nicht angezeigt]</span></p>', nested.got);
+  const flood = await render(`'<w:p>'+${J(`<w:r><w:br w:type="page"/><w:t>x</w:t></w:r>`)}.repeat(20000)+'</w:p>'`, {}, `box.children.length`);
+  ok('Word layout: thousands of page breaks do not freeze the window', flood.ms < 6000 && flood.got <= 1000 && flood.got > 1, flood);
 
   // ---- surface of a Markdown tab
   const size = (width, height = 800) => cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
@@ -249,13 +281,30 @@ try {
   for (const sys of ['light', 'dark']) { await media(['prefers-color-scheme', sys]); paper.push(...await run(`${NAME}const lum=c=>{const e=document.createElement('canvas').getContext('2d');e.fillStyle=c;e.fillRect(0,0,1,1);const d=e.getImageData(0,0,1,1).data.slice(0,3).map(v=>v);const f=v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4};return .2126*f(d[0])+.7152*f(d[1])+.0722*f(d[2])};
     const con=(a,b)=>{const x=lum(a),y=lum(b);return(Math.max(x,y)+.05)/(Math.min(x,y)+.05)},SH=${J(SH)},bad=[],keep={...design},m=byName('m2.md').md;await tabSwitch(byName('one.docx'));spvOpenSrc('tab:'+byName('m2.md').id);
     const chk=(name,want,word)=>{for(const e of[m.doc,m.ta,$i('spvBody').querySelector('.md-doc')]){const c=getComputedStyle(e);if(c.backgroundColor!==want||con(c.color,c.backgroundColor)<7)bad.push(name+' '+e.className+' '+c.backgroundColor+' '+c.color)}
-      const w=getComputedStyle(byName('one.docx').md.doc);if(w.backgroundColor!==SH.white||con(w.color,w.backgroundColor)<7)bad.push(name+' word '+w.backgroundColor)};
+      const w=getComputedStyle(byName('one.docx').md.doc.firstChild);if(w.backgroundColor!==SH.white||con(w.color,w.backgroundColor)<7)bad.push(name+' word '+w.backgroundColor)};
     for(const t of['system','light','dark'])for(const s in SH)for(const p of['sheet','dark']){Object.assign(design,{theme:t,sheet:s,mdpage:p});applyDesign(false);chk(['${sys}',t,s,p].join(' '),p==='dark'?SH.night:SH[s])}
     Object.assign(design,{sheet:'white',mdpage:'sheet'});nightSet(true);chk('${sys} night mode',SH.night);nightSet(false);design=keep;applyDesign(true);spvOpen(false);return bad`)); }
   await media();
   ok('Paper: Markdown has the colour of the sheet in every design, "always dark" and the page night mode make it dark, Word stays white, text readable', paper.length === 0, paper);
   const pg = await run(`const r=[];for(const v of['dark','sheet']){$i('dMdPage').querySelector('[data-v='+v+']').click();r.push(document.documentElement.dataset.mdpage,JSON.parse(localStorage.getItem('pdfwerkbank:design')).mdpage)}for(const v of['app','light'])r.push(dSan({...design,mdpage:v}).mdpage);return r`);
   ok('Paper: the choice for Markdown pages is applied and stored; the values of earlier versions become "like the sheet"', J(pg) === '["dark","dark","sheet","sheet","sheet","sheet"]', pg);
+
+  // ---- Word sheets on the screen: window, right column, zoom, night, forced colours, find
+  const LV = `<w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:numFmt w:val="bullet"/><w:lvlText w:val="-"/><w:pPr><w:ind w:left="720" w:hanging="360"/></w:pPr></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="0"/><w:lvlOverride w:ilvl="0"><w:lvl w:ilvl="0"><w:numFmt w:val="bullet"/><w:lvlText w:val=""/><w:pPr><w:ind w:left="720" w:hanging="360"/></w:pPr></w:lvl></w:lvlOverride></w:num>`;
+  fs.writeFileSync(D('lay.docx'), zip([{ name: 'word/document.xml', data: docXml(P('Datum', '<w:jc w:val="right"/>') + '<w:p/>' + P('Punkt', num(1)) + P('ohne', num(2)) + P('Weit', '<w:ind w:left="5670"/>') + `<w:tbl><w:tr><w:tc>${P('Zelle')}</w:tc></w:tr></w:tbl><w:p>${BR}</w:p>` + P('Suchwort')) }, { name: 'word/numbering.xml', data: `<w:numbering ${NS}>${LV}</w:numbering>` }]));
+  await size(1300); await run(`${NAME}await tabSwitch(byName('one.docx'))`); await open('lay.docx', 'docx');
+  const geo = where => run(`const d=${where === 'right' ? `$i('spvBody').querySelector('.dx-doc')` : 'TAB.md.doc'},q=s=>[...d.querySelectorAll(s)],B=e=>e.getBoundingClientRect(),s=q('.dx-page'),a=B(s[0]),c=getComputedStyle(s[0]),z=parseFloat(getComputedStyle(d).fontSize)/15,ps=q('p'),sc=d.parentNode,
+    rg=e=>{const r=document.createRange();r.selectNodeContents(e);return r.getBoundingClientRect()},inner=a.right-parseFloat(c.paddingRight)-1;
+    return{w:Math.round(a.width/z),h:Math.round(a.height/z),n:s.length,round:c.borderTopLeftRadius,pad:Math.round(parseFloat(c.paddingLeft)/z),gap:B(s[1]).top>a.bottom,right:Math.abs(rg(ps[0]).right-inner)<2,empty:B(ps[1]).height>10,mark:getComputedStyle(q('li')[0],'::before').content,hang:rg(q('li')[0].firstChild).left-a.left>parseFloat(c.paddingLeft)+8,line:Math.abs(rg(q('li')[0].firstChild).left-rg(q('li')[1].firstChild).left)<.6,cell:getComputedStyle(q('td')[0]).borderTopStyle,over:sc.scrollWidth<=sc.clientWidth,bg:c.backgroundColor}`);
+  const A4 = { w: 794, h: 1123, n: 2, round: '0px', pad: 94, gap: true, right: true, empty: true, mark: '"-"', hang: true, line: true, cell: 'none', over: true, bg: SH.white };
+  const g1 = await geo(); await run('mdZoom(1.2)'); const g2 = await geo(); await run('mdZoom(1)'); await size(420); const g3 = await geo(); await size(1300);
+  await run(`${NAME}const l=byName('lay.docx');await tabSwitch(byName('one.docx'));spvOpenSrc('tab:'+l.id);await w(300)`); const g4 = await geo('right');
+  await run(`${NAME}spvOpen(false);await tabSwitch(byName('lay.docx'));nightSet(true);await w(100)`); const nt = await run(`const c=getComputedStyle(TAB.md.doc);return[/invert/.test(c.filter),c.backgroundColor]`); await run('nightSet(false)');
+  await media(['forced-colors', 'active']); const fcw = await run(`const s=getComputedStyle(TAB.md.doc.firstChild),p=document.createElement('i');p.style.cssText='forced-color-adjust:none;color:CanvasText;background:Canvas';document.body.append(p);const c=getComputedStyle(p),r=[s.backgroundColor===c.backgroundColor,s.borderTopColor===c.color,s.color===c.color];p.remove();return r`); await media();
+  const fw = await run(`mdFindOpen();$i('mdFindIn').value='suchwort';mfRun();await w(700);const r=[MF.hits.length,mfRange(MF.hits[0],true).getBoundingClientRect().top<innerHeight];mdFindClose();await tabClose(TAB);return r`);
+  ok('Word sheets: A4 with margins, square corners, right-aligned date, empty line, dash, table without grid; larger with the zoom', J(g1) === J(A4) && J(g2) === J({ ...A4, w: g2.w }) && Math.abs(g2.w - 794) <= 1, [g1, g2]);
+  ok('Word sheets: 420 px window and right column: the sheet and its margins shrink, nothing sticks out', [g3, g4].every(g => g.w < 640 && g.pad < 80 && J({ ...g, w: 794, h: 1123, pad: 94 }) === J(A4)), [g3, g4]);
+  ok('Word sheets: page night mode, forced colours and find on the second sheet', J([nt, fcw, fw]) === J([[true, 'rgba(0, 0, 0, 0)'], [true, true, true], [1, true]]), [nt, fcw, fw]);
 
   // ---- header buttons of Markdown and Word tabs, undo per tab
   const HDR = `const see=()=>['bUndo','bRedo','bZoomOut','bFit','bZoomIn','bSplit'].filter(shown).join(),dis=()=>[$i('bUndo').disabled,$i('bRedo').disabled];`;
