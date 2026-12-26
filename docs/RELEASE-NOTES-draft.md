@@ -6,7 +6,7 @@
 - Pen strokes are no longer cut off by a resting palm.
 - Markdown: read, edit, autosave. Word (.docx): read only.
 - Network plan and Gantt chart with critical path.
-- Move a PDF tab into its own window.
+- Drag a tab out of the window to get a window of its own (PDF, Markdown and Word).
 - Move objects between pages; delete table rows and columns.
 - Dictation: Parakeet Ultra is the new default, Whisper turbo the other choice, with preferred languages.
 - Open Markdown and Word files with Layr from the file manager.
@@ -23,7 +23,7 @@ Versions 3.10.1 to 3.11.0 were not published; everything since 3.10.0 is listed 
 
 ## New
 
-- A saved, unchanged PDF tab can move into its own window (right-click the tab, "Open in new window"). A file is only ever open in one window: opening it elsewhere brings that window to the front. Installing an update needs all other windows closed.
+- A saved, unchanged tab (PDF, Markdown or Word) can move into its own window: drag it out of the window, or right-click it and choose "Open in new window". A dragged tab opens at the mouse pointer. Esc cancels; dropped close to the edge the tab still docks side by side. A file is only ever open in one window: opening it elsewhere brings that window to the front. Installing an update needs all other windows closed.
 - Markdown tabs save automatically while "Automatic saving" is on (the default): 2.5 seconds after the last input, at the latest after 10 seconds, straight into the `.md` file. Layr never does this when the file was changed or removed by another program, has mixed line endings, is write-protected or the text is completely empty; it says so once and the tab stays unsaved.
 - Unsaved Markdown text that could not be saved (or with automatic saving off) is kept as a local draft and comes back after a restart, a crash or when you open the file again. Automatic saving of that tab is paused until you save it once yourself.
 - Task boxes (`- [ ]`) in a Markdown file can be ticked in the reading view; the change goes into the text, so Ctrl+Z in "Edit" takes it back.
@@ -114,6 +114,7 @@ Versions 3.10.1 to 3.11.0 were not published; everything since 3.10.0 is listed 
 
 ## Known limits
 
+- A tab cannot be dragged back into another window; open the file there after closing the other window. Undo history, zoom and scroll position do not move along.
 - Gantt: no weekends or holidays (periods are equal), only end-to-start dependencies with optional lag, no automatic rotation on portrait pages (a hint is shown), at most 60 tasks.
 - Markdown: images are not loaded (a placeholder with the alt text is shown), UTF-8 only up to 10 MB, `.md` is not registered as a file type and files do not appear in "Recently opened".
 - Word reader: read only; `.docx` is not registered as a file type and files do not appear in "Recently opened".

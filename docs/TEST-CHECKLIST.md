@@ -185,7 +185,13 @@ Windows-Skalierung: vorab notieren (Einstellungen, Anzeige) und möglichst bei 1
 - [ ] Gantt-Balken sind in einer älteren Layr-Version nur Umrisse (bekannte Grenze).
 
 ## 17. Tab in eigenes Fenster (3.12)
-- [ ] Zwei PDFs offen → Rechtsklick auf einen gespeicherten, unveränderten Tab → "In neuem Fenster öffnen": Tab verschwindet, neues Fenster zeigt dieselbe Datei. Bei ungespeicherten Änderungen und bei neuem Blatt ist der Punkt grau mit "Bitte zuerst speichern."; bei nur einem Tab und bei Markdown/Word fehlt er.
+- [ ] Zwei PDFs offen → Rechtsklick auf einen gespeicherten, unveränderten Tab → "In neuem Fenster öffnen": Tab verschwindet, neues Fenster zeigt dieselbe Datei. Bei ungespeicherten Änderungen und bei neuem Blatt ist der Punkt grau mit "Bitte zuerst speichern."; bei nur einem Tab fehlt er.
+- [ ] Dasselbe mit einem Markdown- und einem Word-Tab → Tab verschwindet erst, wenn das neue Fenster die Datei zeigt. Ungespeicherte oder wiederhergestellte Texte bleiben mit "Bitte zuerst speichern.".
+- [ ] Tab aus der Leiste seitlich, nach unten und nach oben über die Titelleiste aus dem Fenster ziehen → am Tab steht "In neuem Fenster öffnen", beim Loslassen erscheint das neue Fenster am Mauszeiger, so groß wie das alte. Knapp am Rand (innerhalb) dockt der Tab weiter links/rechts an, in der Leiste wird sortiert.
+- [ ] Beim Ziehen Esc drücken → nichts passiert. Einziger Tab (Markdown) hinausgezogen → Hinweis, kein neues Fenster. Ungespeicherter Tab → "Bitte zuerst speichern.".
+- [ ] [Windows] Dasselbe aus einem maximierten Fenster (nach oben über die Titelleiste) → neues Fenster ist nicht maximiert und ganz sichtbar, auch über der Taskleiste.
+- [ ] [Windows] Zweiter Monitor (auch links vom Hauptmonitor und mit anderer Skalierung, z. B. 100 % und 150 %) → das Fenster erscheint dort am Zeiger, richtige Größe, ganz im sichtbaren Bereich.
+- [ ] [Linux, Wayland] Tab über den Desktop und über ein anderes Programm hinausziehen → neues Fenster geht auf; Position notieren (Wayland gibt sie evtl. nicht her).
 - [ ] Eine Datei, die in Fenster 1 offen ist, in Fenster 2 öffnen (Öffnen, "Zuletzt geöffnet") → "Diese Datei ist schon geöffnet", Fenster 1 kommt nach vorn. "Speichern unter", Export und Umbenennen auf diese Datei werden abgelehnt.
 - [ ] Datei doppelklicken, während zwei Fenster offen sind → sie landet im Fenster, das sie schon offen hat, sonst im zuletzt benutzten.
 - [ ] Jedes Fenster fragt beim Schließen nur nach seinen eigenen Änderungen; "Abbrechen" lässt alle Fenster offen; das letzte Fenster beendet Layr.
