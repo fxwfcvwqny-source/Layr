@@ -181,6 +181,14 @@ try {
   await clickAt('Marke', 0); await typeText('X'); pick('marke-kopie.docx'); const bms = await run('return[await __wbSaveForClose(),(await __wbState()).dirty]');
   ok('Bookmarks named like elements of Layr do not hide them', bmk.first && bmk.n === 2 && bmk.q === 'modal' && bmk.g === 'modal' && bmk.sub && bmk.name === 'marke.docx' && bmk.none === null && bmk.hidden === true && bms[0] === true && bms[1] === false, [bmk, bms]);
 
+  // ---- messages: too large, reading view not possible
+  await openWord('gross.docx', docx()); await edit(); await clickAt('Erster', 0); await typeText('Z '); pick('zu-gross.docx');
+  const huge = docx(BODY, [{ name: 'word/footnotes.xml', data: '<a>' + ' '.repeat(9e6) + '</a>' }]).toString('base64');
+  const msg = await run(`const b=Uint8Array.from(atob('${huge}'),c=>c.charCodeAt(0)),ed=TAB.md.ed,clear=()=>document.querySelectorAll('.toast').forEach(x=>x.remove()),r=[],l0=LANG;
+    for(const l of ['de','en']){setLang(l);clear();ed.save=()=>b;await mdSaveCur(false);const big=toastText();clear();ed.save=()=>{throw new Error('x')};$i('mdBtnRead').click();await w(300);r.push(big,toastText(),TAB.md.view)}
+    delete ed.save;setLang(l0);return r`);
+  ok('A copy over the size limits is called too large, a failed switch to the reading view is not called a failed save (German and English)', /zu gro\u00df zum Speichern/.test(msg[0]) && /Leseansicht/.test(msg[1]) && /too large to save/.test(msg[3]) && /reading view/.test(msg[4]) && msg[2] === 'edit' && msg[5] === 'edit' && !fs.existsSync(D('zu-gross.docx')), msg);
+
   // ---- Docxodus crashes: only its own tab is affected
   await openWord('nachbar.docx', docx(PP(R('Nachbar.')))); await edit(); await openWord('absturz.docx', docx()); await edit(); await clickAt('Erster', 0); await typeText('WEG ');
   const dead = await run(`const n=TABS.find(t=>t.md&&t.md.name==='nachbar.docx'),a=TAB,ds=[];const say=toast;toast=(...x)=>{if(/abgest\u00fcrzt/.test(x[0]))ds.push(1);return say(...x)};

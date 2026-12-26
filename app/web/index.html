@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-ULmrYWWQfRvDyohulP1/mciSE5Ia72faTKm2vFmZ4ZM=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-zsJ2bNQ+Ox8jB9yMqq0lExEWo1bg3GA2lPhyBsrVvfE=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -8887,7 +8887,7 @@ function dxeToRead(t){const m=t.md;if(!dxeCommit(t)||m.lost)return dxeNo(t);
     if(!dx){toast(mdErrText(r&&r.error||'docx-bad',false,true),1);return}
     if(m.urls)for(const u of m.urls)u&&URL.revokeObjectURL(u);
     m.doc.replaceChildren(dx.frag);m.notes=dx.notes;m.images=dx.images;dxImages(m,m.doc);m.shown=v;spvMdSoon(t);if(m.ver===v&&!m.typed)mdView(t,'read',t===TAB)}
-    catch(e){console.error(e);toast('Speichern hat nicht geklappt.',1)}finally{m.reading=false}})();
+    catch(e){console.error(e);toast('Die Leseansicht ließ sich nicht aktualisieren. Deine Änderungen sind im Bearbeitungsmodus noch da.',1)}finally{m.reading=false}})();
   return false}
 for(const[id,f]of[['dxB',()=>dxeFormat('bold')],['dxI',()=>dxeFormat('italic')],['dxU',()=>dxeFormat('underline')],['dxUl',()=>dxeList('bullet')],['dxOl',()=>dxeList('decimal')],
   ['dxUndo',()=>mdHistGo(-1)],['dxRedo',()=>mdHistGo(1)],['dxOut',()=>mdZoom(mdZ-.1)],['dxIn',()=>mdZoom(mdZ+.1)]])$('#'+id).onclick=f;
@@ -8926,7 +8926,7 @@ function mdErrText(code,saving,word){
     case 'docx-limit':return 'Die Word-Datei ist zu groß und wird nicht geöffnet.';
     case 'docx-tabs':return 'Zu viele Word-Tabs geöffnet (höchstens 20).';
     case 'docx-original':return 'Das Original wird nicht überschrieben. Bitte für die Kopie einen anderen Namen wählen.';
-    case 'docx-copy-size':return 'Das Dokument ist zu groß zum Speichern (höchstens 25 MB).';
+    case 'docx-copy-size':return 'Das Dokument ist zu groß zum Speichern.';
     case 'docx-changed':return 'Die Word-Datei wurde außerhalb von Layr geändert. Bitte den Tab schließen und die Datei neu öffnen.';
     case 'docx-edit':case 'docx-edit-bad':case 'docx-edit-limit':return 'Diese Word-Datei lässt sich in Layr nicht bearbeiten. Lesen geht weiterhin.';
     case 'busy':return 'Es wird gerade eine andere Datei gelesen. Bitte kurz warten und noch einmal versuchen.';
@@ -9147,11 +9147,12 @@ Object.assign(I18N_EN,{
   'Diese Word-Datei lässt sich in Layr nicht bearbeiten. Lesen geht weiterhin.':'This Word file cannot be edited in Layr. You can still read it.',
   'Kopie speichern':'Save a copy','Die bearbeitete Fassung als neue Word-Datei speichern, das Original bleibt unverändert (Strg+S)':'Save the edited version as a new Word file, the original stays unchanged (Ctrl+S)',
   'Das Original wird nicht überschrieben. Bitte für die Kopie einen anderen Namen wählen.':'The original is not overwritten. Please choose a different name for the copy.',
-  'Das Dokument ist zu groß zum Speichern (höchstens 25 MB).':'The document is too large to save (25 MB at most).',
+  'Das Dokument ist zu groß zum Speichern.':'The document is too large to save.',
   'Word-Bearbeitung wird geladen…':'Loading Word editing…','Text formatieren':'Format text','Fett (Strg+B)':'Bold (Ctrl+B)','Kursiv (Strg+I)':'Italic (Ctrl+I)','Unterstrichen (Strg+U)':'Underline (Ctrl+U)','Aufzählung':'Bulleted list','Nummerierte Liste':'Numbered list',
   'Bitte zuerst Text markieren.':'Please select text first.','Diese Änderung ist an dieser Stelle nicht möglich.':'This change is not possible here.','Word-Dokument bearbeiten':'Edit Word document',
   'Der letzte Absatz ließ sich nicht übernehmen. Bitte prüfen und noch einmal versuchen.':'The last paragraph could not be applied. Please check it and try again.',
   'Die Word-Bearbeitung ist abgestürzt. Bitte neuen Text herauskopieren, den Tab schließen und die Datei neu öffnen.':'Word editing has crashed. Please copy out new text, close the tab and open the file again.',
+  'Die Leseansicht ließ sich nicht aktualisieren. Deine Änderungen sind im Bearbeitungsmodus noch da.':'The reading view could not be updated. Your changes are still there in edit mode.',
   'Word-Datei wird gelesen…':'Reading Word file…',
   'Word-Dateien lassen sich nur in der Desktop-App öffnen.':'Word files can only be opened in the desktop app.',
   'Word-Dateien bitte einzeln öffnen, nicht zusammen mit anderen Dateien.':'Please open Word files one at a time, not together with other files.',

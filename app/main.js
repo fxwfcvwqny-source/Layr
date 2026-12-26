@@ -667,7 +667,7 @@ handle('docx-copy', async (ctx, id, data) => {
   if (!(data instanceof Uint8Array)) return { error: 'arg' };
   const buf = Buffer.from(data);
   if (buf.length > DOCX_MAX_FILE) return { error: 'docx-copy-size' };
-  if (!readDocx(buf).ok) return { error: 'write' };   // never write what Layr could not open again
+  const back = readDocx(buf); if (!back.ok) return { error: back.error === 'limit' ? 'docx-copy-size' : 'write' };   // never write what Layr could not open again
   if (ctx.docxBusy) return { error: 'busy' };
   ctx.docxBusy = true;
   try {
