@@ -186,6 +186,18 @@ try {
     ['m1.md', 'pa.pdf,m1.md,m2.md', '# Neu eins\n', 1, '# Neu eins\n'], [false, 5]]) && rd('m1.md') === '# Erste Notiz\n' && rd('m2.md') === '# Zweite Notiz\n', sd);
   const live = await run(`${NAME}await tabSwitch(byName('m2.md'));spvOpenSrc('self');type(TAB,'# Vorschau\\n');await w(500);const r=[$i('spvBody').innerText.trim(),SPV.src,!!$i('spvBody').querySelector('input:not(:disabled),textarea')];spvOpen(false);return r`);
   ok('Split view: the text on the left and its own preview on the right, which follows the typing', J(live) === J(['Vorschau', 'self', false]), live);
+
+  // ---- paper colours: Word white, Markdown like Layr, never dark only because the system is
+  const paper = {}, WHITE = 'rgb(255, 255, 255)';
+  for (const sys of ['light', 'dark']) { await media(['prefers-color-scheme', sys]); Object.assign(paper, await run(`${NAME}const lum=c=>{const e=document.createElement('canvas').getContext('2d');e.fillStyle=c;e.fillRect(0,0,1,1);const d=e.getImageData(0,0,1,1).data;return(d[0]+d[1]+d[2])/3},of=e=>{const c=getComputedStyle(e);return[lum(c.backgroundColor)>200,lum(c.color)<90]},r={},m=byName('m2.md').md;
+    const keep=design.theme,set=(t,p)=>{design.theme=t;design.mdpage=p;applyDesign(false)};await tabSwitch(byName('one.docx'));spvOpenSrc('tab:'+byName('m2.md').id);
+    for(const t of['system','light','dark']){set(t,'app');r['${sys} '+t]=[getComputedStyle(byName('one.docx').md.doc).backgroundColor,of(byName('one.docx').md.doc)[1],of(m.doc),of(m.ta),of($i('spvBody').querySelector('.md-doc'))]}
+    set('dark','light');r['${sys} dark, always light']=[of(m.doc),of(m.ta)];set(keep,'app');spvOpen(false);return r`)); }
+  await media();
+  const li = [true, true], dk = [false, false], all = c => [WHITE, true, c, c, c];
+  ok('Paper: Word is white with dark text in every design; Markdown is dark only when Layr is set to Dark, "always light" keeps it light', J(paper) === J({ 'light system': all(li), 'light light': all(li), 'light dark': all(dk), 'light dark, always light': [li, li], 'dark system': all(li), 'dark light': all(li), 'dark dark': all(dk), 'dark dark, always light': [li, li] }), paper);
+  const pg = await run(`$i('dMdPage').querySelector('[data-v=light]').click();const r=[document.documentElement.dataset.mdpage,JSON.parse(localStorage.getItem('pdfwerkbank:design')).mdpage];$i('dMdPage').querySelector('[data-v=app]').click();r.push(document.documentElement.dataset.mdpage);return r`);
+  ok('Paper: the choice for Markdown pages is applied and stored', J(pg) === '["light","light","app"]', pg);
 } catch (e) { ok('Lauf ohne Ausnahme', false, String(e && e.stack || e)); }
 await kill();
 for (const d of [profile, dir]) try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) {}
