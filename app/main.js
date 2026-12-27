@@ -868,20 +868,38 @@ const exportKind = (d, name) => {
   if (d[0] === 0x50 && d[1] === 0x4b && d[2] === 0x03 && d[3] === 0x04) return 'zip';
   return null;
 };
-handle('export', async (ctx, name, data) => {
+// null: nothing written (not an export kind, dialog cancelled); false: the target is an open file
+async function exportSave(ctx, name, data, testPick) {
   const { win } = ctx;
   const kind = exportKind(data, name); if (!kind) return null;
   const [label, ext] = EXPORT_KINDS[kind];
   let b = path.basename(String(name || '').replace(/\\/g, '/')).replace(/[\\/:*?"<>|\x00-\x1f]/g, '-').replace(/^[.\s]+/, '').trim().slice(0, 200);
   b = b.replace(/\.(pdf|png|jpe?g|zip|csv|md)$/i, ''); if (!b) b = 'Export';
-  const r = WIN_TEST && MD_TEST_DIR ? { filePath: mdTestPick() } : await dialog.showSaveDialog(win, { title: T('Exportieren'), defaultPath: path.join(ctx.lastDir, b + '.' + ext), filters: [{ name: T(label), extensions: [ext] }], properties: ['showOverwriteConfirmation', 'createDirectory'] });
+  const r = testPick ? { filePath: mdTestPick() } : await dialog.showSaveDialog(win, { title: T('Exportieren'), defaultPath: path.join(ctx.lastDir, b + '.' + ext), filters: [{ name: T(label), extensions: [ext] }], properties: ['showOverwriteConfirmation', 'createDirectory'] });
   if (r.canceled || !r.filePath) return null;
   let target = path.resolve(r.filePath); if (path.extname(target).toLowerCase() !== '.' + ext && !(ext === 'jpg' && /\.jpe?g$/i.test(target))) target += '.' + ext;
   // nie eine geöffnete Datei überschreiben (auch nicht die eines anderen Tabs)
   const open = [...CTX.values()].flatMap(x => [x.savedPath, x.currentFile, x.initialFile, ...[...x.DOCS.values()].flatMap(d => [d.c, d.s]), ...[...x.MDS.values()].map(m => m.p)]).filter(Boolean);
-  if (open.some(p => samePath(p, target))) return null;
+  if (open.some(p => samePath(p, target))) return false;
   writeSafe(target, data); ctx.lastDir = path.dirname(target);
-  return path.basename(target);
+  return target;
+}
+handle('export', async (ctx, name, data) => { const t = await exportSave(ctx, name, data, WIN_TEST && MD_TEST_DIR); return t ? path.basename(t) : null; });
+// Word tab as PDF: the page has put copies of its sheets into the print view, Chromium prints that view (nothing is loaded),
+// the place comes from the save dialog. The new file is then opened like one handed over by a second start.
+handle('docx-pdf', async (ctx, id) => {
+  const m = docxTab(ctx, id); if (!m) return { error: 'tab' };
+  if (ctx.pdfBusy) return { error: 'busy' };
+  ctx.pdfBusy = true;
+  try {
+    const data = await ctx.win.webContents.printToPDF({ preferCSSPageSize: true, printBackground: true, margins: { top: 0, bottom: 0, left: 0, right: 0 } });
+    const t = await exportSave(ctx, path.basename(m.p || m.name).replace(DOCX_EXT, '') + '.pdf', data, MD_TEST_DIR);
+    if (t === false) return { error: 'dup' };
+    if (!t) return null;
+    ctx.opens.push(t);
+    return { ok: true, name: path.basename(t) };
+  } catch (e) { return { error: 'write' }; }
+  finally { ctx.pdfBusy = false; }
 });
 // Speichern aktualisiert die geöffnete Datei selbst (wie bei Word). Die unbeschriftete Fassung steckt als
 // Anhang in der PDF, Layr kann beim nächsten Öffnen also alles weiter bearbeiten oder wieder entfernen.

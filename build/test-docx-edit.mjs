@@ -1,4 +1,4 @@
-// Editing Word documents with Docxodus: pinned package, files it may load, edit mode, "save a copy", nothing lost on tab switch and close, crash recovery, new documents.
+// Editing Word documents with Docxodus: pinned package, files it may load, edit mode, "save a copy", nothing lost on tab switch and close, crash recovery, new documents, PDF export.
 // Usage: node build/test-docx-edit.mjs <path to layr wrapper/exe>   (needs a display; unpackaged runs only, uses the md test hook)
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -312,6 +312,31 @@ try {
   ok('"Save as" of a new document never overwrites a file open in another tab', n1[0] === false && /anderen Tab/.test(n1[1]) && n1[2] && fs.readFileSync(D('belegt.docx')).equals(busy), n1);
   pick('frisch.docx'); const n2 = await run(`document.querySelectorAll('.toast').forEach(x=>x.remove());return[await mdSaveCur(false),toastText(),tabDirty(TAB),TAB.md.name]`);
   ok('"Save as" writes the new document, renames the tab and removes the draft', n2[0] === true && n2[1] === 'Gespeichert als „frisch.docx“.' && !n2[2] && n2[3] === 'frisch.docx' && textOf(fs.readFileSync(D('frisch.docx'))).includes('Frisch getippt') && ud().length === 0, n2);
+  // ---- export to PDF: the sheets on screen, each with the size of its section
+  {
+  await run(`for(const t of TABS.slice())if(t.md)await tabClose(t);return 1`);
+  const sect = (w, h) => `<w:sectPr><w:pgSz w:w="${w}" w:h="${h}"/><w:pgMar w:top="1417" w:right="1417" w:bottom="1134" w:left="1417" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr>`;
+  const two = docx(PP(R('Hochformat Seite.'), sect(11906, 16838)) + PP(R('Querformat Seite.')) + PP(R('Ende.'), '') + '<w:p><w:pPr>' + sect(16838, 11906) + '</w:pPr></w:p>' + PP(R('Letzter Teil.')));
+  await openWord('seiten.docx', two); await viewed();
+  await cdp('Network.enable', {}); const net2 = []; ws.addEventListener('message', e => { const m = JSON.parse(e.data); if (m.method === 'Network.requestWillBeSent' && !/^(file|data|blob):/.test(m.params.request.url)) net2.push(m.params.request.url); });
+  const sheets = await run(`return[...TAB.md.pg.querySelectorAll('.page-box')].map(b=>[parseFloat(b.style.width),parseFloat(b.style.height),b.querySelector('.page-content').textContent])`);
+  const readPdf = n => run(`const d=await pdfjsLib.getDocument({data:Uint8Array.from(atob('${fs.readFileSync(D(n)).toString('base64')}'),c=>c.charCodeAt(0))}).promise,out=[];for(let i=1;i<=d.numPages;i++){const p=await d.getPage(i),v=p.getViewport({scale:1});out.push([v.width,v.height,(await p.getTextContent()).items.map(x=>x.str).join('')])}return out`);
+  const squash = s => s.replace(/\s+/g, '');
+  const matches = (pdf) => pdf.length === sheets.length && pdf.every((p, i) => Math.abs(p[0] - sheets[i][0]) < 1.5 && Math.abs(p[1] - sheets[i][1]) < 1.5 && squash(p[2]).includes(squash(sheets[i][2])));
+  const exp = async n => { pick(n); const t = await run(`document.querySelectorAll('.toast').forEach(x=>x.remove());await dxePdf(TAB);return toastText()`); return t; };
+  await run(`window.__src=TAB;return 1`);
+  const x1 = await exp('aus.pdf'); await sleep(3000);
+  const p1 = await readPdf('aus.pdf');
+  const opened = await run(`const r=[TABS.some(t=>t!==TAB?t.snap&&t.snap.name==='aus.pdf':S.name==='aus.pdf')&&!shown('dxPdf'),document.documentElement.classList.contains('printing'),$i('lpRoot').textContent.length];await tabSwitch(__src);return r`);
+  ok('Export as PDF: one page per sheet on screen, same sizes and text (portrait and landscape section), the result opens in a tab', x1.startsWith('Exportiert als „aus.pdf“.') && new Set(sheets.map(s => s[0] > s[1])).size === 2 && matches(p1) && J(opened) === '[true,false,0]', [x1, sheets, p1, opened]);
+  await edit(); await clickAt('Hochformat', 0); await typeText('EXPORT '); await run(`mdZoom(1.5);return 1`); await sleep(500);
+  await exp('aus2.pdf'); await sleep(2000); const p2 = await readPdf('aus2.pdf');
+  await run(`await tabSwitch(__src);mdZoom(1);return 1`);
+  ok('Export in edit mode takes the typed text and ignores the zoom', p2.length === p1.length && squash(p2[0][2]).includes('EXPORTHochformat') && Math.abs(p2[0][0] - p1[0][0]) < 1, p2);
+  const before = fs.readFileSync(D('aus.pdf')), x3 = await exp('aus.pdf'), x4 = await exp('');
+  ok('Export never overwrites an open file; a cancelled dialog writes nothing', /anderen Tab/.test(x3) && x4 === '' && fs.readFileSync(D('aus.pdf')).equals(before), [x3, x4]);
+  ok('Export loads nothing from the network', net2.length === 0, net2);
+  }
 } catch (e) { ok('Run without an exception', false, String(e && e.stack || e)); }
 await kill();
 for (const d of [profile, dir]) try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) {}

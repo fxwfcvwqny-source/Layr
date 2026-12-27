@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-CiVsT0bnsKuhoVU3sR7RgqS88foTmouD9cH8IgNADkg=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-eaXuULT4mpX8KF/pU0SUOOhSz+P3ji5j38Xi4q1oQ1o=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -1729,7 +1729,7 @@ input[type=range]{height:24px}
 body.md-on :is(.tools,.thumbs,.panel){display:none!important}
 body.md-on .viewwrap>:not(#mdArea):not(#spvPane):not(#drop):not(#ldBar){display:none!important}
 body.md-on :is(#bNew,#bMerge,#bPages,#bRecent,#bThumbs,#bTglTools,#bTglSide,#bViewMenu,#bMic,#bNotes,#bPanel,#hdrForm,#hdrLock),body.md-ro :is(#bUndo,#bRedo,#bRedo+.sep){display:none!important}   /* a Word document is read only: nothing to undo */
-body.md-dx :is(#autoHdr,#bSave,#mdSaveAs),body:not(.md-on) #mdSaveAs,body:not(.md-dx) #dxSave{display:none}   /* a Word file is never written back: only "save a copy" */
+body.md-dx :is(#autoHdr,#bSave,#mdSaveAs),body:not(.md-on) #mdSaveAs,body:not(.md-dx) :is(#dxSave,#dxPdf){display:none}   /* a Word file is never written back: only "save a copy" */
 #mdArea{position:absolute;inset:0;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--desk)}
 #wrap.split #mdArea{right:var(--spv-w,50%)}
 @media (max-width:860px){#wrap.split #mdArea{right:0;bottom:45%}}
@@ -1743,7 +1743,7 @@ body.md-on .spv-sync,.spv:has(.spv-md) .spv-sync{display:none}
 .md-act{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
 /* narrow window: one row, icons only (the names stay as aria-label) */
 @media (max-width:860px){.md-bar{gap:6px;padding-inline:8px}.md-bar .seg button span{display:none}.md-bar .seg button{padding:0 8px}}
-@media (max-width:560px){#dxSave span{display:none}}
+@media (max-width:560px){:is(#dxSave,#dxPdf) span{display:none}}
 /* the same in a narrow left column of the split view */
 #wrap.split #mdArea{container-type:inline-size}
 @container (max-width:620px){.md-bar{gap:6px;padding-inline:8px}.md-bar .seg button span{display:none}.md-bar .seg button{padding:0 8px}}
@@ -1860,6 +1860,7 @@ html.night .dx-doc{filter:invert(.88) hue-rotate(180deg)}
       <label class="tgl" id="autoHdr" title="Automatisch speichern ein/aus"><input type="checkbox" id="autoSaveHdr" role="switch" aria-label="Auto"><span class="knob"></span><span class="tl">Auto</span></label>
       <button class="btn primary" id="bSave" title="Speichern (Strg+S) · Speichern unter: Strg+Umschalt+S"><svg class="ph" aria-hidden="true"><use href="#ph-floppy-disk"/></svg>Speichern</button>
       <button type="button" class="btn" id="mdSaveAs" title="Speichern unter (Strg+Umschalt+S)">Speichern unter</button>
+      <button type="button" class="btn" id="dxPdf" aria-label="Als PDF exportieren" title="Die Seiten dieses Dokuments als PDF speichern" hidden><svg class="ph" aria-hidden="true"><use href="#ph-file-text"/></svg><span>PDF</span></button>
       <button type="button" class="btn primary" id="dxSave" aria-label="Kopie speichern" title="Die bearbeitete Fassung als neue Word-Datei speichern, das Original bleibt unverändert (Strg+S)" hidden><svg class="ph" aria-hidden="true"><use href="#ph-floppy-disk"/></svg><span>Kopie speichern</span></button>
       <button class="ib hdr-moved" id="bThumbs" aria-pressed="false" title="Seitenvorschau ein/aus"><svg class="ph" aria-hidden="true"><use href="#ph-rows"/></svg></button>
       <button class="ib hdr-moved" id="bTglTools" aria-pressed="true" title="Werkzeugleiste ein/aus (Strg+. blendet alle Leisten aus)"><svg class="ph" aria-hidden="true"><use href="#ph-app-window"/></svg></button>
@@ -3631,6 +3632,7 @@ const I18N_RX=[
   [/^Gespeichert in „(.+)“\.$/,'Saved to “$1”.'],
   [/^Gespeichert als „(.+)“\. Das Original ist unverändert\.$/,'Saved as “$1”. The original is unchanged.'],
   [/^Gespeichert als „(.+\.docx)“\.$/,'Saved as “$1”.'],
+  [/^Exportiert als „(.+)“\.$/,'Exported as “$1”.'],
   [/^„(.+)“ wird heruntergeladen\. Falls in dieser Vorschau nichts passiert: Die HTML-Datei direkt im Browser öffnen, dort klappt das Speichern immer\.$/,'“$1” is downloading. If nothing happens in this preview, open the HTML file directly in your browser – saving always works there.'],
   [/^„(.+)“ liegt jetzt in deinem Download-Ordner\. Das Original ist unverändert\.$/,'“$1” is now in your Downloads folder. The original is unchanged.'],
   [/^Speichern hat nicht geklappt: (.*)$/,'Saving failed: $1'],
@@ -8853,7 +8855,7 @@ function mdBar(t){t=t||TAB;if(!t||t!==TAB||t.kind!=='md'||!t.md||!t.md.rd)return
   $('#mdName').textContent=m.name;$('#mdName').title=m.name;$('#mdNote').hidden=!m.mixed;$('#mdLocked').hidden=!m.locked;$('#mdGone').hidden=m.force!=='gone';$('#mdUnread').hidden=m.force!=='unreadable';
   svHdr($('#hdrSave'),m.dirty?'dirty':'saved',m.ro&&!m.dirty);const disc=m.disc!=null;$('#mdResTx').hidden=disc||!!m.ro;$('#dxResTx').hidden=!m.ro;$('#mdDiscTx').hidden=$('#mdUndisc').hidden=!disc;$('#mdDiscard').hidden=disc||!!m.force||!!m.ro;$('#dxNoRec').hidden=!m.noRec;   // without a readable original there is nothing to go back to
   $('#mdRestored').hidden=!m.paused&&!disc;
-  $('#dxSave').hidden=!m.ed&&!m.restored&&!m.untitled;if(m.ro){const l=tr(m.untitled?'Speichern unter':'Kopie speichern'),b=$('#dxSave');b.setAttribute('aria-label',l);b.querySelector('span').textContent=l}$('#dxRo').hidden=!m.noEdit;$('#dxTools').hidden=!m.ew||m.view!=='edit';$('#mdBtnEdit').disabled=!!m.noEdit;dxeBar(m);$('#mdBar').setAttribute('aria-label',m.ro?'Word-Dokument':'Markdown');
+  $('#dxPdf').hidden=!m.ed&&!m.pg;$('#dxSave').hidden=!m.ed&&!m.restored&&!m.untitled;if(m.ro){const l=tr(m.untitled?'Speichern unter':'Kopie speichern'),b=$('#dxSave');b.setAttribute('aria-label',l);b.querySelector('span').textContent=l}$('#dxRo').hidden=!m.noEdit;$('#dxTools').hidden=!m.ew||m.view!=='edit';$('#mdBtnEdit').disabled=!!m.noEdit;dxeBar(m);$('#mdBar').setAttribute('aria-label',m.ro?'Word-Dokument':'Markdown');
   const notes=$('#dxNote');notes.replaceChildren(...(m.ro?m.notes.filter(s=>s!==DX_CUT||(m.view==='read'&&!m.pg)):[]).map(s=>{const d=mdEl('div');d.textContent=s;return d}));notes.hidden=!notes.firstChild;
   const f=$('#fname');if(f.textContent!==m.name){f.textContent=m.name;f.title=m.name}}
 function mdHdr(){hdrZoom();const b=$('#bFit');b.title=tr(MDON()?'Zoom auf 100 % setzen':'An Breite anpassen');b.__dA=null;b.__sA=null;updUndo()}
@@ -9061,6 +9063,32 @@ async function dxeSave(t){const m=t.md;if(m.busy)return false;if(!dxeCommit(t)||
   m.restored=false;if(m.ed){m.base=v;dxeCheck(t)}else m.dirty=false;
   if(m.untitled)m.name=String(r.name);if(!m.dirty)dxeSaved(t);tabRender();mdBar(t);
   toast(m.untitled?`Gespeichert als „${r.name}“.`:`Gespeichert als „${r.name}“. Das Original ist unverändert.`);return !m.dirty}
+/* "Export as PDF": copies of the sheets on screen go into the print view, one named page per sheet, so size and margins of every section stay as shown;
+   the main process prints that view and asks where to save. The copies keep the attribute the converter's styles are bound to, not the zoom. */
+function dxePrintFill(host){const src=host.querySelector('[data-docxodus-embed-root]'),boxes=src?src.querySelectorAll('.page-box'):[];if(!boxes.length)return 0;
+  prCleanup();let root=document.getElementById('lpRoot');if(!root){root=document.createElement('div');root.id='lpRoot';root.setAttribute('aria-hidden','true');document.body.appendChild(root)}
+  let st=document.getElementById('lpStyle');if(!st){st=document.createElement('style');st.id='lpStyle';document.head.appendChild(st)}
+  for(const s of src.querySelectorAll('style'))root.appendChild(s.cloneNode(true));
+  let css='';boxes.forEach((b,n)=>{const w=b.style.width,h=b.style.height,pg=mdEl('div','lp-pg'),c=b.cloneNode(true);
+    css+=`@page lp${n}{size:${w} ${h};margin:0}`;pg.setAttribute('data-docxodus-embed-root',src.getAttribute('data-docxodus-embed-root'));
+    pg.style.cssText=`page:lp${n};width:${w};height:${h};print-color-adjust:exact;color:#000`;
+    for(const e of c.querySelectorAll('.page-number'))e.remove();   // the converter's own counter, not part of the document
+    for(const e of c.querySelectorAll('[contenteditable]'))e.removeAttribute('contenteditable');
+    c.style.page='lp'+n;c.style.margin='0';c.style.boxShadow='none';c.style.willChange='auto';pg.appendChild(c);root.appendChild(pg)});   // page name on the sheet itself too, or Chromium falls back to its default paper
+  st.textContent=css+'@page{size:auto;margin:0}html.printing body,html.printing #lpRoot{page:lp0}';
+  document.documentElement.classList.add('printing');return boxes.length}
+async function dxePdf(t){const m=t&&t.md;if(!m||!m.ro||m.busy||PR.busy)return;if(m.ed&&!dxeCommit(t))return dxeNo(t);
+  m.busy=PR.busy=true;let r=null;
+  try{for(let n=0;n<600&&(m.reading||m.vp);n++)await tabSleep(50);   // the reading view is still being rebuilt
+    const host=m.view==='edit'?m.ew:m.pg||m.ew;
+    if(!m.rd||!host||!dxePrintFill(host)){toast('Die Seiten sind noch nicht aufgebaut. Bitte im Bearbeitungsmodus exportieren.',1);return}
+    await Promise.all(Array.from(document.querySelectorAll('#lpRoot img'),i=>i.decode().catch(()=>{})));
+    try{r=await werkbank.docxPdf(t.id)||{none:true}}catch(e){console.error(e)}}
+  finally{prCleanup();m.busy=PR.busy=false}
+  if(r&&r.none)return;
+  if(!r||!r.ok){toast(mdErrText(r&&r.error,true),1);return}
+  toast(`Exportiert als „${r.name}“.`)}
+$('#dxPdf').onclick=()=>dxePdf(TAB);
 // the edited document for the simple reader; docVer = the version it shows (m.doc), shown = the version of the reading view
 async function dxeText(t){const r=await werkbank.docxParts(t.id,t.md.ed.save());return{r,dx:r&&r.ok&&t.md.rd?docxRender(r.parts,r.images):null}}
 function dxeTextPut(t,dx,v){const m=t.md;if(m.urls)for(const u of m.urls)u&&URL.revokeObjectURL(u);
@@ -9344,6 +9372,8 @@ Object.assign(I18N_EN,{
   'Kopie speichern':'Save a copy','Die bearbeitete Fassung als neue Word-Datei speichern, das Original bleibt unverändert (Strg+S)':'Save the edited version as a new Word file, the original stays unchanged (Ctrl+S)',
   'Das Original wird nicht überschrieben. Bitte für die Kopie einen anderen Namen wählen.':'The original is not overwritten. Please choose a different name for the copy.',
   'Das Dokument ist zu groß zum Speichern.':'The document is too large to save.',
+  'Als PDF exportieren':'Export as PDF','Die Seiten dieses Dokuments als PDF speichern':'Save the pages of this document as a PDF',
+  'Die Seiten sind noch nicht aufgebaut. Bitte im Bearbeitungsmodus exportieren.':'The pages are not ready yet. Please export in edit mode.',
   'Neues Word-Dokument':'New Word document','Leeres Dokument in einem neuen Tab':'Empty document in a new tab',
   'Nicht gespeicherte Änderungen wurden wiederhergestellt. Speichere sie, um sie zu behalten.':'Unsaved changes were restored. Save them to keep them.',
   'Für dieses Dokument gibt es keine Wiederherstellung nach einem Absturz, dafür ist es zu groß. Bitte bald eine Kopie speichern.':'This document is too large to be recovered after a crash. Please save a copy soon.',
