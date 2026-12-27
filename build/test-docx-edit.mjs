@@ -439,6 +439,14 @@ try {
     const n = await run(`return TABS.filter(t=>t.md).length`); const o = await open('neu-a.docx', 'docx');
     const got = await run(`await w(300);return[TABS.filter(t=>t.md).length,TAB.md.name,!!TAB.md.untitled]`);
     ok('A saved new document cannot be opened a second time', o === false && got[0] === n && got[1] === 'neu-a.docx' && got[2], [o, n, got]); }
+  // after a save, a document that was too large for a draft is tried again
+  { await fresh(); await openWord('wachs.docx', docx()); await edit(); await clickAt('Erster', 0);
+    await run(`const e=TAB.md.ed,s=e.save.bind(e);e.save=()=>{const a=new Uint8Array(11e6);a.set(s());return a};return 1`); await typeText('GROSS '); await sleep(4500);
+    const a = await run(`return[!!TAB.md.noRec,shown('dxNoRec')]`);
+    pick('wachs-kopie.docx'); const b = await run(`delete TAB.md.ed.save;await mdSaveCur(false);await w(300);return[!!TAB.md.noRec,shown('dxNoRec')]`);
+    await clickAt('GROSS', 0); await typeText('KLEIN '); await sleep(4500);
+    const c = draftText('wachs.docx').includes('KLEIN');
+    ok('A save ends the "too large for recovery" state, later changes get a draft again', J(a) === '[true,true]' && J(b) === '[false,false]' && c, [a, b, c]); }
 } catch (e) { ok('Run without an exception', false, String(e && e.stack || e)); }
 await kill();
 for (const d of [profile, dir]) try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) {}
