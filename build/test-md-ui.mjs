@@ -363,6 +363,31 @@ try {
     cmpStart(byName('qb.pdf').snap.bytes,'qb.pdf');await w(800);r.push(cv());await openSecond('qc.pdf',b.slice());await w(500);r.push(nameOf(TAB),cv());cmpClose();
     cmpOpen();await w(400);r.push(!$i('cmpDlg').hidden);await openSecond('qd.pdf',b.slice());await w(500);r.push(nameOf(TAB),!$i('cmpDlg').hidden);animHide($i('cmpDlg'));return r`);
   ok('Compare: the view and the dialog close when a file from a second start opens in a new tab', J(cn) === J([true, 'qc.pdf', false, true, 'qd.pdf', false]), cn);
+  // ---- edge tabs and notes of Markdown and Word tabs
+  fs.writeFileSync(D('n1.md'), '# eins\n'); fs.writeFileSync(D('n2.md'), '# zwei\n'); fs.writeFileSync(D('n.docx'), zip([{ name: 'word/document.xml', data: docXml(P('wort')) }]));
+  const ET = `const et=()=>['etThumbs','etPanel','etNotes'].map(i=>$i(i).hidden?'-':$i(i).getAttribute('aria-expanded'));`;
+  const e1 = await run(`${ET}const r=[];if(!$i('bThumbs').matches('[aria-pressed=true]'))toggleThumbs(true);setBars(true,true,true);await w(100);r.push(et().join());
+    $i('etThumbs').click();$i('etPanel').click();await w(900);r.push(et().join(),localStorage.getItem('pdfwerkbank:thumbs'),JSON.parse(localStorage.getItem('pdfwerkbank:bars')).side,$i('etThumbs').getAttribute('aria-label'));
+    $i('etThumbs').click();$i('etPanel').click();await w(900);r.push(et().join(),shown('panel'));return r`);
+  ok('Edge tabs: collapse and expand thumbnails and side panel through their saved view state', J(e1) === J(['true,true,-', 'false,false,-', '0', false, 'Seitenvorschau ausklappen', 'true,true,-', true]), e1);
+  await open('n1.md'); await sleep(500);
+  const e2 = await run(`${ET}const r=[et().join(),shown('bNotes')];$i('etNotes').click();await w(600);r.push(et().join(),shown('notes'),shown('ntMd'),$i('ntSub').textContent.includes('nicht geändert'));
+    $i('ntText').value='nur in Layr';$i('ntText').dispatchEvent(new Event('input'));addTask('Punkt eins');await w(700);r.push($i('ntState').textContent,S.dirty,TAB.md.dirty);$i('etNotes').click();await w(600);r.push(et().join(),shown('notes'));
+    document.activeElement.blur();key('n');await w(600);r.push(shown('notes'));return r`);
+  ok('Markdown tab: notes through the right edge tab and the N key, nothing else is offered', J(e2) === J(['-,-,false', true, '-,-,true', true, false, true, 'In Layr gespeichert', false, false, '-,-,false', false, true]), e2);
+  await open('n2.md'); await sleep(500);
+  const e3 = await run(`const r=[$i('ntText').value,S.tasks.length];await tabSwitch(TABS.find(t=>t.md&&t.md.name==='n1.md'));await w(300);r.push($i('ntText').value,S.tasks.map(t=>t.t).join());return r`);
+  ok('Markdown notes belong to their file', J(e3) === J(['', 0, 'nur in Layr', 'Punkt eins']) && rd('n1.md') === '# eins\n' && rd('n2.md') === '# zwei\n', e3);
+  pick('n1-copy.md'); const e4 = await run(`await mdSaveCur(true);await w(300);return [TAB.md.name,$i('ntText').value,S.tasks.length]`);
+  ok('Markdown Save As: the notes go along', J(e4) === J(['n1-copy.md', 'nur in Layr', 1]), e4);
+  await open('n.docx', 'docx'); await sleep(500);
+  const e5 = await run(`${ET}const r=[TAB.md.ro,et().join(),$i('ntText').value];if(!shown('notes'))$i('etNotes').click();await w(500);$i('ntText').value='zum Word-Dokument';$i('ntText').dispatchEvent(new Event('input'));await w(100);
+    await tabSwitch(TABS.find(t=>!t.md));await w(700);r.push(shown('notes'),$i('ntText').value,et().join(),shown('ntMd'));return r`);
+  ok('Word tab has its own notes; back on the PDF they are gone and the PDF panels are back', e5[0] === true && e5[2] === '' && J(e5.slice(3)) === J([false, '', 'true,true,-', false]) && (await run(`notesOpen(true);await w(300);const v=[shown('ntMd'),$i('ntText').value,$i('etNotes').hidden,$i('etPanel').hidden];notesOpen(false);return JSON.stringify(v)`)) === J([true, '', false, true]), e5);
+  await sleep(8000); await kill();   // local storage reaches the disk a few seconds after the write
+  await start(); await run(`$i('langDlg').hidden=true;await w(500)`); await open('n.docx', 'docx'); await sleep(500);
+  const e6 = await run(`return $i('ntText').value`);
+  ok('Word notes are still there after a restart', e6 === 'zum Word-Dokument', e6);
 } catch (e) { ok('Lauf ohne Ausnahme', false, String(e && e.stack || e)); }
 await kill();
 for (const d of [profile, dir]) try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) {}

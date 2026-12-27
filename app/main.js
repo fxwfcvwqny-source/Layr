@@ -674,7 +674,7 @@ async function mdOpen(ctx, id, p, kind) {
     const r = readDocx(buf); if (!r.ok) return { error: 'docx-' + r.error };
     if (stale()) return { error: 'tab' };
     MDS.set(id, { p, ro: true, sig });
-    return { ok: true, name: path.basename(p), fmt: 'docx', parts: r.parts, images: r.images };
+    return { ok: true, key: pathKey(p), name: path.basename(p), fmt: 'docx', parts: r.parts, images: r.images };
   }
   if (buf.includes(0)) return { error: 'nul' };
   const bom = buf.length >= 3 && buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf;
@@ -690,7 +690,7 @@ async function mdOpen(ctx, id, p, kind) {
   let draft, sigs; const d = draftLoad(draftFile(p));
   if (d) { if (d.text === text) draftDrop(p); else { draft = d.text; sigs = { file: sig, draft: d.sig }; sig = d.sig; } }
   MDS.set(id, { p, bom, eol, mixed, sig, sigs });
-  return { ok: true, name: path.basename(p), text, bom, eol, mixed, readOnly: isReadOnly(p), ...(draft === undefined ? {} : { draft }) };
+  return { ok: true, key: pathKey(p), name: path.basename(p), text, bom, eol, mixed, readOnly: isReadOnly(p), ...(draft === undefined ? {} : { draft }) };
 }
 // Line endings on save: the page only gets LF text, the per-line original endings of a file with mixed endings cannot be rebuilt.
 // So the whole file is written in the majority style recorded at open (eol) and the answer carries normalized:true when the file was mixed
@@ -746,7 +746,8 @@ handle('md-save', async (ctx, id, text, saveAs, auto) => {
   }
   draftDrop(m.p); draftDrop(target);
   if (MDS.get(id) === m) MDS.set(id, { ...m, p: target, mixed: false, sig: mdStatSig(target), sigs: undefined });
-  return m.mixed ? { ok: true, name: path.basename(target), normalized: true } : { ok: true, name: path.basename(target) };
+  const done = { ok: true, key: pathKey(target), name: path.basename(target) };
+  return m.mixed ? { ...done, normalized: true } : done;
 });
 
 // 3.5: Exportieren (Bilder, ZIP, kleinere PDF-Kopie). Ändert nie die geöffnete Datei; der Ort kommt immer aus dem Dialog des Systems.

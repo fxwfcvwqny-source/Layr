@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-EuyPHi8VgMW97lr1Lw+BQVg25tC8VyiZ9xMlK5mZFx4=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-4gFiK90gM7SI5PYwKRgeACLrkEthBvr8Ixj2l0iWsm4=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -833,6 +833,24 @@ header .pill{transition:background .2s,color .2s,border-color .2s}
 #bNotes[aria-pressed="true"]{color:var(--accent);background:var(--accent-soft)}
 #bNotes.has::after{content:"";position:absolute;top:6px;right:6px;width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--panel);animation:lyr-press .3s}
 @media (max-width:860px){.notes{top:auto;left:8px;right:8px;width:auto;height:min(70vh,520px);bottom:8px}}
+/* Edge tabs: a small handle on the inner edge of a side bar. They sit in the view column, so they slide along with the bar's own width transition */
+.et{grid-area:view;align-self:center;z-index:30;width:24px;height:52px;padding:0;display:grid;place-items:center;background:var(--panel);color:var(--muted);border:1px solid var(--line);box-shadow:0 1px 4px rgba(0,0,0,.14)}
+.et svg{width:14px;height:14px}
+.et:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 6%,var(--panel))}
+.et:focus-visible{outline-offset:-4px}
+.et[aria-expanded="false"] svg{rotate:180deg}
+#etThumbs{justify-self:start;border-left:0;border-radius:0 var(--r) var(--r) 0}
+#etPanel{justify-self:end;margin-right:var(--sbw,0px);border-radius:var(--r)}
+#etNotes{position:fixed;z-index:89;right:var(--sbw,0px);top:50%;translate:0 -50%;border-radius:var(--r);transition:translate .24s cubic-bezier(.2,.9,.25,1)}
+#etNotes[aria-expanded="true"]{translate:calc(var(--sbw,0px) - min(360px,100vw - 24px) - 12px) -50%}
+@media (max-width:860px){
+  #etThumbs,#etPanel{z-index:51;transition:translate .2s ease-out}
+  .app.show-thumbs #etThumbs{translate:124px 0}
+  #panel.open~#etPanel{translate:calc(var(--sbw,0px) - min(320px,88vw)) 0}
+  #etNotes[aria-expanded="true"]{display:none}
+}
+@media (pointer:coarse){.et{width:44px}}
+@media (forced-colors:active){.et{border-color:ButtonText}}
 /* Aufgaben in den Notizen */
 .nt-tasks{flex:none;display:flex;flex-direction:column;padding:12px 12px 8px;border-bottom:1px solid var(--line);max-height:50%;min-height:0}
 .nt-th{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:0 6px 2px;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
@@ -1728,7 +1746,7 @@ input[type=range]{height:24px}
 /* Markdown tabs (3.11): while a Markdown tab is active the PDF workspace is hidden and #mdArea takes its place */
 body.md-on :is(.tools,.thumbs,.panel){display:none!important}
 body.md-on .viewwrap>:not(#mdArea):not(#spvPane):not(#drop):not(#ldBar){display:none!important}
-body.md-on :is(#bNew,#bMerge,#bPages,#bRecent,#bThumbs,#bTglTools,#bTglSide,#bViewMenu,#bMic,#bNotes,#bPanel,#hdrForm,#hdrLock),body.md-ro :is(#bUndo,#bRedo,#bRedo+.sep){display:none!important}   /* a Word document is read only: nothing to undo */
+body.md-on :is(#bNew,#bMerge,#bPages,#bRecent,#bThumbs,#bTglTools,#bTglSide,#bViewMenu,#bMic,#bPanel,#hdrForm,#hdrLock),body.md-ro :is(#bUndo,#bRedo,#bRedo+.sep){display:none!important}   /* a Word document is read only: nothing to undo */
 body.md-ro :is(#autoHdr,#bSave,#mdBar),body:not(.md-on) #mdSaveAs,body.md-ro #mdSaveAs{display:none}   /* and nothing to choose or save */
 #mdArea{position:absolute;inset:0;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--desk)}
 #wrap.split #mdArea{right:var(--spv-w,50%)}
@@ -1986,10 +2004,13 @@ html.night .dx-doc{filter:invert(.88) hue-rotate(180deg)}
     </div>
     </div>
   </aside>
+  <button type="button" class="et" id="etThumbs" aria-controls="thumbs"><svg class="ph" aria-hidden="true"><use href="#ph-caret-left"/></svg></button>
+  <button type="button" class="et" id="etPanel" aria-controls="panel"><svg class="ph" aria-hidden="true"><use href="#ph-caret-right"/></svg></button>
+  <button type="button" class="et" id="etNotes" aria-controls="notes" hidden><svg class="ph" aria-hidden="true"><use href="#ph-caret-right"/></svg></button>
 </div>
 
 <aside class="notes" id="notes" aria-labelledby="ntT" hidden>
-  <div class="nt-head"><div><h2 id="ntT">Notizen</h2><p>Gehören zu diesem Dokument und werden im PDF mitgespeichert.</p></div>
+  <div class="nt-head"><div><h2 id="ntT">Notizen</h2><p id="ntSub">Gehören zu diesem Dokument und werden im PDF mitgespeichert.</p></div>
     <div class="nt-hb"><button class="ib" id="ntMd" title="Als Markdown speichern"><svg class="ph" aria-hidden="true"><use href="#ph-markdown-logo"/></svg></button><button class="ib" id="ntCopy" title="Alles kopieren"><svg class="ph" aria-hidden="true"><use href="#ph-copy"/></svg></button><button class="ib" id="ntClose" title="Schließen (Esc)"><svg class="ph" aria-hidden="true"><use href="#ph-x"/></svg></button></div></div>
   <div class="nt-tools">
     <button class="btn" id="ntStamp" title="Datum und Uhrzeit einfügen"><svg class="ph" aria-hidden="true"><use href="#ph-clock"/></svg>Zeitstempel</button>
@@ -3159,6 +3180,8 @@ const I18N_EN={'12,5':'12.5','Passt nicht auf die Seite':'Does not fit on the pa
 'Eine neue Version steht zum Download bereit.':'A new version is ready to download.','Der Download startet im Browser. Danach den Installer öffnen.':'The download starts in your browser. Open the installer afterwards.',
 'Sprache':'Language',
 // Notizen
+'Seitenvorschau einklappen':'Collapse page thumbnails','Seitenvorschau ausklappen':'Expand page thumbnails','Seitenleiste einklappen':'Collapse side panel','Seitenleiste ausklappen':'Expand side panel','Notizen einklappen':'Collapse notes','Notizen ausklappen':'Expand notes',
+'Gehören zu diesem Dokument und bleiben in Layr auf diesem Gerät. Die Datei wird nicht geändert.':'Belong to this document and stay in Layr on this device. The file is not changed.','In Layr gespeichert':'Saved in Layr','Wird gespeichert …':'Saving …','Nicht gespeichert':'Not saved','Die Notizen ließen sich nicht speichern.':'The notes could not be saved.',
 'Notizen':'Notes','Gehören zu diesem Dokument und werden im PDF mitgespeichert.':'Belong to this document and are saved inside the PDF.','Alles kopieren':'Copy all',
 'Zeitstempel':'Timestamp','Datum und Uhrzeit einfügen':'Insert date and time','Aufzählungspunkt':'Bullet point','Aufgabe':'To-do','Aufgaben':'To-dos',
 'Neue Aufgabe – steht der Cursor in einer Textzeile, wird diese Zeile zur Aufgabe':'New to-do – if the cursor is in a line of text, that line becomes the to-do',
@@ -3749,7 +3772,7 @@ for(const t of TOOLS){
 const toolInd=document.createElement('span');toolInd.className='tool-ind';toolInd.setAttribute('aria-hidden','true');tb.prepend(toolInd);tb.classList.add('has-ind');
 function moveToolInd(){const b=tb.querySelector('.tool[aria-pressed="true"]:not([data-t="ruler"]):not(.tb-off)');if(!b||!b.offsetWidth){toolInd.style.opacity=0;toolInd.dataset.on='';return}
   glideTo(toolInd,b.offsetLeft,b.offsetWidth,tb)}
-addEventListener('resize',()=>moveToolInd());
+addEventListener('resize',()=>moveToolInd());new ResizeObserver(()=>moveToolInd()).observe(tb);   // a side bar that folds in or out moves the buttons too
 /* ---------- 3.5: Werkzeugleiste anpassen ----------
    Jeder legt selbst fest, welche Werkzeuge und Knöpfe oben stehen. Was ausgeblendet ist, liegt im Dropdown „Mehr“
    am Ende der Werkzeugleiste (bzw. im Ansicht-Menü) und bleibt über die Tastenkürzel erreichbar.
@@ -6567,7 +6590,7 @@ function svRender(hs,st){const text=design.saveStyle==='text',k=st+(text?'t':'i'
   if(old&&sp&&!hs.hidden&&hs.offsetWidth){icSwap(hs,old,ic);sp.className=text?'sv-t':'sv-sr';sp.textContent=t}
   else hs.innerHTML=ic+'<span class="'+(text?'sv-t':'sv-sr')+'">'+t+'</span>'}
 function svHdr(hs,st,hide){hs.dataset.st=st;hs.hidden=hide;svRender(hs,st);hs.classList.toggle('unsaved',st==='dirty'||st==='error'||st==='paused')}
-function setSaveState(text){{const ns=document.getElementById('ntState');if(ns){ns.textContent=S.dirty?'Wird mit dem PDF gespeichert …':'Im PDF gespeichert';ns.classList.toggle('dirty',!!S.dirty)}}const el=$('#saveState'),hs=$('#hdrSave');if(!el)return;
+function setSaveState(text){if(!NTK)ntState(S.dirty);const el=$('#saveState'),hs=$('#hdrSave');if(!el)return;
   const paused=!!(TAB&&TAB.extPaused&&S.autoSave);
   if(MDON())mdBar();   // a Markdown or Word tab is in front: the header shows its state
   else if(hs){const was=hs.dataset.st,now=text?(text==='Speichert …'?'busy':'error'):paused?'paused':S.dirty?'dirty':'saved';if(now==='saved'&&was==='busy')popEl(hs);
@@ -6722,9 +6745,22 @@ function tasksSet(arr){S.tasks=tasksCap(arr);renderTasks()}
 function tasksMigrate(){if((S.tasks||[]).length)return;const keep=[],T=[];for(const l of String(S.notes||'').split('\n')){const m=l.match(/^\s*([☐☑])\s?(.*)$/);if(m&&m[2].trim())T.push({t:m[2].trim(),d:m[1]==='☑'});else keep.push(l)}
   if(T.length){S.tasks=T;notesSet(keep.join('\n').replace(/^\n+/,''));renderTasks();try{if(!S.sample&&!crNoStore()){localStorage.setItem(storeKey()+':tasks',JSON.stringify(S.tasks));localStorage.setItem(storeKey()+':notes',S.notes)}}catch(e){}}}
 let tkT=0;
-function tasksChanged(){notesUpd();const ns=document.getElementById('ntState');if(ns){ns.textContent='Wird mit dem PDF gespeichert …';ns.classList.add('dirty')}
+/* Notes of a Markdown or Word tab live only in local storage, keyed by a hash of the file's path: the file itself is never touched.
+   NTK is that key while such a tab is in front ('' for a PDF); S.notes and S.tasks are then its working copy */
+var NTK='';
+function ntState(dirty){const ns=document.getElementById('ntState');if(!ns)return;ns.textContent=NTK?(dirty?'Wird gespeichert …':'In Layr gespeichert'):(dirty?'Wird mit dem PDF gespeichert …':'Im PDF gespeichert');ns.classList.toggle('dirty',!!dirty)}
+function ntKeep(suf,v){try{if(v)localStorage.setItem(NTK+suf,v);else localStorage.removeItem(NTK+suf);ntState(false)}catch(e){ntState(true);document.getElementById('ntState').textContent='Nicht gespeichert';toast('Die Notizen ließen sich nicht speichern.',1)}}
+function ntDoc(t){const k=t&&t.kind==='md'&&t.md.key?'pdfwerkbank:md:'+t.md.key:'';if(k===NTK)return;ntFlush();tkFlush();
+  if(!k&&notesIsOpen())notesOpen(false);NTK=k;let n='',T=[];if(k)try{n=localStorage.getItem(k+':notes')||'';T=JSON.parse(localStorage.getItem(k+':tasks')||'[]')}catch(e){}
+  notesSet(n);tasksSet(T);ntState(false);$('#ntMd').hidden=!!k;
+  $('#ntSub').textContent=k?'Gehören zu diesem Dokument und bleiben in Layr auf diesem Gerät. Die Datei wird nicht geändert.':'Gehören zu diesem Dokument und werden im PDF mitgespeichert.'}
+// Save As: the notes go along to the new path, the old file keeps its own
+function ntMoved(t,key){const m=t.md;if(!key||key===m.key)return;if(t===TAB){ntFlush();tkFlush()}
+  try{for(const suf of[':notes',':tasks']){const v=localStorage.getItem('pdfwerkbank:md:'+m.key+suf);if(v!=null)localStorage.setItem('pdfwerkbank:md:'+key+suf,v)}}catch(e){toast('Die Notizen ließen sich nicht speichern.',1)}
+  m.key=key;if(t===TAB&&MDON())ntDoc(t)}
+function tasksChanged(){notesUpd();ntState(true);
   clearTimeout(tkT);tkT=setTimeout(tkRun,350)}
-function tkRun(){tkT=0;try{if(!S.sample&&!crNoStore())localStorage.setItem(storeKey()+':tasks',JSON.stringify(S.tasks||[]))}catch(e){}markDirty()}
+function tkRun(){tkT=0;if(NTK){ntKeep(':tasks',(S.tasks||[]).length?JSON.stringify(S.tasks):'');return}try{if(!S.sample&&!crNoStore())localStorage.setItem(storeKey()+':tasks',JSON.stringify(S.tasks||[]))}catch(e){}markDirty()}
 function tkFlush(){if(tkT){clearTimeout(tkT);tkRun()}}   // apply a pending task change now (before S is parked or replaced)
 function tasksProg(){const T=S.tasks||[],d=T.filter(t=>t.d).length,sec=document.getElementById('ntTasks');if(!sec)return;
   sec.classList.toggle('any',T.length>0);document.getElementById('ntProg').innerHTML=T.length?'<b>'+d+'</b> von '+T.length+' erledigt':'';
@@ -6751,12 +6787,12 @@ function notesSet(v){S.notes=v||'';const t=document.getElementById('ntText');if(
 function notesIsOpen(){const n=document.getElementById('notes');return!!n&&!n.hidden&&!n._ah}
 function notesOpen(v){const n=$('#notes');if(v==null)v=!notesIsOpen();
   if(v){const h=document.querySelector('header');if(h&&innerWidth>860)n.style.top=(h.getBoundingClientRect().bottom+10)+'px';showEl(n);notesUpd();setTimeout(()=>{const t=$('#ntText');t.focus();t.setSelectionRange(t.value.length,t.value.length)},80)}
-  else animHide(n);$('#bNotes').setAttribute('aria-pressed',v)}
+  else animHide(n);$('#bNotes').setAttribute('aria-pressed',v);etSync()}
 var ntT=0;
-function ntRun(){ntT=0;try{if(!S.sample&&!crNoStore())localStorage.setItem(storeKey()+':notes',S.notes)}catch(e){}markDirty()}
+function ntRun(){ntT=0;if(NTK){ntKeep(':notes',S.notes);return}try{if(!S.sample&&!crNoStore())localStorage.setItem(storeKey()+':notes',S.notes)}catch(e){}markDirty()}
 function ntFlush(){if(ntT){clearTimeout(ntT);ntRun()}}   // apply a pending note change now (before S is parked or replaced)
 {const n=$('#notes'),t=$('#ntText');
-  const changed=()=>{S.notes=t.value;notesUpd();const ns=$('#ntState');ns.textContent='Wird mit dem PDF gespeichert …';ns.classList.add('dirty');clearTimeout(ntT);ntT=setTimeout(ntRun,450)};
+  const changed=()=>{S.notes=t.value;notesUpd();ntState(true);clearTimeout(ntT);ntT=setTimeout(ntRun,450)};
   const ins=(txt,lineStart)=>{t.focus();let a=t.selectionStart,b=t.selectionEnd;if(lineStart){a=b=a?t.value.lastIndexOf('\n',a-1)+1:0;t.setRangeText(txt,a,a,'preserve')}else t.setRangeText(txt,a,b,'end');changed()};
   const swap=(ls,n,txt)=>{t.focus();t.setRangeText(txt,ls,ls+n,'preserve');changed()};const lsOf=()=>t.selectionStart?t.value.lastIndexOf('\n',t.selectionStart-1)+1:0;
   t.addEventListener('input',changed);
@@ -6764,7 +6800,7 @@ function ntFlush(){if(ntT){clearTimeout(ntT);ntRun()}}   // apply a pending note
     if(e.key==='Enter'&&!e.shiftKey&&!e.ctrlKey){const a=t.selectionStart,ls=a?t.value.lastIndexOf('\n',a-1)+1:0,line=t.value.slice(ls,a),m=line.match(/^(\s*)(• |- |☐ |☑ |(\d+)\. )/);
       if(m){e.preventDefault();if(line.trim()===m[2].trim()){t.setRangeText('',ls,a,'end');changed();return}const nx=m[3]?(+m[3]+1)+'. ':m[2]==='☑ '?'☐ ':m[2];ins('\n'+m[1]+nx)}}});
   n.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();notesOpen(false);$('#bNotes').focus()}
-    else if((e.ctrlKey||e.metaKey)&&latKey(e).toLowerCase()==='s'){e.preventDefault();save(e.shiftKey)}});
+    else if((e.ctrlKey||e.metaKey)&&latKey(e).toLowerCase()==='s'){e.preventDefault();if(MDON()){ntFlush();tkFlush();mdSaveCur(e.shiftKey)}else save(e.shiftKey)}});
   $('#bNotes').onclick=()=>notesOpen();$('#ntClose').onclick=()=>notesOpen(false);
   $('#ntStamp').onclick=()=>{const d=new Date(),p=v=>String(v).padStart(2,'0');ins(p(d.getDate())+'.'+p(d.getMonth()+1)+'.'+d.getFullYear()+', '+p(d.getHours())+':'+p(d.getMinutes())+' – ')};
   $('#ntList').onclick=()=>{const ls=lsOf(),v=t.value;if(v.startsWith('• ',ls))swap(ls,2,'');else if(v.startsWith('☐ ',ls)||v.startsWith('☑ ',ls))swap(ls,2,'• ');else ins('• ',true)};
@@ -8826,7 +8862,7 @@ function mdHdr(){hdrZoom();const b=$('#bFit');b.title=tr(MDON()?'Zoom auf 100 % 
 function mdShow(t){if(MF.open&&MF.t!==t)mdFindClose(true);const on=!!t&&t.kind==='md';const wasHidden=on&&!!t.md.pane&&t.md.pane.hidden;document.body.classList.toggle('md-on',on);document.body.classList.toggle('md-ro',on&&!!t.md.ro);$('#mdArea').hidden=!on;$('#dxRo').hidden=!on||!t.md.ro;
   for(const x of TABS)if(x.kind==='md'&&x.md&&x.md.pane){const hide=!(on&&x===t);if(hide&&x.md.pane.contains(document.activeElement))document.activeElement.blur();x.md.pane.hidden=hide}   // never leave the focus in a hidden text field
   if(on){const f=$('#fname');f.textContent=t.md.name;f.title=t.md.name;mdView(t,t.md.view,false,wasHidden);spvMdFront()}
-  mdHdr();tabRender()}
+  ntDoc(on?t:null);etSync();mdHdr();tabRender()}
 function mdRenderRead(t){const m=t.md;if(m.ro)return;const v=m.ta.value;if(m.rtext===v)return;m.rtext=v;m.doc.replaceChildren(mdRender(v));
   for(const a of m.doc.querySelectorAll('a[data-md-url]'))a.title=a.getAttribute('data-md-url');
   if(!m.locked)for(const c of m.doc.querySelectorAll('input[data-md-line]'))c.disabled=false;
@@ -8899,7 +8935,7 @@ function mdZoom(z){const m=TAB&&TAB.md;if(!m||!m.rd)return;const sc=m.view==='re
 // register a freshly opened file (answer of werkbank.mdOpen) as a new Markdown tab behind the current one; call inside tabGate
 // dx = the result of docxRender: a read-only Word tab (ro) without a text field
 function mdEnterNew(id,r,dx){const from=TAB;mdLeavePdf();
-  const t={id,kind:'md',snap:null,md:{name:String(r.name||'').slice(0,255),base:String(r.text),bom:!!r.bom,eol:r.eol==='crlf'?'crlf':'lf',mixed:!!r.mixed,locked:!!r.readOnly,view:'read',dirty:false,rtext:null,sRead:0,sEdit:0,warned:false,busy:false,hu:[],hr:[],hv:''}};
+  const t={id,kind:'md',snap:null,md:{key:String(r.key||''),name:String(r.name||'').slice(0,255),base:String(r.text),bom:!!r.bom,eol:r.eol==='crlf'?'crlf':'lf',mixed:!!r.mixed,locked:!!r.readOnly,view:'read',dirty:false,rtext:null,sRead:0,sEdit:0,warned:false,busy:false,hu:[],hr:[],hv:''}};
   if(typeof r.draft==='string')Object.assign(t.md,{draft:r.draft,paused:true,hasDraft:true,force:r.missing?'gone':r.unreadable?'unreadable':false});   // recovered text: unsaved, no autosave before a manual save
   if(dx)Object.assign(t.md,{ro:true,fmt:'docx',base:'',frag:dx.frag,notes:dx.notes,images:dx.images});
   TABS.splice(from?TABS.indexOf(from)+1:TABS.length,0,t);TAB=t;mdBuild(t);mdShow(t);
@@ -9014,7 +9050,7 @@ async function mdSaveTab(t,saveAs,quiet){const m=t&&t.md,W=window.werkbank;if(m&
   if(!m.ta)return !!r.ok;                              // tab was closed meanwhile
   if(r.ro){toast(`„${r.ro}“ ist schreibgeschützt und wurde nicht überschrieben. Mit „Speichern unter“ sicherst du eine Kopie.`,1);return false}
   if(r.error||!r.ok){toast(mdErrText(r.error,true),1);return false}
-  m.base=text;if(r.name)m.name=r.name;if(r.normalized)m.mixed=false;m.told=null;m.fail=0;m.hasDraft=false;m.paused=false;m.force=false;
+  ntMoved(t,r.key);m.base=text;if(r.name)m.name=r.name;if(r.normalized)m.mixed=false;m.told=null;m.fail=0;m.hasDraft=false;m.paused=false;m.force=false;
   if(m.locked){m.locked=false;m.rtext=null;if(m.view==='read')mdRenderRead(t);spvMdSoon(t)}   // Save as made a writable copy
   mdDirtyCheck(t,true);tabRender();mdBar(t);if(SPV.on)spvOpts();
   toast(r.normalized?`Gespeichert in „${m.name}“. Die Zeilenenden wurden vereinheitlicht.`:`Gespeichert in „${m.name}“.`);return !m.dirty}
@@ -9122,6 +9158,7 @@ function mdKey(e){if(e.isComposing)return false;
     if(e.key==='Escape'){e.preventDefault();mdFindClose();return true}
     if(e.key==='F3'){e.preventDefault();mfStep(e.shiftKey?-1:1);return true}}
   const mod=e.ctrlKey||e.metaKey,k=String(latKey(e)).toLowerCase();if(mod&&e.altKey&&k==='n'&&!e.getModifierState('AltGraph')){e.preventDefault();openNewDlg('doc');return true}
+  if(!mod&&!e.altKey&&!e.shiftKey&&!e.repeat&&k==='n'&&kbOf('notes')==='N'&&!kbTyping(e.target)&&!kbModalOpen()){e.preventDefault();notesOpen();return true}
   if(!mod||e.altKey)return false;
   if((k==='z'||k==='y')&&(e.target===TAB.md.ta||!kbTyping(e.target))){e.preventDefault();mdHistGo(k==='y'||e.shiftKey?1:-1);return true}   // the search field keeps its own undo
   if(k==='s'){e.preventDefault();mdSaveCur(e.shiftKey);return true}
@@ -9544,9 +9581,23 @@ function barAnim(key,el,apply,hide,outMs,instant){clearTimeout(barT[key]);
 function setBars(tools,side,instant){const a=$('#app'),pt=bars.tools,ps=bars.side;bars.tools=tools;bars.side=side;
   if(pt!==tools||instant)barAnim('tools',$('#tools'),h=>{a.classList.toggle('no-tools',h);if(!h)requestAnimationFrame(()=>moveToolInd())},!tools,300,instant);
   if(ps!==side||instant)barAnim('panel',$('#panel'),h=>a.classList.toggle('no-panel',h),!side,280,instant);
-  $('#bTglTools').setAttribute('aria-pressed',tools);$('#bTglSide').setAttribute('aria-pressed',side);try{localStorage.setItem('pdfwerkbank:bars',JSON.stringify(bars))}catch(e){}}
+  $('#bTglTools').setAttribute('aria-pressed',tools);$('#bTglSide').setAttribute('aria-pressed',side);try{localStorage.setItem('pdfwerkbank:bars',JSON.stringify(bars))}catch(e){}etSync()}
+/* Edge tabs only mirror and use the existing view state (thumbnails button, bars.side, the narrow drawer's .open, the notes panel); they keep none of their own.
+   Markdown and Word tabs have no thumbnails or options panel, their right edge belongs to the notes; a PDF shows the notes tab only while the notes are open */
+function etSync(){const set=(id,open,hide,close,show)=>{const b=document.getElementById(id);b.hidden=hide;b.setAttribute('aria-expanded',open);b.setAttribute('aria-label',open?close:show);b.title=open?close:show};
+  const md=MDON(),nt=notesIsOpen();
+  set('etThumbs',$('#bThumbs').getAttribute('aria-pressed')==='true',md,'Seitenvorschau einklappen','Seitenvorschau ausklappen');
+  set('etPanel',innerWidth<=860?$('#panel').classList.contains('open'):bars.side,md||nt,'Seitenleiste einklappen','Seitenleiste ausklappen');
+  set('etNotes',nt,!md&&!nt,'Notizen einklappen','Notizen ausklappen')}
+$('#etThumbs').onclick=()=>toggleThumbs();
+$('#etPanel').onclick=()=>{if(innerWidth<=860)$('#panel').classList.toggle('open');else setBars(bars.tools,!bars.side)};
+$('#etNotes').onclick=()=>{const was=notesIsOpen();notesOpen();if(was&&!MDON())$('#bNotes').focus()};   // in a PDF the tab goes away with the notes
+new MutationObserver(etSync).observe($('#panel'),{attributes:true,attributeFilter:['class']});addEventListener('resize',etSync);
+// the right-hand tabs keep clear of the document's scrollbar
+{const p=document.createElement('div');p.style.cssText='position:absolute;width:50px;height:50px;overflow:scroll';document.body.appendChild(p);document.documentElement.style.setProperty('--sbw',p.offsetWidth-p.clientWidth+'px');p.remove()}
 $('#bTglTools').onclick=()=>setBars(!bars.tools,bars.side);$('#bTglSide').onclick=()=>setBars(bars.tools,!bars.side);
 try{const b=JSON.parse(localStorage.getItem('pdfwerkbank:bars')||'null');if(b)setBars(b.tools!==false,b.side!==false,true)}catch(e){}
+etSync();
 const KEYS={v:'select',p:'pen',m:'marker',e:'eraser',t:'text',l:'line',a:'arrow',r:'rect',o:'ellipse',s:'symbol',q:'select',k:'table'};
 addEventListener('keydown',e=>{
   const t=e.target,k=latKey(e).toLowerCase(),mod=e.ctrlKey||e.metaKey;
@@ -9714,7 +9765,7 @@ async function rebuildPages(entries,msg,focus){
   }finally{rbBusy=false}
 }
 let thumbsOn=false,thumbGen=0,thT=0,thIO=null;
-function toggleThumbs(on){const was=thumbsOn;thumbsOn=on==null?!thumbsOn:on;if(was!==thumbsOn)barAnim('thumbs',$('#thumbs'),h=>$('#app').classList.toggle('show-thumbs',!h),!thumbsOn,260);$('#bThumbs').setAttribute('aria-pressed',thumbsOn);try{localStorage.setItem('pdfwerkbank:thumbs',thumbsOn?'1':'0')}catch(e){}placePager();if(thumbsOn)buildThumbs()}
+function toggleThumbs(on){const was=thumbsOn;thumbsOn=on==null?!thumbsOn:on;if(was!==thumbsOn)barAnim('thumbs',$('#thumbs'),h=>$('#app').classList.toggle('show-thumbs',!h),!thumbsOn,260);$('#bThumbs').setAttribute('aria-pressed',thumbsOn);try{localStorage.setItem('pdfwerkbank:thumbs',thumbsOn?'1':'0')}catch(e){}etSync();placePager();if(thumbsOn)buildThumbs()}
 $('#bThumbs').onclick=()=>toggleThumbs();
 async function buildThumbs(){
   TM.order=null;TM.sel=null;
@@ -10007,7 +10058,7 @@ addEventListener('keydown',e=>{
     if(kbTyping(e.target)&&!a.text)return;   // typing in the Markdown text field: only text-safe actions (save) may fire
     const md=a.id==='save'||a.id==='saveAs';
     const zoom={zoomIn:.1,zoomOut:-.1}[a.id];
-    if(md||zoom||['tabNext','tabPrev','tabClose','open','recent','newDoc','find'].includes(a.id)){e.preventDefault();e.stopImmediatePropagation();if(md)mdSaveCur(a.id==='saveAs');else if(zoom)mdZoom(mdZ+zoom);else a.run()}
+    if(md||zoom||['tabNext','tabPrev','tabClose','open','recent','newDoc','find','notes'].includes(a.id)){e.preventDefault();e.stopImmediatePropagation();if(md)mdSaveCur(a.id==='saveAs');else if(zoom)mdZoom(mdZ+zoom);else a.run()}
     return}
   if(e.key==='Escape'&&(ctx.hidden||ctx._ah)){const vis=id=>{const d=document.getElementById(id);return d&&!d.hidden&&!d._ah};
     if(vis('kbDlg')){e.preventDefault();e.stopImmediatePropagation();kbOpen(false);return}if(vis('wrDlg')&&!vis('asrDlg')){e.preventDefault();e.stopImmediatePropagation();wrOpen(false);return}}
