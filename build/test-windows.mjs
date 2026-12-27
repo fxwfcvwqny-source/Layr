@@ -520,6 +520,81 @@ try {
   ok('Move into a window: the moved tab joins the own tabs of the target', J(after) === J(['own.md,from-a.md', 'typed\n']), after);
   }
 
+  // the page moves Markdown and Word into a chosen window: tabMove(tab,false,id), no menu offers it yet
+  {
+  await kill(); fs.rmSync(draftDir, { recursive: true, force: true });
+  for (const n of ['keep.md', 'first.md', 'last.md', 'stay.md']) fs.writeFileSync(D(n), n + ' original\n');
+  const words = Array.from({ length: 21 }, (_, i) => `w${i}.docx`);
+  for (const n of words) fs.writeFileSync(D(n), zip([{ name: '[Content_Types].xml', data: '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>' },
+    { name: 'word/document.xml', data: `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>${n}</w:t></w:r></w:p></w:body></w:document>` }]));
+  const NOTE = `if(!window.__o){window.__o=toast;toast=(t,...a)=>{__t.push(t);return __o(t,...a)}}window.__t=[];`;
+  let to = await start(D('a.pdf')); await to.run(`document.getElementById('langDlg').hidden=true;flip(false)`); await to.open('keep.md');
+  await to.ev(`werkbank.winTest('open')`);
+  const fr = await attach(); await fr.open('first.md'); await fr.open('last.md');
+  const id = (await fr.ev('werkbank.tabWindows()'))[0].id;
+  const move = name => `window.__mv=0;tabMove(md(${J(name)}),false,${J(id)}).then(()=>{__mv=1});`;
+  const moved = async () => { for (let i = 0; i < 90 && !(await fr.ev('__mv')); i++) await sleep(500); await sleep(1000); return await fr.ev('__mv'); };
+  const holds = async (w, name) => (pick(name), !!(await w.ev(`werkbank.mdOpen(tabNewId(),null${name.endsWith('.docx') ? ",'docx'" : ''})`))?.dup);
+  const word = n => (pick(n), `return await mdOpenFile(null,'docx')`);
+
+  await fr.run(`${NOTE}await tabSwitch(md('last.md'))`);
+  const oldId = await fr.run(`return md('last.md').id`);
+  await fr.run(`const t=document.getElementById('ntText');t.value='just typed';t.dispatchEvent(new Event('input'));addTask('just added');${move('last.md')}`);
+  await moved();
+  const n1 = [await fr.run('return mds()'), await to.run('return mds()'), await to.run('return [TAB.md&&TAB.md.name,S.notes,(S.tasks||[]).map(x=>x.t)]'), await fr.ev('__t'), await count(2)];
+  ok('Move to window: the Markdown tab changes windows, notes and tasks typed just before go along', J(n1) === J([['first.md'], ['keep.md', 'last.md'], ['last.md', 'just typed', ['just added']], [], 2]), n1);
+  const srcSave = await fr.ev(`werkbank.mdSave(${J(oldId)},'from the source\\n',false,false)`);
+  const own = await holds(fr, 'last.md');
+  await to.run(`type(md('last.md'),'from the target\\n');await mdSaveTab(md('last.md'));await w(500)`);
+  ok('Move to window: only the target holds the file and only it can save it', own && !srcSave?.ok && fs.readFileSync(D('last.md'), 'utf8') === 'from the target\n', [own, srcSave]);
+
+  // the last tab of a window; the source removes it late, after the target has written a draft
+  await fr.run(`for(const x of TABS.filter(x=>!x.md))await tabClose(x);const o=mdClose;mdClose=async(t,k)=>{await w(9000);return o(t,k)};window.__close=o`);
+  const only = await fr.run('return TABS.length');
+  await fr.run(move('first.md'));
+  for (let i = 0; i < 20 && !(await to.run(`return !!md('first.md')`)); i++) await sleep(500);
+  await to.run(`await w(500);type(md('first.md'),'draft in the target\\n');await w(3500)`);
+  const early = [await fr.ev('__mv'), drafts().some(d => d.p === D('first.md'))];
+  await moved(); await fr.run('mdClose=__close');
+  const left = drafts().find(d => d.p === D('first.md'));
+  ok('Move to window: a draft written in the target survives the source removing its tab', J(early) === J([0, true]) && left?.text === 'draft in the target\n', [early, left?.text]);
+  const empty = await fr.run('return [TABS.length,mds().length,!!S.bytes,__t]');
+  ok('Move to window: the last tab may go, the window stays with an empty sheet', only === 1 && J(empty.slice(0, 3)) === J([1, 0, true]) && !empty[3].some(x => /nicht verschieben|could not be moved/.test(x)) && (await count(2)) === 2, [only, empty]);
+  await to.run(`await mdSaveTab(md('first.md'));await w(500)`);
+
+  // the target fails: the tab, here the last one, stays where it was
+  await fr.open('stay.md'); await fr.run(`for(const x of TABS.filter(x=>!x.md))await tabClose(x)`);
+  const failMsg = /nicht verschieben|could not be moved/;
+  for (const how of ['hold', 'fail', 'crash']) {
+    setFault(how); await fr.run(`${NOTE}${move('stay.md')}`);
+    const done = await moved(); fs.rmSync(D('move-fault')); await sleep(3000);
+    if (how === 'crash') { known.delete(to.id); to = await attach(false); }
+    const r = [done, await fr.run('return TABS.map(t=>t.md&&t.md.name)'), await to.run('return mds()'), await holds(to, 'stay.md'), await count(2)], said = await fr.ev('__t');
+    ok(`Move to window: with a ${how === 'fail' ? 'render failure' : how === 'hold' ? 'target that does not answer' : 'crash'} the tab stays and both windows stay`,
+      done === 1 && J(r[1]) === J(['stay.md']) && !r[2].includes('stay.md') && (how === 'crash' || r[2].join() === 'keep.md,last.md,first.md') && r[3] === true && r[4] === 2 && said.some(x => failMsg.test(x)), [r, said]);
+  }
+
+  // refused targets
+  const refusal = /nicht in das andere Fenster|into the other window/;
+  await fr.run(`${NOTE}await tabMove(md('stay.md'),false,'0123456789abcdef01')`);
+  const unknown = await fr.ev('__t');
+  await to.run(`${NOTE}await tabMove(TABS.find(t=>!t.md),false,(await werkbank.tabWindows())[0].id)`);
+  const pdf = [await to.ev('__t'), await to.run('return TABS.filter(t=>!t.md).length'), await count(2)];
+  ok('Move to window: an unknown target and a PDF tab are refused with a message', unknown.some(x => refusal.test(x)) && (await fr.run('return mds()')).join() === 'stay.md' && pdf[0].some(x => refusal.test(x)) && pdf[1] === 1 && pdf[2] === 2, [unknown, pdf]);
+
+  // Word, up to the limit of the target
+  for (const n of words.slice(0, 19)) await to.run(word(n));
+  await fr.run(word(words[19]));
+  await fr.run(`${NOTE}${move(words[19])}`); await moved();
+  const wordCount = () => to.run('return TABS.filter(t=>t.md&&t.md.ro).length');
+  const w20 = [await wordCount(), await to.run('return TAB.md.name'), await fr.run('return mds()'), await holds(fr, words[19])];
+  ok('Move to window: a Word tab changes windows', J(w20) === J([20, words[19], ['stay.md'], true]), w20);
+  await fr.run(word(words[20]));
+  await fr.run(`${NOTE}${move(words[20])}`); await moved();
+  const w21 = [await wordCount(), await fr.run('return mds()'), await holds(to, words[20]), await count(2)], full = await fr.ev('__t');
+  ok('Move to window: with 20 Word tabs in the target the tab stays in the source', J(w21) === J([20, ['stay.md', words[20]], true, 2]) && full.some(x => failMsg.test(x)), [w21, full]);
+  }
+
   // second start and close all while a window asks "save changes?"
   await kill();
   for (const n of ['a.pdf', 'b.pdf', 'c.pdf', 'd.pdf']) fs.writeFileSync(D(n), orig);
