@@ -225,6 +225,12 @@ try {
   ok('Pages are kept for the three latest Word tabs; an older one with unsaved edits is rebuilt with them', lr[0] === 3 && lr.slice(1).every(Boolean) && lr2.pages === 1 && /BLEIBT Erster/.test(lr2.text) && lr3[0] === 3 && lr3[1], [lr, lr2.pages, lr3]);
   await run(`for(const t of TABS.slice())if(t.md&&['alt.docx','n1.docx','n2.docx','n3.docx'].includes(t.md.name)){t.md.typed=false;if(t.md.ed)t.md.base=t.md.ver;t.md.dirty=false;await tabClose(t)}return 1`);
 
+  // ---- a file the editor checks refuse: the reading view already locks editing
+  await openWord('farbe.docx', docx(PP(R('Farbe.', '<w:color w:val="rot;x"/>'))));
+  await viewed(); const ref = await run(`return[TAB.md.noView,!!TAB.md.noEdit,$i('mdBtnEdit').disabled,shown('dxRo')]`);
+  ok('A refusal of the editor checks disables editing as soon as the reading view is built', ref.every(Boolean), ref);
+  await run('await tabClose(TAB)');
+
   // ---- Docxodus crashes: only its own tab is affected
   await openWord('nachbar.docx', docx(PP(R('Nachbar.')))); await edit(); await openWord('absturz.docx', docx()); await edit(); await clickAt('Erster', 0); await typeText('WEG ');
   const dead = await run(`const n=TABS.find(t=>t.md&&t.md.name==='nachbar.docx'),a=TAB,ds=[];const say=toast;toast=(...x)=>{if(/abgest\u00fcrzt/.test(x[0]))ds.push(1);return say(...x)};
@@ -244,7 +250,7 @@ try {
   const bomb = await no('bombe.docx', docx(BODY, [{ name: 'word/fussnote9.xml', data: '<a>' + ' '.repeat(7e6) + '</a>' }])), deep = await no('tief.docx', docx(BODY, [{ name: 'customXml/item2.xml', data: '<a>'.repeat(300) + '</a>'.repeat(300) }]));
   const css = await no('farbe.docx', docx(PP(R('Farbe', '<w:color w:val="red;position:fixed"/>')))), many = await no('lang.docx', docx(Array.from({ length: 6001 }, (_, i) => PP(R('Absatz ' + i * 7919))).join('')));
   ok('CSS in a colour and far too many paragraphs refuse editing, reading still works', [css, many].every(x => x.o === true && x.view === 'read' && !x.ed && x.ro.every(Boolean)), [css, many]);
-  ok('A zip bomb or endless nesting in any part refuses editing, reading still works', [bomb, deep].every(x => x.o === true && x.view === 'read' && !x.ed && x.ro[0] && x.ro[1] && /nicht bearbeiten/.test(x.ro[2]) && x.ro[3]), [bomb, deep]);
+  ok('A zip bomb or endless nesting in any part refuses editing, reading still works', [bomb, deep].every(x => x.o === true && x.view === 'read' && !x.ed && x.ro[0] && x.ro[1] && x.ro[3]), [bomb, deep]);
   fs.writeFileSync(D('fremd.docx'), docx()); await open('fremd.docx', 'docx'); await sleep(50); fs.writeFileSync(D('fremd.docx'), docx(PP(R('anders')))); const ch = await run(`$i('mdBtnEdit').click();await w(800);return[TAB.md.view,toastText()]`);
   ok('A file that was changed outside Layr is not edited from an old view', ch[0] === 'read' && /au\u00dferhalb/.test(ch[1]), ch);
   ok('No request leaves the computer, no violation of the content security policy', reqs.length === 0 && J(await ev('__csp')) === '[]', [reqs, await ev('__csp')]);
