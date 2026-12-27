@@ -1,4 +1,4 @@
-// Editing Word documents with Docxodus: pinned package, files it may load, edit mode, "save a copy", nothing lost on tab switch and close.
+// Editing Word documents with Docxodus: pinned package, files it may load, edit mode, "save a copy", nothing lost on tab switch and close, crash recovery.
 // Usage: node build/test-docx-edit.mjs <path to layr wrapper/exe>   (needs a display; unpackaged runs only, uses the md test hook)
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -264,6 +264,39 @@ try {
   fs.writeFileSync(D('fremd.docx'), docx()); await open('fremd.docx', 'docx'); await sleep(50); fs.writeFileSync(D('fremd.docx'), docx(PP(R('anders')))); const ch = await run(`$i('mdBtnEdit').click();await w(800);return[TAB.md.view,toastText()]`);
   ok('A file that was changed outside Layr is not edited from an old view', ch[0] === 'read' && /au\u00dferhalb/.test(ch[1]), ch);
   ok('No request leaves the computer, no violation of the content security policy', reqs.length === 0 && J(await ev('__csp')) === '[]', [reqs, await ev('__csp')]);
+  // ---- crash recovery: a draft after a pause, the .docx stays as it is
+  const userData = () => fs.readdirSync(profile).map(n => path.join(profile, n)).find(d => fs.existsSync(path.join(d, 'md-drafts')));
+  const drafts = () => { const u = userData(); return u ? fs.readdirSync(path.join(u, 'md-drafts')).map(n => path.join(u, 'md-drafts', n)) : []; };
+  const draftOf = n => drafts().map(f => ({ f, ...JSON.parse(fs.readFileSync(f, 'utf8')) })).find(d => d.p === D(n));
+  const draftText = n => { const d = draftOf(n); return d ? textOf(Buffer.from(d.docx, 'base64')) : ''; };
+  const tabs = () => run(`return TABS.filter(t=>t.md).map(t=>[t.md.name,tabDirty(t)])`);
+  const show = n => run(`await tabSwitch(TABS.find(t=>t.md&&t.md.name===${J(n)}));return 1`);
+  await kill(); for (const f of drafts()) fs.rmSync(f);
+  await start(); await run(`$i('langDlg').hidden=true;flip(false)`);
+  const rec = docx();
+  await openWord('rest.docx', rec); await edit(); await clickAt('Erster Absatz', 0); await typeText('WIEDER '); await sleep(1000);
+  const early = !!draftOf('rest.docx'); await sleep(3500);
+  const t1 = draftText('rest.docx'); await typeText('DA '); await sleep(4500); const d2 = draftOf('rest.docx');
+  ok('A draft is written after a pause, not while typing; typing goes on where the caret was; the file is not touched', !early && t1.includes('WIEDER Erster Absatz') && draftText('rest.docx').includes('WIEDER DA Erster Absatz') && (fs.statSync(d2.f).mode & 0o777) === 0o600 && fs.readFileSync(D('rest.docx')).equals(rec), [early, t1]);
+  await openWord('weg.docx', docx()); await edit(); await clickAt('Letzter', 0); await typeText('FORT '); await sleep(4500);
+  const had = !!draftOf('weg.docx'); await run(`await tabClose(TAB);await tabClose(TAB);return 1`); await sleep(300);
+  ok('Closing without saving removes the draft', had && !draftOf('weg.docx'), had);
+  await openWord('riesig.docx', docx()); await edit(); await clickAt('Erster', 0);
+  await run(`const e=TAB.md.ed,s=e.save.bind(e);e.save=()=>{const a=new Uint8Array(11e6);a.set(s());return a};return 1`); await typeText('X '); await sleep(4500);
+  const big2nd = await run(`return[!!TAB.md.noRec,shown('dxNoRec'),$i('dxNoRec').textContent]`);
+  ok('A document over the size limit gets no draft and says so', big2nd[0] && big2nd[1] && /keine Wiederherstellung/.test(big2nd[2]) && !draftOf('riesig.docx'), big2nd);
+  await openWord('zweit.docx', docx()); await edit(); await clickAt('Zweiter', 0); await typeText('AUCH '); await sleep(4500);
+  await kill(); await start(); await run(`$i('langDlg').hidden=true;flip(false)`);
+  const after = await tabs();
+  ok('After a crash the edited documents come back as unsaved tabs', J(after.map(x => x[0]).sort()) === J(['rest.docx', 'zweit.docx']) && after.every(x => x[1]), after);
+  await show('rest.docx'); const rv = await viewed(); const rb = await run(`return[shown('mdRestored'),shown('dxResTx'),shown('mdDiscard'),shown('dxSave'),TAB.md.doc.textContent.includes('WIEDER DA Erster')]`);
+  ok('The restored tab shows the recovered text, a note and "save a copy"', rv.pages === 1 && /WIEDER DA Erster/.test(rv.text) && J(rb) === '[true,true,false,true,true]', [rv.pages, rb]);
+  const re = await edit(); const rd2 = await run(`return[tabDirty(TAB),TAB.md.ew.textContent.includes('WIEDER DA Erster')]`);
+  pick('rest-kopie.docx'); const rs = await run(`const r=await mdSaveCur(false);await w(300);return[r,tabDirty(TAB),shown('mdRestored')]`);
+  ok('Editing goes on with the recovered state; "save a copy" removes the draft', re.ed && rd2.every(Boolean) && J(rs) === '[true,false,false]' && !draftOf('rest.docx') && textOf(fs.readFileSync(D('rest-kopie.docx'))).includes('WIEDER DA Erster') && fs.readFileSync(D('rest.docx')).equals(rec), [re, rd2, rs]);
+  await show('zweit.docx'); await viewed(); pick('zweit-kopie.docx'); const rs2 = await run(`const r=await mdSaveCur(false);return[r,tabDirty(TAB),!!TAB.md.ed]`);
+  ok('A restored tab can be saved without switching to edit mode', J(rs2) === '[true,false,false]' && !draftOf('zweit.docx') && textOf(fs.readFileSync(D('zweit-kopie.docx'))).includes('AUCH Zweiter'), rs2);
+  await kill(); await start(); ok('Saved documents do not come back', (await tabs()).length === 0, await tabs());
 } catch (e) { ok('Run without an exception', false, String(e && e.stack || e)); }
 await kill();
 for (const d of [profile, dir]) try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) {}

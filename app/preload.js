@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('werkbank', {
   docxEdit: (id, view) => ipcRenderer.invoke('docx-edit', String(id || ''), view === true),
   docxCopy: (id, data) => ipcRenderer.invoke('docx-copy', String(id || ''), data instanceof Uint8Array ? data : null),
   docxParts: (id, data) => ipcRenderer.invoke('docx-parts', String(id || ''), data instanceof Uint8Array ? data : null),
+  docxDraft: (id, data) => ipcRenderer.invoke('docx-draft', String(id || ''), data instanceof Uint8Array ? data : null),
   mdDraft: (id, text) => ipcRenderer.invoke('md-draft', String(id || ''), typeof text === 'string' ? text : null),
   mdDraftDrop: id => ipcRenderer.send('md-draft-drop', String(id || '')),
   mdDraftBase: (id, discarded) => ipcRenderer.send('md-draft-base', String(id || ''), !!discarded),
