@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-DEcU3XQVqg1sRvXO6/lInX9h95TlHKIxG8M2F32YYdU=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-G17rWRTwrfrGH7Is0AYCOGVD3FTGfkUTTnU0+te5v4Y=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -6806,7 +6806,7 @@ const NT_SUF=[':notes',':tasks'],ntNew=m=>!!m&&!!m.untitled&&m.key.startsWith('u
 const ntOnly=t=>ntNew(t.md)&&(!!t.md.nt||NT_SUF.some(s=>{try{return!!localStorage.getItem(ntBase(t)+s)}catch(e){return false}}));
 function ntForget(key){for(const s of NT_SUF)try{localStorage.removeItem('pdfwerkbank:md:'+key+s)}catch(e){}}
 // a tab that goes without saving: notes stay when its draft does (crashed editor)
-const ntLeft=t=>{if(t.md&&ntNew(t.md)&&!t.md.dead)ntForget(t.md.key)};
+const ntLeft=t=>{if(t.md&&ntNew(t.md)&&!t.md.dead&&!t.md.kept)ntForget(t.md.key)};
 // notes of a never saved document changed: the recovery draft must exist, also while the text is untouched
 function ntDraft(t){const m=t.md;mdRev++;
   if(m.ed)dxeCheck(t);else if(m.seed&&!m.restored){if(ntOnly(t)){m.hasDraft=true;werkbank.docxDraft(t.id,m.seed).catch(()=>{})}else if(m.hasDraft)dxeSaved(t)}
@@ -9047,6 +9047,8 @@ function dxeSync(t){const m=t.md;if(!m.ed)return;if(!m.dead)try{const v=m.ed.ver
 // Docxodus threw an exception: nothing can be read from it any more. The tab stays unsaved and is not asked again, so the other tabs go on working
 const DXE_DEAD='Die Word-Bearbeitung ist abgestürzt. Bitte neuen Text herauskopieren. Der zuletzt gesicherte Entwurf bleibt erhalten: Datei neu öffnen, bei einem neuen Dokument Layr neu starten.';
 function dxeDead(t,e){const m=t.md;console.error(e);if(m.dead)return;m.dead=true;werkbank.mdDraftKeep(t.id);toast(DXE_DEAD,1)}
+// Docxodus threw in one command: the editor goes on, but the draft stays until a save has succeeded
+function dxeThrew(t,e){console.error(e);t.md.kept=true;werkbank.mdDraftKeep(t.id)}
 const dxeNo=t=>{const m=t.md;m.lost=false;dxeCheck(t);toast(m.dead?DXE_DEAD:'Der letzte Absatz ließ sich nicht übernehmen. Bitte prüfen und noch einmal versuchen.',1);return false};
 function dxeZoom(t){const m=t.md;if(m.view==='read'){if(m.vw)try{m.vw.setZoom(mdZ)}catch(e){console.warn('docxodus view',e)}return}if(!m.dead)try{m.ed.setZoom(mdZ)}catch(e){dxeDead(t,e)}}
 /* The reading view of a Word tab is a second Docxodus editor that cannot be edited (m.vw in the pane m.pg): real pages, as in edit mode.
@@ -9102,12 +9104,12 @@ function dxeCommit(t){const m=t.md;if(!m.ed)return true;if(m.dead)return false;c
 function dxeFlush(){for(const t of TABS)if(t.md&&t.md.ed&&t.md.typed)dxeCommit(t)}
 function dxeHist(t,d){const m=t.md;if(m.view!=='edit'||m.dead)return;const v=m.ed.version,n=m.redo,typed=m.typed;m.hist=true;
   try{d<0?m.ed.undo():m.ed.redo();m.typed=false;dxeSync(t);const moved=m.ed.version!==v||typed;
-    if(d<0){m.end=!moved;m.redo=moved?n+1:n}else{m.end=false;m.redo=moved&&n>0?n-1:0}}finally{m.hist=false}
+    if(d<0){m.end=!moved;m.redo=moved?n+1:n}else{m.end=false;m.redo=moved&&n>0?n-1:0}}catch(e){dxeThrew(t,e)}finally{m.hist=false}
   dxeCheck(t)}
 const dxeSel=m=>{const s=getSelection();return !!s&&s.rangeCount>0&&!s.isCollapsed&&m.ew.contains(s.anchorNode)&&m.ew.contains(s.focusNode)};
 // without a selection Docxodus would format the whole paragraph
-function dxeFormat(k){const t=TAB,m=t&&t.md;if(!m||!m.ed)return;if(!dxeSel(m)){toast('Bitte zuerst Text markieren.');return}m.ed.format(k);m.typed=false;dxeCheck(t)}
-function dxeList(k){const t=TAB,m=t&&t.md;if(!m||!m.ed)return;m.ed.toggleList(k);m.typed=false;dxeCheck(t)}
+function dxeFormat(k){const t=TAB,m=t&&t.md;if(!m||!m.ed)return;if(!dxeSel(m)){toast('Bitte zuerst Text markieren.');return}try{m.ed.format(k);m.typed=false}catch(e){dxeThrew(t,e)}dxeCheck(t)}
+function dxeList(k){const t=TAB,m=t&&t.md;if(!m||!m.ed)return;try{m.ed.toggleList(k);m.typed=false}catch(e){dxeThrew(t,e)}dxeCheck(t)}
 function dxeKey(t,e){if(e.isComposing||e.altKey||!(e.ctrlKey||e.metaKey))return;const k=String(latKey(e)).toLowerCase(),f={b:'bold',i:'italic',u:'underline'}[k];
   if(f)dxeFormat(f);else if(k==='z'||k==='y')dxeHist(t,k==='y'||e.shiftKey?1:-1);else return;e.preventDefault();e.stopPropagation()}
 // a link never navigates; Ctrl+click asks the main process, like a link in the reading view. In the pages of the reading view a click is enough,
@@ -9125,11 +9127,13 @@ function dxeBar(m){if(!m.ed||m.view!=='edit')return;let q={};try{q=dxeSel(m)?m.e
   $('#dxUndo').disabled=!m.hu.length;$('#dxRedo').disabled=!m.hr.length;$('#dxZ').textContent=Math.round(mdZ*100)+' %'}
 // "Save a copy": the paragraph being typed goes in first; what is typed while the dialog is open stays unsaved
 async function dxeSave(t){const m=t.md;if(m.busy)return false;if(!dxeCommit(t)||m.lost)return dxeNo(t);
+  let data;try{data=m.ed?m.ed.save():m.seed}catch(e){dxeDead(t,e);dxeCheck(t);return false}   // apart from the IPC call: the draft must survive
   m.busy=true;let r=null;const v=m.ver;
-  try{r=await werkbank.docxCopy(t.id,m.ed?m.ed.save():m.seed)||{none:true}}catch(e){console.error(e)}finally{m.busy=false}
+  try{r=await werkbank.docxCopy(t.id,data)||{none:true}}catch(e){console.error(e)}finally{m.busy=false}
   if(r&&r.none)return false;                           // dialog cancelled
   if(!r||!r.ok){toast(mdErrText(r&&r.error,true),1);return false}
   if(!m.rd)return true;                                // tab was closed meanwhile
+  m.kept=false;
   if(m.untitled){const old=ntNew(m)?m.key:'';m.name=String(r.name);ntMoved(t,r.key,true);if(old&&!m.nt)ntForget(old)}   // a new document: its notes go to the file (first, they no longer make it unsaved)
   m.restored=false;if(m.ed){m.base=v;dxeCheck(t)}else m.dirty=false;
   if(!m.dirty)dxeSaved(t);tabRender();mdBar(t);
@@ -9162,7 +9166,7 @@ async function dxePdf(t){const m=t&&t.md;if(!m||!m.ro||m.busy||PR.busy)return;if
   toast(`Exportiert als „${r.name}“.`)}
 $('#dxPdf').onclick=()=>dxePdf(TAB);
 // the edited document for the simple reader; docVer = the version it shows (m.doc), shown = the version of the reading view
-async function dxeText(t){const r=await werkbank.docxParts(t.id,t.md.ed.save());return{r,dx:r&&r.ok&&t.md.rd?docxRender(r.parts,r.images):null}}
+async function dxeText(t){let data;try{data=t.md.ed.save()}catch(e){dxeThrew(t,e);throw e}const r=await werkbank.docxParts(t.id,data);return{r,dx:r&&r.ok&&t.md.rd?docxRender(r.parts,r.images):null}}
 function dxeTextPut(t,dx,v){const m=t.md;if(m.urls)for(const u of m.urls)u&&URL.revokeObjectURL(u);
   m.doc.replaceChildren(dx.frag);m.notes=dx.notes;m.images=dx.images;dxImages(m,m.doc);m.docVer=v;spvMdSoon(t)}
 // the split view shows the simple reader: bring it up to date while the tab is edited

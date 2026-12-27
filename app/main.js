@@ -798,6 +798,7 @@ handle('docx-copy', async (ctx, id, data) => {
     if (appended && !MD_TEST_DIR && fs.existsSync(target) && (await dialog.showMessageBox(win, { type: 'warning', buttons: [T('Überschreiben'), T('Abbrechen')], defaultId: 1, cancelId: 1, message: T('Die Datei existiert bereits. Überschreiben?') })).response !== 0) return null;
     no = refuse(); if (no) return no;
     try { writeSafe(target, buf, false, () => !refuse(), true); } catch (e) { return { error: 'write' }; }
+    m.keepDraft = false;   // the changes are in a file now
     if (!m.p) { m.out = target; m.name = path.basename(target); ctx.lastDir = path.dirname(target); m.nk = pathKey(target); }
     return { ok: true, name: path.basename(target), ...(m.p ? {} : { key: m.nk }) };
   } finally { ctx.docxBusy = false; }

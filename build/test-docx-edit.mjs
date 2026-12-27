@@ -415,6 +415,19 @@ try {
   ok('A new document with only notes or tasks is unsaved and survives a crash; discarding or saving it removes its untitled notes',
     ue1 === true && ue2 === false && uc1[0] === 1 && /Nicht gespeichert/.test(uc1[1]) && J(uc2) === '[true,"NUR NOTIZ"]' && J(uc3) === '[0,[],0]' && J(uc4) === '[1,true]' && J(uc5) === '[0,[]]' && uc6 === 1 && J(uc7) === '[true,false,"SOFORT"]' && uc8.length === 0 && fs.existsSync(D('notiz.docx')),
     [ue1, ue2, uc1, uc2, uc3, uc4, uc5, uc6, uc7, uc8]);
+  // an editor that throws in one operation never costs the draft when the tab is closed without saving
+  { const got = {};
+    for (const [what, code] of Object.entries({ save: `TAB.md.ed.save=()=>{throw new Error('oom')};await mdSaveCur(false);`, undo: `TAB.md.ed.undo=()=>{throw new Error('x')};mdHistGo(-1);`,
+      format: `TAB.md.ed.format=()=>{throw new Error('x')};const g=getSelection(),r=document.createRange(),n=document.createTreeWalker(TAB.md.ew.querySelector('.page-content'),4).nextNode();r.setStart(n,0);r.setEnd(n,3);g.removeAllRanges();g.addRange(r);dxeFormat('bold');`,
+      list: `TAB.md.ed.toggleList=()=>{throw new Error('x')};dxeList('bullet');`, text: `const s=TAB.md.ed.save;TAB.md.ed.save=()=>{throw new Error('x')};await dxeText(TAB).catch(()=>{});TAB.md.ed.save=s;` })) {
+      await fresh(); await openWord(what + '.docx', docx()); await edit(); await clickAt('Erster', 0); await typeText('RETTE '); await sleep(4500); pick(what + '-kopie.docx');
+      await run(`try{${code}}catch(e){}await w(200);await tabClose(TAB);await tabClose(TAB);return 1`); await sleep(500);
+      got[what] = draftText(what + '.docx').includes('RETTE Erster');
+    }
+    await fresh(); await openWord('danach.docx', docx()); await edit(); await clickAt('Erster', 0); await typeText('GUT '); await sleep(4500); pick('danach-kopie.docx');
+    await run(`TAB.md.ed.toggleList=()=>{throw new Error('x')};try{dxeList('bullet')}catch(e){}await mdSaveCur(false);return 1`); await sleep(500);
+    got.savedAfter = !draftOf('danach.docx');
+    ok('A throwing editor keeps the recovery draft when the tab is closed; a successful save removes it again', Object.values(got).every(Boolean), got); }
 } catch (e) { ok('Run without an exception', false, String(e && e.stack || e)); }
 await kill();
 for (const d of [profile, dir]) try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) {}
