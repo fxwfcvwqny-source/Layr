@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-4gFiK90gM7SI5PYwKRgeACLrkEthBvr8Ixj2l0iWsm4=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-EW6ZkaBTjsQtDZEgNHEdNAf2Qk5DLejz5EZSB3VYjNE=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -6748,15 +6748,16 @@ let tkT=0;
 /* Notes of a Markdown or Word tab live only in local storage, keyed by a hash of the file's path: the file itself is never touched.
    NTK is that key while such a tab is in front ('' for a PDF); S.notes and S.tasks are then its working copy */
 var NTK='';
+const ntBase=t=>'pdfwerkbank:md:'+(t.md.key||'tab-'+t.id);   // never '': a Markdown or Word tab never shows or writes the PDF's notes
 function ntState(dirty){const ns=document.getElementById('ntState');if(!ns)return;ns.textContent=NTK?(dirty?'Wird gespeichert …':'In Layr gespeichert'):(dirty?'Wird mit dem PDF gespeichert …':'Im PDF gespeichert');ns.classList.toggle('dirty',!!dirty)}
 function ntKeep(suf,v){try{if(v)localStorage.setItem(NTK+suf,v);else localStorage.removeItem(NTK+suf);ntState(false)}catch(e){ntState(true);document.getElementById('ntState').textContent='Nicht gespeichert';toast('Die Notizen ließen sich nicht speichern.',1)}}
-function ntDoc(t){const k=t&&t.kind==='md'&&t.md.key?'pdfwerkbank:md:'+t.md.key:'';if(k===NTK)return;ntFlush();tkFlush();
+function ntDoc(t){const k=t&&t.kind==='md'?ntBase(t):'';if(k===NTK)return;ntFlush();tkFlush();
   if(!k&&notesIsOpen())notesOpen(false);NTK=k;let n='',T=[];if(k)try{n=localStorage.getItem(k+':notes')||'';T=JSON.parse(localStorage.getItem(k+':tasks')||'[]')}catch(e){}
   notesSet(n);tasksSet(T);ntState(false);$('#ntMd').hidden=!!k;
   $('#ntSub').textContent=k?'Gehören zu diesem Dokument und bleiben in Layr auf diesem Gerät. Die Datei wird nicht geändert.':'Gehören zu diesem Dokument und werden im PDF mitgespeichert.'}
 // Save As: the notes go along to the new path, the old file keeps its own
 function ntMoved(t,key){const m=t.md;if(!key||key===m.key)return;if(t===TAB){ntFlush();tkFlush()}
-  try{for(const suf of[':notes',':tasks']){const v=localStorage.getItem('pdfwerkbank:md:'+m.key+suf);if(v!=null)localStorage.setItem('pdfwerkbank:md:'+key+suf,v)}}catch(e){toast('Die Notizen ließen sich nicht speichern.',1)}
+  try{for(const suf of[':notes',':tasks']){const v=localStorage.getItem(ntBase(t)+suf);if(v!=null)localStorage.setItem('pdfwerkbank:md:'+key+suf,v)}}catch(e){toast('Die Notizen ließen sich nicht speichern.',1)}
   m.key=key;if(t===TAB&&MDON())ntDoc(t)}
 function tasksChanged(){notesUpd();ntState(true);
   clearTimeout(tkT);tkT=setTimeout(tkRun,350)}

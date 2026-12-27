@@ -596,7 +596,7 @@ handle('md-restore', async (ctx, id) => {
     if (typeof id !== 'string' || !TAB_RX.test(id) || id === ctx.activeTab || DOCS.has(id) || MDS.has(id) || mdClash(ctx, d.p, id) || !MD_EXT.test(d.p)) return { skip: true };
     const bom = d.bom === true, eol = d.eol === 'crlf' ? 'crlf' : 'lf', mixed = d.mixed === true;
     MDS.set(id, { p: d.p, bom, eol, mixed, sig: unreadable ? null : d.sig });
-    return { ok: true, name: path.basename(d.p), text: '', bom, eol, mixed, readOnly: false, draft: d.text, ...(unreadable ? { unreadable: true } : { missing: true }) };
+    return { ok: true, key: pathKey(d.p), name: path.basename(d.p), text: '', bom, eol, mixed, readOnly: false, draft: d.text, ...(unreadable ? { unreadable: true } : { missing: true }) };
   }
   return null;
 });

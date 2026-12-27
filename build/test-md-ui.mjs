@@ -388,6 +388,15 @@ try {
   await start(); await run(`$i('langDlg').hidden=true;await w(500)`); await open('n.docx', 'docx'); await sleep(500);
   const e6 = await run(`return $i('ntText').value`);
   ok('Word notes are still there after a restart', e6 === 'zum Word-Dokument', e6);
+  // a restored draft without its original never takes over the notes of the PDF behind it
+  fs.writeFileSync(D('gone.md'), '# weg\n'); await open('gone.md'); await run(`flip(false);type(TAB,'ungespeichert\\n');await w(3300)`);
+  const gf = fs.readdirSync(profile, { recursive: true }).map(f => path.join(profile, f)).find(f => /md-drafts.*\.json$/.test(f) && JSON.parse(fs.readFileSync(f, 'utf8')).p === D('gone.md'));
+  const gd = fs.readFileSync(gf, 'utf8');
+  await run(`const t=TAB;await tabClose(t);await tabClose(t);await tabSwitch(TABS.find(x=>!x.md));$i('ntText').value='nur beim PDF';$i('ntText').dispatchEvent(new Event('input'));await w(700)`);
+  fs.rmSync(D('gone.md')); fs.writeFileSync(gf, gd);
+  const g = await run(`await mdRestoreDrafts();await w(500);const r=[TAB.md&&TAB.md.name,/^[0-9a-f]{20}$/.test(TAB.md&&TAB.md.key),$i('ntText').value];
+    $i('ntText').value='zum Entwurf';$i('ntText').dispatchEvent(new Event('input'));await w(700);await tabSwitch(TABS.find(x=>!x.md));await w(300);r.push($i('ntText').value);return r`);
+  ok('Restored draft of a deleted file has its own notes, not those of the PDF behind it', J(g) === J(['gone.md', true, '', 'nur beim PDF']), g);
 } catch (e) { ok('Lauf ohne Ausnahme', false, String(e && e.stack || e)); }
 await kill();
 for (const d of [profile, dir]) try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) {}
