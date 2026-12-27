@@ -2,6 +2,7 @@
           <uap:Extension Category="windows.fileTypeAssociation">
             <uap:FileTypeAssociation Name="markdown">
               <uap:DisplayName>Markdown</uap:DisplayName>
+              <uap:Logo>assets\FileMd.png</uap:Logo>
               <uap:SupportedFileTypes>
                 <uap:FileType>.md</uap:FileType>
                 <uap:FileType>.markdown</uap:FileType>
@@ -11,6 +12,7 @@
           <uap:Extension Category="windows.fileTypeAssociation">
             <uap:FileTypeAssociation Name="docx">
               <uap:DisplayName>Word (.docx)</uap:DisplayName>
+              <uap:Logo>assets\FileDocx.png</uap:Logo>
               <uap:SupportedFileTypes>
                 <uap:FileType>.docx</uap:FileType>
               </uap:SupportedFileTypes>

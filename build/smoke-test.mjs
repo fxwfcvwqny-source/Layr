@@ -834,8 +834,9 @@ else {
     && /const needX11 = process\.platform === 'linux' && !!process\.env\.WAYLAND_DISPLAY && !process\.env\.LAYR_WAYLAND\b[^;]*layr-x11-forced[^;]*;/.test(mainJs)
     && /app\.relaunch\(needX11 \? \{ args: \[\.\.\.process\.argv\.slice\(1\), '--ozone-platform=x11', '--layr-x11-forced'\] \} : undefined\)/.test(mainJs)
     && !/commandLine\.appendSwitch\('ozone-platform'/.test(mainJs));
-  // PDF file association uses the original logo with black tile
-  ok('PDF file association icon is the original logo with black tile (build/icon.ico), same as the installer', (pj.fileAssociations.find(f => f.ext === 'pdf') || {}).icon === 'build/icon.ico' && pj.win.icon === 'build/icon-transparent.ico' && pj.nsis.installerIcon === 'build/icon.ico');
+  // File type icons: the Layr symbol with a type tag, one ico each; app and installer icons stay as they are
+  ok('File type icons: PDF association, Markdown and Word entries use their own ico files', (pj.fileAssociations.find(f => f.ext === 'pdf') || {}).icon === 'build/file-pdf.ico' && pj.win.icon === 'build/icon-transparent.ico' && pj.nsis.installerIcon === 'build/icon.ico'
+    && ['md', 'docx'].every(k => pj.win.extraResources.some(r => r.from === `build/file-${k}.ico` && r.to === `file-${k}.ico`) && fs.readFileSync('build/installer.nsh', 'utf8').includes(`"file-${k}.ico"`)) && ['pdf', 'md', 'docx'].every(k => fs.existsSync(`build/file-${k}.ico`)));
   // Markdown and Word are only offered under "Open with": fileAssociations would claim the default type (APP_ASSOCIATE writes the default value of ".ext")
   const nsh = fs.readFileSync('build/installer.nsh', 'utf8').replace(/^\s*;.*$/gm, ''), appxExt = fs.readFileSync(pj.appx.customExtensionsPath, 'utf8');
   ok('Markdown and Word: installer adds "Open with" entries, never the default type, and removes them again', JSON.stringify(pj.fileAssociations.map(f => f.ext)) === '["pdf"]' && !pj.win.fileAssociations

@@ -6,16 +6,16 @@
 
   ; Markdown and Word: only offered under "Open with". electron-builder's fileAssociations would also write the
   ; default value of ".ext" and so claim the type (APP_ASSOCIATE in FileAssociation.nsh); that value is never touched here.
-  !insertmacro layrOpenWith "md" "Layr.Markdown" "Markdown-Dokument"
-  !insertmacro layrOpenWith "markdown" "Layr.Markdown" "Markdown-Dokument"
-  !insertmacro layrOpenWith "docx" "Layr.Docx" "Word-Dokument"
+  !insertmacro layrOpenWith "md" "Layr.Markdown" "Markdown-Dokument" "file-md.ico"
+  !insertmacro layrOpenWith "markdown" "Layr.Markdown" "Markdown-Dokument" "file-md.ico"
+  !insertmacro layrOpenWith "docx" "Layr.Docx" "Word-Dokument" "file-docx.ico"
   !insertmacro UPDATEFILEASSOC
 !macroend
 
-; icon.ico is put there by the PDF association (package.json fileAssociations)
-!macro layrOpenWith EXT PROGID DESCRIPTION
+; the .ico files are put there by package.json win.extraResources
+!macro layrOpenWith EXT PROGID DESCRIPTION ICON
   WriteRegStr SHELL_CONTEXT "Software\Classes\${PROGID}" "" "${DESCRIPTION}"
-  WriteRegStr SHELL_CONTEXT "Software\Classes\${PROGID}\DefaultIcon" "" "$INSTDIR\resources\icon.ico"
+  WriteRegStr SHELL_CONTEXT "Software\Classes\${PROGID}\DefaultIcon" "" "$INSTDIR\resources\${ICON}"
   WriteRegStr SHELL_CONTEXT "Software\Classes\${PROGID}\shell\open\command" "" '"$appExe" "%1"'
   WriteRegNone SHELL_CONTEXT "Software\Classes\.${EXT}\OpenWithProgids" "${PROGID}"
 !macroend

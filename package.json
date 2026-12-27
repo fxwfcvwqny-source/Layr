@@ -55,7 +55,7 @@
         "name": "PDF-Dokument",
         "description": "PDF-Dokument",
         "role": "Editor",
-        "icon": "build/icon.ico"
+        "icon": "build/file-pdf.ico"
       }
     ],
     "win": {
@@ -68,6 +68,16 @@
         }
       ],
       "icon": "build/icon-transparent.ico",
+      "extraResources": [
+        {
+          "from": "build/file-md.ico",
+          "to": "file-md.ico"
+        },
+        {
+          "from": "build/file-docx.ico",
+          "to": "file-docx.ico"
+        }
+      ],
       "executableName": "Layr",
       "artifactName": "Layr-Setup-${version}.${ext}"
     },
