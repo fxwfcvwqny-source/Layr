@@ -202,6 +202,18 @@ try {
   ok('A large document stays in the simple reader and can still be edited', big.pages === 0 && big2.every(Boolean), [big.pages, big2]);
   await run('await tabClose(TAB)');
 
+  // ---- split view: the right column follows an edited Word tab
+  await openWord('rechts.docx', docx()); await edit(); await openWord('links.docx', docx(PP(R('Links.'))));
+  const right = `$i('spvBody').textContent`, sp = await run(`const r=TABS.find(t=>t.md&&t.md.name==='rechts.docx');await tabSwitch(r);await w(200);return 1`);
+  await clickAt('Erster Absatz', 0); await typeText('NEUSTAND '); await run(`await tabSwitch(TABS.find(t=>t.md&&t.md.name==='links.docx'));return 1`);
+  const s1r = await run(`spvOpenSrc('tab:'+TABS.find(t=>t.md&&t.md.name==='rechts.docx').id);for(let i=0;i<60&&!${right}.includes('NEUSTAND');i++)await w(100);return[${right}.includes('NEUSTAND Erster'),TAB.md.name]`);
+  await run(`spvOpen(false);await tabSwitch(TABS.find(t=>t.md&&t.md.name==='rechts.docx'));spvOpenSrc('tab:'+TABS.find(t=>t.md&&t.md.name==='links.docx').id);spvOpen(false);spvOpen(true);await spvShow('self');return 1`);
+  await clickAt('Letzter', 0); await typeText('LIVE '); await clickAt('Titelzeile', 0);
+  const s2r = await run(`for(let i=0;i<60&&!${right}.includes('LIVE');i++)await w(100);const r=[${right}.includes('LIVE Letzter'),TAB.md.ew.contains(getSelection().anchorNode)];$i('mdBtnRead').click();for(let i=0;i<100&&TAB.md.view!=='read';i++)await w(100);return r`);
+  const s3r = await viewed();
+  ok('Split view: the right column shows the edited Word text, the caret stays, the reading view is rebuilt afterwards', s1r[0] && s1r[1] === 'links.docx' && s2r.every(Boolean) && /LIVE Letzter/.test(s3r.text), [s1r, s2r, s3r.pages]);
+  await run(`spvOpen(false);for(const t of TABS.slice())if(t.md&&['rechts.docx','links.docx'].includes(t.md.name)){t.md.typed=false;t.md.base=t.md.ver;t.md.dirty=false;await tabClose(t)}return 1`);
+
   // ---- Docxodus crashes: only its own tab is affected
   await openWord('nachbar.docx', docx(PP(R('Nachbar.')))); await edit(); await openWord('absturz.docx', docx()); await edit(); await clickAt('Erster', 0); await typeText('WEG ');
   const dead = await run(`const n=TABS.find(t=>t.md&&t.md.name==='nachbar.docx'),a=TAB,ds=[];const say=toast;toast=(...x)=>{if(/abgest\u00fcrzt/.test(x[0]))ds.push(1);return say(...x)};

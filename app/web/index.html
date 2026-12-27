@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-bYiQbG68fCAJyH5e6pTWLyehZDJ/qypLBJMxQKkHy50=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-/ZUTIGQ8IhMBVd2gpD02W3JD4DubEyIhh0Co0+tfPZI=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -8957,7 +8957,7 @@ async function dxeOpen(t){const m=t.md;if(m.opening||m.noEdit)return;m.opening=t
       onEditFailed:e=>{console.warn('docxodus',e.code,e.message);toast('Diese Änderung ist an dieser Stelle nicht möglich.',1)}})}
     catch(e){console.error(e);w.remove();if(m.rd)fail('docx-edit');return}
     if(!m.rd||TAB!==t){ed.close();w.remove();return}
-    Object.assign(m,{ed,ew:w,typed:false,ver:ed.version,base:ed.version,shown:ed.version,end:true,redo:0});
+    Object.assign(m,{ed,ew:w,typed:false,ver:ed.version,base:ed.version,shown:ed.version,docVer:ed.version,end:true,redo:0});
     w.addEventListener('input',()=>{m.typed=true;m.end=false;m.redo=0;mdRev++;dxeCheck(t)});
     for(const ev of ['keyup','mouseup','paste','cut','focusout'])w.addEventListener(ev,()=>setTimeout(()=>dxeCheck(t),0));   // commands such as Enter change the document without an input event
     w.addEventListener('keydown',e=>dxeKey(t,e),true);
@@ -8995,7 +8995,7 @@ async function dxeViewBuild(t){const m=t.md,here=()=>!!m.rd&&TAB===t,hint='Seite
   catch(e){console.warn('docxodus view',e);if(w)w.remove();m.noView=true;return false}
   finally{const n=$('.toast');if(n&&n.textContent===tr(hint))animHide(n)}}
 function dxeCheck(t){const m=t.md;if(!m||!m.ed)return;const was=m.dirty;dxeSync(t);m.hu=m.end?[]:[1];m.hr=Array(m.redo).fill(1);
-  if(m.dirty!==was){tabRender();mdBar(t)}if(t===TAB){updUndo();dxeBar(m)}if(MF.t===t&&m.view==='edit')mfSoon(true)}
+  if(m.dirty!==was){tabRender();mdBar(t)}if(t===TAB){updUndo();dxeBar(m)}if(MF.t===t&&m.view==='edit')mfSoon(true);spvDocSoon(t)}
 // takes over the paragraph that is being typed; false = Docxodus refused it (it has put the old text back)
 function dxeCommit(t){const m=t.md;if(!m.ed)return true;if(m.dead)return false;const typed=m.typed;let ok=false;try{ok=m.ed.flushActiveBlock()!==false}catch(e){dxeDead(t,e);dxeCheck(t);return false}if(ok)m.typed=false;else if(typed)m.lost=true;dxeCheck(t);return ok||!typed}   // the caret stays where it is; lost: the next attempt finds the old text and succeeds, so the refusal is remembered until dxeNo has told it
 function dxeFlush(){for(const t of TABS)if(t.md&&t.md.ed&&t.md.typed)dxeCommit(t)}
@@ -9023,13 +9023,21 @@ async function dxeSave(t){const m=t.md;if(m.busy)return false;if(!dxeCommit(t)||
   if(!r||!r.ok){toast(mdErrText(r&&r.error,true),1);return false}
   if(!m.ed)return true;                                // tab was closed meanwhile
   m.base=v;dxeCheck(t);toast(`Gespeichert als „${r.name}“. Das Original ist unverändert.`);return !m.dirty}
+// the edited document for the simple reader; docVer = the version it shows (m.doc), shown = the version of the reading view
+async function dxeText(t){const r=await werkbank.docxParts(t.id,t.md.ed.save());return{r,dx:r&&r.ok&&t.md.rd?docxRender(r.parts,r.images):null}}
+function dxeTextPut(t,dx,v){const m=t.md;if(m.urls)for(const u of m.urls)u&&URL.revokeObjectURL(u);
+  m.doc.replaceChildren(dx.frag);m.notes=dx.notes;m.images=dx.images;dxImages(m,m.doc);m.docVer=v;spvMdSoon(t)}
+// the split view shows the simple reader: bring it up to date while the tab is edited
+const dxeStale=m=>!!m&&!!m.ed&&!m.dead&&m.ver!==m.shown&&m.ver!==m.docVer;
+function spvDocSoon(t){if(!t||SPV.md!==t||!dxeStale(t.md))return;clearTimeout(SPV.dT);
+  SPV.dT=setTimeout(async()=>{const m=t.md;if(SPV.md!==t||!dxeStale(m)||m.reading)return;
+    try{const v=m.ver,{dx}=await dxeText(t);if(dx&&m.rd&&v>m.docVer)dxeTextPut(t,dx,v)}catch(e){console.warn('docxodus split view',e)}},600)}
 // the reading view shows the edited document: false = it stays in the editor for now (the switch follows when the text is ready, or a message says why not)
 function dxeToRead(t){const m=t.md;if(!dxeCommit(t)||m.lost)return dxeNo(t);
   if(m.ver===m.shown)return true;if(m.reading)return false;m.reading=true;
-  (async()=>{try{const v=m.ver,r=await werkbank.docxParts(t.id,m.ed.save());if(!m.rd)return;let dx=null;if(r&&r.ok)dx=docxRender(r.parts,r.images);
+  (async()=>{try{const v=m.ver,{r,dx}=await dxeText(t);if(!m.rd)return;
     if(!dx){toast(mdErrText(r&&r.error||'docx-bad',false,true),1);return}
-    if(m.urls)for(const u of m.urls)u&&URL.revokeObjectURL(u);
-    m.doc.replaceChildren(dx.frag);m.notes=dx.notes;m.images=dx.images;dxImages(m,m.doc);m.shown=v;spvMdSoon(t);
+    dxeTextPut(t,dx,v);m.shown=v;
     await m.vp;m.noView=!!r.big;if(!await dxeView(t))dxViewDrop(m);   // never leave old pages in the reading view
     if(m.ver===v&&!m.typed)mdView(t,'read',t===TAB)}
     catch(e){console.error(e);toast('Die Leseansicht ließ sich nicht aktualisieren. Deine Änderungen sind im Bearbeitungsmodus noch da.',1)}finally{m.reading=false}})();
@@ -12129,7 +12137,7 @@ const spvReady=()=>MDON()||!!(S.doc&&S.pages.length);
 function spvClear(){SPV.n++;if(SPV.own&&SPV.doc)try{pdfClose(SPV.doc)}catch(e){}pcDestroy(SPV.pc);SPV.pc=null;SPV.doc=null;SPV.own=false;
   if(SPV.md){SPV.md=SPV.rt=null;clearTimeout(SPV.mT);const b=$('#spvBody');b.textContent='';b.classList.remove('spv-md')}}
 function spvSetMd(t,src){spvClear();SPV.md=t;SPV.src=src;const b=$('#spvBody'),rd=mdEl('div','md-read');b.classList.add('spv-md');
-  rd.tabIndex=0;rd.setAttribute('data-noi18n','');rd.setAttribute('role','region');rd.setAttribute('aria-label',t.md.name);b.appendChild(rd);spvMdDraw();spvOpts()}
+  rd.tabIndex=0;rd.setAttribute('data-noi18n','');rd.setAttribute('role','region');rd.setAttribute('aria-label',t.md.name);b.appendChild(rd);spvMdDraw();spvOpts();spvDocSoon(t)}
 function spvMdDraw(){const m=SPV.md&&SPV.md.md,rd=$('#spvBody').firstChild;if(!m||!m.doc||!rd||(!m.ro&&SPV.rt===m.ta.value&&SPV.rl===m.locked))return;const y=rd.scrollTop,f=rd.contains(document.activeElement)?document.activeElement.getAttribute('data-md-line'):undefined;let d;
   if(m.ro)d=m.doc.cloneNode(true);else{d=mdEl('div','md-doc');SPV.rt=m.ta.value;SPV.rl=m.locked;d.appendChild(mdRender(SPV.rt));for(const a of d.querySelectorAll('a[data-md-url]'))a.title=a.getAttribute('data-md-url');
     if(!m.locked)for(const c of d.querySelectorAll('input[data-md-line]'))c.disabled=false}
