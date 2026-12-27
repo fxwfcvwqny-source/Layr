@@ -20,6 +20,8 @@ const { placeWindow } = createRequire(import.meta.url)('../app/mainutil.js');
 const errLog = path.join(profile, 'stderr.txt');
 const D = n => path.join(dir, n), J = JSON.stringify, pick = n => fs.writeFileSync(D('pick.txt'), n);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// the fault file is swapped in as a whole: a plain rewrite empties it first, and the app that polls it would read '' and let the move succeed
+const setFault = how => { fs.writeFileSync(D('move-fault.tmp'), how); fs.renameSync(D('move-fault.tmp'), D('move-fault')); };
 let failed = 0;
 const ok = (name, cond, extra) => { console.log(`${cond ? 'OK  ' : 'FAIL'} ${name}${extra !== undefined ? ' ' + J(extra) : ''}`); if (!cond) failed++; };
 
@@ -393,7 +395,7 @@ try {
   // the new window has the answer but cannot show the file, or its page crashes: the source keeps tab and file
   const fault = D('move-fault'); fs.writeFileSync(D('three.md'), 'three\n'); await d1.open('three.md');
   for (const [how, name] of [['fail', 'three.md'], ['crash', 'three.md']]) {
-    fs.writeFileSync(fault, how); const t0 = Date.now();
+    setFault(how); const t0 = Date.now();
     const r = await d1.run(`__t=[];await tabMove(md(${J(name)}));return __t`), took = Date.now() - t0;
     const left = await count(2); pick(name); const held = await d2.ev(`werkbank.mdOpen(tabNewId(),null)`);
     ok(`Move: a ${how === 'fail' ? 'render failure' : 'crash'} in the new window keeps the source tab and its file`, r.some(x => /nicht verschieben|could not be moved/.test(x)) && took < 15000 && left === 2 && !!held?.dup && (await all(d1)).includes(name), [r, took, left, held]);
@@ -402,24 +404,24 @@ try {
   const rejected = fs.readFileSync(errLog, 'utf8').split('\n').filter(l => /Unhandled/.test(l));
   ok('Move: a crash in the new window leaves no unhandled error in the main process', !rejected.length, rejected);
   // a second start while a move is pending goes to a window that stays
-  fs.writeFileSync(fault, 'hold'); fs.writeFileSync(D('c.pdf'), orig);
+  setFault('hold'); fs.writeFileSync(D('c.pdf'), orig);
   const pending = d1.run(`await tabMove(md('three.md'));return 1`);
   await sleep(4000); await second(D('c.pdf'));
-  fs.writeFileSync(fault, 'fail'); await pending; await count(2); await sleep(1000);
+  setFault('fail'); await pending; await count(2); await sleep(1000);
   const got = [await all(d1), await all(d2)], stays = got[0].includes('three.md');
   ok('Move: files opened during a pending move do not go to the new window', stays && got[0].includes('c.pdf'), got);
   // the move fails while "close all" asks about another tab, then the user cancels
-  fs.writeFileSync(fault, 'hold'); fs.writeFileSync(D('close.txt'), '2 8000');
+  setFault('hold'); fs.writeFileSync(D('close.txt'), '2 8000');
   await d1.run(`type(md('two.md'),'typed\\n');tabMove(md('three.md'));await w(4000)`);
   const opened = await count(3);
   await d2.ev(`setTimeout(()=>werkbank.winTest('closeAll'),100)`); await sleep(2500);
-  fs.writeFileSync(fault, 'fail'); await sleep(2000);
+  setFault('fail'); await sleep(2000);
   const asking = await d1.ev('closeAsked'); await sleep(6000);
   const rest = [opened, asking, await count(2), (await all(d1)).includes('three.md')];
   ok('Move: a move that fails during a cancelled "close all" leaves no empty window', J(rest) === J([3, true, 2, true]), rest);
   fs.rmSync(D('close.txt')); await d1.run(`type(md('two.md'),md('two.md').md.base);await w(300)`);
   // the new window shows the tab only after the wait is over (30 s) and stays open because it has changes of its own
-  fs.writeFileSync(fault, 'hold'); fs.writeFileSync(D('close.txt'), '2');
+  setFault('hold'); fs.writeFileSync(D('close.txt'), '2');
   await d1.run(`window.__mv=0;tabMove(md('three.md')).then(()=>{__mv=1})`);
   const slowWin = await attach(false);
   await slowWin.ev('window.__wbState=()=>({dirty:true,auto:false,rev:0});1');
@@ -430,10 +432,10 @@ try {
   await slowWin.ev(`window.__wbState=()=>({dirty:false,auto:false,rev:0});setTimeout(()=>werkbank.winTest('close'),100)`); await count(2);
   fs.rmSync(D('close.txt'));
   // the page of the old window is reloaded during the move: its tab is gone, so a failed move gives nothing back
-  fs.writeFileSync(fault, 'hold');
+  setFault('hold');
   await d1.run(`tabMove(md('three.md'));await w(3000)`);
   await d1.cdp('Page.reload', {}); await sleep(5000);
-  fs.writeFileSync(fault, 'fail'); await count(2); await sleep(500);
+  setFault('fail'); await count(2); await sleep(500);
   const freed = await d1.open('three.md');
   ok('Move: a file does not stay locked when the old window was reloaded and the move fails', freed === true, freed);
   fs.rmSync(fault);
@@ -445,7 +447,7 @@ try {
   await src.ev(`werkbank.winTest('open')`); let dst = await attach(false); await sleep(3000);
   const into = `const t=md('into.md'),k=await werkbank.tabTicket(t.id);return await werkbank.winTest('moveInto',k)`;
   for (const how of ['fail', 'crash', 'reload']) {
-    fs.writeFileSync(fault, how === 'reload' ? 'hold' : how);
+    setFault(how === 'reload' ? 'hold' : how);
     const moving = src.run(into);
     if (how === 'reload') { await sleep(3000); await dst.cdp('Page.reload', {}); }
     const r = await moving; await sleep(3000);
@@ -476,10 +478,10 @@ try {
   const extra = await attach(); await extra.ev(`setTimeout(()=>werkbank.winTest('close'),100)`); await count(2);
   ok('Move target: a window that is still loading is refused', refused(loading), loading);
   const kA = await ticketTo(src, 'into.md', idB), kB = await ticketTo(dst, 'peer.md', idA);
-  fs.writeFileSync(fault, 'hold');
+  setFault('hold');
   const first = src.ev(`werkbank.tabWindow(${J(kA)})`); await sleep(3000);
   const back = [await dst.ev(`werkbank.tabWindow(${J(kB)})`), await ticketTo(dst, 'peer.md', idA)];
-  fs.writeFileSync(fault, 'fail');
+  setFault('fail');
   const firstR = await first; await sleep(1500); fs.rmSync(fault);
   ok('Move target: B->A is refused while A->B runs, the tabs stay', typeof kA === 'string' && typeof kB === 'string' && back[0] === false && refused(back[1]) && firstR === false && J(await stay()) === both, [back, firstR, await stay()]);
   const moved = await src.run(`const id=md('into.md').id,k=await werkbank.tabTicket(id,false,${J(idB)});return [await werkbank.tabWindow(k),await werkbank.tabWindow(k)]`);
@@ -492,6 +494,30 @@ try {
   const closing = await ticketTo(src, 'two.md', idB);
   ok('Move target: a window that asks about closing is refused', refused(closing), closing);
   await sleep(8000); fs.rmSync(D('close.txt'));
+  }
+
+  // two moves into one window at once (test hook, which asks no moveTarget): the second is refused; own tabs of the target stay
+  {
+  await kill(); fs.rmSync(D('close.txt'), { force: true }); fs.rmSync(draftDir, { recursive: true, force: true });
+  for (const n of ['own.md', 'from-a.md', 'from-b.md']) fs.writeFileSync(D(n), n + ' original\n');
+  const peer = await start(D('a.pdf')); await peer.run('flip(false)'); await peer.open('own.md'); await peer.run(`type(md('own.md'),'typed\\n')`);   // the first window: the hook's target for the others
+  const source = async name => { await peer.ev(`werkbank.winTest('open')`); const w = await attach(); await w.open(name); return w; };
+  const ma = await source('from-a.md'), mb = await source('from-b.md');
+  const hookMove = name => `const t=md(${J(name)}),k=await werkbank.tabTicket(t.id);return await werkbank.winTest('moveInto',k)`;
+  const ownState = () => peer.run(`return [mds().join(),md('own.md').md.ta.value]`);
+  const fault = D('move-fault');
+  setFault('fail');
+  const lost = await ma.run(hookMove('from-a.md')); await sleep(2000); fs.rmSync(fault);
+  const kept = await ownState();
+  ok('Move into a window: a failed move keeps the own tabs of the target', lost === false && J(kept) === J(['own.md', 'typed\n']) && (await ma.run('return mds()')).join() === 'from-a.md', [lost, kept]);
+  setFault('hold');
+  const one = ma.run(hookMove('from-a.md')); await sleep(2000);
+  const two = await Promise.race([mb.run(hookMove('from-b.md')), sleep(5000).then(() => 'waiting')]);
+  fs.rmSync(fault);
+  const oneR = await Promise.race([one, sleep(10000).then(() => 'waiting')]); await sleep(1500);
+  const after = await ownState(), bHeld = (pick('from-b.md'), await ma.ev(`werkbank.mdOpen(tabNewId(),null)`));
+  ok('Move into a window: a second move into the same window is refused, the first goes through', oneR === true && two === false && (await mb.run('return mds()')).join() === 'from-b.md' && !!bHeld?.dup, [oneR, two, bHeld]);
+  ok('Move into a window: the moved tab joins the own tabs of the target', J(after) === J(['own.md,from-a.md', 'typed\n']), after);
   }
 
   // second start and close all while a window asks "save changes?"

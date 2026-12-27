@@ -445,6 +445,7 @@ function docWindow(ctx, m) {
 }
 // fresh: n was opened for this move and is closed when it fails. A window that was there before stays and only gives the handover up.
 function moveInto(ctx, m, n, fresh) {
+  if (n.moveIn) return Promise.resolve(false);   // one handover at a time: a second one would leave the first without an end
   return new Promise(res => {
     const v = { p: m.p, id: m.id, from: ctx, fresh, t: null };
     const gone = () => v.end(false);
