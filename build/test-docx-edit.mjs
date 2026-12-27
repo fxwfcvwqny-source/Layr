@@ -200,6 +200,8 @@ try {
   await openWord('lang.docx', docx(PP(R('Lang ') + R('Absatz.')).repeat(1100)));
   const big = await viewed(), big2 = await run(`return[TAB.md.noView,!TAB.md.rd.hidden,!TAB.md.noEdit,!$i('mdBtnEdit').disabled]`);
   ok('A large document stays in the simple reader and can still be edited', big.pages === 0 && big2.every(Boolean), [big.pages, big2]);
+  const cut = await run(`const m=TAB.md,note=()=>/gekürzt angezeigt/.test($i('dxNote').textContent),n=m.notes;m.notes=[...n,DX_CUT];mdBar(TAB);const a=note();const pg=m.pg;m.pg=document.createElement('div');mdBar(TAB);const b=note();m.pg=pg;m.notes=n;mdBar(TAB);return[a,b]`);
+  ok('The "shortened" hint shows only while the simple reader is visible, not with pages', J(cut) === '[true,false]', cut);
   await run('await tabClose(TAB)');
 
   // ---- split view: the right column follows an edited Word tab

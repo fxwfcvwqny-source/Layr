@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-GacZ//KAmE1oQHS3yuTOyWoq4pDHmga9sHL2v12i3ik=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-75IH4tyJ42An/EPHEsTe5dwnPQe4AcveNl5nxWMLI7w=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -2870,6 +2870,7 @@ function dxNumber(fmt,n){if(fmt==='none'||fmt==='bullet')return'';let s=String(n
 // one pass over a part, stops at the first tracked element
 function dxTracked(root){if(!root)return false;const w=root.ownerDocument.createTreeWalker(root,NodeFilter.SHOW_ELEMENT);
   for(let e=w.currentNode;e;e=w.nextNode())if(DX_TRACKED.has(e.localName)&&e.namespaceURI===root.namespaceURI)return true;return false}
+const DX_CUT='Das Dokument ist sehr groß oder tief verschachtelt und wird gekürzt angezeigt.';   // only the simple reader shortens
 function docxRender(parts,images){
   const doc=parts&&dxXml(parts['word/document.xml'],'document');if(!doc||!DX_W.has(doc.namespaceURI))return null;
   const aux=(name,root)=>{const t=parts['word/'+name];if(t===undefined)return undefined;return dxXml(t,root)};
@@ -3068,7 +3069,7 @@ function docxRender(parts,images){
   dxRelabel(frag);
   const notes=[];
   if([doc,footXml,endXml].some(dxTracked))notes.push('Änderungsverfolgung: Angezeigt wird die Fassung mit allen angenommenen Änderungen.');
-  if(cut)notes.push('Das Dokument ist sehr groß oder tief verschachtelt und wird gekürzt angezeigt.');
+  if(cut)notes.push(DX_CUT);
   return{frag,notes,images}}
 /* Ausblenden mit kurzer Schließen-Animation; ohne Bewegung sofort */
 function motionOff(){return document.documentElement.dataset.motion==='off'||matchMedia('(prefers-reduced-motion: reduce)').matches}
@@ -8850,7 +8851,7 @@ function mdBar(t){t=t||TAB;if(!t||t!==TAB||t.kind!=='md'||!t.md||!t.md.rd)return
   svHdr($('#hdrSave'),m.dirty?'dirty':'saved',m.ro&&!m.dirty);const disc=m.disc!=null;$('#mdResTx').hidden=disc;$('#mdDiscTx').hidden=$('#mdUndisc').hidden=!disc;$('#mdDiscard').hidden=disc||!!m.force;   // without a readable original there is nothing to go back to
   $('#mdRestored').hidden=!m.paused&&!disc;
   $('#dxSave').hidden=!m.ed;$('#dxRo').hidden=!m.noEdit;$('#dxTools').hidden=!m.ew||m.view!=='edit';$('#mdBtnEdit').disabled=!!m.noEdit;dxeBar(m);$('#mdBar').setAttribute('aria-label',m.ro?'Word-Dokument':'Markdown');
-  const notes=$('#dxNote');notes.replaceChildren(...(m.ro?m.notes:[]).map(s=>{const d=mdEl('div');d.textContent=s;return d}));notes.hidden=!notes.firstChild;
+  const notes=$('#dxNote');notes.replaceChildren(...(m.ro?m.notes.filter(s=>s!==DX_CUT||(m.view==='read'&&!m.pg)):[]).map(s=>{const d=mdEl('div');d.textContent=s;return d}));notes.hidden=!notes.firstChild;
   const f=$('#fname');if(f.textContent!==m.name){f.textContent=m.name;f.title=m.name}}
 function mdHdr(){hdrZoom();const b=$('#bFit');b.title=tr(MDON()?'Zoom auf 100 % setzen':'An Breite anpassen');b.__dA=null;b.__sA=null;updUndo()}
 function mdShow(t){if(MF.open&&MF.t!==t)mdFindClose(true);const on=!!t&&t.kind==='md';const wasHidden=on&&!!t.md.pane&&t.md.pane.hidden;document.body.classList.toggle('md-on',on);document.body.classList.toggle('md-dx',on&&!!t.md.ro);$('#mdArea').hidden=!on;if(!on||!t.md.ro)$('#dxRo').hidden=true;
@@ -8993,7 +8994,7 @@ async function dxeViewBuild(t){const m=t.md,here=()=>!!m.rd&&TAB===t,hint='Seite
     if(!here()){vw.close();w.remove();return false}
     for(const ev of ['click','auxclick'])w.addEventListener(ev,dxeLink,true);
     const old=dxRead(m),at=old.hidden?m.sRead/Math.max(1,old.scrollHeight):old.scrollTop/Math.max(1,old.scrollHeight),focus=old.contains(document.activeElement);
-    dxViewDrop(m);m.pg=w;m.vw=vw;dxViewTrim();const read=m.view==='read';m.rd.hidden=true;w.hidden=!read;
+    dxViewDrop(m);m.pg=w;m.vw=vw;dxViewTrim();mdBar(t);const read=m.view==='read';m.rd.hidden=true;w.hidden=!read;
     if(read){w.scrollTop=at*w.scrollHeight;m.sRead=w.scrollTop;if(focus)w.focus({preventScroll:true})}
     if(MF.t===t&&read){MF.cur=-1;mfRun(true)}
     return true}
