@@ -231,6 +231,16 @@ try {
   ok('A refusal of the editor checks disables editing as soon as the reading view is built', ref.every(Boolean), ref);
   await run('await tabClose(TAB)');
 
+  // ---- links in the pages of the reading view: target as tooltip, Shift+click copies, a bookmark link scrolls
+  await openWord('sprung.docx', docx(PP('<w:hyperlink w:anchor="ziel">' + R('Sprung') + '</w:hyperlink>') + PP('<w:hyperlink r:id="rId5">' + R('Weblink') + '</w:hyperlink>') + PP(R('Text.')).repeat(80) + PP('<w:bookmarkStart w:id="0" w:name="ziel"/>' + R('Zielstelle') + '<w:bookmarkEnd w:id="0"/>') + PP(R('Text.')).repeat(80)));
+  await viewed();
+  const linkAt = async (text, mod = 0) => { const p = await run(`const a=[...TAB.md.pg.querySelectorAll('a[href]')].find(a=>a.textContent===${J(text)});a.scrollIntoView({block:'center'});await w(150);const b=a.getBoundingClientRect();return{x:b.left+2,y:b.top+b.height/2}`); await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: p.x, y: p.y }); await click(p.x, p.y, 1, mod); };
+  await run(`await werkbank.mdLinkTest('reset');window.__cu=[];window.__mc=mdCopyUrl;mdCopyUrl=u=>__cu.push(u);return 1`);
+  await linkAt('Weblink', 8); const k1 = await run(`await w(200);const r=[__cu.slice(),(await werkbank.mdLinkTest('get')).dialogs.length,[...TAB.md.pg.querySelectorAll('a[href]')].find(a=>a.textContent==='Weblink').title];mdCopyUrl=__mc;return r`);
+  await linkAt('Sprung'); const k2 = await run(`await w(200);const p=TAB.md.pg,a=p.querySelector('[id="ziel"]');return[Math.round(a.getBoundingClientRect().top-p.getBoundingClientRect().top),p.scrollTop>500,location.href.split('/').pop()]`);
+  ok('Links in the reading view: the tooltip shows the target, Shift+click copies it, a link to a bookmark scrolls there', J(k1) === J([['https://example.org/seite'], 0, 'https://example.org/seite']) && Math.abs(k2[0] - 12) < 8 && k2[1] && k2[2] === 'index.html', [k1, k2]);
+  await run('await tabClose(TAB)');
+
   // ---- Docxodus crashes: only its own tab is affected
   await openWord('nachbar.docx', docx(PP(R('Nachbar.')))); await edit(); await openWord('absturz.docx', docx()); await edit(); await clickAt('Erster', 0); await typeText('WEG ');
   const dead = await run(`const n=TABS.find(t=>t.md&&t.md.name==='nachbar.docx'),a=TAB,ds=[];const say=toast;toast=(...x)=>{if(/abgest\u00fcrzt/.test(x[0]))ds.push(1);return say(...x)};

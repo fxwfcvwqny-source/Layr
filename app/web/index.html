@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-I+NccERSimFN2y0mSiK3zylKw1FUbzYXcQL+Fk7udpo=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-P+M5T4HIWQAfw31uSS4Lm3ccypEHi/8LlPJV7eQmJRI=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -8993,6 +8993,7 @@ async function dxeViewBuild(t){const m=t.md,here=()=>!!m.rd&&TAB===t,hint='Seite
     const vw=await D.createEditor(w,data,{editable:false,paginated:true,headerFooter:true,comments:false,scale:mdZ});
     if(!here()){vw.close();w.remove();return false}
     for(const ev of ['click','auxclick'])w.addEventListener(ev,dxeLink,true);
+    for(const ev of ['mouseover','focusin'])w.addEventListener(ev,dxeTitle);
     const old=dxRead(m),at=old.hidden?m.sRead/Math.max(1,old.scrollHeight):old.scrollTop/Math.max(1,old.scrollHeight),focus=old.contains(document.activeElement);
     dxViewDrop(m);m.pg=w;m.vw=vw;dxViewTrim();mdBar(t);const read=m.view==='read';m.rd.hidden=true;w.hidden=!read;
     if(read){w.scrollTop=at*w.scrollHeight;m.sRead=w.scrollTop;if(focus)w.focus({preventScroll:true})}
@@ -9015,9 +9016,16 @@ function dxeFormat(k){const t=TAB,m=t&&t.md;if(!m||!m.ed)return;if(!dxeSel(m)){t
 function dxeList(k){const t=TAB,m=t&&t.md;if(!m||!m.ed)return;m.ed.toggleList(k);m.typed=false;dxeCheck(t)}
 function dxeKey(t,e){if(e.isComposing||e.altKey||!(e.ctrlKey||e.metaKey))return;const k=String(latKey(e)).toLowerCase(),f={b:'bold',i:'italic',u:'underline'}[k];
   if(f)dxeFormat(f);else if(k==='z'||k==='y')dxeHist(t,k==='y'||e.shiftKey?1:-1);else return;e.preventDefault();e.stopPropagation()}
-// a link never navigates; Ctrl+click asks the main process, like a link in the reading view
-function dxeLink(e){const a=e.target&&e.target.closest?e.target.closest('a[href]'):null;if(!a)return;e.preventDefault();
-  if(e.type==='click'&&(e.ctrlKey||e.metaKey||e.currentTarget.classList.contains('dxe-view'))&&/^(https?|mailto):/i.test(a.getAttribute('href')))try{werkbank.mdOpenLink(a.getAttribute('href')).catch(()=>{})}catch(x){}}
+// a link never navigates; Ctrl+click asks the main process, like a link in the reading view. In the pages of the reading view a click is enough,
+// Shift+click copies the address and a link to a bookmark (#name) scrolls there.
+function dxeLink(e){const a=e.target&&e.target.closest?e.target.closest('a[href]'):null;if(!a)return;e.preventDefault();if(e.type!=='click')return;
+  const u=a.getAttribute('href'),w=e.currentTarget,view=w.classList.contains('dxe-view');
+  if(view&&u[0]==='#'){const to=w.querySelector('[id="'+CSS.escape(u.slice(1))+'"]');if(to)w.scrollTop+=to.getBoundingClientRect().top-w.getBoundingClientRect().top-12;return}
+  if(!/^(https?|mailto):/i.test(u))return;
+  if(view&&e.shiftKey){let h=null;try{h=new URL(u).href}catch(x){}if(h)mdCopyUrl(h);else toast('Die Adresse konnte nicht kopiert werden.',1);return}
+  if(e.ctrlKey||e.metaKey||view)try{werkbank.mdOpenLink(u).catch(()=>{})}catch(x){}}
+// the target of a link in the pages as its tooltip, set when the pointer or the focus first reaches it
+function dxeTitle(e){const a=e.target&&e.target.closest?e.target.closest('a[href]'):null;if(a&&!a.title)a.title=a.getAttribute('href')}
 function dxeBar(m){if(!m.ed||m.view!=='edit')return;let q={};try{q=dxeSel(m)?m.ed.queryFormatState():{}}catch(e){}
   for(const[id,k]of[['dxB','bold'],['dxI','italic'],['dxU','underline']])$('#'+id).setAttribute('aria-pressed',q[k]?'true':'false');
   $('#dxUndo').disabled=!m.hu.length;$('#dxRedo').disabled=!m.hr.length;$('#dxZ').textContent=Math.round(mdZ*100)+' %'}
