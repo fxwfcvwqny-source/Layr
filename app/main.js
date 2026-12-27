@@ -128,7 +128,7 @@ const DLG_EN = { 'Ohne Speichern schließen': 'Close without saving', 'Abbrechen
   'Es gibt ungespeicherte Änderungen.': 'There are unsaved changes.',
   'Schließen': 'Close', 'Dieses Fenster antwortet nicht.': 'This window is not responding.',
   'Beim Schließen können die letzten Änderungen verloren gehen. Bereits gesicherte Entwürfe bleiben erhalten.': 'Closing may lose the latest changes. Drafts that are already stored are kept.',
-  'Ein Word-Entwurf ließ sich zweimal nicht wiederherstellen.': 'A Word draft could not be restored twice.', 'Behalten': 'Keep', 'Löschen': 'Delete', 'Ein Markdown-Entwurf ließ sich zweimal nicht wiederherstellen.': 'A Markdown draft could not be restored twice.', 'Behalten: Er wird beim Öffnen der Datei wiederhergestellt.': 'Keep: it is restored when you open the file.',
+  'Ein Word-Entwurf ließ sich zweimal nicht wiederherstellen.': 'A Word draft could not be restored twice.', 'Neues Dokument': 'New document', 'Behalten': 'Keep', 'Behalten: Der Entwurf bleibt in diesem Ordner liegen:': 'Keep: the draft stays in this folder:', 'Löschen': 'Delete', 'Ein Markdown-Entwurf ließ sich zweimal nicht wiederherstellen.': 'A Markdown draft could not be restored twice.', 'Behalten: Er wird beim Öffnen der Datei wiederhergestellt.': 'Keep: it is restored when you open the file.',
   'Die Originaldatei gibt es nicht mehr. Behalten: Der Entwurf bleibt in diesem Ordner liegen:': 'The original file no longer exists. Keep: the draft stays in this folder:',
   'Diese Datei ist in einem anderen Tab geöffnet. Bitte einen anderen Namen wählen.': 'This file is open in another tab. Please choose a different name.', 'Überschreiben': 'Overwrite', 'Die Datei existiert bereits. Überschreiben?': 'The file already exists. Overwrite it?',
   'Exportieren': 'Export', 'Modell aus Datei laden': 'Load model from file', 'Modellpaket': 'Model package', 'PNG-Bild': 'PNG image', 'JPEG-Bild': 'JPEG image', 'ZIP-Archiv': 'ZIP archive', 'CSV-Tabelle': 'CSV table', 'Markdown-Text': 'Markdown text', 'Word-Dokument': 'Word document',
@@ -492,7 +492,7 @@ handle('save', async (ctx, name, data, saveAs, tab) => {
 // The page only ever sees names and text, never paths. Open: a File from the page (path via webUtils in the preload) or the system dialog.
 // Text files only: .md/.markdown, regular file, <= 10 MB, strict UTF-8 without NUL. BOM and line ending style are remembered per tab and restored on save.
 const { mdWinNameBad, mdLinkOk, mdHostLocal, mdWinPathBad, mdFdMatches } = require('./mdlink.js');
-const { readDocx, checkDocxForEdit, DOCX_MAX_FILE, DOCX_MAX_VIEW_COST } = require('./docx.js');
+const { blankDocx, readDocx, checkDocxForEdit, DOCX_MAX_FILE, DOCX_MAX_VIEW_COST } = require('./docx.js');
 const MD_MAX = 10 * 1024 * 1024, MD_SLACK = 1024 * 1024, MD_EXT = /\.(md|markdown)$/i, DOCX_EXT = /\.docx$/i;
 const DOCX_MAX_TABS = 20;
 const DOCX_DRAFT_MAX = 10 * 1024 * 1024;   // larger Word documents get no recovery draft (the page says so)
@@ -565,7 +565,8 @@ function draftLoad(f) {
     // the path is checked before anything touches it: only a normalised local Markdown path
     const p = d && d.p;
     const word = typeof d?.docx === 'string';   // a Word draft: the bytes of the edited document
-    if (typeof p !== 'string' || !path.isAbsolute(p) || path.resolve(p) !== p || !(word ? DOCX_EXT : MD_EXT).test(p) || (process.platform === 'win32' && (mdWinPathBad(p) || mdWinNameBad(path.basename(p))))) return null;
+    const untitled = word && /^untitled:[a-f0-9]{18}$/.test(p);   // a new document that has no file yet
+    if (!untitled && (typeof p !== 'string' || !path.isAbsolute(p) || path.resolve(p) !== p || !(word ? DOCX_EXT : MD_EXT).test(p) || (process.platform === 'win32' && (mdWinPathBad(p) || mdWinNameBad(path.basename(p)))))) return null;
     return draftFile(p) === f && (word || !mdTextError(d.text)) ? d : null;
   } catch (e) { return null; }
 }
@@ -578,7 +579,7 @@ async function draftAsk({ win }, d) {
   try { draftWrite({ ...d, tries: DRAFT_TRIES + 1 }); } catch (e) { return; }
   let gone = false; try { fs.statSync(d.p); } catch (e) { gone = e.code === 'ENOENT'; }
   // without the original there is nothing to open: say where the kept draft lies
-  const detail = d.p + '\n\n' + (gone ? T('Die Originaldatei gibt es nicht mehr. Behalten: Der Entwurf bleibt in diesem Ordner liegen:') + '\n' + DRAFT_DIR() : T('Behalten: Er wird beim Öffnen der Datei wiederhergestellt.'));
+  const detail = d.p.startsWith('untitled:') ? String(d.name) + '\n\n' + T('Behalten: Der Entwurf bleibt in diesem Ordner liegen:') + '\n' + DRAFT_DIR() : d.p + '\n\n' + (gone ? T('Die Originaldatei gibt es nicht mehr. Behalten: Der Entwurf bleibt in diesem Ordner liegen:') + '\n' + DRAFT_DIR() : T('Behalten: Er wird beim Öffnen der Datei wiederhergestellt.'));
   let r = { response: 0 };
   if (win.isDestroyed()) return;
   if (MD_TEST_DIR) { try { fs.writeFileSync(path.join(MD_TEST_DIR, 'asked.txt'), detail); r.response = +fs.readFileSync(path.join(MD_TEST_DIR, 'ask.txt'), 'utf8'); } catch (e) {} }   // test hook instead of the dialog
@@ -594,9 +595,15 @@ handle('md-restore', async (ctx, id) => {
   for (const n of names) {
     if (draftsSeen.has(n)) continue; draftsSeen.add(n);
     const d = draftLoad(path.join(DRAFT_DIR(), n)); if (!d) continue;
-    if ([...CTX.values()].some(x => x !== ctx && [...x.MDS.values()].some(m => samePath(m.p, d.p)))) continue;   // open in another window: its draft, no try counted
+    if ([...CTX.values()].some(x => x !== ctx && [...x.MDS.values()].some(m => draftKey(m) === d.p || samePath(m.p, d.p)))) continue;   // open in another window: its draft, no try counted
     if (d.tries >= DRAFT_TRIES) { if (d.tries === DRAFT_TRIES) draftAsk(ctx, d); continue; }
     try { draftWrite({ ...d, tries: (d.tries | 0) + 1 }); } catch (e) { continue; }
+    if (d.p.startsWith('untitled:')) {
+      const w = typeof id === 'string' && TAB_RX.test(id) && id !== ctx.activeTab && !DOCS.has(id) && !MDS.has(id) && docxDraft(d); if (!w) return { skip: true };
+      const name = path.basename(String(d.name || T('Neues Dokument') + '.docx'));
+      MDS.set(id, { p: null, ro: true, name, key: d.p });
+      return { ok: true, name, fmt: 'docx', untitled: true, ...w };
+    }
     let gone = false; try { fs.statSync(d.p); } catch (e) { gone = e.code === 'ENOENT'; }
     let unreadable = false;
     const word = !!d.docx;
@@ -614,7 +621,7 @@ handle('md-restore', async (ctx, id) => {
   }
   return null;
 });
-listen('md-draft-shown', (ctx, id) => { const m = ctx.MDS.get(id); const d = m && draftLoad(draftFile(m.p)); if (d) try { draftWrite({ ...d, tries: 0 }); } catch (e) {} });
+listen('md-draft-shown', (ctx, id) => { const m = ctx.MDS.get(id); const d = m && draftLoad(draftFile(draftKey(m))); if (d) try { draftWrite({ ...d, tries: 0 }); } catch (e) {} });
 // the same limits as md-save
 const mdTextError = text => typeof text !== 'string' ? 'arg' : text.length > MD_MAX + MD_SLACK || Buffer.byteLength(text) > MD_MAX + MD_SLACK ? 'size'
   : text.includes('\0') ? 'nul' : typeof text.isWellFormed === 'function' && !text.isWellFormed() ? 'utf8' : null;
@@ -634,9 +641,22 @@ handle('docx-draft', (ctx, id, data) => {
   if (!(data instanceof Uint8Array)) return { error: 'arg' };
   if (ctx.draftsClosed) return { error: 'closed' };
   const buf = Buffer.from(data.buffer, data.byteOffset, data.byteLength);
-  if (buf.length > DOCX_DRAFT_MAX || !checkDocxForEdit(buf).ok) { draftDrop(m.p); return { error: 'size' }; }   // an older state must not come back instead
-  try { draftWrite({ p: m.p, t: Date.now(), docx: buf.toString('base64'), tries: 0 }); } catch (e) { return { error: 'write' }; }
+  if (buf.length > DOCX_DRAFT_MAX || !checkDocxForEdit(buf).ok) { draftDrop(draftKey(m)); return { error: 'size' }; }   // an older state must not come back instead
+  try { draftWrite({ p: draftKey(m), ...(m.p ? {} : { name: m.name }), t: Date.now(), docx: buf.toString('base64'), tries: 0 }); } catch (e) { return { error: 'write' }; }
   return { ok: true };
+});
+// where the draft of a tab lives: its file, or the key of a new document
+const draftKey = m => m.p || m.key;
+// New empty Word document: an untitled tab without a file, saved through docx-copy ("save as")
+handle('docx-new', (ctx, id) => {
+  const { DOCS, MDS } = ctx;
+  if (typeof id !== 'string' || !TAB_RX.test(id) || id === ctx.activeTab || DOCS.has(id) || MDS.has(id)) return { error: 'tab' };
+  if (MDS.size >= 200) return { error: 'tabs' };
+  if ([...MDS.values()].filter(m => m.ro).length >= DOCX_MAX_TABS) return { error: 'docx-tabs' };
+  const buf = blankDocx(), r = readDocx(buf); if (!r.ok) return { error: 'docx-' + r.error };
+  const name = T('Neues Dokument') + '.docx';
+  MDS.set(id, { p: null, ro: true, name, key: 'untitled:' + crypto.randomBytes(9).toString('hex') });
+  return { ok: true, name, fmt: 'docx', untitled: true, parts: r.parts, images: r.images, seed: new Uint8Array(buf) };
 });
 // a Word draft for the page: checked again, with the parts of the draft for the simple reader; null = no usable draft
 function docxDraft(d) {
@@ -646,7 +666,7 @@ function docxDraft(d) {
 }
 // recovered text discarded: the tab now shows the file as it was read, so that is what a save compares with; undo: the state the draft was based on
 listen('md-draft-base', (ctx, id, discarded) => { const m = ctx.MDS.get(id); if (m && m.sigs) m.sig = discarded === true ? m.sigs.file : m.sigs.draft; });
-listen('md-draft-drop', (ctx, id) => { const m = ctx.MDS.get(id); if (m) draftDrop(m.p); });
+listen('md-draft-drop', (ctx, id) => { const m = ctx.MDS.get(id); if (m) draftDrop(draftKey(m)); });
 // state of the file when it was read or last written by us: a save over a file that changed meanwhile (other program, sync client) asks first
 const mdSig = st => ({ mt: st.mtimeMs, sz: st.size, ino: st.ino });
 const mdSigSame = (a, b) => !!a && !!b && a.mt === b.mt && a.sz === b.sz && a.ino === b.ino;
@@ -758,10 +778,10 @@ handle('docx-copy', async (ctx, id, data) => {
   if (ctx.docxBusy) return { error: 'busy' };
   ctx.docxBusy = true;
   try {
-    const name = path.basename(m.p).replace(DOCX_EXT, '') + T(' - Kopie') + '.docx';
+    const name = m.p ? path.basename(m.p).replace(DOCX_EXT, '') + T(' - Kopie') + '.docx' : m.name;
     let target;
     if (MD_TEST_DIR) { while (fs.existsSync(path.join(MD_TEST_DIR, 'hold'))) await new Promise(r => setTimeout(r, 50)); target = mdTestPick(); }
-    else { const r = await dialog.showSaveDialog(win, { title: T('Kopie speichern'), defaultPath: path.join(path.dirname(m.p), name), filters: [{ name: T('Word-Dokument'), extensions: ['docx'] }], properties: ['showOverwriteConfirmation', 'createDirectory'] }); target = r.canceled || !r.filePath ? null : r.filePath; }
+    else { const r = await dialog.showSaveDialog(win, { title: T(m.p ? 'Kopie speichern' : 'Speichern unter'), defaultPath: m.p ? path.join(path.dirname(m.p), name) : m.out || path.join(ctx.lastDir, name), filters: [{ name: T('Word-Dokument'), extensions: ['docx'] }], properties: ['showOverwriteConfirmation', 'createDirectory'] }); target = r.canceled || !r.filePath ? null : r.filePath; }
     if (!target) return null;
     target = path.resolve(target);
     const appended = !DOCX_EXT.test(target); if (appended) target += '.docx';
@@ -773,6 +793,7 @@ handle('docx-copy', async (ctx, id, data) => {
     if (appended && !MD_TEST_DIR && fs.existsSync(target) && (await dialog.showMessageBox(win, { type: 'warning', buttons: [T('Überschreiben'), T('Abbrechen')], defaultId: 1, cancelId: 1, message: T('Die Datei existiert bereits. Überschreiben?') })).response !== 0) return null;
     no = refuse(); if (no) return no;
     try { writeSafe(target, buf, false, () => !refuse(), true); } catch (e) { return { error: 'write' }; }
+    if (!m.p) { m.out = target; m.name = path.basename(target); ctx.lastDir = path.dirname(target); }
     return { ok: true, name: path.basename(target) };
   } finally { ctx.docxBusy = false; }
 });
@@ -969,7 +990,7 @@ async function finishClose(ctx, answer) {
   if (answer.discard) {
     // the page checks the revision itself and then drops its snapshots (it must not offer the discarded changes again); run too late, it does nothing
     if (!await askRenderer(ctx, `window.__wbDiscard ? window.__wbDiscard(${Number(answer.rev)}, ${Date.now() + 5000}) : true`, 6500)) return false;
-    ctx.draftsClosed = true; for (const m of ctx.MDS.values()) draftDrop(m.p);
+    ctx.draftsClosed = true; for (const m of ctx.MDS.values()) draftDrop(draftKey(m));
   } else if (!answer.noAnswer) {
     const st = await pageState(ctx);
     if (!st || st.dirty) return false;   // no answer does not mean clean

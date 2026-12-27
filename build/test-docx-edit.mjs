@@ -1,4 +1,4 @@
-// Editing Word documents with Docxodus: pinned package, files it may load, edit mode, "save a copy", nothing lost on tab switch and close, crash recovery.
+// Editing Word documents with Docxodus: pinned package, files it may load, edit mode, "save a copy", nothing lost on tab switch and close, crash recovery, new documents.
 // Usage: node build/test-docx-edit.mjs <path to layr wrapper/exe>   (needs a display; unpackaged runs only, uses the md test hook)
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -297,6 +297,21 @@ try {
   await show('zweit.docx'); await viewed(); pick('zweit-kopie.docx'); const rs2 = await run(`const r=await mdSaveCur(false);return[r,tabDirty(TAB),!!TAB.md.ed]`);
   ok('A restored tab can be saved without switching to edit mode', J(rs2) === '[true,false,false]' && !draftOf('zweit.docx') && textOf(fs.readFileSync(D('zweit-kopie.docx'))).includes('AUCH Zweiter'), rs2);
   await kill(); await start(); ok('Saved documents do not come back', (await tabs()).length === 0, await tabs());
+  // ---- a new, empty Word document
+  await run(`$i('langDlg').hidden=true;flip(false)`);
+  const nw0 = await run(`tabRender();document.querySelector('.tplus')?.click();await w(200);const b=[...document.querySelectorAll('button')].find(b=>b.offsetWidth&&/Neues Word-Dokument/.test(b.textContent));if(b){closeMenu()}await w(600);await mdNewWord();for(let i=0;i<300&&!(TAB.md&&TAB.md.ed);i++)await w(100);await w(300);return{menu:!!b,view:TAB.md?.view,name:TAB.md?.name,dirty:tabDirty(TAB),btn:$i('dxSave').textContent,pages:TAB.md?.ew?.querySelectorAll('.page-box').length,w:TAB.md?.ew?.querySelector('.page-box').style.width}`);
+  ok('A new Word document opens as an untitled A4 tab in edit mode, unchanged', nw0.menu && nw0.view === 'edit' && nw0.name === 'Neues Dokument.docx' && !nw0.dirty && nw0.pages === 1 && /^595/.test(nw0.w) && nw0.btn === 'Speichern unter', nw0);
+  const caret = () => run(`const p=TAB.md.ew.querySelector('.page-content [contenteditable=true]');const b=p.getBoundingClientRect();return{x:b.left+2,y:b.top+b.height/2}`);
+  await sleep(800); let c = await caret(); await click(c.x, c.y); await typeText("Frisch getippt"); await sleep(4500);
+  const ud = () => drafts().map(f => JSON.parse(fs.readFileSync(f, 'utf8'))).filter(d => /^untitled:/.test(d.p));
+  const nu = ud(); await kill(); await start(); await run(`$i('langDlg').hidden=true;flip(false)`);
+  const nb = await run(`const t=TABS.find(t=>t.md&&t.md.untitled);await tabSwitch(t);return[t.md.name,tabDirty(t),shown('dxSave')]`); const uv = await viewed();
+  ok('An unsaved new document comes back after a crash', nu.length === 1 && J(nb) === '["Neues Dokument.docx",true,true]' && /Frisch getippt/.test(uv.text), [nu.length, nb, uv.text]);
+  await openWord('belegt.docx', docx()); await run(`await tabSwitch(TABS.find(t=>t.md&&t.md.untitled));return 1`);
+  const busy = fs.readFileSync(D('belegt.docx')); pick('belegt.docx'); const n1 = await run(`document.querySelectorAll('.toast').forEach(x=>x.remove());return[await mdSaveCur(false),toastText(),tabDirty(TAB)]`);
+  ok('"Save as" of a new document never overwrites a file open in another tab', n1[0] === false && /anderen Tab/.test(n1[1]) && n1[2] && fs.readFileSync(D('belegt.docx')).equals(busy), n1);
+  pick('frisch.docx'); const n2 = await run(`document.querySelectorAll('.toast').forEach(x=>x.remove());return[await mdSaveCur(false),toastText(),tabDirty(TAB),TAB.md.name]`);
+  ok('"Save as" writes the new document, renames the tab and removes the draft', n2[0] === true && n2[1] === 'Gespeichert als „frisch.docx“.' && !n2[2] && n2[3] === 'frisch.docx' && textOf(fs.readFileSync(D('frisch.docx'))).includes('Frisch getippt') && ud().length === 0, n2);
 } catch (e) { ok('Run without an exception', false, String(e && e.stack || e)); }
 await kill();
 for (const d of [profile, dir]) try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) {}

@@ -376,4 +376,26 @@ function checkDocxForEdit(buffer) {
     return { ...r, cost };
   } catch (e) { return fail('bad'); }
 }
-module.exports = { readDocx, checkDocxForEdit, DOCX_MAX_FILE, DOCX_MAX_VIEW_COST, readIndex, inflate };   // the last two: tests
+// A new, empty document (A4, margins 2.5 and 2 cm): the few parts a Word file needs, as a ZIP with stored entries
+function blankDocx() {
+  const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"', REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml', RELS = 'xmlns="http://schemas.openxmlformats.org/package/2006/relationships"';
+  const parts = [
+    ['[Content_Types].xml', `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="${TYPE}.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="${TYPE}.styles+xml"/></Types>`],
+    ['_rels/.rels', `<Relationships ${RELS}><Relationship Id="rId1" Type="${REL}/officeDocument" Target="word/document.xml"/></Relationships>`],
+    ['word/_rels/document.xml.rels', `<Relationships ${RELS}><Relationship Id="rId1" Type="${REL}/styles" Target="styles.xml"/></Relationships>`],
+    ['word/document.xml', `<w:document ${W}><w:body><w:p/><w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1417" w:right="1417" w:bottom="1134" w:left="1417" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`],
+    ['word/styles.xml', `<w:styles ${W}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/><w:sz w:val="22"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="160" w:line="259" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>`],
+  ];
+  const local = [], central = []; let at = 0;
+  for (const [name, xml] of parts) {
+    const n = Buffer.from(name), data = Buffer.from('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' + xml), h = Buffer.alloc(30), c = Buffer.alloc(46);
+    h.writeUInt32LE(0x04034b50, 0); h.writeUInt16LE(20, 4); h.writeUInt16LE(0x21, 12); h.writeUInt32LE(zlib.crc32(data), 14); h.writeUInt32LE(data.length, 18); h.writeUInt32LE(data.length, 22); h.writeUInt16LE(n.length, 26);
+    c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(20, 4); h.copy(c, 6, 4, 30); c.writeUInt32LE(at, 42);
+    local.push(h, n, data); central.push(c, n); at += 30 + n.length + data.length;
+  }
+  const dir = Buffer.concat(central), end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(parts.length, 8); end.writeUInt16LE(parts.length, 10); end.writeUInt32LE(dir.length, 12); end.writeUInt32LE(at, 16);
+  return Buffer.concat([...local, dir, end]);
+}
+module.exports = { blankDocx, readDocx, checkDocxForEdit, DOCX_MAX_FILE, DOCX_MAX_VIEW_COST, readIndex, inflate };   // the last two: tests

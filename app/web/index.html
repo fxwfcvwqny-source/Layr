@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-0nCduTTHimpuXRpHhffjdI+ZAYTyl5+D8xUPRN1gNHk=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-CiVsT0bnsKuhoVU3sR7RgqS88foTmouD9cH8IgNADkg=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -3630,6 +3630,7 @@ const I18N_RX=[
   [/^„(.+)“ gespeichert\. Das Original ist unverändert\.$/,'“$1” saved. The original is unchanged.'],
   [/^Gespeichert in „(.+)“\.$/,'Saved to “$1”.'],
   [/^Gespeichert als „(.+)“\. Das Original ist unverändert\.$/,'Saved as “$1”. The original is unchanged.'],
+  [/^Gespeichert als „(.+\.docx)“\.$/,'Saved as “$1”.'],
   [/^„(.+)“ wird heruntergeladen\. Falls in dieser Vorschau nichts passiert: Die HTML-Datei direkt im Browser öffnen, dort klappt das Speichern immer\.$/,'“$1” is downloading. If nothing happens in this preview, open the HTML file directly in your browser – saving always works there.'],
   [/^„(.+)“ liegt jetzt in deinem Download-Ordner\. Das Original ist unverändert\.$/,'“$1” is now in your Downloads folder. The original is unchanged.'],
   [/^Speichern hat nicht geklappt: (.*)$/,'Saving failed: $1'],
@@ -8799,7 +8800,8 @@ function tabRender(force){const bar=document.getElementById('tabBar');if(!bar)re
   const plus=document.createElement('button');plus.type='button';plus.className='tplus';plus.title=tr('Neuer Tab: Datei öffnen oder neues Blatt');plus.setAttribute('aria-label',plus.title);plus.setAttribute('aria-haspopup','menu');plus.setAttribute('aria-expanded','false');
   plus.innerHTML='<svg class="ph" aria-hidden="true"><use href="#ph-plus"/></svg>';plus.onclick=()=>hmOpen(plus,[
     {ic:'open',t:'Öffnen',d:'PDF, Markdown oder Word',k:kbOf('open'),run:()=>fileIn.click()},
-    {ic:'newdoc',t:'Neues Blatt',d:'Leere PDF in einem neuen Tab',k:kbOf('newDoc'),run:()=>openNewDlg('doc')}],'Neuer Tab');bar.appendChild(plus);
+    {ic:'newdoc',t:'Neues Blatt',d:'Leere PDF in einem neuen Tab',k:kbOf('newDoc'),run:()=>openNewDlg('doc')},
+    {svg:PH('file'),t:'Neues Word-Dokument',d:'Leeres Dokument in einem neuen Tab',run:()=>mdNewWord()}],'Neuer Tab');bar.appendChild(plus);
   {const on=bar.querySelector('.tab.on');if(on&&on.scrollIntoView&&!bar.hidden)on.scrollIntoView({block:'nearest',inline:'nearest'})}
   tabInd()}
 // Tab pill: the accent line over the active tab glides to the new tab (transform only; tabRender rebuilds the tabs but keeps this element)
@@ -8851,7 +8853,7 @@ function mdBar(t){t=t||TAB;if(!t||t!==TAB||t.kind!=='md'||!t.md||!t.md.rd)return
   $('#mdName').textContent=m.name;$('#mdName').title=m.name;$('#mdNote').hidden=!m.mixed;$('#mdLocked').hidden=!m.locked;$('#mdGone').hidden=m.force!=='gone';$('#mdUnread').hidden=m.force!=='unreadable';
   svHdr($('#hdrSave'),m.dirty?'dirty':'saved',m.ro&&!m.dirty);const disc=m.disc!=null;$('#mdResTx').hidden=disc||!!m.ro;$('#dxResTx').hidden=!m.ro;$('#mdDiscTx').hidden=$('#mdUndisc').hidden=!disc;$('#mdDiscard').hidden=disc||!!m.force||!!m.ro;$('#dxNoRec').hidden=!m.noRec;   // without a readable original there is nothing to go back to
   $('#mdRestored').hidden=!m.paused&&!disc;
-  $('#dxSave').hidden=!m.ed&&!m.restored;$('#dxRo').hidden=!m.noEdit;$('#dxTools').hidden=!m.ew||m.view!=='edit';$('#mdBtnEdit').disabled=!!m.noEdit;dxeBar(m);$('#mdBar').setAttribute('aria-label',m.ro?'Word-Dokument':'Markdown');
+  $('#dxSave').hidden=!m.ed&&!m.restored&&!m.untitled;if(m.ro){const l=tr(m.untitled?'Speichern unter':'Kopie speichern'),b=$('#dxSave');b.setAttribute('aria-label',l);b.querySelector('span').textContent=l}$('#dxRo').hidden=!m.noEdit;$('#dxTools').hidden=!m.ew||m.view!=='edit';$('#mdBtnEdit').disabled=!!m.noEdit;dxeBar(m);$('#mdBar').setAttribute('aria-label',m.ro?'Word-Dokument':'Markdown');
   const notes=$('#dxNote');notes.replaceChildren(...(m.ro?m.notes.filter(s=>s!==DX_CUT||(m.view==='read'&&!m.pg)):[]).map(s=>{const d=mdEl('div');d.textContent=s;return d}));notes.hidden=!notes.firstChild;
   const f=$('#fname');if(f.textContent!==m.name){f.textContent=m.name;f.title=m.name}}
 function mdHdr(){hdrZoom();const b=$('#bFit');b.title=tr(MDON()?'Zoom auf 100 % setzen':'An Breite anpassen');b.__dA=null;b.__sA=null;updUndo()}
@@ -8934,6 +8936,7 @@ function mdEnterNew(id,r,dx){const from=TAB;mdLeavePdf();
   const t={id,kind:'md',snap:null,md:{name:String(r.name||'').slice(0,255),base:String(r.text),bom:!!r.bom,eol:r.eol==='crlf'?'crlf':'lf',mixed:!!r.mixed,locked:!!r.readOnly,view:'read',dirty:false,rtext:null,sRead:0,sEdit:0,warned:false,busy:false,hu:[],hr:[],hv:''}};
   if(typeof r.draft==='string')Object.assign(t.md,{draft:r.draft,paused:true,hasDraft:true,force:r.missing?'gone':r.unreadable?'unreadable':false});   // recovered text: unsaved, no autosave before a manual save
   if(dx)Object.assign(t.md,{ro:true,fmt:'docx',base:'',frag:dx.frag,notes:dx.notes,images:dx.images});
+  if(dx&&r.untitled)Object.assign(t.md,{untitled:true,seed:r.seed});   // a new document: no file yet
   // a recovered Word draft: its bytes (seed) stand in for the file until the editor has them; unsaved until a copy is saved
   if(dx&&r.draft)Object.assign(t.md,{seed:r.draft,restored:true,dirty:true,paused:true,hasDraft:true,noView:!!r.big});
   TABS.splice(from?TABS.indexOf(from)+1:TABS.length,0,t);TAB=t;mdBuild(t);mdShow(t);
@@ -9056,7 +9059,8 @@ async function dxeSave(t){const m=t.md;if(m.busy)return false;if(!dxeCommit(t)||
   if(!r||!r.ok){toast(mdErrText(r&&r.error,true),1);return false}
   if(!m.rd)return true;                                // tab was closed meanwhile
   m.restored=false;if(m.ed){m.base=v;dxeCheck(t)}else m.dirty=false;
-  if(!m.dirty){dxeSaved(t);tabRender();mdBar(t)}toast(`Gespeichert als „${r.name}“. Das Original ist unverändert.`);return !m.dirty}
+  if(m.untitled)m.name=String(r.name);if(!m.dirty)dxeSaved(t);tabRender();mdBar(t);
+  toast(m.untitled?`Gespeichert als „${r.name}“.`:`Gespeichert als „${r.name}“. Das Original ist unverändert.`);return !m.dirty}
 // the edited document for the simple reader; docVer = the version it shows (m.doc), shown = the version of the reading view
 async function dxeText(t){const r=await werkbank.docxParts(t.id,t.md.ed.save());return{r,dx:r&&r.ok&&t.md.rd?docxRender(r.parts,r.images):null}}
 function dxeTextPut(t,dx,v){const m=t.md;if(m.urls)for(const u of m.urls)u&&URL.revokeObjectURL(u);
@@ -9137,12 +9141,12 @@ function mdErrText(code,saving,word){
 const mdFrame=()=>new Promise(r=>{requestAnimationFrame(()=>setTimeout(r,0));setTimeout(r,200)});
 // kind 'docx' = Word dialog; a Word file name (drop, Ctrl+O) implies it. h = {ticket}: a file handed over by the start of the program; h.ran tells that the gate let it in
 async function mdOpenFile(f,kind,h){
-  const word=kind==='docx'||!!f&&isWordName(f.name);
+  const word=kind==='docx'||kind==='new'||!!f&&isWordName(f.name);
   const W=window.werkbank;if(!W||!W.mdOpen){toast(word?'Word-Dateien lassen sich nur in der Desktop-App öffnen.':'Markdown-Dateien lassen sich nur in der Desktop-App öffnen.');return false}
   return tabGate(async()=>{if(h)h.ran=true;
     if(!TAB||(TAB.kind!=='md'&&!S.bytes)){toast('Bitte kurz warten.');return false}
     const id=tabNewId();let r=null;
-    try{r=await(h?W.mdOpenTicket(id,h.ticket):W.mdOpen(id,f||null,word?'docx':undefined))}catch(e){r=null}
+    try{r=await(kind==='new'?W.docxNew(id):h?W.mdOpenTicket(id,h.ticket):W.mdOpen(id,f||null,word?'docx':undefined))}catch(e){r=null}
     if(!r){if(f)toast(mdErrText('path',false,word),1);else if(h)toast(mdErrText(),1);return false}   // null without a file = dialog cancelled
     if(r.dup){const d=TABS.find(x=>x.id===r.dup);if(d&&d!==TAB)await tabSwitch_(d);toast('Diese Datei ist schon geöffnet.');return false}
     if(r.error){toast(mdErrText(r.error,false,word),1);return false}
@@ -9162,6 +9166,8 @@ async function mdOpenFile(f,kind,h){
       toast(mdErrText(),1);return false}
     if(dx){const h=$('.toast');if(h&&h.textContent===tr('Word-Datei wird gelesen…'))animHide(h)}
     try{dxRead(t.md).focus({preventScroll:true})}catch(e){}return true})}
+// "+" menu: an empty Word document in a new tab, directly in edit mode
+async function mdNewWord(){if(await mdOpenFile(null,'new'))mdView(TAB,'edit',true)}
 // after a start or reload: open a tab for every draft that was left behind (the main process picks them; the page sees names and text only)
 async function mdRestoreDrafts(){const W=window.werkbank;if(!W||!W.mdRestore)return;
   for(let n=0;n<200;n++){while(tabBusy||rbBusy||dsBusy)await tabSleep(25);
@@ -9186,7 +9192,7 @@ function mdLinkAux(e){const a=e.target&&e.target.closest?e.target.closest('a[dat
 function mdLinkKey(e){const a=e.target;if((e.key==='Enter'||e.key===' ')&&a&&a.matches&&a.matches('a[data-md-url]'))mdLinkGo(e,a)}
 // Saving: a document that was not changed is never written back (Save as still allows a copy). Mixed line endings are announced once before the first save.
 // quiet = called while closing the app (no hints, no second click)
-async function mdSaveTab(t,saveAs,quiet){const m=t&&t.md,W=window.werkbank;if(m&&m.saving)await m.saving;if(m&&(m.ed||m.restored))return dxeSave(t);if(m&&m.ro){if(!quiet)toast('Keine Änderungen zu speichern.');return false}if(!m||!m.ta||!W||!W.mdSave||m.busy)return false;
+async function mdSaveTab(t,saveAs,quiet){const m=t&&t.md,W=window.werkbank;if(m&&m.saving)await m.saving;if(m&&(m.ed||m.restored||m.untitled))return dxeSave(t);if(m&&m.ro){if(!quiet)toast('Keine Änderungen zu speichern.');return false}if(!m||!m.ta||!W||!W.mdSave||m.busy)return false;
   mdDirtyCheck(t,true);
   if(!saveAs&&!m.dirty){if(m.paused){m.paused=false;mdBar(t)}if(!quiet)toast('Keine Änderungen zu speichern.');return true}
   if(!quiet&&m.mixed&&!m.warned){m.warned=true;toast('Diese Datei hat gemischte oder veraltete Zeilenenden. Beim Speichern werden sie vereinheitlicht. Zum Speichern noch einmal auf Speichern klicken.');return false}
@@ -9338,6 +9344,7 @@ Object.assign(I18N_EN,{
   'Kopie speichern':'Save a copy','Die bearbeitete Fassung als neue Word-Datei speichern, das Original bleibt unverändert (Strg+S)':'Save the edited version as a new Word file, the original stays unchanged (Ctrl+S)',
   'Das Original wird nicht überschrieben. Bitte für die Kopie einen anderen Namen wählen.':'The original is not overwritten. Please choose a different name for the copy.',
   'Das Dokument ist zu groß zum Speichern.':'The document is too large to save.',
+  'Neues Word-Dokument':'New Word document','Leeres Dokument in einem neuen Tab':'Empty document in a new tab',
   'Nicht gespeicherte Änderungen wurden wiederhergestellt. Speichere sie, um sie zu behalten.':'Unsaved changes were restored. Save them to keep them.',
   'Für dieses Dokument gibt es keine Wiederherstellung nach einem Absturz, dafür ist es zu groß. Bitte bald eine Kopie speichern.':'This document is too large to be recovered after a crash. Please save a copy soon.',
   'Word-Bearbeitung wird geladen…':'Loading Word editing…','Seiten werden aufgebaut…':'Building pages…','Text formatieren':'Format text','Fett (Strg+B)':'Bold (Ctrl+B)','Kursiv (Strg+I)':'Italic (Ctrl+I)','Unterstrichen (Strg+U)':'Underline (Ctrl+U)','Aufzählung':'Bulleted list','Nummerierte Liste':'Numbered list',
@@ -10331,6 +10338,7 @@ $('#bFileMenu').onclick=()=>hmOpen($('#bFileMenu'),[
   {ic:'open',t:'Öffnen',d:'PDF, Markdown oder Word',k:kbOf('open'),run:()=>fileIn.click()},
   {ic:'recent',t:'Zuletzt geöffnet',d:'Deine letzten Dateien',k:kbOf('recent'),hidden:$('#bRecent').hidden,run:()=>openRecent()},
   {ic:'newdoc',t:'Neues Blatt',d:'Oder leere Seiten einfügen',k:kbOf('newDoc'),run:()=>$('#bNew').click()},
+  {svg:PH('file'),t:'Neues Word-Dokument',d:'Leeres Dokument in einem neuen Tab',run:()=>mdNewWord()},
   {ic:'img2pdf',t:'Bilder zu PDF',d:'Fotos von Blättern als PDF, gerade und klar',run:()=>imOpen('files')},
   {h:'Seiten & Dateien'},
   {ic:'merge',t:'PDFs zusammenführen',d:'Mehrere Dateien zu einer',run:()=>$('#bMerge').click()},
@@ -10352,6 +10360,7 @@ $('#bFileMenu').onclick=()=>hmOpen($('#bFileMenu'),[
     {ic:'open',t:'Öffnen',d:'PDF, Markdown oder Word',k:kbOf('open'),run:()=>fileIn.click()},
     {ic:'recent',t:'Zuletzt geöffnet',d:'Deine letzten Dateien',k:kbOf('recent'),hidden:$('#bRecent').hidden,run:()=>openRecent()},
     {ic:'newdoc',t:'Neues Blatt',d:'Leere PDF in einem neuen Tab',k:kbOf('newDoc'),run:()=>openNewDlg('doc')},
+    {svg:PH('file'),t:'Neues Word-Dokument',d:'Leeres Dokument in einem neuen Tab',run:()=>mdNewWord()},
     {h:'Speichern & Bearbeiten',hidden:!!(TAB.md&&TAB.md.ro)},
     {svg:PH('floppy-disk'),t:'Speichern',k:kbOf('save'),hidden:!!(TAB.md&&TAB.md.ro),run:()=>mdSaveCur(false)},
     {ic:'saveas',t:'Speichern unter',d:'Als neue Datei',k:kbOf('saveAs'),hidden:!!(TAB.md&&TAB.md.ro),run:()=>mdSaveCur(true)}],'Datei')}}
