@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-cMPgeYUaSVi5Dj48HYcWkS1aZCpb7/0OhlA2n3YzbgM=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-8NWaenCxoyRrkGe4hvwoM7c8CHa9VdmWrH066iLqr3U=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -9106,7 +9106,7 @@ function dxeToRead(t){const m=t.md;if(!dxeCommit(t)||m.lost)return dxeNo(t);
     dxeTextPut(t,dx,v);m.shown=v;
     await m.vp;m.noView=!!r.big;if(!await dxeView(t))dxViewDrop(m);   // never leave old pages in the reading view
     if(m.ver===v&&!m.typed)mdView(t,'read',t===TAB)}
-    catch(e){console.error(e);toast('Die Leseansicht ließ sich nicht aktualisieren. Deine Änderungen sind im Bearbeitungsmodus noch da.',1)}finally{m.reading=false}})();
+    catch(e){console.error(e);toast('Die Leseansicht ließ sich nicht aktualisieren. Deine Änderungen sind im Bearbeitungsmodus noch da.',1)}finally{m.reading=false;spvDocSoon(t)}})();   // the split column waited meanwhile
   return false}
 for(const[id,f]of[['dxB',()=>dxeFormat('bold')],['dxI',()=>dxeFormat('italic')],['dxU',()=>dxeFormat('underline')],['dxUl',()=>dxeList('bullet')],['dxOl',()=>dxeList('decimal')],
   ['dxUndo',()=>mdHistGo(-1)],['dxRedo',()=>mdHistGo(1)],['dxOut',()=>mdZoom(mdZ-.1)],['dxIn',()=>mdZoom(mdZ+.1)]])$('#'+id).onclick=f;
