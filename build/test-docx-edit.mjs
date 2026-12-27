@@ -196,6 +196,12 @@ try {
     delete ed.save;setLang(l0);return r`);
   ok('A copy over the size limits is called too large, a failed switch to the reading view is not called a failed save (German and English)', /zu gro\u00df zum Speichern/.test(msg[0]) && /Leseansicht/.test(msg[1]) && /too large to save/.test(msg[3]) && /reading view/.test(msg[4]) && msg[2] === 'edit' && msg[5] === 'edit' && !fs.existsSync(D('zu-gross.docx')), msg);
 
+  // ---- a large document: the reading view does not build pages on its own, editing stays possible
+  await openWord('lang.docx', docx(PP(R('Lang ') + R('Absatz.')).repeat(1100)));
+  const big = await viewed(), big2 = await run(`return[TAB.md.noView,!TAB.md.rd.hidden,!TAB.md.noEdit,!$i('mdBtnEdit').disabled]`);
+  ok('A large document stays in the simple reader and can still be edited', big.pages === 0 && big2.every(Boolean), [big.pages, big2]);
+  await run('await tabClose(TAB)');
+
   // ---- Docxodus crashes: only its own tab is affected
   await openWord('nachbar.docx', docx(PP(R('Nachbar.')))); await edit(); await openWord('absturz.docx', docx()); await edit(); await clickAt('Erster', 0); await typeText('WEG ');
   const dead = await run(`const n=TABS.find(t=>t.md&&t.md.name==='nachbar.docx'),a=TAB,ds=[];const say=toast;toast=(...x)=>{if(/abgest\u00fcrzt/.test(x[0]))ds.push(1);return say(...x)};

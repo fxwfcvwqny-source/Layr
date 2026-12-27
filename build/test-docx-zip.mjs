@@ -306,6 +306,7 @@ is('2001 entries', zip([doc(), ...Array.from({ length: 2000 }, (_, i) => ({ name
   whole('too many runs over several paragraphs', tag(Array.from({ length: 10 }, () => `<w:p>${words(3000)}</w:p>`).join('')), 'limit');
   whole('5000 runs in one paragraph', tag(`<w:p>${words(5000)}</w:p>`), 'ok');
   whole('too many runs in one paragraph, text box in between', tag(`<w:p>${words(3000)}<w:txbxContent><w:p/>${wp}</w:txbxContent>${words(3000)}</w:p>`), 'limit');
+  t('edit: the cost of a document is returned for the lower limit of the reading view', checkDocxForEdit(zip([types, doc()])).cost >= 0 && checkDocxForEdit(zip([types, { name: 'word/document.xml', data: '<w:document><w:body>' + '<w:p><w:r/></w:p>'.repeat(1500) + '</w:body></w:document>' }])).cost === 7500);
   t('edit: what the reader refuses stays refused', checkDocxForEdit(zip([types, doc(), { name: 'word/vbaProject.bin' }])).error === 'macro' && checkDocxForEdit(Buffer.from('x')).error === 'bad'); }
 console.log(bad ? bad + ' failed' : 'All fine');
 process.exit(bad ? 1 : 0);

@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-4QFO3dB9ZEKYaLaVRtQII16WsVYQDoSdDdcHHhDBI6s=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-bYiQbG68fCAJyH5e6pTWLyehZDJ/qypLBJMxQKkHy50=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -8978,9 +8978,10 @@ function dxeZoom(t){const m=t.md;if(m.view==='read'){if(m.vw)try{m.vw.setZoom(md
 function dxRead(m){return m.pg||m.rd}
 function dxViewDrop(m){if(m.vw)try{m.vw.close()}catch(e){}if(m.pg)m.pg.remove();m.vw=m.pg=null}
 function dxeView(t){const m=t.md;if(m.noView||!m.rd)return Promise.resolve(false);return m.vp||(m.vp=dxeViewBuild(t).finally(()=>{m.vp=null}))}
-async function dxeViewBuild(t){const m=t.md,here=()=>!!m.rd&&TAB===t;let w=null;
+async function dxeViewBuild(t){const m=t.md,here=()=>!!m.rd&&TAB===t,hint='Seiten werden aufgebaut…';let w=null;
   try{let data;
-    if(m.ed)data=m.ed.save();else{const r=await werkbank.docxEdit(t.id);if(!r||!r.ok)throw new Error(r&&r.error);data=r.data}   // the same checks as for editing
+    if(m.ed)data=m.ed.save();else{const r=await werkbank.docxEdit(t.id,true);if(!r||!r.ok)throw new Error(r&&r.error);data=r.data}   // the same checks as for editing, with a lower size limit
+    if(here())toast(hint);
     const D=await dxeLoad();await mdFrame();if(!here())return false;   // a hidden pane has no size to lay the pages out in: the next visit tries again
     w=mdEl('div','dxe dxe-view');w.tabIndex=0;w.setAttribute('data-noi18n','');w.setAttribute('role','region');dxRegion(w,m);m.pane.prepend(w);   // underneath the other panes
     const vw=await D.createEditor(w,data,{editable:false,paginated:true,headerFooter:true,comments:false,scale:mdZ});
@@ -8991,7 +8992,8 @@ async function dxeViewBuild(t){const m=t.md,here=()=>!!m.rd&&TAB===t;let w=null;
     if(read){w.scrollTop=at*w.scrollHeight;m.sRead=w.scrollTop;if(focus)w.focus({preventScroll:true})}
     if(MF.t===t&&read){MF.cur=-1;mfRun(true)}
     return true}
-  catch(e){console.warn('docxodus view',e);if(w)w.remove();m.noView=true;return false}}
+  catch(e){console.warn('docxodus view',e);if(w)w.remove();m.noView=true;return false}
+  finally{const n=$('.toast');if(n&&n.textContent===tr(hint))animHide(n)}}
 function dxeCheck(t){const m=t.md;if(!m||!m.ed)return;const was=m.dirty;dxeSync(t);m.hu=m.end?[]:[1];m.hr=Array(m.redo).fill(1);
   if(m.dirty!==was){tabRender();mdBar(t)}if(t===TAB){updUndo();dxeBar(m)}if(MF.t===t&&m.view==='edit')mfSoon(true)}
 // takes over the paragraph that is being typed; false = Docxodus refused it (it has put the old text back)
@@ -9028,7 +9030,7 @@ function dxeToRead(t){const m=t.md;if(!dxeCommit(t)||m.lost)return dxeNo(t);
     if(!dx){toast(mdErrText(r&&r.error||'docx-bad',false,true),1);return}
     if(m.urls)for(const u of m.urls)u&&URL.revokeObjectURL(u);
     m.doc.replaceChildren(dx.frag);m.notes=dx.notes;m.images=dx.images;dxImages(m,m.doc);m.shown=v;spvMdSoon(t);
-    await m.vp;m.noView=false;if(!await dxeView(t))dxViewDrop(m);   // never leave old pages in the reading view
+    await m.vp;m.noView=!!r.big;if(!await dxeView(t))dxViewDrop(m);   // never leave old pages in the reading view
     if(m.ver===v&&!m.typed)mdView(t,'read',t===TAB)}
     catch(e){console.error(e);toast('Die Leseansicht ließ sich nicht aktualisieren. Deine Änderungen sind im Bearbeitungsmodus noch da.',1)}finally{m.reading=false}})();
   return false}
@@ -9294,7 +9296,7 @@ Object.assign(I18N_EN,{
   'Kopie speichern':'Save a copy','Die bearbeitete Fassung als neue Word-Datei speichern, das Original bleibt unverändert (Strg+S)':'Save the edited version as a new Word file, the original stays unchanged (Ctrl+S)',
   'Das Original wird nicht überschrieben. Bitte für die Kopie einen anderen Namen wählen.':'The original is not overwritten. Please choose a different name for the copy.',
   'Das Dokument ist zu groß zum Speichern.':'The document is too large to save.',
-  'Word-Bearbeitung wird geladen…':'Loading Word editing…','Text formatieren':'Format text','Fett (Strg+B)':'Bold (Ctrl+B)','Kursiv (Strg+I)':'Italic (Ctrl+I)','Unterstrichen (Strg+U)':'Underline (Ctrl+U)','Aufzählung':'Bulleted list','Nummerierte Liste':'Numbered list',
+  'Word-Bearbeitung wird geladen…':'Loading Word editing…','Seiten werden aufgebaut…':'Building pages…','Text formatieren':'Format text','Fett (Strg+B)':'Bold (Ctrl+B)','Kursiv (Strg+I)':'Italic (Ctrl+I)','Unterstrichen (Strg+U)':'Underline (Ctrl+U)','Aufzählung':'Bulleted list','Nummerierte Liste':'Numbered list',
   'Bitte zuerst Text markieren.':'Please select text first.','Diese Änderung ist an dieser Stelle nicht möglich.':'This change is not possible here.','Word-Dokument bearbeiten':'Edit Word document',
   'Der letzte Absatz ließ sich nicht übernehmen. Bitte prüfen und noch einmal versuchen.':'The last paragraph could not be applied. Please check it and try again.',
   'Die Word-Bearbeitung ist abgestürzt. Bitte neuen Text herauskopieren, den Tab schließen und die Datei neu öffnen.':'Word editing has crashed. Please copy out new text, close the tab and open the file again.',

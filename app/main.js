@@ -492,7 +492,7 @@ handle('save', async (ctx, name, data, saveAs, tab) => {
 // The page only ever sees names and text, never paths. Open: a File from the page (path via webUtils in the preload) or the system dialog.
 // Text files only: .md/.markdown, regular file, <= 10 MB, strict UTF-8 without NUL. BOM and line ending style are remembered per tab and restored on save.
 const { mdWinNameBad, mdLinkOk, mdHostLocal, mdWinPathBad, mdFdMatches } = require('./mdlink.js');
-const { readDocx, checkDocxForEdit, DOCX_MAX_FILE } = require('./docx.js');
+const { readDocx, checkDocxForEdit, DOCX_MAX_FILE, DOCX_MAX_VIEW_COST } = require('./docx.js');
 const MD_MAX = 10 * 1024 * 1024, MD_SLACK = 1024 * 1024, MD_EXT = /\.(md|markdown)$/i, DOCX_EXT = /\.docx$/i;
 const DOCX_MAX_TABS = 20;
 // test hook (unpackaged only): the "dialog" answer is the file name in <dir>/pick.txt (a name inside <dir>), no native dialog; it waits while <dir>/hold exists
@@ -703,20 +703,24 @@ async function mdOpen(ctx, id, p, kind) {
 }
 // Editing a Word document (3.12): the page gets the bytes of the file its tab was opened from, after the checks for the whole package.
 const docxTab = (ctx, id) => { const m = typeof id === 'string' && TAB_RX.test(id) ? ctx.MDS.get(id) : null; return m && m.ro ? m : null; };
-handle('docx-edit', (ctx, id) => {
+// view: for the pages of the reading view, which have a lower limit than editing
+handle('docx-edit', (ctx, id, view) => {
   const m = docxTab(ctx, id); if (!m) return { error: 'tab' };
   const got = readPlain(m.p, DOCX_EXT, DOCX_MAX_FILE);
   if (got.error) return { error: got.error === 'size' ? 'docx-limit' : got.error };
   if (!mdSigSame(got.sig, m.sig)) return { error: 'docx-changed' };   // the reading view shows an older state
   const r = checkDocxForEdit(got.buf);
-  return r.ok ? { ok: true, data: new Uint8Array(got.buf) } : { error: 'docx-edit-' + r.error };
+  if (!r.ok) return { error: 'docx-edit-' + r.error };
+  return view === true && r.cost > DOCX_MAX_VIEW_COST ? { error: 'docx-view-limit' } : { ok: true, data: new Uint8Array(got.buf) };
 });
 // The edited document for the reading view: same reader and limits as for a file
 handle('docx-parts', (ctx, id, data) => {
   if (!docxTab(ctx, id)) return { error: 'tab' };
   if (!(data instanceof Uint8Array)) return { error: 'arg' };
-  const r = readDocx(Buffer.from(data.buffer, data.byteOffset, data.byteLength));
-  return r.ok ? { ok: true, parts: r.parts, images: r.images } : { error: 'docx-' + r.error };
+  const buf = Buffer.from(data.buffer, data.byteOffset, data.byteLength), r = readDocx(buf);
+  if (!r.ok) return { error: 'docx-' + r.error };
+  const c = checkDocxForEdit(buf), big = c.ok ? c.cost > DOCX_MAX_VIEW_COST : c.error === 'limit';   // too large for pages in the reading view
+  return { ok: true, parts: r.parts, images: r.images, big };
 });
 // "Save a copy": the only way a .docx is ever written. The place always comes from the system dialog; the original and every open file are refused.
 handle('docx-copy', async (ctx, id, data) => {

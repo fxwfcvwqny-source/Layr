@@ -300,6 +300,8 @@ const DOCX_MAX_OTHER = 50 * MB, DOCX_MAX_DEPTH = 200;
 // Opening blocks the window. Measured: 1.4 ms per paragraph, 0.35 ms per run, and more than in proportion for many cells or for many runs in one
 // paragraph. A paragraph and a cell count as 4 runs: 30000 is about 10 s, e.g. 5000 paragraphs with 2 runs each.
 const DOCX_MAX_EDIT_COST = 30000, DOCX_MAX_PARA_RUNS = 5000;
+// The reading view builds its pages without being asked: only up to about 2 s, above that the simple reader stays.
+const DOCX_MAX_VIEW_COST = 6000;
 const XML_NAME = /\.(xml|rels|vml)$/i;
 // Deepest element nesting; the parser behind Docxodus works recursively. Comments, CDATA and instructions do not count.
 // visit(tag, depth) gets every start tag without its brackets and the beginning of every end tag; depth is the one of the element.
@@ -371,7 +373,7 @@ function checkDocxForEdit(buffer) {
         if (info.width > DOCX_MAX_SIDE || info.height > DOCX_MAX_SIDE || info.width * info.height > DOCX_MAX_PIXELS || pixels > DOCX_MAX_PIXELS_TOTAL) return fail('limit');
       }
     }
-    return r;
+    return { ...r, cost };
   } catch (e) { return fail('bad'); }
 }
-module.exports = { readDocx, checkDocxForEdit, DOCX_MAX_FILE, readIndex, inflate };   // the last two: tests
+module.exports = { readDocx, checkDocxForEdit, DOCX_MAX_FILE, DOCX_MAX_VIEW_COST, readIndex, inflate };   // the last two: tests
