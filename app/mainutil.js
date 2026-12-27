@@ -37,6 +37,7 @@ function openQueue(deliver, overflow = () => {}, max = OPEN_MAX) {
   const flush = () => { while (ready && !held && q.length) deliver(q.shift()); };
   return { push(x) { if (closed) return; if (ready && !held) return deliver(x); if (q.length >= max) return overflow(); q.push(x); },
     setReady(on) { ready = on; if (on) closed = false; flush(); },
+    ready() { return ready; },   // the page listens
     hold(on) { held = on; flush(); },   // the close question is open
     take() { return q.splice(0); },   // the window closes: what still waits goes elsewhere
     close() { ready = false; closed = true; q.length = 0; } };   // the page is gone for good

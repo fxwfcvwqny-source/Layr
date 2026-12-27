@@ -456,6 +456,42 @@ try {
     ok(`Move into a window: a ${how === 'fail' ? 'render failure' : how} leaves it open and the file with the source`, r === false && n === 2 && !got.length && !!dup?.dup && (await src.run('return mds()')).join() === 'into.md', [r, n, got, dup]);
     fs.rmSync(fault);
   }
+
+  // the page chooses an existing window by its id
+  fs.writeFileSync(D('peer.md'), 'peer\n'); await dst.open('peer.md');
+  const listA = await src.ev('werkbank.tabWindows()'), listB = await dst.ev('werkbank.tabWindows()');
+  const bare = l => l.length === 1 && J(Object.keys(l[0])) === J(['id', 'name']) && !J(l).includes(dir) && !/[\\/]/.test(l[0].name);
+  ok('Move target: the list gives id and file name of the other windows, no path', bare(listA) && bare(listB) && listB[0].name === 'a.pdf' && listA[0].id !== listB[0].id, [listA, listB]);
+  const idB = listA[0].id, idA = listB[0].id;
+  const ticketTo = (w, name, to) => w.run(`return await werkbank.tabTicket(md(${J(name)}).id,false,${J(to)})`);
+  const stay = async () => [(await src.run('return mds()')).join(), (await dst.run('return mds()')).join()];
+  const both = J(['into.md', 'peer.md']), refused = r => r?.error === 'target';
+  const bad = [await ticketTo(src, 'into.md', '0123456789abcdef01'), await ticketTo(src, 'into.md', idA), await ticketTo(src, 'into.md', ''), await src.ev(`werkbank.tabTicket(TABS.find(t=>t.kind!=='md').id,false,${J(idB)})`)];
+  ok('Move target: an unknown id, the own window and a PDF tab are refused, the tabs stay', bad.every(refused) && J(await stay()) === both, bad);
+  await src.ev(`werkbank.winTest('installing','1')`);
+  const upd = await ticketTo(src, 'into.md', idB);
+  await src.ev(`werkbank.winTest('installing','0')`);
+  ok('Move target: refused while an update is being installed', upd?.error === 'install' && J(await stay()) === both, upd);
+  const loading = await src.run(`const before=(await werkbank.tabWindows()).map(x=>x.id);await werkbank.winTest('open');const n=(await werkbank.tabWindows()).find(x=>!before.includes(x.id));return await werkbank.tabTicket(md('into.md').id,false,n.id)`);
+  const extra = await attach(); await extra.ev(`setTimeout(()=>werkbank.winTest('close'),100)`); await count(2);
+  ok('Move target: a window that is still loading is refused', refused(loading), loading);
+  const kA = await ticketTo(src, 'into.md', idB), kB = await ticketTo(dst, 'peer.md', idA);
+  fs.writeFileSync(fault, 'hold');
+  const first = src.ev(`werkbank.tabWindow(${J(kA)})`); await sleep(3000);
+  const back = [await dst.ev(`werkbank.tabWindow(${J(kB)})`), await ticketTo(dst, 'peer.md', idA)];
+  fs.writeFileSync(fault, 'fail');
+  const firstR = await first; await sleep(1500); fs.rmSync(fault);
+  ok('Move target: B->A is refused while A->B runs, the tabs stay', typeof kA === 'string' && typeof kB === 'string' && back[0] === false && refused(back[1]) && firstR === false && J(await stay()) === both, [back, firstR, await stay()]);
+  const moved = await src.run(`const id=md('into.md').id,k=await werkbank.tabTicket(id,false,${J(idB)});return [await werkbank.tabWindow(k),await werkbank.tabWindow(k)]`);
+  await sleep(1000);
+  ok('Move target: the chosen window takes the tab, the used ticket does nothing more', J(moved) === J([true, false]) && (await count(2)) === 2 && (await dst.run('return mds()')).join() === 'peer.md,into.md', [moved, await stay()]);
+  await dst.run(`type(md('peer.md'),'typed\\n')`);
+  await src.open('two.md');
+  fs.writeFileSync(D('close.txt'), '2 8000');
+  await dst.ev(`setTimeout(()=>werkbank.winTest('close'),100)`); await sleep(1500);
+  const closing = await ticketTo(src, 'two.md', idB);
+  ok('Move target: a window that asks about closing is refused', refused(closing), closing);
+  await sleep(8000); fs.rmSync(D('close.txt'));
   }
 
   // second start and close all while a window asks "save changes?"

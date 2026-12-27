@@ -19,6 +19,7 @@ let frontCtx = null;                // the window that had the focus last: files
 const earlyOpens = [];              // files of a second start that arrive before the first window exists
 function newContext(win, file) {
   const ctx = { win,
+    id: crypto.randomBytes(9).toString('hex'),   // names this window to the other pages (tab-windows)
     currentFile: null,              // Pfad der geöffneten Originaldatei
     savedPath: null,                // Zieldatei für Speichern/Autospeichern
     curSig: null,                   // signature of that file when Layr last read or wrote it (see changedOutside)
@@ -34,7 +35,7 @@ function newContext(win, file) {
     docxBusy: false, mdLinkBusy: false,   // one Word document / one link question at a time per window
     allowClose: false, closing: false,
     closeAsk: false,                // the "save changes?" question is open: autosave must not decide for the user
-    move: null,                     // a tab on its way into its own window: { t: ticket, p: path, data: bytes, sig: signature of these bytes, saved }, or for Markdown and Word { t, p, id: tab }; at: where it was dropped
+    move: null,                     // a tab on its way into its own window: { t: ticket, p: path, data: bytes, sig: signature of these bytes, saved }, or for Markdown and Word { t, p, id: tab }; at: where it was dropped; into: id of an existing window to go to
     dropAt: null,                   // mouse pointer when a tab was dropped outside the window
     moveIn: null,                   // the other side, in the window the tab goes to: { p, id, from: context of the window it leaves, fresh: the window was opened for it, t: its open ticket, end(ok) } until the file is open here
     moveFailed: false,              // the move into this window failed while "close all" was asking: closed once that is cancelled
@@ -388,7 +389,20 @@ handle('doc-key', ctx => { const p = ctx.savedPath || ctx.currentFile; return p 
 // Move a saved tab into its own window: the page asks for a ticket, closes the tab, then trades the ticket for the window. No path ever reaches the page.
 // The file is read here, while the tab is still there: if that fails, nothing is closed. No new window while an update is being installed.
 listen('tab-drop', ctx => { ctx.dropAt = screen.getCursorScreenPoint(); });   // at once: the pointer moves on while the ticket is made
-handle('tab-ticket', async (ctx, id, dropped) => {
+// Target of a move: another window that is there to take a tab. None while either side is already part of a handover (A->B and B->A would wait for each other).
+const inHandover = x => !!x.moveIn || [...CTX.values()].some(y => y.moveIn && y.moveIn.from === x);
+const moveTarget = (ctx, id) => {
+  const n = typeof id === 'string' ? [...CTX.values()].find(x => x.id === id) : null;
+  if (!n || n === ctx || n.win.isDestroyed() || n.dead || n.closing || n.closeAsk || n.allowClose) return null;
+  const wc = n.win.webContents;
+  return wc.isCrashed() || wc.isLoading() || !n.opens.ready() || inHandover(ctx) || inHandover(n) ? null : n;
+};
+// the other windows by id and file name only
+handle('tab-windows', ctx => [...CTX.values()].filter(x => x !== ctx).map(x => {
+  const p = x.savedPath || x.currentFile || [...x.MDS.values()].map(m => m.p)[0];
+  return { id: x.id, name: p ? path.basename(p) : '' };
+}));
+handle('tab-ticket', async (ctx, id, dropped, into) => {
   const at = dropped === true ? ctx.dropAt : null;
   ctx.move = null; ctx.dropAt = null;
   if (typeof id !== 'string' || !TAB_RX.test(id)) return null;
@@ -397,10 +411,11 @@ handle('tab-ticket', async (ctx, id, dropped) => {
   const md = ctx.MDS.get(id), d = id === ctx.activeTab ? { c: ctx.currentFile, s: ctx.savedPath } : ctx.DOCS.get(id), p = md ? md.p : d && (d.s || d.c);
   if (!p) return null;
   if (installing()) return { error: 'install' };
+  if (into !== undefined && (!md || !moveTarget(ctx, into))) return { error: 'target' };   // only Markdown and Word can go into an existing window so far
   if (md) {   // only the path goes on; the new window reads the file itself (md-open-ticket)
     let now = null; try { const st = fs.statSync(p); if (!st.isFile()) throw new Error('type'); fs.accessSync(p, fs.constants.R_OK); now = mdSig(st); } catch (e) { return { error: 'read' }; }
     if (!mdSigSame(md.sig, now)) return { error: 'changed' };
-    ctx.move = { t: crypto.randomBytes(9).toString('hex'), p, id, at };
+    ctx.move = { t: crypto.randomBytes(9).toString('hex'), p, id, at, into };
     return ctx.move.t;
   }
   let data, sig;
@@ -414,7 +429,11 @@ const dropPlace = (ctx, m) => m.at ? placeWindow(m.at, ctx.win.getNormalBounds()
 // one ticket, one try: any call drops the bytes kept for it
 handle('tab-window', (ctx, t) => {
   const m = ctx.move; ctx.move = null;
-  if (m && m.id && t === m.t && !installing()) return docWindow(ctx, m);
+  if (m && m.id && t === m.t && !installing()) {
+    if (m.into === undefined) return docWindow(ctx, m);
+    const n = moveTarget(ctx, m.into);   // asked again: the target may have changed since the ticket was made
+    return n ? moveInto(ctx, m, n, false) : false;
+  }
   if (!m || m.id || t !== m.t || installing() || dupOf(null, m.p)) return false;   // dupOf: the tab still holds the file, or another window took it meanwhile
   try { createWindow(m.p, m.saved, m.data, m.sig, dropPlace(ctx, m)); return true; } catch (e) { crashLog('Neues Fenster: ' + e.message); return false; }
 });
