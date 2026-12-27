@@ -433,6 +433,12 @@ try {
     for (let i = 0; i < 16; i++) { await typeText('DAUER '); await sleep(900); }
     const got = draftText('dauernd.docx').includes('DAUER');
     ok('Typing without a pause gets a draft too', got); }
+  // the file a new document was saved to counts as open in its tab
+  { await fresh(); await run(`await mdNewWord();for(let i=0;i<300&&!(TAB.md&&TAB.md.ed);i++)await w(100);await w(300);return 1`);
+    pick('neu-a.docx'); await run(`return await mdSaveCur(false)`); await openWord('daneben.docx', docx());
+    const n = await run(`return TABS.filter(t=>t.md).length`); const o = await open('neu-a.docx', 'docx');
+    const got = await run(`await w(300);return[TABS.filter(t=>t.md).length,TAB.md.name,!!TAB.md.untitled]`);
+    ok('A saved new document cannot be opened a second time', o === false && got[0] === n && got[1] === 'neu-a.docx' && got[2], [o, n, got]); }
 } catch (e) { ok('Run without an exception', false, String(e && e.stack || e)); }
 await kill();
 for (const d of [profile, dir]) try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) {}

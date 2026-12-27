@@ -154,7 +154,7 @@ const samePath = (a, b) => { if (!a || !b) return false; const win32 = process.p
 // one file under two paths (hard link, second mount) that samePath cannot see; some file systems report no inode (0)
 const sameFile = (a, b) => { try { const x = fs.statSync(a, { bigint: true }), y = fs.statSync(b, { bigint: true }); return x.ino !== 0n && x.ino === y.ino && x.dev === y.dev; } catch (e) { return false; } };
 // the window (other than ctx) that has this file open; asking for a file that is open elsewhere brings that window to the front
-const holderOf = (ctx, p) => [...CTX.values()].find(x => x !== ctx && ([...x.MDS.values()].some(m => samePath(m.p, p)) ||
+const holderOf = (ctx, p) => [...CTX.values()].find(x => x !== ctx && ([...x.MDS.values()].some(m => samePath(m.p || m.out, p)) ||
   [...x.DOCS.values(), { c: x.currentFile, s: x.savedPath }, { c: x.initialFile }].some(d => samePath(d.s, p) || (!d.s && samePath(d.c, p))))) || null;
 // for a second start: the window that has the file open, else the one used last; a crashed one only if there is nothing else
 // Without a holder, a window that is closing or asking about it is left alone if there is another one
@@ -502,7 +502,7 @@ const mdTestPick = () => { try { const n = fs.readFileSync(path.join(MD_TEST_DIR
 // a path that a PDF tab or another Markdown tab already uses (never open it twice, never write over it)
 function mdClash(ctx, p, id) {
   for (const x of CTX.values()) {
-    for (const [k, m] of x.MDS) if ((x !== ctx || k !== id) && samePath(m.p, p)) return k;
+    for (const [k, m] of x.MDS) if ((x !== ctx || k !== id) && samePath(m.p || m.out, p)) return k;   // out: where a new document was saved
     if (samePath(x.savedPath, p) || samePath(x.currentFile, p)) return x.activeTab || 'pdf';
     for (const [k, d] of x.DOCS) if (samePath(d.s, p) || samePath(d.c, p)) return k;
   }
