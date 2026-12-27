@@ -422,6 +422,11 @@ try {
   ok('Save As over old notes from a file without any: none are left', J(o1) === J([['', ''], null, null]) && rd('old.md') === '# neu\n', o1);
   const o2 = await over2('halb.md', 'nur Notiz');
   ok('Save As over old notes: the target gets notes and tasks of the source as one unit', J(o2) === J([['nur Notiz', ''], 'nur Notiz', null]), o2);
+  // Save on an unchanged document retries the notes that local storage refused
+  fs.writeFileSync(D('retry.md'), '# nochmal\n'); await open('retry.md'); await sleep(500);
+  const rt = await run(`${ST}const real=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(String(k).startsWith('pdfwerkbank:md:'))throw new DOMException('full','QuotaExceededError');return real.call(this,k,v)};
+    $i('ntText').value='erst abgelehnt';$i('ntText').dispatchEvent(new Event('input'));addTask('später');await w(700);const r=[st()[2]];Storage.prototype.setItem=real;await mdSaveCur(false);r.push(st(),kept(),toastText().includes('Keine Änderungen'));await tabClose(TAB);return r`);
+  ok('Save writes held-back notes and tasks', J(rt) === J(['Nicht gespeichert', ['erst abgelehnt', 'später', 'In Layr gespeichert', false], ['erst abgelehnt', '[{"t":"später","d":false}]'], true]), rt);
 } catch (e) { ok('Lauf ohne Ausnahme', false, String(e && e.stack || e)); }
 await kill();
 for (const d of [profile, dir]) try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) {}

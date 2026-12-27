@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-K0nGWroQH2QNq9YcUze39bg6nops16EqiYn8PrWxbxA=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-jwQ5Zhp+8krKRsog14xE8lUbyyCxPlON07uLfUwcxg8=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -9056,7 +9056,8 @@ function mdLinkAux(e){const a=e.target&&e.target.closest?e.target.closest('a[dat
 function mdLinkKey(e){const a=e.target;if((e.key==='Enter'||e.key===' ')&&a&&a.matches&&a.matches('a[data-md-url]'))mdLinkGo(e,a)}
 // Saving: a document that was not changed is never written back (Save as still allows a copy). Mixed line endings are announced once before the first save.
 // quiet = called while closing the app (no hints, no second click)
-async function mdSaveTab(t,saveAs,quiet){const m=t&&t.md,W=window.werkbank;if(m&&m.saving)await m.saving;if(m&&m.ro){if(!quiet)toast('Word-Dateien werden nur gelesen.');return false}if(!m||!m.ta||!W||!W.mdSave||m.busy)return false;
+async function mdSaveTab(t,saveAs,quiet){if(t===TAB)tkFlush();ntFlush();   // Save also retries notes that local storage refused
+  const m=t&&t.md,W=window.werkbank;if(m&&m.saving)await m.saving;if(m&&m.ro){if(!quiet)toast('Word-Dateien werden nur gelesen.');return false}if(!m||!m.ta||!W||!W.mdSave||m.busy)return false;
   mdDirtyCheck(t,true);
   if(!saveAs&&!m.dirty){if(m.paused){m.paused=false;mdBar(t)}if(!quiet)toast(m.nt?'Die Notizen ließen sich nicht speichern.':'Keine Änderungen zu speichern.',m.nt?1:0);return true}
   if(!quiet&&m.mixed&&!m.warned){m.warned=true;toast('Diese Datei hat gemischte oder veraltete Zeilenenden. Beim Speichern werden sie vereinheitlicht. Zum Speichern noch einmal auf Speichern klicken.');return false}
