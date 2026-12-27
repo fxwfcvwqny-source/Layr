@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-h36alJ1TwsjPxCFu+g5CfYYIkfef/6Xre24H7KwIsaM=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-DEcU3XQVqg1sRvXO6/lInX9h95TlHKIxG8M2F32YYdU=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -5389,7 +5389,7 @@ function recPut(){for(const d of[...recDirty(),...recBusy()])for(const k of recK
     try{const I=lkIdxGet();if(recGone.has(k+':due')&&!(k in I)){I[k]=recGone.get(k+':due');localStorage.setItem('pdfwerkbank:cardsdue',JSON.stringify(I))}}catch(x){}}
   recGone.clear();for(const d of recDirty())if(d===S)saveRun();else try{recWrite(d,JSON.stringify(d.objs))}catch(e){}}
 // rev: what the user agreed to throw away (see __wbState); refused when something was changed since, or when this runs after main stopped waiting (until)
-window.__wbDiscard=(rev,until)=>{if(Date.now()>until)return false;closeEditor();tkFlush();ntFlush();if(Date.now()>until||(S.rev||0)+mdRev!==rev)return false;recOff=true;clearTimeout(saveT);saveT=0;[...recDirty(),...recBusy()].forEach(d=>recDiscard(d));return true};
+window.__wbDiscard=(rev,until)=>{if(Date.now()>until)return false;closeEditor();tkFlush();ntFlush();if(Date.now()>until||(S.rev||0)+mdRev!==rev)return false;recOff=true;clearTimeout(saveT);saveT=0;[...recDirty(),...recBusy()].forEach(d=>recDiscard(d));TABS.forEach(ntLeft);return true};
 function recForget(){try{const k=storeKey();if(!recUsed().has(k)){localStorage.removeItem(k);localStorage.removeItem(k+':b')}}catch(e){}}
 function recDrop(keys){try{const used=recUsed();
   keys=keys.filter(k=>!used.has(k)); // another open tab still needs its own
@@ -6801,7 +6801,17 @@ function ntState(dirty){const ns=document.getElementById('ntState');if(!ns)retur
 function ntHold(t,suf,v){const m=t.md;try{if(v)localStorage.setItem(ntBase(t)+suf,v);else localStorage.removeItem(ntBase(t)+suf)}catch(e){(m.nt||(m.nt={}))[suf]=v;return false}
   if(m.nt){delete m.nt[suf];if(!Object.keys(m.nt).length)m.nt=null}return true}
 function ntMarks(t){mdBar(t);tabRender()}
-function ntKeep(suf,v){const t=NTT,had=!!t.md.nt,ok=ntHold(t,suf,v);ntState(false);if(had||!ok)ntMarks(t);if(!ok){mdRev++;toast('Die Notizen ließen sich nicht speichern.',1)}}
+// a new document that was never saved: its notes and tasks live only under its own key; they make the tab unsaved, a deliberate discard removes them
+const NT_SUF=[':notes',':tasks'],ntNew=m=>!!m&&!!m.untitled&&m.key.startsWith('untitled:');
+const ntOnly=t=>ntNew(t.md)&&(!!t.md.nt||NT_SUF.some(s=>{try{return!!localStorage.getItem(ntBase(t)+s)}catch(e){return false}}));
+function ntForget(key){for(const s of NT_SUF)try{localStorage.removeItem('pdfwerkbank:md:'+key+s)}catch(e){}}
+// a tab that goes without saving: notes stay when its draft does (crashed editor)
+const ntLeft=t=>{if(t.md&&ntNew(t.md)&&!t.md.dead)ntForget(t.md.key)};
+// notes of a never saved document changed: the recovery draft must exist, also while the text is untouched
+function ntDraft(t){const m=t.md;mdRev++;
+  if(m.ed)dxeCheck(t);else if(m.seed&&!m.restored){if(ntOnly(t)){m.hasDraft=true;werkbank.docxDraft(t.id,m.seed).catch(()=>{})}else if(m.hasDraft)dxeSaved(t)}
+  tabRender();mdBar(t)}
+function ntKeep(suf,v){const t=NTT,had=!!t.md.nt,ok=ntHold(t,suf,v);ntState(false);if(had||!ok)ntMarks(t);if(ntNew(t.md))ntDraft(t);if(!ok){mdRev++;toast('Die Notizen ließen sich nicht speichern.',1)}}
 function ntRetry(){for(const t of TABS){if(!(t.md&&t.md.nt))continue;for(const[suf,v]of Object.entries(t.md.nt))ntHold(t,suf,v);if(!t.md.nt){if(t===NTT)ntState(false);ntMarks(t)}}}
 function ntDoc(t){const md=t&&t.kind==='md'?t:null,k=md?ntBase(md):'';if(k===NTK){NTT=md;return}ntFlush();tkFlush();
   if(!k&&notesIsOpen())notesOpen(false);NTK=k;NTT=md;const get=suf=>{const v=md.md.nt&&md.md.nt[suf];if(v!=null)return v;try{return localStorage.getItem(k+suf)||''}catch(e){return''}};
@@ -8800,11 +8810,12 @@ async function tabOpenWith(fn,noReuse){const h=await tabOpen_(noReuse);let r=fal
   return true}
 // openPdf meldet keinen Fehler zurück; geklappt hat es, wenn danach andere Bytes geladen sind
 async function tabLoad(bytes,name,opt){const b0=S.bytes;await openPdf(bytes,name,opt);return S.bytes!==b0}
-const tabDirty=t=>t.kind==='md'?!!(t.md&&(t.md.ed&&dxeSync(t),t.md.dT&&mdDirtyCheck(t,true),t.md.dirty||!!t.md.nt)):t===TAB?!!(S.dirty&&!S.sample&&S.bytes)||!!((saveLock||!S.bytes)&&t.snap&&t.snap.dirty&&!t.snap.sample):!!(t.snap&&t.snap.dirty&&!t.snap.sample);   // while loading, the target's changes are still only in its snapshot
+const tabDirty=t=>t.kind==='md'?!!(t.md&&(t.md.ed&&dxeSync(t),t.md.dT&&mdDirtyCheck(t,true),t.md.dirty||!!t.md.nt||ntOnly(t))):t===TAB?!!(S.dirty&&!S.sample&&S.bytes)||!!((saveLock||!S.bytes)&&t.snap&&t.snap.dirty&&!t.snap.sample):!!(t.snap&&t.snap.dirty&&!t.snap.sample);   // while loading, the target's changes are still only in its snapshot
 function tabSwitch(t){return tabGate(()=>tabSwitch_(t))}
 function tabStep(d){if(TABS.length<2)return;const k=TABS.indexOf(TAB);tabSwitch(TABS[(k+d+TABS.length)%TABS.length])}
 function tabClose(t){if(!t)return;return tabGate(async()=>{armOff();lnPreOff();
   if(t.md&&t.md.saving)await t.md.saving;   // a running Markdown autosave ends first, then the tab may be clean
+  if(t===TAB&&t.kind==='md'){tkFlush();ntFlush()}   // a note still being typed counts
   if(tabDirty(t)&&tabArm!==t){tabArm=t;setTimeout(()=>{if(tabArm===t)tabArm=null},4000);toast(tr('Nicht gespeichert. Zum Schließen ohne Speichern noch einmal auf × klicken.'));return}
   const lost=t.kind!=='md'&&tabDirty(t),disc=lost&&t===TAB;tabArm=null;const k=TABS.indexOf(t);if(k<0)return;
   if(disc&&S.bytes){clearTimeout(saveT);saveT=0;recKeep(recKeysOf(S));recForget();recDrop(S.recOld||[])}   // discarded on purpose: no recovery snapshot of this tab stays behind (recPut brings it back when the tab stays)
@@ -8884,7 +8895,7 @@ window.__wbSaveForClose=async()=>{const stay=m=>{toast(tr(m),1);return false},pw
   closeEditor();ntFlush();
   const saveCur=async()=>{if(!(S.dirty&&!S.sample&&S.bytes))return true;if(S.autoSave){if(await autoSaveNow())return true}return save()};
   if(!await saveCur())return false;   // the tab in front first: the loop below leaves it and skips whatever is in front
-  for(const t of TABS.slice()){if(t.kind==='md'&&tabDirty(t)&&t.md.dirty&&!await mdSaveTab(t,false,true))return false}   // Markdown tabs are saved in place (md-save), no tab switch needed
+  for(const t of TABS.slice()){if(t.kind==='md'&&tabDirty(t)&&(t.md.dirty||ntOnly(t))&&!await mdSaveTab(t,false,true))return false}   // Markdown tabs are saved in place (md-save), no tab switch needed
   for(const t of TABS.slice()){if(t===TAB||t.kind==='md'||!tabDirty(t))continue;await tabSwitch(t);if(TAB!==t||!S.bytes)return stay('Noch nicht alles gespeichert. Layr bleibt offen.');if(!await saveCur())return false}
   if(!await saveCur())return false;
   if(TABS.some(tabDirty))return stay('Noch nicht alles gespeichert. Layr bleibt offen.');
@@ -9032,7 +9043,7 @@ async function dxeOpen(t){const m=t.md;if(m.opening||m.noEdit)return;m.opening=t
   finally{m.opening=false}}
 // brings m.dirty up to date without drawing anything
 function dxeSync(t){const m=t.md;if(!m.ed)return;if(!m.dead)try{const v=m.ed.version;if(v!==m.ver){m.ver=v;m.end=false;mdRev++;if(!m.hist)m.redo=0}}catch(e){dxeDead(t,e)}
-  m.dirty=!!m.dead||!!m.lost||m.typed||m.ver!==m.base}
+  m.dirty=!!m.dead||!!m.lost||m.typed||m.ver!==m.base||ntOnly(t)}
 // Docxodus threw an exception: nothing can be read from it any more. The tab stays unsaved and is not asked again, so the other tabs go on working
 const DXE_DEAD='Die Word-Bearbeitung ist abgestürzt. Bitte neuen Text herauskopieren. Der zuletzt gesicherte Entwurf bleibt erhalten: Datei neu öffnen, bei einem neuen Dokument Layr neu starten.';
 function dxeDead(t,e){const m=t.md;console.error(e);if(m.dead)return;m.dead=true;werkbank.mdDraftKeep(t.id);toast(DXE_DEAD,1)}
@@ -9073,7 +9084,7 @@ function dxeCheck(t){const m=t.md;if(!m||!m.ed)return;const was=m.dirty;dxeSync(
    for this tab; an older draft stays and a note says so. */
 const DXD_IDLE=3000,DXD_SLOW=500;
 function dxePlan(t){const m=t.md,k=m.ver+':'+m.inp;if(m.dead||m.noRec||k===m.dk)return;m.dk=k;clearTimeout(m.aT);m.aT=setTimeout(()=>dxeKeep(t),m.wait||DXD_IDLE)}
-async function dxeKeep(t){const m=t.md;m.aT=0;if(!m.ed||m.dead||!m.dirty)return;
+async function dxeKeep(t){const m=t.md;m.aT=0;if(!m.ed||m.dead||!m.dirty){m.dk=null;return}
   if(m.composing){m.aT=setTimeout(()=>dxeKeep(t),DXD_IDLE);return}
   if(m.typed&&!dxeCommit(t)){m.dk=null;dxePlan(t);return}
   clearTimeout(m.aT);m.aT=0;m.dk=m.ver+':'+m.inp;   // the commit has planned this state once more
@@ -9119,8 +9130,8 @@ async function dxeSave(t){const m=t.md;if(m.busy)return false;if(!dxeCommit(t)||
   if(r&&r.none)return false;                           // dialog cancelled
   if(!r||!r.ok){toast(mdErrText(r&&r.error,true),1);return false}
   if(!m.rd)return true;                                // tab was closed meanwhile
+  if(m.untitled){const old=ntNew(m)?m.key:'';m.name=String(r.name);ntMoved(t,r.key,true);if(old&&!m.nt)ntForget(old)}   // a new document: its notes go to the file (first, they no longer make it unsaved)
   m.restored=false;if(m.ed){m.base=v;dxeCheck(t)}else m.dirty=false;
-  if(m.untitled){m.name=String(r.name);ntMoved(t,r.key,true)}   // a new document: its notes go to the file
   if(!m.dirty)dxeSaved(t);tabRender();mdBar(t);
   toast(m.untitled?`Gespeichert als „${r.name}“.`:`Gespeichert als „${r.name}“. Das Original ist unverändert.`);return !m.dirty}
 /* "Export as PDF": copies of the sheets on screen go into the print view, one named page per sheet, so size and margins of every section stay as shown;
@@ -9184,7 +9195,7 @@ async function tabMainDrop(t){const y=TABS.find(x=>x!==t&&x.kind!=='md');
   tabMainClose(t.id)}
 async function mdClose(t,k){
   if(t.md){clearTimeout(t.md.aT);t.md.aT=0}
-  const end=()=>{if(window.werkbank&&werkbank.mdDraftDrop)werkbank.mdDraftDrop(t.id);mdDrop(t);tabMainClose(t.id)};   // closed on purpose: a clean or discarded tab keeps no draft
+  const end=()=>{ntLeft(t);if(window.werkbank&&werkbank.mdDraftDrop)werkbank.mdDraftDrop(t.id);mdDrop(t);tabMainClose(t.id)};   // closed on purpose: a clean or discarded tab keeps no draft
   if(TABS.length===1){   // last tab: a new blank sheet takes its place (same as closing the last PDF tab)
     TABS.splice(0,1);end();const nt={id:tabNewId(),snap:null};TABS.push(nt);TAB=nt;LASTPDF=null;mdShow(null);await tabMain(nt.id);
     tabSame=true;try{await openBlank()}finally{tabSame=false}return}

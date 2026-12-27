@@ -238,6 +238,7 @@ Windows-Skalierung: vorab notieren (Einstellungen, Anzeige) und möglichst bei 1
 - [ ] .md und .docx: Notiz und Aufgabe über den Griff rechts oder N anlegen → Anzeige "In Layr gespeichert", die Datei bleibt unverändert. Zweite Datei hat eigene Notizen; nach Neustart sind sie noch da; bei "Speichern unter" (.md, neues Word-Dokument) gehen sie mit.
 - [ ] .docx bearbeiten → "Kopie speichern" → neue Datei, das Original bleibt unverändert; das Original als Ziel wird abgelehnt.
 - [ ] "+" bzw. Datei → "Neues Word-Dokument" → leeres A4-Blatt, tippen, "Speichern unter" → Datei lässt sich in Word öffnen.
+- [ ] "Neues Word-Dokument", nur eine Notiz oder Aufgabe anlegen, nichts tippen → Tab gilt als ungespeichert; "×" und Beenden fragen nach; nach einem Absturz sind Dokument und Notiz wieder da.
 - [ ] .docx ändern, 5 s warten, Layr hart beenden, neu starten → Tab kommt mit dem Text zurück und gilt als nicht gespeichert. Dasselbe, aber die Originaldatei vor dem Neustart ändern bzw. löschen → Hinweis, dass sie geändert wurde bzw. fehlt.
 - [ ] Ungespeicherten Word-Tab mit "×" (zweimal) oder beim Beenden mit "Nicht speichern" verwerfen → nach dem Neustart kommt nichts zurück.
 - [ ] Word-Dokument mit Hoch- und Querformat → "Als PDF exportieren" → gleiche Seitenzahl und -größen wie am Bildschirm; Web- und Mail-Links funktionieren, andere Links sind nicht klickbar.

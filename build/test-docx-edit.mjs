@@ -393,6 +393,28 @@ try {
   await run(`dxeCommit(TAB);const t=TAB,real=tabEnter;tabEnter=async()=>false;try{await tabClose(t);await tabClose(t)}finally{tabEnter=real}return TABS.includes(t)`); await sleep(5000);
   const k5c = draftText('bleibt.docx').includes('OFFEN');
   ok('A draft is planned again after a failed write, a refused paragraph and a close that was given up', k5a && k5b && k5c, [k5a, k5b, k5c]);
+  // a new, never saved document with nothing but notes is unsaved: tab, window and crash keep it; a discard removes its notes
+  await fresh();
+  const newDoc = () => run(`await mdNewWord();for(let i=0;i<300&&!(TAB.md&&TAB.md.ed);i++)await w(100);await w(300);return TAB.md.key`);
+  const note = v => run(`$i('ntText').value=${J(v)};$i('ntText').dispatchEvent(new Event('input'));await w(700);return tabDirty(TAB)`);
+  const keys = () => run(`return Object.keys(localStorage).filter(k=>k.includes('untitled:'))`);
+  const word = () => run(`return TABS.filter(t=>t.md).length`);
+  // asks the window to close, like its close button (window.close() of the page would skip the question)
+  const closeWindow = async () => { const b = new WebSocket((await (await fetch(`http://127.0.0.1:${PORT}/json/version`)).json()).webSocketDebuggerUrl);
+    await new Promise((res, rej) => { b.onopen = res; b.onerror = rej; }); b.send(J({ id: 1, method: 'Browser.close' })); await sleep(500); try { b.close(); } catch (e) {} };
+  await newDoc(); const ue1 = await note('NUR NOTIZ'), ue2 = await note(''); await note('NUR NOTIZ');
+  const uc1 = await run(`await tabClose(TAB);await w(300);return[TABS.filter(t=>t.md).length,toastText()]`);
+  await sleep(4000); await kill(); await start(); await run(`$i('langDlg').hidden=true;flip(false);await w(1000)`);
+  const uc2 = await run(`const t=TABS.find(t=>t.md&&t.md.untitled);if(!t)return null;await tabSwitch(t);await w(300);return[tabDirty(t),$i('ntText').value]`);
+  await run(`await tabClose(TAB);await tabClose(TAB);await w(300);return 1`); const uc3 = [await word(), await keys(), drafts().length];
+  await newDoc(); const uc4 = await run(`addTask('NUR AUFGABE',false);await tabClose(TAB);return[TABS.filter(t=>t.md).length,(await __wbState()).dirty]`);
+  await sleep(4500); fs.writeFileSync(D('close.txt'), '1'); await closeWindow(); await sleep(4000);
+  await kill(); fs.rmSync(D('close.txt')); await start(); await run(`$i('langDlg').hidden=true;flip(false);await w(1000)`); const uc5 = [await word(), await keys()];
+  await newDoc(); const uc6 = await run(`$i('ntText').value='SOFORT';$i('ntText').dispatchEvent(new Event('input'));await tabClose(TAB);return TABS.filter(t=>t.md).length`);
+  pick('notiz.docx'); const uc7 = await run(`const r=await __wbSaveForClose();await w(300);return[r,tabDirty(TAB),$i('ntText').value]`), uc8 = await keys();
+  ok('A new document with only notes or tasks is unsaved and survives a crash; discarding or saving it removes its untitled notes',
+    ue1 === true && ue2 === false && uc1[0] === 1 && /Nicht gespeichert/.test(uc1[1]) && J(uc2) === '[true,"NUR NOTIZ"]' && J(uc3) === '[0,[],0]' && J(uc4) === '[1,true]' && J(uc5) === '[0,[]]' && uc6 === 1 && J(uc7) === '[true,false,"SOFORT"]' && uc8.length === 0 && fs.existsSync(D('notiz.docx')),
+    [ue1, ue2, uc1, uc2, uc3, uc4, uc5, uc6, uc7, uc8]);
 } catch (e) { ok('Run without an exception', false, String(e && e.stack || e)); }
 await kill();
 for (const d of [profile, dir]) try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) {}
