@@ -7,6 +7,7 @@ import http from 'node:http';
 import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
+import { zip } from './docx-zip.mjs';
 
 const exe = process.argv[2] && path.resolve(process.argv[2]); const PORT = 9343;
 if (!exe || !fs.existsSync(exe)) { console.error('Programmdatei fehlt: ' + exe); process.exit(2); }
@@ -15,6 +16,8 @@ const env = { ...process.env, GTK_IM_MODULE: 'gtk-im-context-simple', XMODIFIERS
 // a model download that never ends (test hook, unpackaged only): the installation stays busy until it is cancelled
 const stall = http.createServer((q, res) => { res.writeHead(200, { 'content-length': '1000000' }); res.write(Buffer.alloc(100)); });
 await new Promise(r => stall.listen(0, '127.0.0.1', r)); env.LAYR_ASR_URL = `http://127.0.0.1:${stall.address().port}/asr.bin`;
+const { placeWindow } = createRequire(import.meta.url)('../app/mainutil.js');
+const errLog = path.join(profile, 'stderr.txt');
 const D = n => path.join(dir, n), J = JSON.stringify, pick = n => fs.writeFileSync(D('pick.txt'), n);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0;
@@ -32,7 +35,7 @@ const kill = async () => {
 };
 const HELP = `const w=n=>new Promise(r=>setTimeout(r,n));const type=(t,v)=>{t.md.ta.value=v;t.md.ta.dispatchEvent(new Event('input'))};const flip=v=>{const c=document.getElementById('autoSave');c.checked=v;c.onchange({target:c})};const md=n=>TABS.find(t=>t.md&&t.md.name===n);const mds=()=>TABS.filter(t=>t.md).map(t=>t.md.name);`;
 // connects to the next window that is not connected yet and returns its evaluate function
-const attach = async () => {
+const attach = async (ready = true) => {
   let t = null; for (let i = 0; i < 60 && !t; i++) { await sleep(500); t = ((await pages()) || []).find(x => /index\.html/.test(x.url) && !known.has(x.id)); }
   if (!t) throw new Error('window did not open');
   known.add(t.id);
@@ -42,14 +45,15 @@ const attach = async () => {
   const ev = code => new Promise((res, rej) => { const id = ++seq; const timer = setTimeout(() => { waiting.delete(id); rej(new Error('timeout ' + code.slice(0, 80))); }, 30000);
     waiting.set(id, m => { clearTimeout(timer); if (m.result?.exceptionDetails) rej(new Error(J(m.result.exceptionDetails).slice(0, 500))); else res(m.result?.result?.value); });
     ws.send(J({ id, method: 'Runtime.evaluate', params: { expression: code, awaitPromise: true, returnByValue: true } })); });
-  for (let i = 0; i < 60; i++) { if (await ev('typeof S==="object"&&!!S.bytes&&!tabBusy&&typeof mdAuto==="function"').catch(() => false)) break; await sleep(500); }
+  for (let i = 0; ready && i < 60; i++) { if (await ev('typeof S==="object"&&!!S.bytes&&!tabBusy&&typeof mdAuto==="function"').catch(() => false)) break; await sleep(500); }
   await sleep(1500);
   const run = c => ev(`(async()=>{${HELP}${c}})()`);
-  return { id: t.id, ev, run, send: (method, params) => ws.send(J({ id: ++seq, method, params })), open: async n => { pick(n); return await run('return await mdOpenFile(null)'); } };
+  const cdp = (method, params) => new Promise(res => { const id = ++seq; waiting.set(id, res); ws.send(J({ id, method, params })); });
+  return { id: t.id, ev, run, cdp, send: (method, params) => ws.send(J({ id: ++seq, method, params })), open: async n => { pick(n); return await run('return await mdOpenFile(null)'); } };
 };
 const start = async (...files) => {
   if (await pages()) throw new Error(`port ${PORT} is already in use`);
-  proc = spawn(exe, [`--remote-debugging-port=${PORT}`, '--remote-debugging-address=127.0.0.1', '--no-sandbox', ...files], { env, stdio: 'ignore' });
+  proc = spawn(exe, [`--remote-debugging-port=${PORT}`, '--remote-debugging-address=127.0.0.1', '--no-sandbox', ...files], { env, stdio: ['ignore', 'ignore', fs.openSync(errLog, 'a')] });
   return attach();
 };
 // a second start of the program hands its file to the running one and ends
@@ -295,6 +299,145 @@ try {
   await second(D('d.pdf'));
   const to = await v1.run(names);
   ok('Windows: a window that crashed twice gets no more files', to.includes('d.pdf'), to);
+
+  // drag a tab with real pointer events: out of the window, near the edge, inside the bar
+  {
+  await kill();
+  for (const n of ['a.pdf', 'b.pdf']) fs.writeFileSync(D(n), orig);
+  fs.writeFileSync(D('one.md'), 'one.md original\n'); fs.writeFileSync(D('two.md'), 'two.md original\n');
+  const p = b => `<w:p><w:r><w:t>${b}</w:t></w:r></w:p>`;
+  fs.writeFileSync(D('w.docx'), zip([{ name: '[Content_Types].xml', data: '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>' },
+    { name: 'word/document.xml', data: `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${p('Moved text')}</w:body></w:document>` }]));
+  const d1 = await start(D('a.pdf')); await d1.run(`document.getElementById('langDlg').hidden=true;flip(false)`);
+  const NAME = `const nameOf=t=>t.md?t.md.name:t===TAB?S.name:t.snap&&t.snap.name,byName=n=>TABS.find(t=>nameOf(t)===n);`;
+  const all = w => w.run(`${NAME}return TABS.map(nameOf)`);
+  // to: [x, y] from the size of the page; esc / lost: how the drag ends instead of letting go there. Returns what is seen before the end and the toasts after it
+  const drag = async (w, name, to, how = '') => {
+    const g = await w.run(`${NAME}const r=document.querySelector('.tab[data-id="'+byName(${J(name)}).id+'"]').getBoundingClientRect(),W=innerWidth,H=innerHeight;window.__t=[];if(!window.__o){window.__o=toast;toast=(t,...a)=>{__t.push(t);return __o(t,...a)}}return[r.x+20,r.y+r.height/2,...(${to})(W,H)]`);
+    const m = (type, x, y, buttons) => w.cdp('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' && !buttons ? 'none' : 'left', buttons, clickCount: type === 'mouseMoved' ? 0 : 1 });
+    await m('mouseMoved', g[0], g[1], 0); await m('mousePressed', g[0], g[1], 1);
+    for (let i = 1; i <= 10; i++) { await m('mouseMoved', g[0] + (g[2] - g[0]) * i / 10, g[1] + (g[3] - g[1]) * i / 10, 1); await sleep(20); }
+    const seen = await w.run(`const g=document.querySelector('.tab-ghost'),o=document.querySelector('.snap-ov'),r=g&&g.getBoundingClientRect();return{label:g&&g.textContent,inside:!!r&&r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight,zone:!!o&&!o.hidden}`);
+    if (how === 'esc') await w.cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    if (how === 'lost') { await m('mouseMoved', 600, 400, 0); await sleep(50); }   // the pointer comes back without a pressed button
+    await m('mouseReleased', g[2], g[3], 0); await w.run('await w(700);while(tabBusy)await w(50)');
+    return { ...seen, ...await w.run(`return{ghost:!!document.querySelector('.tab-ghost'),split:SPV.on,toasts:__t}`) };
+  };
+  const OUT = /^(In neuem Fenster öffnen|Open in new window)$/, SAVE = /zuerst speichern|save first/, ONLY = /einzige Tab|only tab/;
+  const right = '(W,H)=>[W+200,H/2]', gone = s => !s.ghost && !s.zone && !s.split;
+
+  await d1.open('one.md'); await d1.run(`await tabClose(TABS.find(t=>!t.md));await w(500)`);   // a single PDF tab has no bar, a single Markdown tab does
+  const o1 = await drag(d1, 'one.md', right);
+  ok('Drag out: the only tab stays, with a hint', ONLY.test(o1.label) && o1.inside && o1.toasts.some(x => ONLY.test(x)) && gone(o1) && J(await all(d1)) === J(['one.md']) && (await count(1)) === 1, o1);
+  await d1.run(`await tabClose(TAB);await w(500)`); await second(D('a.pdf'));
+  await d1.open('one.md'); pick('w.docx'); await d1.run(`await mdOpenFile(null,'docx')`); await d1.open('two.md');
+  const bar = await drag(d1, 'two.md', `()=>{const r=document.querySelector('.tab').getBoundingClientRect();return[r.x+20,r.y+r.height/2]}`);
+  ok('Drag out: inside the bar the tabs are sorted as before', J(await all(d1)) === J(['two.md', 'a.pdf', 'one.md', 'w.docx']) && !OUT.test(bar.label) && gone(bar) && (await count(1)) === 1, [bar, await all(d1)]);
+  const near = await drag(d1, 'one.md', '(W,H)=>[W+20,H/2]');
+  ok('Drag out: just past the edge still docks', near.zone && near.split && !OUT.test(near.label) && (await count(1)) === 1, near);
+  await d1.run('spvOpen(false)');
+  const order = J(await all(d1));
+  const esc = await drag(d1, 'one.md', right, 'esc'), lost = await drag(d1, 'one.md', right, 'lost');
+  ok('Drag out: Esc and a lost release cancel', [esc, lost].every(s => OUT.test(s.label) && s.inside && gone(s) && !s.toasts.length) && J(await all(d1)) === order && (await count(1)) === 1, [esc, lost]);
+  await d1.run(`type(md('two.md'),'typed\\n')`);
+  const uns = await drag(d1, 'two.md', right);
+  ok('Drag out: an unsaved tab stays and says "save first"', SAVE.test(uns.label) && uns.toasts.some(x => SAVE.test(x)) && gone(uns) && J(await all(d1)) === order && (await count(1)) === 1, uns);
+  await d1.run(`md('two.md').md.ta.value='two.md original\\n';md('two.md').md.ta.dispatchEvent(new Event('input'));await w(300)`);
+  const state = await d1.run(`const r=[],m=md('two.md');for(const k of ['paused','force','busy','saving','hasDraft']){const v=m.md[k];m.md[k]=true;r.push(tabSaved(m));m.md[k]=v}m.md.disc='x';r.push(tabSaved(m));m.md.disc=null;r.push(tabSaved(m));return r`);
+  ok('Move: recovered, saving or busy Markdown tabs are refused', J(state) === J([false, false, false, false, false, false, true]), state);
+
+  const place = w => w.ev(`werkbank.winTest('place')`);
+  const pdfOut = await drag(d1, 'a.pdf', '(W,H)=>[W/2,H+100]');
+  const d2 = await attach(), from = await place(d1), pl = await place(d2);
+  ok('Drag out: below the window the PDF gets its own window', OUT.test(pdfOut.label) && gone(pdfOut) && (await count(2)) === 2 && J(await all(d2)) === J(['a.pdf']) && !(await all(d1)).includes('a.pdf'), pdfOut);
+  const want = placeWindow(pl.at, from.win, pl.area);
+  ok('Drag out: the new window opens at the pointer, as large as the first one', Math.abs(pl.win.x - want.x) <= 2 && Math.abs(pl.win.y - want.y) <= 2 && Math.abs(pl.win.width - want.width) <= 2 && Math.abs(pl.win.height - want.height) <= 2, [pl, want]);
+
+  // Markdown in front, over the title bar
+  await d1.run(`await tabSwitch(md('one.md'))`);
+  const mdOut = await drag(d1, 'one.md', '(W,H)=>[W/2,-15]');
+  const d3 = await attach(); await d3.run('while(!mds().length)await w(100)');
+  pick('one.md'); const mdHeld = await d1.ev(`werkbank.mdOpen(tabNewId(),null)`);
+  const wrote = await d3.run(`type(md('one.md'),'from the new window\\n');return await mdSaveTab(md('one.md'))`);
+  ok('Drag out: a Markdown tab moves over the title bar and belongs to the new window only', OUT.test(mdOut.label) && !(await all(d1)).includes('one.md') && (await d3.run('return mds()')).join() === 'one.md' && !!mdHeld?.dup && wrote === true && fs.readFileSync(D('one.md'), 'utf8') === 'from the new window\n' && (await count(3)) === 3, [mdOut, await all(d1), mdHeld, wrote]);
+  const dxOut = await drag(d1, 'w.docx', '(W,H)=>[-100,H/2]');
+  const d4 = await attach(); await d4.run('while(!mds().length)await w(100)');
+  pick('w.docx'); const dxHeld = await d1.ev(`werkbank.mdOpen(tabNewId(),null,'docx')`);
+  const dx = await d4.run(`const t=md('w.docx');return [t.md.ro,t.md.doc.textContent.includes('Moved text')]`);
+  ok('Drag out: a Word tab moves and belongs to the new window only', OUT.test(dxOut.label) && J(await all(d1)) === J(['two.md']) && J(dx) === J([true, true]) && !!dxHeld?.dup && (await count(4)) === 4, [dxOut, await all(d1), dx, dxHeld]);
+  for (const w of [d3, d4]) await w.ev(`setTimeout(()=>werkbank.winTest('close'),100)`);
+  const closed = await count(2);
+  pick('w.docx');
+  const free = [closed, await d1.run(`return await mdOpenFile(null,'docx')`), await d1.open('one.md')];
+  ok('Move: closing the new window frees the file again', J(free) === J([2, true, true]), free);
+
+  // the menu item, and moves that fail: the tab and its file stay in the first window
+  const item = await d1.run(`const t=md('one.md');document.querySelector('.tab[data-id="'+t.id+'"]').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));await w(200);const b=[...document.querySelectorAll('.hm-i')].find(b=>/^(In neuem Fenster öffnen|Open in new window)$/.test(b.textContent));const r=!!b&&b.getAttribute('aria-disabled')!=='true';closeMenu();await w(300);return r`);
+  ok('Move: the menu offers it for a Markdown tab', item === true, item);
+  fs.writeFileSync(D('one.md'), 'changed outside, longer\n');
+  const chg = await d1.run(`__t=[];await tabMove(md('one.md'));return __t`);
+  ok('Move: a Markdown file changed by another program keeps the tab and says so', chg.some(x => /anderen Programm|another program/.test(x)) && (await all(d1)).includes('one.md') && (await count(2)) === 2, chg);
+  fs.rmSync(D('one.md'));
+  const miss = await d1.run(`__t=[];await tabMove(md('one.md'));return __t`);
+  ok('Move: a missing Markdown file keeps the tab and says so', miss.some(x => /nicht lesen|cannot be read/.test(x)) && (await all(d1)).includes('one.md') && (await count(2)) === 2, miss);
+  // damaged after the ticket was made: the new window cannot open it
+  await d1.run(`await tabSwitch(md('two.md'))`);
+  const good = fs.readFileSync(D('two.md'));
+  const late = d1.run(`__t=[];const id=md('two.md').id,k=await werkbank.tabTicket(id);await w(1500);const r=await werkbank.tabWindow(k);return [typeof k,r]`);
+  await sleep(700); fs.writeFileSync(D('two.md'), Buffer.from([0, 1, 2]));
+  const lateR = await late, left = await count(2);
+  pick('two.md'); const still = await d2.ev(`werkbank.mdOpen(tabNewId(),null)`);
+  ok('Move: if the new window cannot open the file it closes, the tab keeps the file', J(lateR) === J(['string', false]) && left === 2 && !!still?.dup && (await all(d1)).includes('two.md'), [lateR, left, still]);
+  fs.writeFileSync(D('two.md'), good);
+
+  // the new window has the answer but cannot show the file, or its page crashes: the source keeps tab and file
+  const fault = D('move-fault'); fs.writeFileSync(D('three.md'), 'three\n'); await d1.open('three.md');
+  for (const [how, name] of [['fail', 'three.md'], ['crash', 'three.md']]) {
+    fs.writeFileSync(fault, how); const t0 = Date.now();
+    const r = await d1.run(`__t=[];await tabMove(md(${J(name)}));return __t`), took = Date.now() - t0;
+    const left = await count(2); pick(name); const held = await d2.ev(`werkbank.mdOpen(tabNewId(),null)`);
+    ok(`Move: a ${how === 'fail' ? 'render failure' : 'crash'} in the new window keeps the source tab and its file`, r.some(x => /nicht verschieben|could not be moved/.test(x)) && took < 15000 && left === 2 && !!held?.dup && (await all(d1)).includes(name), [r, took, left, held]);
+  }
+  await sleep(8000);
+  const rejected = fs.readFileSync(errLog, 'utf8').split('\n').filter(l => /Unhandled/.test(l));
+  ok('Move: a crash in the new window leaves no unhandled error in the main process', !rejected.length, rejected);
+  // a second start while a move is pending goes to a window that stays
+  fs.writeFileSync(fault, 'hold'); fs.writeFileSync(D('c.pdf'), orig);
+  const pending = d1.run(`await tabMove(md('three.md'));return 1`);
+  await sleep(4000); await second(D('c.pdf'));
+  fs.writeFileSync(fault, 'fail'); await pending; await count(2); await sleep(1000);
+  const got = [await all(d1), await all(d2)], stays = got[0].includes('three.md');
+  ok('Move: files opened during a pending move do not go to the new window', stays && got[0].includes('c.pdf'), got);
+  // the move fails while "close all" asks about another tab, then the user cancels
+  fs.writeFileSync(fault, 'hold'); fs.writeFileSync(D('close.txt'), '2 8000');
+  await d1.run(`type(md('two.md'),'typed\\n');tabMove(md('three.md'));await w(4000)`);
+  const opened = await count(3);
+  await d2.ev(`setTimeout(()=>werkbank.winTest('closeAll'),100)`); await sleep(2500);
+  fs.writeFileSync(fault, 'fail'); await sleep(2000);
+  const asking = await d1.ev('closeAsked'); await sleep(6000);
+  const rest = [opened, asking, await count(2), (await all(d1)).includes('three.md')];
+  ok('Move: a move that fails during a cancelled "close all" leaves no empty window', J(rest) === J([3, true, 2, true]), rest);
+  fs.rmSync(D('close.txt')); await d1.run(`type(md('two.md'),md('two.md').md.base);await w(300)`);
+  // the new window shows the tab only after the wait is over (30 s) and stays open because it has changes of its own
+  fs.writeFileSync(fault, 'hold'); fs.writeFileSync(D('close.txt'), '2');
+  await d1.run(`window.__mv=0;tabMove(md('three.md')).then(()=>{__mv=1})`);
+  const slowWin = await attach(false);
+  await slowWin.ev('window.__wbState=()=>({dirty:true,auto:false,rev:0});1');
+  for (let i = 0; i < 80 && !(await d1.ev('__mv')); i++) await sleep(500);
+  fs.rmSync(fault); await sleep(3000);
+  const tooLate = [await count(3), await slowWin.run('return mds()'), (await all(d1)).includes('three.md')];
+  ok('Move: a tab that comes too late is dropped by the new window, the old one keeps it', J(tooLate) === J([3, [], true]), tooLate);
+  await slowWin.ev(`window.__wbState=()=>({dirty:false,auto:false,rev:0});setTimeout(()=>werkbank.winTest('close'),100)`); await count(2);
+  fs.rmSync(D('close.txt'));
+  // the page of the old window is reloaded during the move: its tab is gone, so a failed move gives nothing back
+  fs.writeFileSync(fault, 'hold');
+  await d1.run(`tabMove(md('three.md'));await w(3000)`);
+  await d1.cdp('Page.reload', {}); await sleep(5000);
+  fs.writeFileSync(fault, 'fail'); await count(2); await sleep(500);
+  const freed = await d1.open('three.md');
+  ok('Move: a file does not stay locked when the old window was reloaded and the move fails', freed === true, freed);
+  fs.rmSync(fault);
+  }
 
   // second start and close all while a window asks "save changes?"
   await kill();

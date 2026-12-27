@@ -310,6 +310,129 @@ try {
     const r = [await count(1), await a.run(`return [window.__off,recOff,__b[0],__b[1],localStorage.getItem(storeKey()+':b')!==null]`)];
     ok('Close: a window that stays open after a discard writes recovery snapshots again', J(r) === J([1, [true, false, true, false, true]]), r);
   });
+  await part('Recovery of a PDF without Layr data', async () => {
+    let a = await start(D('a.pdf')); await a.run(`flip(false);add('WORK');await w(1200)`); await sleep(7000); await kill();
+    a = await start(D('a.pdf')); const got = await a.run('return [texts(),S.dirty,TABS.some(tabDirty)]');
+    await a.run(`S.pages[0].objs=[];markDirty();await w(1200)`); await sleep(7000); await kill();
+    const empty = await (await start(D('a.pdf'))).run('return [texts(),S.dirty]');
+    ok('Recovery: objects that the file lacks come back unsaved, an empty snapshot changes nothing', J(got) === J([['WORK'], true, true]) && J(empty) === J([[], false]) && fs.readFileSync(D('a.pdf')).equals(orig), [got, empty]);
+  });
+  await part('Discard of PDFs without Layr data', async () => {
+    let a = await start(D('a.pdf')); await a.run(`flip(false);add('GONE A');await w(600)`);
+    for (const n of ['b', 'c']) { await second(D(n + '.pdf')); await a.run(`add('GONE ${n.toUpperCase()}');await w(600)`); }
+    const had = await a.run(`return [S.name,...TABS.map(t=>localStorage.getItem(snapKey(t===TAB?S:t.snap))!==null)]`);
+    await sleep(7000);
+    const tab = await a.run(`const t=TABS.find(t=>t.snap&&t.snap.name==='b.pdf'),k=snapKey(t.snap);await tabClose(t);await tabClose(t);return [TABS.length,localStorage.getItem(k)]`);
+    answer('1'); await close(a); const left = await count(0); await kill();
+    a = await start(D('a.pdf')); await a.run('flip(true)'); const got = [];
+    for (const n of ['a', 'b', 'c']) { if (n !== 'a') await second(D(n + '.pdf')); got.push(await a.run('const r=[S.name,texts(),S.dirty];await w(4000);return r')); }
+    const same = ['a.pdf', 'b.pdf', 'c.pdf'].map(n => fs.readFileSync(D(n)).equals(orig));
+    ok('Discard: closing a tab in the background, or the window with several tabs, brings nothing back and autosave leaves the files alone',
+      J([had, tab, left]) === J([['c.pdf', true, true, true], [2, null], 0]) && J(got) === J([['a.pdf', [], false], ['b.pdf', [], false], ['c.pdf', [], false]]) && J(same) === J([true, true, true]), [had, tab, left, got, same]);
+  });
+  await part('Cancelled discard, then a crash', async () => {
+    let a = await start(D('a.pdf')); await a.run(`flip(false);add('KEEP A');await w(600)`);
+    await second(D('b.pdf')); await a.run(`add('KEEP B');await w(600);const f=__wbDiscard;__wbDiscard=(r,u)=>{f(r,u);window.__n=TABS.filter(t=>localStorage.getItem(snapKey(t===TAB?S:t.snap))!==null).length;return false}`);
+    answer('1 2000'); await close(a); await sleep(1000); answer('2'); await sleep(4000);
+    const n = [await count(1), await a.run('return window.__n')]; await sleep(7000); await kill();
+    a = await start(D('a.pdf')); const got = [await a.run('flip(false);return [texts(),S.dirty]')]; await second(D('b.pdf')); got.push(await a.run('return [texts(),S.dirty]'));
+    ok('Discard: when the window stays open after all, a later crash still restores every tab', J(n) === J([1, 0]) && J(got) === J([[['KEEP A'], true], [['KEEP B'], true]]), [n, got]);
+  });
+  await part('Discard next to the same document', async () => {
+    const a = await start(D('a.pdf'));
+    const r = await a.run(`flip(false);const b=S.bytes.slice(),two=()=>tabGate(()=>tabOpenWith(()=>{werkbank.newDoc();return tabLoad(b.slice(),'same.pdf')},true)),kept=()=>JSON.parse(localStorage.getItem(k)||'[[]]')[0].map(o=>o.text),r=[];
+      await two();add('MINE');await w(600);const k=storeKey(),first=TAB;await two();S.pages[0].objs=[];add('OTHER');await w(600);const t=TAB;r.push(storeKey()===k,kept());
+      await tabSwitch(first);await tabClose(t);await tabClose(t);r.push(TABS.includes(t),kept());
+      await two();S.pages[0].objs=[];add('OTHER');await w(600);const u=TAB;await tabClose(u);await tabClose(u);r.push(TABS.includes(u),kept());return r`);
+    ok('Discard: another tab with the same document keeps the snapshot of its own changes', J(r) === J([true, ['OTHER'], false, ['MINE'], false, ['MINE']]), r);
+  });
+  await part('Discard in one of two folders', async () => {
+    const put = n => { fs.mkdirSync(D(n), { recursive: true }); const f = path.join(D(n), 'twin.pdf'); fs.writeFileSync(f, orig); return f; }, f1 = put('t1'), f2 = put('t2');
+    let a = await start(f1); await a.run(`flip(false);add('ONE');await w(600)`);
+    const b = await another(a, f2); await b.run(`flip(false);add('TWO');await w(600)`);
+    answer('1'); await close(a); const left = await count(1); await sleep(7000); await kill();
+    const got = []; for (const f of [f1, f2]) { a = await start(f); got.push(await a.run('flip(false);return texts()')); await kill(); }
+    ok('Discard: an equal file from another folder in another window still comes back after a crash', left === 1 && J(got) === J([[], ['TWO']]), [left, got]);
+  });
+  // a 3.10 snapshot (no path in its key) of a look-alike, then an untouched copy in another folder is opened with autosave on
+  const lookAlike = async (n = 'copy') => {
+    const f = path.join(D(n), 'a.pdf'); fs.rmSync(D(n), { recursive: true, force: true }); fs.mkdirSync(D(n)); fs.writeFileSync(f, orig);
+    const a = await start(D('b.pdf'));
+    await a.run(`flip(true);localStorage.setItem('pdfwerkbank:a.pdf:'+S.bytes.length+':'+S.fpOld,JSON.stringify([[{type:'text',x:20,y:20,w:120,h:20,text:'FOREIGN',fs:14,color:'#000000',lw:0,orient:'h'}]]))`);
+    await second(f); return { a, f, same: () => fs.readFileSync(f).equals(orig) };
+  };
+  const held = `[texts(),S.dirty,S.autoSave]`, HELD = [['FOREIGN'], true, true];
+  await part('Restored objects and autosave', async () => {
+    const { a, same } = await lookAlike(), r = [], step = async (name, code) => { const v = await a.run(`${code};await w(3500);return ${held}`); r.push([name, v, same()]); };
+    await step('open', '');
+    await step('tab switch', `const t=TAB,o=TABS.find(x=>x!==t);await tabSwitch(o);window.__o=[S.dirty,texts()];await w(3000);await tabSwitch(t)`);
+    await a.open('one.md'); await step('Markdown tab', `await w(3000);await tabSwitch(TABS.find(t=>t.snap&&t.snap.name==='a.pdf'))`);
+    await step('split view', `await spvOpen(true);await w(500);await spvOpen(false)`);
+    await step('click without a change', 'markDirty()');
+    await step('autosave off and on', 'flip(false);flip(true)');
+    ok('Restored objects: unsaved, but autosave never writes them by itself', r.every(([, v, eq]) => J(v) === J(HELD) && eq) && J(await a.run('return window.__o')) === J([false, []]), r);
+    const other = await a.run(`const t=TAB;await tabSwitch(TABS.find(t=>t.snap&&t.snap.name==='b.pdf'));add('OWN');await w(4000);const r=[S.name,S.dirty];await tabSwitch(t);return r`);
+    ok('Restored objects: other tabs are still saved automatically', J(other) === J(['b.pdf', false]) && !fs.readFileSync(D('b.pdf')).equals(orig) && same(), other);
+    const back = await a.run(`undo();const r=[texts()];await w(3500);redo();r.push(texts());await w(3500);return r`);
+    ok('Restored objects: undo removes them, the file stays as it is', J(back) === J([[], ['FOREIGN']]) && same(), back);
+    const edit = await a.run(`add('MINE');await w(4000);return [texts(),S.dirty]`), saved = !same();
+    ok('Restored objects: after a real change autosave writes again', J(edit) === J([['FOREIGN', 'MINE'], false]) && saved, [edit, saved]);
+  });
+  await part('Restored objects, closing', async () => {
+    let { a, f, same } = await lookAlike();
+    await a.run('const t=TAB;await tabSwitch(TABS.find(x=>x!==t));await w(500)');
+    answer('2'); await close(a); await sleep(4000); const kept = [await count(1), fs.existsSync(D('close-asked.txt')), same()];
+    answer('1'); await close(a); const left = await count(0); await kill();
+    a = await start(f); const got = await a.run('await w(3500);return [texts(),S.dirty]');
+    ok('Restored objects: closing asks, "Don\'t save" leaves the file alone and nothing comes back', J([kept, left, got]) === J([[1, true, true], 0, [[], false]]) && same(), [kept, left, got, same()]);
+    await kill(); ({ a, f, same } = await lookAlike('copy2'));
+    const tab = await a.run(`const t=TAB,n=TABS.length;await tabClose(t);const r=[TABS.length===n];await tabClose(t);r.push(TABS.length===n-1,Object.keys(localStorage).some(k=>/:a\\.pdf:/.test(k)));return r`);
+    await second(f); const again = await a.run('await w(3500);return [S.name,texts(),S.dirty]');
+    ok('Restored objects: closing the tab asks first, nothing comes back', J(tab) === J([true, true, false]) && J(again) === J(['a.pdf', [], false]) && same(), [tab, again, same()]);
+    await kill(); ({ a, f, same } = await lookAlike('copy3'));
+    const b = await another(a, D('c.pdf')); fs.rmSync(D('close-asked.txt'), { force: true });
+    answer('2'); await close(b, 'closeAll'); await sleep(4000); const all = [await count(2), fs.existsSync(D('close-asked.txt')), same()];
+    answer('0'); await close(b, 'closeAll'); all.push(await count(0), same()); await kill();
+    a = await start(f); all.push(await a.run('return [texts(),S.dirty]'));
+    ok('Restored objects: closing everything asks, only "Save" writes them', J(all) === J([2, true, true, 0, false, [['FOREIGN'], false]]), all);
+  });
+  await part('Cancelled discard after a page change', async () => {
+    let a = await start(D('a.pdf'));
+    // the file on disk still has one page, so only the entry under the key of its bytes can bring the work back
+    const grow = `add('BEFORE '+S.name);await w(700);{const d=await PDFLib.PDFDocument.load(S.bytes);d.addPage([300,300]);const nb=await d.save(),objs=S.pages.map(p=>p.objs).concat([[]]);__k.push(storeKey());await openPdf(nb,S.name,{objs,keepHist:true});markDirty();await w(700)}`;
+    await a.run(`flip(false);window.__k=[];${grow}`); await second(D('b.pdf'));
+    await a.run(`${grow};const f=__wbDiscard;__wbDiscard=(r,u)=>{f(r,u);window.__n=__k.filter(k=>localStorage.getItem(k)!==null).length;return false}`);
+    answer('1 2000'); await close(a); await sleep(1000); answer('2'); await sleep(4000);
+    const n = [await count(1), await a.run('return [__k.length,__n,__k.filter(k=>localStorage.getItem(k)!==null).length,typeof recGone==="undefined"?0:recGone.size]')]; await sleep(7000); await kill();
+    a = await start(D('a.pdf')); const got = [await a.run('flip(false);return [texts(),S.dirty]')]; await second(D('b.pdf')); got.push(await a.run('return [texts(),S.dirty]'));
+    ok('Discard: when the window stays open, the entries of earlier page versions come back too', J(n) === J([1, [2, 0, 2, 0]]) && J(got) === J([[['BEFORE a.pdf'], true], [['BEFORE b.pdf'], true]]), [n, got]);
+    // a tab that is really closed gets nothing back
+    const gone = await a.run(`window.__k=[];${grow};const o=TABS.find(t=>t!==TAB),t=TAB;await tabSwitch(o);await tabClose(t);await tabClose(t);return [TABS.length,__k.filter(k=>localStorage.getItem(k)!==null).length,typeof recGone==="undefined"?0:recGone.size]`);
+    ok('Discard: a tab that is closed gets no entries back', J(gone) === J([1, 0, 0]), gone);
+  });
+  await part('Restored objects after a filled form', async () => {
+    let a = await start(D('b.pdf'));
+    const form = Buffer.from(await a.run(`const d=await PDFLib.PDFDocument.create(),p=d.addPage([300,300]),t=d.getForm().createTextField('n1');t.setText('x');t.addToPage(p,{x:20,y:200,width:120,height:24});return Array.from(await d.save())`)); await kill();
+    fs.writeFileSync(D('form.pdf'), form);
+    a = await start(D('form.pdf')); const f = path.join(D('copy4'), 'a.pdf'); fs.rmSync(D('copy4'), { recursive: true, force: true }); fs.mkdirSync(D('copy4')); fs.writeFileSync(f, orig);
+    // the file of the look-alike is not the one that is open: its 3.10 key needs the length and fingerprint of its own bytes
+    const filled = await a.run(`flip(true);const b=new Uint8Array(${J([...orig])});localStorage.setItem('pdfwerkbank:a.pdf:'+b.length+':'+await docFp(b,1),JSON.stringify([[{type:'text',x:20,y:20,w:120,h:20,text:'FOREIGN',fs:14,color:'#000000',lw:0,orient:'h'}]]));fmSet('n1','CHANGED');await w(4000);return [S.form.n1,S.formInit.n1]`);
+    await second(f); const r = await a.run(`await w(1500);markDirty();const r=[S.name,recHeld()];await w(3500);return [...r,...${held}]`);
+    ok('Restored objects: opened after a filled form, a click without a change still writes nothing', J(filled) === J(['CHANGED', 'x']) && J(r) === J(['a.pdf', true, ...HELD]) && fs.readFileSync(f).equals(orig), [filled, r]);
+  });
+  await part('Discarded tab whose neighbour does not load', async () => {
+    let a = await start(D('b.pdf')); await second(D('a.pdf'));
+    // the file on disk still has one page, so only the entries under the key of its bytes can bring the work back
+    const r = await a.run(`flip(false);add('BEFORE');await w(700);const k=storeKey(),sfx=['',':notes',':tasks',':b'],due=()=>JSON.parse(localStorage.getItem('pdfwerkbank:cardsdue')||'{}'),has=()=>[...sfx.map(x=>localStorage.getItem(k+x)),due()[k]?.n];
+      const d=await PDFLib.PDFDocument.load(S.bytes);d.addPage([300,300]);await openPdf(await d.save(),S.name,{objs:S.pages.map(p=>p.objs).concat([[]]),keepHist:true});markDirty();await w(700);
+      localStorage.setItem(k+':notes','old note');localStorage.setItem(k+':tasks','[{"t":"old","d":false}]');localStorage.setItem(k+':b','{"b":"x"}');localStorage.setItem('pdfwerkbank:cardsdue',JSON.stringify({...due(),[k]:{name:'a.pdf',n:3,due:3,next:'2020-01-01',day:'2020-01-01',t:1}}));
+      const before=has(),nb=TABS.find(x=>x!==TAB),good=nb.snap.bytes;nb.snap.bytes=new Uint8Array([1,2,3]);const t=TAB;await tabClose(t);await tabClose(t);await w(1000);
+      const r=[TABS.length,TAB===t,S.dirty,before.every(v=>v!=null),JSON.stringify(has())===JSON.stringify(before),localStorage.getItem(storeKey())!==null,typeof recGone==='undefined'?0:recGone.size];
+      window.__close=async()=>{nb.snap.bytes=good;const c=storeKey();await tabClose(t);await tabClose(t);await w(500);return [TABS.length,S.name,has().every(v=>v==null),localStorage.getItem(c),recGone.size]};return r`);
+    ok('Discard: a tab that stays because its neighbour does not load keeps all its recovery entries', J(r) === J([2, true, true, true, true, true, 0]), r);
+    const gone = await a.run('return await __close()');
+    ok('Discard: once the neighbour loads, the closed tab leaves nothing behind', J(gone) === J([1, 'b.pdf', true, null, 0]), gone);
+  });
   // NEXT PART
 } catch (e) { ok('test run', false, String(e && e.stack || e)); }
 finally {

@@ -51,7 +51,7 @@ const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/mai
 const T = t => `<w:r><w:t>${t}</w:t></w:r>`, P = (t, ppr = '') => `<w:p><w:pPr>${ppr}</w:pPr>${T(t)}</w:p>`;
 const docXml = body => `<w:document ${NS}><w:body>${body}</w:body></w:document>`;
 // renders in the page; expr builds the body there, so large documents need no large message
-const render = (body, parts = {}, ask = 'box.innerHTML') => run(`const t=performance.now(),d=docxRender({'word/document.xml':${J(docXml('@'))}.replace('@',()=>${body}),...${typeof parts === 'string' ? parts : J(parts)}},[]);
+const render = (body, parts = {}, ask = `[...box.children].map(e=>e.innerHTML).join('|')`) => run(`const t=performance.now(),d=docxRender({'word/document.xml':${J(docXml('@'))}.replace('@',()=>${body}),...${typeof parts === 'string' ? parts : J(parts)}},[]);
   const box=document.createElement('div');box.appendChild(d.frag);return{ms:Math.round(performance.now()-t),cut:d.notes.some(n=>/gekürzt/.test(n)),got:${ask}}`);
 
 try {
@@ -78,13 +78,45 @@ try {
     + `<w:abstractNum w:abstractNumId="3">${lvl(0, 'upperRoman', '%1.') + lvl(1, 'lowerLetter', '%1.%2)') + lvl(2, 'decimal', '%1.%2.%3', '<w:isLgl/>') + lvl(3, 'bullet', 'o')}</w:abstractNum>`
     + `<w:num w:numId="1"><w:abstractNumId w:val="1"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="2"/></w:num><w:num w:numId="3"><w:abstractNumId w:val="2"/><w:lvlOverride w:ilvl="0">${lvl(0, 'upperRoman', '', '', 4)}</w:lvlOverride></w:num><w:num w:numId="4"><w:abstractNumId w:val="3"/></w:num></w:numbering>` };
   const link = await render(J(P('a', num(1)) + P('b', num(1))), numbering);
-  ok('Word: a list whose levels come from a list style (numStyleLink) is numbered', link.got === '<ol><li>a</li><li>b</li></ol>', link.got);
+  ok('Word: a list whose levels come from a list style (numStyleLink) is numbered', link.got === '<ol><li data-dx-mark="1.">a</li><li data-dx-mark="2.">b</li></ol>', link.got);
   const over = await render(J(P('a', num(3)) + P('b', num(3))), numbering);
-  ok('Word: w:lvlOverride with its own level wins (format and start)', over.got === '<ol type="I" start="4"><li>a</li><li>b</li></ol>', over.got);
+  ok('Word: w:lvlOverride with its own level wins (format and start)', over.got === '<ol type="I" start="4"><li data-dx-mark="">a</li><li data-dx-mark="">b</li></ol>', over.got);
   const H = (n, t, p = '') => P(t, `<w:pStyle w:val="H${n}"/>${p}`);
   const heads = await render(J(H(2, 'früh') + H(1, 'Eins') + H(2, 'A') + H(2, 'B') + H(3, 'tief') + H(1, 'Zwei') + H(2, 'C') + H(1, 'ohne', '<w:numPr><w:numId w:val="0"/></w:numPr>') + H(4, 'Punkt')),
-    { ...numbering, 'word/styles.xml': `<w:styles ${NS}>${[1, 2, 3, 4].map(n => st('H' + n, 'heading ' + n, '', num(4, n - 1))).join('')}</w:styles>` }, `[...box.children].map(e=>e.tagName+' '+e.textContent)`);
+    { ...numbering, 'word/styles.xml': `<w:styles ${NS}>${[1, 2, 3, 4].map(n => st('H' + n, 'heading ' + n, '', num(4, n - 1))).join('')}</w:styles>` }, `[...box.firstChild.children].map(e=>e.tagName+' '+e.textContent)`);
   ok('Word: numbered headings show their number as text', J(heads.got) === J(['H2 I.a) früh', 'H1 I. Eins', 'H2 I.a) A', 'H2 I.b) B', 'H3 1.2.1 tief', 'H1 II. Zwei', 'H2 II.a) C', 'H1 ohne', 'H4 Punkt']), heads.got);
+
+  // ---- Word reader: layout taken over from the document
+  const lay = (body, parts, ask) => render(J(body), parts, ask);
+  const sect = (w, h, more = '', mar = '') => `<w:sectPr>${more}<w:pgSz w:w="${w}" w:h="${h}"/>${mar}</w:sectPr>`, BR = '<w:r><w:br w:type="page"/></w:r>';
+  const sheets = `[...box.children].map(e=>[e.className,...['w','h','t','r','b','l'].map(k=>e.style.getPropertyValue('--dx'+k)),e.innerText||e.textContent].join())`;
+  const sh = [await lay(P('x'), {}, sheets), await lay(P('x') + sect(8391, 11906, '', '<w:pgMar w:top="-720" w:right="30000" w:bottom="1in" w:left="2cm"/>'), {}, sheets), await lay(P('x') + sect('1;color:red', 'calc(1px)', '', '<w:pgMar w:top="99999999" w:left="url(x)"/>'), {}, sheets),
+    await lay(P('eins', sect(11906, 16838)) + P('zwei', sect(16838, 11906)) + P('drei') + sect(11906, 16838, '<w:type w:val="continuous"/>'), {}, sheets)];
+  ok('Word layout: size and margins of the sheet from w:sectPr, else A4; bad values are dropped, large ones clamped; a section starts a sheet unless continuous', J(sh.map(r => r.got)) === J([['dx-page,793.73,1122.53,94.47,94.47,94.47,94.47,x'], ['dx-page,559.4,793.73,48,223.76,96,75.6,x'], ['dx-page,793.73,1122.53,449.01,94.47,94.47,94.47,x'],
+    ['dx-page,793.73,1122.53,94.47,94.47,94.47,94.47,eins', 'dx-page,1122.53,793.73,94.47,94.47,94.47,94.47,zweidrei']]), sh.map(r => r.got));
+  const brk = await lay(`<w:p>${T('vor')}<w:r><w:rPr><w:b/></w:rPr><w:t>fett</w:t><w:br w:type="page"/><w:t>nach</w:t></w:r></w:p><w:p>${BR}</w:p>${P('drei')}<w:p><w:pPr><w:pStyle w:val="H"/></w:pPr>${BR}${T('Titel')}</w:p>${P('fünf', '<w:pageBreakBefore/>')}`
+    + `<w:tbl><w:tr><w:tc><w:p>${T('z')}${BR}</w:p></w:tc></w:tr></w:tbl>`, { 'word/styles.xml': `<w:styles ${NS}>${st('H', 'heading 1', '', '')}</w:styles>` }, `[...box.children].map(e=>e.innerHTML)`);
+  ok('Word layout: a manual page break starts a new sheet, also inside a paragraph, a bold run and before a heading; not in a table', J(brk.got.slice(0, 4)) === J(['<p>vor<strong>fett</strong></p>', '<p><strong>nach</strong></p>', '<p>drei</p>', '<h1>Titel</h1>']) && brk.got.length === 5 && brk.got[4].startsWith('<p>fünf</p>') && brk.got[4].includes('<p>z<hr class="dx-pb"></p>'), brk.got);
+  const css = `[...box.querySelectorAll('p,li')].map(e=>[e.textContent,e.className,e.getAttribute('style')||''].join('/'))`;
+  const DEF = `<w:docDefaults><w:pPrDefault><w:pPr><w:spacing w:after="150" w:line="360" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>`;
+  const al = await lay(['left', 'center', 'right', 'end', 'both', 'constructor'].map(v => P(v, `<w:jc w:val="${v}"/>`)).join('') + P('ind', '<w:ind w:left="907" w:right="9in" w:hanging="99999"/>') + P('bad', '<w:ind w:left="1px;x" w:firstLine="red"/><w:spacing w:before="1e9" w:after="-5" w:line="x"/>'), {}, css);
+  ok('Word layout: alignment and indents are classes and clamped numbers, nothing else', J(al.got) === J(['left//', 'center/dx-al-center/', 'right/dx-al-right/', 'end/dx-al-right/', 'both/dx-al-just/', 'constructor//', 'ind//margin-left: 9.998cqw; margin-right: 70.002cqw; text-indent: -25.617cqw;', 'bad//']), al.got);
+  const sp = await lay(P('a') + '<w:p/>' + P('b', '<w:spacing w:before="300" w:after="0" w:line="240"/>') + P('c', '<w:pStyle w:val="C"/>') + P('d', '<w:pStyle w:val="C"/>'), { 'word/styles.xml': `<w:styles ${NS}>${DEF}${st('C', 'C', '', '<w:contextualSpacing/>')}</w:styles>` }, css);
+  const s10 = 'margin-bottom: calc(10px*var(--mdz,1));';
+  ok('Word layout: empty paragraphs stay, spacing from the document defaults, own values win, none between paragraphs with contextual spacing', J(sp.got) === J([`a//${s10} line-height: 1.83;`, `//${s10} line-height: 1.83;`, 'b//margin-top: calc(20px*var(--mdz,1));', 'c//line-height: 1.83;', `d//${s10} line-height: 1.83;`]), sp.got);
+  const mk = [['bullet', ''], ['bullet', ' '], ['bullet', '-'], ['bullet', '\uf0b7', 'Symbol'], ['bullet', '\uf0fc', 'Wingdings'], ['bullet', '§', 'Wingdings'], ['bullet', '\uf020', 'Symbol'], ['bullet', 'o', 'Courier New'], ['none', ''], ['none', '%1.'], ['decimal', ''], ['decimal', '(%1)'], ['bullet', '•', '', '<w:vanish/>']];
+  const marks = await lay(mk.map((m, i) => P('x', num(i + 1))).join(''), { 'word/numbering.xml': `<w:numbering ${NS}>${mk.map(([f, t, font, r = ''], i) => `<w:abstractNum w:abstractNumId="${i}"><w:lvl w:ilvl="0"><w:numFmt w:val="${f}"/><w:lvlText w:val="${t}"/><w:rPr>${font ? `<w:rFonts w:ascii="${font}"/>` : ''}${r}</w:rPr></w:lvl></w:abstractNum>`).join('')}${mk.map((m, i) => `<w:num w:numId="${i + 1}"><w:abstractNumId w:val="${i}"/></w:num>`).join('')}</w:numbering>` }, `[...box.querySelectorAll('li')].map(e=>e.dataset.dxMark)`);
+  ok('Word layout: list markers as in the document: blank, hidden and "none" show nothing, a dash stays a dash, symbol fonts get a common character', J(marks.got) === J(['', '', '-', '•', '✓', '▪', '', '◦', '', '', '', '(1)', '']), marks.got);
+  const TB = (tblPr, tc = '') => `<w:tbl><w:tblPr>${tblPr}</w:tblPr>${[0, 1].map(r => `<w:tr>${[0, 1].map(c => `<w:tc><w:tcPr>${r + c ? '' : tc}</w:tcPr>${P('' + r + c)}</w:tc>`).join('')}</w:tr>`).join('')}</w:tbl>`, B = (...e) => e.map(k => `<w:${k} w:val="single"/>`).join('');
+  const tb = await lay(TB('') + TB('<w:tblStyle w:val="G"/>') + TB(`<w:tblStyle w:val="G"/><w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(k => `<w:${k} w:val="none"/>`).join('')}</w:tblBorders>`) + TB('', `<w:tcBorders>${B('bottom')}</w:tcBorders>`),
+    { 'word/styles.xml': `<w:styles ${NS}><w:style w:type="table" w:styleId="G"><w:name w:val="Table Grid"/><w:tblPr><w:tblBorders>${B('top', 'start', 'bottom', 'end', 'insideH', 'insideV')}</w:tblBorders></w:tblPr></w:style></w:styles>` }, `[...box.querySelectorAll('table')].map(t=>[t,...t.querySelectorAll('td')].map(e=>e.className).join())`);
+  ok('Word layout: a table has the lines of the document: none without borders, a grid from its style, single lines of a cell', J(tb.got) === J([',,,,', 'dx-br dx-bb,dx-bt dx-bl,dx-bt dx-bl,dx-bt dx-bl,dx-bt dx-bl', ',,,,', ',dx-bb,,,']), tb.got);
+  const MC = 'xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:v="urn:v"', TXB = b => `<w:txbxContent>${b}</w:txbxContent>`;
+  const box = b => `<w:r><mc:AlternateContent ${MC}><mc:Choice Requires="wps"><w:drawing>${TXB(b)}</w:drawing></mc:Choice><mc:Fallback><w:pict><v:shape>${TXB(b)}</v:shape></w:pict></mc:Fallback></mc:AlternateContent></w:r>`;
+  const nested = await lay(`<w:p>${box(P('&lt;b&gt;eins') + P('zwei'))}${T('Text')}${box(`<w:p>${box(P('innen'))}</w:p>`)}</w:p><w:p>${box('<w:p/>')}</w:p>`, {});
+  ok('Word layout: text boxes are shown once as text in front of their paragraph, nested ones too; an empty shape stays a placeholder', nested.got === '<div class="dx-tx"><p>&lt;b&gt;eins</p><p>zwei</p></div><div class="dx-tx"><div class="dx-tx"><p>innen</p></div><p></p></div><p>Text</p><p><span class="md-img" data-dx="[Objekt nicht angezeigt]">[Objekt nicht angezeigt]</span></p>', nested.got);
+  const flood = await render(`'<w:p>'+${J(`<w:r><w:br w:type="page"/><w:t>x</w:t></w:r>`)}.repeat(20000)+'</w:p>'`, {}, `box.children.length`);
+  ok('Word layout: thousands of page breaks do not freeze the window', flood.ms < 6000 && flood.got <= 1000 && flood.got > 1, flood);
 
   // ---- surface of a Markdown tab
   const size = (width, height = 800) => cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
@@ -98,10 +130,10 @@ try {
   const seg = await run(`const m=TAB.md,r=[];m.rd.focus();const s=()=>r.push([m.view,$i('mdBtnRead').getAttribute('aria-pressed'),$i('mdBtnEdit').getAttribute('aria-pressed'),(document.activeElement===m.ta)+'']);
     key('e',{ctrlKey:true});s();key('у',{ctrlKey:true,code:'KeyE'});s();await w(400);const i=document.querySelector('#mdSeg .seg-ind').getBoundingClientRect(),b=$i('mdBtnRead').getBoundingClientRect();return{r,glide:Math.abs(i.left-b.left)<2&&Math.abs(i.width-b.width)<2}`);
   ok('Read/edit: one segmented control, Ctrl+E switches (also on a Cyrillic layout), the highlight follows', J(seg.r) === J([['edit', 'false', 'true', 'true'], ['read', 'true', 'false', 'false']]) && seg.glide, seg);
-  const state = await run(`const t=TAB,r=[],s=()=>r.push([$i('mdState').textContent,shown('mdDot')]);s();type(t,t.md.base+'x');s();await mdSaveTab(t,false,true);s();setLang('en');await w(50);s();setLang('de');await w(50);s();return{r,auto:shown('autoHdr'),role:$i('mdState').getAttribute('role')}`);
-  ok('State next to the name (de/en), autosave switch visible', J(state) === J({ r: [['Gespeichert', false], ['Nicht gespeichert', true], ['Gespeichert', false], ['Saved', false], ['Gespeichert', false]], auto: true, role: 'status' }), state);
+  const state = await run(`const t=TAB,r=[],h=$i('hdrSave'),s=()=>r.push([h.textContent,h.dataset.st,shown('hdrSave')]);s();type(t,t.md.base+'x');s();await mdSaveTab(t,false,true);s();setLang('en');await w(50);s();setLang('de');await w(50);s();const f=$i('fname').getBoundingClientRect(),b=h.getBoundingClientRect();const pos=[h.parentNode===$i('fname').parentNode,b.left>=f.right&&b.left-f.right<20,b.top<f.bottom&&b.bottom>f.top,/espeichert/.test($i('mdArea').innerText)];return{r,auto:shown('autoHdr'),role:h.getAttribute('role'),pos}`);
+  ok('Save state in the header next to the file name, as for a PDF (de/en), autosave switch visible', J(state) === J({ r: [['Gespeichert', 'saved', true], ['Nicht gespeichert', 'dirty', true], ['Gespeichert', 'saved', true], ['Saved', 'saved', true], ['Gespeichert', 'saved', true]], auto: true, role: 'status', pos: [true, true, true, false] }), state);
   const narrow = [];
-  for (const w of [860, 420]) { await size(w); narrow.push(await run(`type(TAB,TAB.md.base+'y');await w(200);const y=[...$i('mdBar').querySelectorAll('button')].filter(b=>b.offsetWidth).map(b=>b.getBoundingClientRect());const r={row:y.every(b=>Math.abs(b.top+b.height/2-y[0].top-y[0].height/2)<2),fits:y.every(b=>b.right<=innerWidth&&b.width>=24),label:$i('mdBtnRead').getAttribute('aria-label'),text:shown('mdBtnRead')&&$i('mdBtnRead').querySelector('span').getClientRects().length,pill:document.querySelector('#mdSeg .seg-ind').getClientRects().length};type(TAB,TAB.md.base);return r`)); }
+  for (const w of [860, 420]) { await size(w); narrow.push(await run(`type(TAB,TAB.md.base+'y');await w(200);const y=[...$i('mdBar').querySelectorAll('button')].map(b=>b.getBoundingClientRect()),hd=['bSave','mdSaveAs'].map(i=>$i(i).getBoundingClientRect());const r={row:y.every(b=>Math.abs(b.top+b.height/2-y[0].top-y[0].height/2)<2),fits:[...y,...hd].every(b=>b.left>=0&&b.right<=innerWidth&&b.width>=24),label:$i('mdBtnRead').getAttribute('aria-label'),text:shown('mdBtnRead')&&$i('mdBtnRead').querySelector('span').getClientRects().length,pill:document.querySelector('#mdSeg .seg-ind').getClientRects().length};type(TAB,TAB.md.base);return r`)); }
   ok('Narrow window (860 and 420 px): one row, read/edit as icons with a name', narrow.every(r => r.row && r.fits && r.label === 'Lesen' && r.text === 0 && r.pill === 1), narrow);
   await size(1300);
   await media(['forced-colors', 'active']);
@@ -131,11 +163,13 @@ try {
   ok('Find: at most 5000 hits are marked in a large text', J(big) === J(['1 von 5000+', true]), big);
 
   // ---- Word tab
-  fs.writeFileSync(D('w.docx'), zip([{ name: 'word/document.xml', data: docXml(P('Do\u00adku eins') + `<w:p>${T('Zeile')}<w:r><w:br/></w:r>${T('zwei')}</w:p>`) }]));
+  fs.writeFileSync(D('w.docx'), zip([{ name: 'word/document.xml', data: docXml(P('Do\u00adku eins') + `<w:p>${T('Zeile')}<w:r><w:br/></w:r>${T('zwei')}</w:p>`) },
+    { name: '[Content_Types].xml', data: '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>' },
+    { name: '_rels/.rels', data: '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>' }]));
   await run('mdFindOpen()'); await open('w.docx', 'docx');
-  const wd = await run(`const r={closed:!MF.open&&!shown('mdFind'),auto:shown('autoHdr'),seg:shown('mdSeg'),state:$i('mdState').textContent};key('f',{ctrlKey:true});const n=q=>{$i('mdFindIn').value=q;mfRun();return MF.hits.length};
-    r.n=[n('doku'),n('zeilezwei'),n('zeile zwei')];key('Escape');r.focus=document.activeElement===TAB.md.rd;key('+',{ctrlKey:true});r.fs=parseFloat(getComputedStyle(TAB.md.doc).fontSize);key('0',{ctrlKey:true});return r`);
-  ok('Word tab: find (soft hyphen skipped, line break is a space) and zoom work, no autosave switch; the search of the other tab was closed', J(wd) === J({ closed: true, auto: false, seg: true, state: '', n: [1, 0, 1], focus: true, fs: 16.5 }), wd);
+  const wd = await run(`for(let i=0;i<300&&!(TAB.md.pg&&!TAB.md.vp)&&!TAB.md.noView;i++)await w(100);const r={pages:!!TAB.md.pg&&TAB.md.rd.hidden,closed:!MF.open&&!shown('mdFind'),auto:shown('autoHdr'),seg:shown('mdSeg'),state:shown('hdrSave'),ro:shown('dxRo'),copy:shown('dxSave')||shown('bSave')||shown('mdSaveAs')};key('f',{ctrlKey:true});const n=q=>{$i('mdFindIn').value=q;mfRun();return MF.hits.length};
+    r.n=[n('doku'),n('zeilezwei'),n('zeile zwei')];key('Escape');r.focus=document.activeElement===dxRead(TAB.md);key('+',{ctrlKey:true});r.fs=parseFloat(getComputedStyle(TAB.md.doc).fontSize);key('0',{ctrlKey:true});return r`);
+  ok('Word tab: find (soft hyphen skipped, line break is a space) and zoom work on the pages, nothing to save in the header, no autosave switch; the search of the other tab was closed', J(wd) === J({ pages: true, closed: true, auto: false, seg: true, state: false, ro: false, copy: false, n: [1, 0, 1], focus: true, fs: 16.5 }), wd);
 
   // ---- read-only file
   fs.writeFileSync(D('ro.md'), 'fest\n'); fs.chmodSync(D('ro.md'), 0o444); await open('ro.md');
@@ -181,23 +215,98 @@ try {
   await drag('m1.md', 'm2.md', 'right');
   const sd = await run(`${NAME}const r=[],st=()=>r.push([nameOf(TAB),nameOf(TABS.find(t=>'tab:'+t.id===SPV.src)),TABS.filter(tabDirty).map(nameOf).join(),$i('spvBody').innerText.trim()]);type(TAB,'# Neu eins\\n');st();await spvSwap();await w(100);st();type(TAB,'# Neu zwei\\n');await tabSwitch(byName('pa.pdf'));await w(100);st();
     pushHist();S.pages[0].objs.push({type:'rect',x:20,y:20,w:50,h:30,color:'#000000',lw:1,fill:'none'});markDirty();await spvSwap();await w(300);r.push([nameOf(TAB),TABS.filter(tabDirty).map(nameOf).join(),TAB.md.ta.value,byName('pa.pdf').snap.objs[0].length,byName('m1.md').md.ta.value]);
+    const hs=$i('hdrSave'),sh=[];for(const n of['pa.pdf','one.docx','pb.pdf','m2.md']){await tabSwitch(byName(n));await w(50);applyDesign(true);sh.push([hs.dataset.st,shown('hdrSave'),shown('dxRo')].join())}r.push(sh);await tabSwitch(byName('m1.md'));spvOpenSrc('tab:'+byName('pa.pdf').id);await w(300);
     await tabClose(TABS.find(t=>'tab:'+t.id===SPV.src));await tabClose(TABS.find(t=>'tab:'+t.id===SPV.src));await w(100);r.push([SPV.on,TABS.length]);return r`);
   ok('Split view: swapping and switching keep text, objects and unsaved state with their own document; closing the right tab ends it', J(sd) === J([['m1.md', 'm2.md', 'm1.md', 'Zweite Notiz'], ['m2.md', 'm1.md', 'm1.md', 'Neu eins'], ['pa.pdf', 'm1.md', 'm1.md,m2.md', 'Neu eins'],
-    ['m1.md', 'pa.pdf,m1.md,m2.md', '# Neu eins\n', 1, '# Neu eins\n'], [false, 5]]) && rd('m1.md') === '# Erste Notiz\n' && rd('m2.md') === '# Zweite Notiz\n', sd);
+    ['m1.md', 'pa.pdf,m1.md,m2.md', '# Neu eins\n', 1, '# Neu eins\n'], ['dirty,true,false', 'saved,false,false', 'saved,true,false', 'dirty,true,false'], [false, 5]]) && rd('m1.md') === '# Erste Notiz\n' && rd('m2.md') === '# Zweite Notiz\n', sd);
   const live = await run(`${NAME}await tabSwitch(byName('m2.md'));spvOpenSrc('self');type(TAB,'# Vorschau\\n');await w(500);const r=[$i('spvBody').innerText.trim(),SPV.src,!!$i('spvBody').querySelector('input:not(:disabled),textarea')];spvOpen(false);return r`);
   ok('Split view: the text on the left and its own preview on the right, which follows the typing', J(live) === J(['Vorschau', 'self', false]), live);
 
-  // ---- paper colours: Word white, Markdown like Layr, never dark only because the system is
-  const paper = {}, WHITE = 'rgb(255, 255, 255)';
-  for (const sys of ['light', 'dark']) { await media(['prefers-color-scheme', sys]); Object.assign(paper, await run(`${NAME}const lum=c=>{const e=document.createElement('canvas').getContext('2d');e.fillStyle=c;e.fillRect(0,0,1,1);const d=e.getImageData(0,0,1,1).data;return(d[0]+d[1]+d[2])/3},of=e=>{const c=getComputedStyle(e);return[lum(c.backgroundColor)>200,lum(c.color)<90]},r={},m=byName('m2.md').md;
-    const keep=design.theme,set=(t,p)=>{design.theme=t;design.mdpage=p;applyDesign(false)};await tabSwitch(byName('one.docx'));spvOpenSrc('tab:'+byName('m2.md').id);
-    for(const t of['system','light','dark']){set(t,'app');r['${sys} '+t]=[getComputedStyle(byName('one.docx').md.doc).backgroundColor,of(byName('one.docx').md.doc)[1],of(m.doc),of(m.ta),of($i('spvBody').querySelector('.md-doc'))]}
-    set('dark','light');r['${sys} dark, always light']=[of(m.doc),of(m.ta)];set(keep,'app');spvOpen(false);return r`)); }
+  // ---- task boxes in the right column: they change the document shown there, never the one on the left
+  fs.writeFileSync(D('t1.md'), '- [ ] links a\n- [ ] links b\n'); fs.writeFileSync(D('t2.md'), 'Text\n\n- [ ] rechts a\n- [x] rechts b\n');
+  await open('t1.md'); await open('t2.md');
+  const TX = `${NAME}const t1=byName('t1.md'),t2=byName('t2.md'),st=()=>[t1.md.ta.value,t1.md.dirty,t2.md.ta.value,t2.md.dirty],box=i=>$i('spvBody').querySelectorAll('input[type=checkbox]')[i];`;
+  const tick = async i => { const p = await run(`${TX}const r=box(${i}).getBoundingClientRect();return[r.x+r.width/2,r.y+r.height/2]`); await mouse('mousePressed', p[0], p[1], 1); await mouse('mouseReleased', p[0], p[1], 0); await sleep(400); };
+  const T1 = '- [ ] links a\n- [ ] links b\n', T2 = 'Text\n\n- [ ] rechts a\n- [x] rechts b\n', T2x = T2.replace('[ ]', '[x]');
+  for (const left of ['t1.md', 'pb.pdf']) {
+    await run(`${TX}await tabSwitch(byName(${J(left)}));spvOpenSrc('tab:'+t2.id);${left === 't1.md' ? "mdView(t1,'edit',true);" : 'window.__pd=[S.dirty,H.u.length];'}await w(200)`); await tick(0);
+    const a = await run(`${TX}if(nameOf(TAB)!==${J(left)})return'wrong tab '+nameOf(TAB);return[...st(),box(0).checked,document.activeElement===box(0)]`);
+    const u = await run(`${TX}const k=key('z',{ctrlKey:true});return[k,...st(),box(0).checked,$i('spvBody').contains(document.activeElement)]`);
+    const y = await run(`${TX}const k=key('y',{ctrlKey:true});return[k,...st(),box(0).checked]`);
+    const s = await run(`${TX}const k=key('s',{ctrlKey:true});await w(500);return[k,...st()${left === 't1.md' ? '' : ',J2(__pd)===J2([S.dirty,H.u.length])'}]`.replaceAll('J2', 'JSON.stringify'));
+    ok(`Task boxes on the right (left: ${left}): a click, undo, redo and save change only the right document`, J(a) === J([T1, false, T2x, true, true, true]) && J(u) === J([true, T1, false, T2, false, false, true]) && J(y) === J([true, T1, false, T2x, true, true]) && J(s) === J([true, T1, false, T2x, false, ...(left === 't1.md' ? [] : [true])]) && rd('t2.md') === T2x && rd('t1.md') === T1, [a, u, y, s]);
+    await tick(0); await run(`${TX}await mdSaveTab(t2,false,true);spvOpen(false)`);
+  }
+  // tick on the right, then draw on the left: the keys belong to the PDF again. An unsaved PDF would open a dialog, so save() is only recorded
+  await run(`${TX}await tabSwitch(byName('pb.pdf'));spvOpenSrc('tab:'+t2.id);await w(300);setTool('rect');window.__sv=[];window.__save=save;save=async a=>{__sv.push(!!a);return true}`); await tick(0);
+  const dl = [await run(`${TX}window.__m2=t2.md.ta.value;const r=$('#pages').querySelector('.page').getBoundingClientRect();window.__n=S.pages[0].objs.length;window.__xy=[Math.max(r.left,0)+60,Math.max(r.top,$i('viewer').getBoundingClientRect().top)+60];return[$i('spvBody').contains(document.activeElement),t2.md.dirty]`)];
+  const xy = await ev('__xy'); await mouse('mousePressed', xy[0], xy[1], 1); for (let i = 1; i <= 5; i++) await mouse('mouseMoved', xy[0] + 16 * i, xy[1] + 10 * i, 1); await mouse('mouseReleased', xy[0] + 80, xy[1] + 50, 0); await sleep(300);
+  const chordL = async (key, code, vk) => { for (const type of ['rawKeyDown', 'keyUp']) await cdp('Input.dispatchKeyEvent', { type, key, code, windowsVirtualKeyCode: vk, modifiers: 2 }); await sleep(400); };
+  const dlS = () => run(`${TX}return[S.pages[0].objs.length-__n,t2.md.ta.value===__m2,t2.md.dirty,__sv.length]`);
+  dl.push(await dlS()); await chordL('z', 'KeyZ', 90); dl.push(await dlS()); await chordL('s', 'KeyS', 83); dl.push(await dlS());
+  await run(`${TX}save=__save;setTool('select');await mdSaveTab(t2,false,true);spvOpen(false)`);
+  ok('Task box ticked on the right, then drawn on the PDF on the left (mouse): Ctrl+Z and Ctrl+S belong to the PDF', J(dl) === J([[true, true], [1, true, true, 0], [0, true, true, 0], [0, true, true, 1]]), dl);
+  await run(`${TX}await tabSwitch(t1);mdView(t1,'read');spvOpenSrc('self');await w(100)`); await tick(1);
+  const own = await run(`${TX}const r=[...st().slice(0,2),t1.md.doc.querySelectorAll('input')[1].checked];t1.md.doc.querySelectorAll('input')[0].click();await w(400);r.push(box(0).checked,box(1).checked);flip(true);mdPlan(t1);await w(3300);flip(false);r.push(t1.md.dirty);spvOpen(false);return r`);
+  ok('Task boxes on the right: the same document in both columns stays in step, autosave writes it', J(own) === J([T1.replace('[ ] links b', '[x] links b'), true, true, true, true, false]) && rd('t1.md') === T1.replaceAll('[ ]', '[x]'), [own, rd('t1.md')]);
+  await run(`${TX}await tabClose(t1);await tabClose(t2)`);
+
+  // ---- one "Open" for PDF, Markdown and Word
+  const menu = tab => run(`${NAME}await tabSwitch(byName(${J(tab)}));if(nameOf(TAB)!==${J(tab)})return'wrong tab';$i('bFileMenu').click();await w(50);const r=[...document.querySelectorAll('#ctx .hm-l')].map(e=>e.textContent),b=[...document.querySelectorAll('#ctx button')].find(b=>b.querySelector('.hm-l').textContent==='Öffnen');let n=0;const o=fileIn.click;fileIn.click=()=>n++;b&&b.click();key('o',{ctrlKey:true});delete fileIn.click;await w(300);return[r.filter(t=>/öffnen/i.test(t)).join(),n]`);
+  const pick3 = async n => { const o = await cdp('Runtime.evaluate', { expression: 'fileIn' }); await cdp('DOM.setFileInputFiles', { files: [D(n)], objectId: o.result.result.objectId }); await sleep(1200); return run(`${NAME}const r=[nameOf(TAB),TAB.md?!!TAB.md.ro:'pdf'];return r`); };
+  fs.writeFileSync(D('all.md'), '# x\n'); fs.writeFileSync(D('no.doc'), 'x'); fs.copyFileSync(D('one.docx'), D('all.docx'));
+  fs.writeFileSync(D('all.pdf'), Buffer.from(await run(`const d=await PDFLib.PDFDocument.create();d.addPage([300,400]);return[...await d.save()]`)));
+  const mn = [await menu('pb.pdf'), await menu('m2.md'), await ev('fileIn.accept')], op = [];
+  for (const n of ['all.pdf', 'all.md', 'all.docx', 'no.doc']) op.push(await pick3(n)); op.push(await run(`const r=/nur im Format .docx/.test(toastText());for(const n of['all.pdf','all.md','all.docx'])await tabClose(TABS.find(t=>(t.md?t.md.name:t===TAB?S.name:t.snap.name)===n));return r`));
+  ok('Open: one menu entry and Ctrl+O lead to one dialog for .pdf, .md and .docx; each type opens in its own kind of tab, .doc is refused', J(mn.slice(0, 2)) === J([['Öffnen', 2], ['Öffnen', 2]]) && ['.pdf', '.md', '.markdown', '.docx'].every(x => mn[2].split(',').includes(x)) && J(op) === J([['all.pdf', 'pdf'], ['all.md', false], ['all.docx', true], ['all.docx', true], true]), [mn, op]);
+
+  // ---- new sheet from the "+", from the File menu and with Ctrl+Alt+N, also while a Markdown or Word tab is in front
+  const ns = []; for (const [tab, how] of [['pb.pdf', '+'], ['m2.md', '+'], ['one.docx', 'menu'], ['m2.md', 'key']]) ns.push(await run(`${NAME}await tabSwitch(byName(${J(tab)}));if(nameOf(TAB)!==${J(tab)})return'wrong tab';const had=TABS.map(nameOf),text=byName('m2.md').md.ta.value;NS.mode='add';
+    ${how === 'key' ? `TAB.md.rd.focus();key('n',{ctrlKey:true,altKey:true})` : `${how === '+' ? `document.querySelector('.tplus')` : `$i('bFileMenu')`}.click();await w(50);[...document.querySelectorAll('#ctx button')].find(b=>b.querySelector('.hm-l').textContent==='Neues Blatt').click()`};
+    await w(200);const open=!$i('newDlg').hidden&&NS.mode==='doc';$i('nName').value='Leer';$i('nOk').click();for(let i=0;i<80&&(TABS.length===had.length||tabBusy);i++)await w(50);await w(200);
+    const r=[open,nameOf(TAB),!MDON(),S.isNew,S.pages.length,S.dirty,had.every(n=>byName(n)),byName('m2.md').md.ta.value===text];await tabClose(TAB);await w(400);r.push(TABS.length===had.length);return r`));
+  ok('New sheet: "+", File menu and Ctrl+Alt+N open a blank PDF in a new tab, also from a Markdown or Word tab', ns.every(r => J(r) === J([true, 'Leer.pdf', true, true, 1, false, true, true, true])), ns);
+
+  const nr = await run(`const real=toast,seen=[],n=TABS.length;toast=(t,e)=>{seen.push(t);return real(t,e)};try{openNewDlg('doc');$i('nName').value='Nie';tabBusy=true;$i('nOk').click();await w(1200)}finally{tabBusy=false;toast=real}return[seen.some(t=>/Bitte kurz warten/.test(t)),seen.some(t=>/ist angelegt/.test(t)),TABS.length===n]`);
+  ok('New sheet: refused while another tab action runs, no message that it was created', J(nr) === '[true,false,true]', nr);
+
+  // ---- messages: nothing is said about annotations being editable again; "Show hints" off hides tips only
+  const say = await run(`${NAME}await tabSwitch(byName('pb.pdf'));const real=toast,seen=[];toast=(t,e)=>{seen.push(t);return real(t,e)};const r={};
+    try{pushHist();S.pages[0].objs.push({type:'rect',x:20,y:20,w:50,h:30,color:'#000000',lw:1,fill:'none'});markDirty();const out=await buildOutput();await tabOpenWith(()=>tabLoad(out,'again.pdf'));await w(300);r.open=[S.pages[0].objs.length,seen.slice()];await tabClose(TAB);await w(200);
+      await tabSwitch(byName('m2.md'));$i('studio').hidden=true;const all=async()=>{seen.length=0;mdZoom(1.1);mdZoom(1);await loadFile(new File(['x'],'x.txt'));await mdSaveCur(false);type(TAB,TAB.md.base+'z');await mdSaveCur(false);return seen.map(t=>/^Zoom/.test(t)?'hint':/Bitte eine PDF-/.test(t)?'warning':/Keine Änd/.test(t)?'nochange':/^Gespeichert in/.test(t)?'saved':t).join()};
+      r.on=[design.info,await all()];$i('dInfo').querySelector('[data-v=off]').click();r.off=[JSON.parse(localStorage.getItem('pdfwerkbank:design')).info,await all()];seen.length=0;$i('dToastTest').click();r.test=seen.length;$i('dInfo').querySelector('[data-v=on]').click();
+    }finally{toast=real}r.en=[I18N_EN['Hinweise anzeigen'],!!I18N_EN[$i('dInfo').nextElementSibling.textContent]];return r`);
+  ok('Messages: a Layr PDF opens without one; "Show hints" off hides tips, warnings and save messages stay', J(say) === J({ open: [1, []], on: ['on', 'hint,hint,warning,nochange,saved'], off: ['off', 'warning,nochange,saved'], test: 1, en: ['Show hints', true] }), say);
+
+  // ---- paper colours: Word white, Markdown in the colour of the sheet, whatever the design of Layr or of the system
+  const paper = [], SH = { white: 'rgb(255, 255, 255)', paper: 'rgb(251, 244, 226)', gray: 'rgb(236, 238, 241)', mint: 'rgb(232, 245, 238)', night: 'rgb(32, 38, 45)' };
+  for (const sys of ['light', 'dark']) { await media(['prefers-color-scheme', sys]); paper.push(...await run(`${NAME}const lum=c=>{const e=document.createElement('canvas').getContext('2d');e.fillStyle=c;e.fillRect(0,0,1,1);const d=e.getImageData(0,0,1,1).data.slice(0,3).map(v=>v);const f=v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4};return .2126*f(d[0])+.7152*f(d[1])+.0722*f(d[2])};
+    const con=(a,b)=>{const x=lum(a),y=lum(b);return(Math.max(x,y)+.05)/(Math.min(x,y)+.05)},SH=${J(SH)},bad=[],keep={...design},m=byName('m2.md').md;await tabSwitch(byName('one.docx'));spvOpenSrc('tab:'+byName('m2.md').id);
+    const chk=(name,want,word)=>{for(const e of[m.doc,m.ta,$i('spvBody').querySelector('.md-doc')]){const c=getComputedStyle(e);if(c.backgroundColor!==want||con(c.color,c.backgroundColor)<7)bad.push(name+' '+e.className+' '+c.backgroundColor+' '+c.color)}
+      const w=getComputedStyle(byName('one.docx').md.doc.firstChild);if(w.backgroundColor!==SH.white||con(w.color,w.backgroundColor)<7)bad.push(name+' word '+w.backgroundColor)};
+    for(const t of['system','light','dark'])for(const s in SH)for(const p of['sheet','dark']){Object.assign(design,{theme:t,sheet:s,mdpage:p});applyDesign(false);chk(['${sys}',t,s,p].join(' '),p==='dark'?SH.night:SH[s])}
+    Object.assign(design,{sheet:'white',mdpage:'sheet'});nightSet(true);chk('${sys} night mode',SH.night);nightSet(false);design=keep;applyDesign(true);spvOpen(false);return bad`)); }
   await media();
-  const li = [true, true], dk = [false, false], all = c => [WHITE, true, c, c, c];
-  ok('Paper: Word is white with dark text in every design; Markdown is dark only when Layr is set to Dark, "always light" keeps it light', J(paper) === J({ 'light system': all(li), 'light light': all(li), 'light dark': all(dk), 'light dark, always light': [li, li], 'dark system': all(li), 'dark light': all(li), 'dark dark': all(dk), 'dark dark, always light': [li, li] }), paper);
-  const pg = await run(`$i('dMdPage').querySelector('[data-v=light]').click();const r=[document.documentElement.dataset.mdpage,JSON.parse(localStorage.getItem('pdfwerkbank:design')).mdpage];$i('dMdPage').querySelector('[data-v=app]').click();r.push(document.documentElement.dataset.mdpage);return r`);
-  ok('Paper: the choice for Markdown pages is applied and stored', J(pg) === '["light","light","app"]', pg);
+  ok('Paper: Markdown has the colour of the sheet in every design, "always dark" and the page night mode make it dark, Word stays white, text readable', paper.length === 0, paper);
+  const pg = await run(`const r=[];for(const v of['dark','sheet']){$i('dMdPage').querySelector('[data-v='+v+']').click();r.push(document.documentElement.dataset.mdpage,JSON.parse(localStorage.getItem('pdfwerkbank:design')).mdpage)}for(const v of['app','light'])r.push(dSan({...design,mdpage:v}).mdpage);return r`);
+  ok('Paper: the choice for Markdown pages is applied and stored; the values of earlier versions become "like the sheet"', J(pg) === '["dark","dark","sheet","sheet","sheet","sheet"]', pg);
+
+  // ---- Word sheets on the screen: window, right column, zoom, night, forced colours, find
+  const LV = `<w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:numFmt w:val="bullet"/><w:lvlText w:val="-"/><w:pPr><w:ind w:left="720" w:hanging="360"/></w:pPr></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="0"/><w:lvlOverride w:ilvl="0"><w:lvl w:ilvl="0"><w:numFmt w:val="bullet"/><w:lvlText w:val=""/><w:pPr><w:ind w:left="720" w:hanging="360"/></w:pPr></w:lvl></w:lvlOverride></w:num>`;
+  fs.writeFileSync(D('lay.docx'), zip([{ name: 'word/document.xml', data: docXml(P('Datum', '<w:jc w:val="right"/>') + '<w:p/>' + P('Punkt', num(1)) + P('ohne', num(2)) + P('Weit', '<w:ind w:left="5670"/>') + `<w:tbl><w:tr><w:tc>${P('Zelle')}</w:tc></w:tr></w:tbl><w:p>${BR}</w:p>` + P('Suchwort')) }, { name: 'word/numbering.xml', data: `<w:numbering ${NS}>${LV}</w:numbering>` }]));
+  await size(1300); await run(`${NAME}await tabSwitch(byName('one.docx'))`); await open('lay.docx', 'docx');
+  const geo = where => run(`const d=${where === 'right' ? `$i('spvBody').querySelector('.dx-doc')` : 'TAB.md.doc'},q=s=>[...d.querySelectorAll(s)],B=e=>e.getBoundingClientRect(),s=q('.dx-page'),a=B(s[0]),c=getComputedStyle(s[0]),z=parseFloat(getComputedStyle(d).fontSize)/15,ps=q('p'),sc=d.parentNode,
+    rg=e=>{const r=document.createRange();r.selectNodeContents(e);return r.getBoundingClientRect()},inner=a.right-parseFloat(c.paddingRight)-1;
+    return{w:Math.round(a.width/z),h:Math.round(a.height/z),n:s.length,round:c.borderTopLeftRadius,pad:Math.round(parseFloat(c.paddingLeft)/z),gap:B(s[1]).top>a.bottom,right:Math.abs(rg(ps[0]).right-inner)<2,empty:B(ps[1]).height>10,mark:getComputedStyle(q('li')[0],'::before').content,hang:rg(q('li')[0].firstChild).left-a.left>parseFloat(c.paddingLeft)+8,line:Math.abs(rg(q('li')[0].firstChild).left-rg(q('li')[1].firstChild).left)<.6,cell:getComputedStyle(q('td')[0]).borderTopStyle,over:sc.scrollWidth<=sc.clientWidth,bg:c.backgroundColor}`);
+  const A4 = { w: 794, h: 1123, n: 2, round: '0px', pad: 94, gap: true, right: true, empty: true, mark: '"-"', hang: true, line: true, cell: 'none', over: true, bg: SH.white };
+  const g1 = await geo(); await run('mdZoom(1.2)'); const g2 = await geo(); await run('mdZoom(1)'); await size(420); const g3 = await geo(); await size(1300);
+  await run(`${NAME}const l=byName('lay.docx');await tabSwitch(byName('one.docx'));spvOpenSrc('tab:'+l.id);await w(300)`); const g4 = await geo('right');
+  await run(`${NAME}spvOpen(false);await tabSwitch(byName('lay.docx'));nightSet(true);await w(100)`); const nt = await run(`const c=getComputedStyle(TAB.md.doc);return[/invert/.test(c.filter),c.backgroundColor]`); await run('nightSet(false)');
+  await media(['forced-colors', 'active']); const fcw = await run(`const s=getComputedStyle(TAB.md.doc.firstChild),p=document.createElement('i');p.style.cssText='forced-color-adjust:none;color:CanvasText;background:Canvas';document.body.append(p);const c=getComputedStyle(p),r=[s.backgroundColor===c.backgroundColor,s.borderTopColor===c.color,s.color===c.color];p.remove();return r`); await media();
+  const fw = await run(`mdFindOpen();$i('mdFindIn').value='suchwort';mfRun();await w(700);const r=[MF.hits.length,mfRange(MF.hits[0],true).getBoundingClientRect().top<innerHeight];mdFindClose();await tabClose(TAB);return r`);
+  ok('Word sheets: A4 with margins, square corners, right-aligned date, empty line, dash, table without grid; larger with the zoom', J(g1) === J(A4) && J(g2) === J({ ...A4, w: g2.w }) && Math.abs(g2.w - 794) <= 1, [g1, g2]);
+  ok('Word sheets: 420 px window and right column: the sheet and its margins shrink, nothing sticks out', [g3, g4].every(g => g.w < 640 && g.pad < 80 && J({ ...g, w: 794, h: 1123, pad: 94 }) === J(A4)), [g3, g4]);
+  ok('Word sheets: page night mode, forced colours and find on the second sheet', J([nt, fcw, fw]) === J([[true, 'rgba(0, 0, 0, 0)'], [true, true, true], [1, true]]), [nt, fcw, fw]);
 
   // ---- header buttons of Markdown and Word tabs, undo per tab
   const HDR = `const see=()=>['bUndo','bRedo','bZoomOut','bFit','bZoomIn','bSplit'].filter(shown).join(),dis=()=>[$i('bUndo').disabled,$i('bRedo').disabled];`;
@@ -206,7 +315,12 @@ try {
     await tabSwitch(byName('pb.pdf'));r.pdf=[see(),$i('bFit').textContent===Math.round(S.zoom*100)+' %',$i('bFit').title,$i('bUndo').disabled===!H.u.length];return r`);
   ok('Header: Markdown shows undo, zoom and side by side, Word zoom and side by side; back in the PDF they belong to the PDF', J(hb) === J({ word: 'bZoomOut,bFit,bZoomIn,bSplit', zoom: ['110 %', 16.5], fit: '100 %', md: 'bUndo,bRedo,bZoomOut,bFit,bZoomIn,bSplit', title: 'Zoom auf 100 % setzen', menu: 2, pdf: ['bUndo,bRedo,bZoomOut,bFit,bZoomIn,bSplit', true, 'An Breite anpassen', true] }), hb);
   await size(1000); const sb = await run(`${NAME}await tabSwitch(byName('m2.md'));spvOpenSrc('tab:'+byName('one.docx').id);await w(300);const e=$i('mdArea').getBoundingClientRect().right,r=[...$i('mdBar').querySelectorAll('button')].filter(b=>b.getClientRects().length).map(b=>b.getBoundingClientRect().right<=e);spvOpen(false);return r`); await size(1300);
-  ok('Split view, 1000 px window: every button of the Markdown bar fits into the left column', J(sb) === '[true,true,true,true]', sb);
+  ok('Split view, 1000 px window: every button of the Markdown bar fits into the left column', J(sb) === '[true,true]', sb);
+  fs.writeFileSync(D('sv.md'), 'alt\n'); await open('sv.md');
+  const svb = await run(`${NAME}const r={},at=()=>{const b=$i('bSave').getBoundingClientRect(),h=document.querySelector('header').getBoundingClientRect(),c=getComputedStyle($i('bSave'));return[Math.round(b.top-h.top),b.width,b.height,c.backgroundColor,c.color]},vis=()=>[shown('bSave'),shown('mdSaveAs')];
+    await tabSwitch(byName('pb.pdf'));r.pdf=vis();const p=at(),pd=[S.dirty,S.name];await tabSwitch(byName('sv.md'));r.md=vis();r.look=JSON.stringify(at())===JSON.stringify(p);r.bar=$i('mdBar').querySelectorAll('button').length;r.next=$i('mdSaveAs').getBoundingClientRect().left-$i('bSave').getBoundingClientRect().right<20;
+    const t=TAB;type(t,'neu\\n');$i('bSave').click();await w(500);r.saved=[t.md.dirty,$i('hdrSave').dataset.st];await tabSwitch(byName('one.docx'));r.word=vis();await tabSwitch(byName('pb.pdf'));r.same=JSON.stringify([S.dirty,S.name])===JSON.stringify(pd);await tabClose(t);return r`);
+  ok('Save buttons of a Markdown tab stand in the header like those of a PDF and save the .md; none for Word', J(svb) === J({ pdf: [true, false], md: [true, true], look: true, bar: 2, next: true, saved: [false, 'saved'], word: [false, false], same: true }) && rd('sv.md') === 'neu\n', [svb, rd('sv.md')]);
   fs.writeFileSync(D('u1.md'), '- [ ] eins\n'); fs.writeFileSync(D('u2.md'), 'zwei\n'); await open('u1.md'); await open('u2.md');
   const press = async (key, code, vk, modifiers) => { for (const type of ['keyDown', 'keyUp']) await cdp('Input.dispatchKeyEvent', { type, key, code, windowsVirtualKeyCode: vk, modifiers }); };
   const typeIn = async (n, text) => { await run(`${NAME}await tabSwitch(byName(${J(n)}));mdView(TAB,'edit',true);TAB.md.ta.setSelectionRange(0,0)`); for (const c of text) await cdp('Input.insertText', { text: c }); };
@@ -218,6 +332,39 @@ try {
     ['abc- [ ] eins\n', 'xyzzwei\n', 'u1.md,u2.md', 'false,true'], ['abc- [ ] eins\n', 'xyzzwei\n', 'u1.md,u2.md', 'false,true']]), un);
   const tk = await run(`${NAME}const t=byName('u1.md'),m=t.md,r=[],s=()=>r.push([m.ta.value,(m.doc.querySelector('input')||{}).checked,tabDirty(t)]);await tabSwitch(t);$i('bUndo').click();mdView(t,'read');s();m.doc.querySelector('input').click();s();$i('bUndo').click();s();$i('bRedo').click();s();$i('bUndo').click();return r`);
   ok('Undo in the reading view takes back a ticked task and shows it', J(tk) === J([['- [ ] eins\n', false, false], ['- [x] eins\n', true, true], ['- [ ] eins\n', false, false], ['- [x] eins\n', true, true]]), tk);
+  // real keys with the editing command the browser binds to them: with nothing of its own left, a field hands undo on to the page
+  const chord = async (key, code, vk, modifiers, command) => { await cdp('Input.dispatchKeyEvent', { type: 'rawKeyDown', key, code, windowsVirtualKeyCode: vk, modifiers, commands: command ? [command] : [] }); await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: vk, modifiers }); };
+  const u2 = () => run(`${NAME}const m=byName('u2.md').md;return[m.ta.value,m.hu.length,(document.activeElement||{}).id||(document.activeElement===m.ta?'ta':'')]`);
+  await typeIn('u2.md', 'abc'); const before = (await u2())[0];
+  await run(`$i('bFind').click()`); await sleep(300); await cdp('Input.insertText', { text: 'q' });
+  const sf = []; for (let i = 0; i < 3; i++) { await chord('z', 'KeyZ', 90, 2, 'undo'); sf.push((await u2())[0] === before); }
+  for (let i = 0; i < 2; i++) { await chord('y', 'KeyY', 89, 2, 'redo'); sf.push((await u2())[0] === before); }
+  ok('Ctrl+Z/Y in the search field never changes the document', J(sf) === '[true,true,true,true,true]', sf);
+  await run(`$i('mdFindX').click()`); await sleep(300);
+  await typeIn('u2.md', 'k'); const k0 = await u2(); await chord('z', 'KeyZ', 90, 2, 'undo'); const k1 = await u2();
+  ok('Ctrl+Z in the text field itself still undoes', k1[0] !== k0[0] && k1[1] === k0[1] - 1, [k0, k1]);
+  await run(`KB_USER.undo='Ctrl+Alt+U';KB_USER.redo='Ctrl+Alt+R'`); await typeIn('u2.md', 'm'); const c0 = (await u2())[0];
+  await chord('u', 'KeyU', 85, 3); const c1 = (await u2())[0]; await chord('r', 'KeyR', 82, 3); const c2 = (await u2())[0];
+  await run(`delete KB_USER.undo;delete KB_USER.redo`);
+  ok('Own key bindings for undo and redo work in the Markdown text field', c1 === c0.slice(1) && c2 === c0, [c0, c1, c2]);
+  await typeIn('u2.md', ''); await sleep(1100); const i0 = await u2();
+  for (const text of ['n', '\u306b', '\u306b\u307b', '\u306b\u307b\u3093']) await cdp('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length });
+  await cdp('Input.insertText', { text: '\u65e5\u672c' }); const i1 = await u2(); await chord('z', 'KeyZ', 90, 2); const i2 = await u2();
+  ok('IME composition is one undo step', i1[1] === i0[1] + 1 && i2[0] === i0[0], [i0, i1, i2]);
+  // ---- side by side and compare: what is left behind
+  const stray = await run(`const box=document.createElement('div'),go=[],page={getViewport:()=>({width:100,height:100})},pc=pcMake(box,{numPages:2,getPage:()=>new Promise(r=>go.push(r))});pcDestroy(pc);go[0](page);await w(50);if(go[1])go[1](page);await pc.ready;return box.children.length`);
+  ok('Split view: a column that was closed while its pages load adds no page any more', stray === 0, stray);
+  const sf2 = await run(`${NAME}for(const n of['qa.pdf','qb.pdf']){const d=await PDFLib.PDFDocument.create();d.addPage([300,400]);const b=await d.save();await tabOpenWith(()=>tabLoad(b,n))}await w(300);spvOpenSrc('self');await w(300);const r=[],good=S.bytes.slice(),choose=async(b,n)=>{const d=new DataTransfer();d.items.add(new File([b],n,{type:'application/pdf'}));$i('spvIn').files=d.files;$i('spvIn').dispatchEvent(new Event('change'));await w(1000);r.push([SPV.src,SPV.file&&SPV.file.name,$i('spvSwap').hidden])};
+    await choose(good,'good.pdf');await choose(new Uint8Array([1,2,3]),'bad.pdf');spvOpen(false);return r`);
+  ok('Split view: a file that cannot be read does not replace the one that "swap" opens', J(sf2) === J([['file:good.pdf', 'good.pdf', false], ['file:good.pdf', 'good.pdf', false]]), sf2);
+  const cp = await run(`${NAME}const r=[],cv=()=>!!$i('cmpView')&&!$i('cmpView').hidden,step=async n=>{await tabSwitch(byName(n));await w(500);r.push(nameOf(TAB))};
+    await step('qa.pdf');cmpStart(byName('qb.pdf').snap.bytes,'qb.pdf');await w(800);r.push(cv());await step('qb.pdf');r.push(cv());cmpClose();
+    cmpOpen();await w(400);r.push(!$i('cmpDlg').hidden);await step('qa.pdf');r.push(!$i('cmpDlg').hidden);animHide($i('cmpDlg'));return r`);
+  ok('Compare: the view and the dialog close when another PDF tab comes to the front', J(cp) === J(['qa.pdf', true, 'qb.pdf', false, true, 'qa.pdf', false]), cp);
+  const cn = await run(`${NAME}const r=[],cv=()=>!!$i('cmpView')&&!$i('cmpView').hidden,b=S.bytes.slice();
+    cmpStart(byName('qb.pdf').snap.bytes,'qb.pdf');await w(800);r.push(cv());await openSecond('qc.pdf',b.slice());await w(500);r.push(nameOf(TAB),cv());cmpClose();
+    cmpOpen();await w(400);r.push(!$i('cmpDlg').hidden);await openSecond('qd.pdf',b.slice());await w(500);r.push(nameOf(TAB),!$i('cmpDlg').hidden);animHide($i('cmpDlg'));return r`);
+  ok('Compare: the view and the dialog close when a file from a second start opens in a new tab', J(cn) === J([true, 'qc.pdf', false, true, 'qd.pdf', false]), cn);
 } catch (e) { ok('Lauf ohne Ausnahme', false, String(e && e.stack || e)); }
 await kill();
 for (const d of [profile, dir]) try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) {}

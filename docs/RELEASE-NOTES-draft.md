@@ -4,9 +4,9 @@
 
 - Safer saving: files changed by another program are not silently overwritten.
 - Pen strokes are no longer cut off by a resting palm.
-- Markdown: read, edit, autosave. Word (.docx): read only.
+- Markdown: read, edit, autosave. Word (.docx): real pages, text editing, saved as a copy.
 - Network plan and Gantt chart with critical path.
-- Move a PDF tab into its own window.
+- Drag a tab out of the window to get a window of its own (PDF, Markdown and Word).
 - Move objects between pages; delete table rows and columns.
 - Dictation: Parakeet Ultra is the new default, Whisper turbo the other choice, with preferred languages.
 - Open Markdown and Word files with Layr from the file manager.
@@ -23,11 +23,17 @@ Versions 3.10.1 to 3.11.0 were not published; everything since 3.10.0 is listed 
 
 ## New
 
-- A saved, unchanged PDF tab can move into its own window (right-click the tab, "Open in new window"). A file is only ever open in one window: opening it elsewhere brings that window to the front. Installing an update needs all other windows closed.
+- A saved, unchanged tab (PDF, Markdown or Word) can move into its own window: drag it out of the window, or right-click it and choose "Open in new window". A dragged tab opens at the mouse pointer. Esc cancels; dropped close to the edge the tab still docks side by side. A file is only ever open in one window: opening it elsewhere brings that window to the front. Installing an update needs all other windows closed.
 - Markdown tabs save automatically while "Automatic saving" is on (the default): 2.5 seconds after the last input, at the latest after 10 seconds, straight into the `.md` file. Layr never does this when the file was changed or removed by another program, has mixed line endings, is write-protected or the text is completely empty; it says so once and the tab stays unsaved.
 - Unsaved Markdown text that could not be saved (or with automatic saving off) is kept as a local draft and comes back after a restart, a crash or when you open the file again. Automatic saving of that tab is paused until you save it once yourself.
-- Task boxes (`- [ ]`) in a Markdown file can be ticked in the reading view; the change goes into the text, so Ctrl+Z in "Edit" takes it back.
-- Word reader: open a `.docx` file (*File → Open Word* or drop it) read only in its own tab, with headings, lists, tables, pictures, footnotes and links. Layr never changes a Word file; files with macros and the old `.doc` format are not opened.
+- Task boxes (`- [ ]`) in a Markdown file can be ticked in the reading view; the change goes into the text, so Ctrl+Z in "Edit" takes it back. It also works in the right column of the split view: the tick goes into the document shown there, and undo and save with the focus on the right belong to that document until you click or draw on the left.
+- Word reader: open a `.docx` file (*File → Open*, Ctrl+O or drop it) read only in its own tab. It is shown on real pages with text boxes and columns in place, and its text can be edited (bold, italic, underline, lists, undo); *Save a copy* writes a new file. Layr never changes the opened Word file; files with macros and the old `.doc` format are not opened. If a file cannot be shown that way, a simple reader takes over (also used in the split view): the text stands on white sheets with the page size and margins of the document, with its alignment, indents, spacing, empty lines, list markers and table lines; a manual page break starts a new sheet. There, text boxes are shown as text above their paragraph, and tab stops, columns, headers and footers, fonts and font sizes are not taken over.
+- One *Open* for everything: the menu entry, Ctrl+O and the file dialog take PDF, Markdown and Word files; the separate entries for Markdown and Word are gone.
+- The "+" in the tab bar offers *Open* and *New sheet* (a blank PDF in a new tab). *New sheet* and Ctrl+Alt+N now also work while a Markdown or Word tab is in front.
+- Markdown pages follow the sheet colour (white, paper, grey, mint, night) like PDF pages, whatever the design of Layr. *Customize design → Sheet on screen → Markdown page* offers "Always dark" as an extra choice.
+- The save state of Markdown tabs ("Read only" for a Word file that cannot be edited) stands in the header next to the file name, as for a PDF.
+- "Save" and "Save as" of a Markdown tab moved from the bar below the tabs to the header, where a PDF has its save button.
+- Fewer messages: opening a PDF saved with Layr no longer announces that its annotations are editable, and *Customize design → Notifications → Show hints* turns off tips and confirmations. Errors, warnings and everything about saving are always shown.
 - Markdown reader: open a `.md` file (Ctrl+O, the "+" tab, or drop it) in its own tab. It shows headings, lists, tables, code, quotes and links; raw HTML is shown as text. "Edit" shows the source and saves it as `.md` (a BOM is kept; files with uniform LF or CRLF line endings keep them; mixed endings are unified to the majority style, with a notice; files with CR-only endings are saved with LF; the file is replaced atomically, and Layr asks before overwriting a file that was changed by another program). A link opens in the system browser only after you confirm the address (https, http and mailto only; a warning shows for addresses in the local network). Shift+click copies the address.
 - Markdown and Word files can be opened with Layr from the file manager: on Windows under "Open with" for `.md`, `.markdown` and `.docx`, where Layr can also be chosen as the default; on Linux through the desktop entry. The installer only adds this choice and does not change your default program (Word files stay with Word unless you choose otherwise).
 - Network plan (tool "Netzplan"): enter activities with duration and predecessors, Layr calculates earliest/latest start and end, total and free float and the critical path (IHK notation) and places the plan as nodes with arrows on the sheet. Editable again via "Edit network plan" (object bar or context menu); the table can be pasted from or copied as CSV.
@@ -79,7 +85,11 @@ Versions 3.10.1 to 3.11.0 were not published; everything since 3.10.0 is listed 
 - Data calculator: the exact suffixes `Mb`, `Gb`, `Tb`, `kb` and `Kb` are read as bits; `MB`, `kB`, `mb` and `gb` stay bytes.
 - Calculator: numbers in exponent form no longer carry trailing zeros.
 - Model and dictionary downloads stop with a message after 30 seconds without data.
-- Closing a tab and discarding its changes also removes its local recovery copy.
+- Closing a tab, a window or the app and discarding the changes also removes their local recovery copies, so discarded annotations do not come back the next time the file is opened.
+- The comparison view and the "Compare PDFs" dialog close when you switch tabs (e.g. Ctrl+Tab) or another file opens in a new tab instead of staying over the other document.
+- Side by side: after choosing a file that cannot be read, "Swap" still opens the file that is shown.
+- Side by side: no stray blank page any more when the content of the right column changes while it is still loading.
+- Annotations that come back from local recovery into a PDF that does not contain them are now shown as unsaved and asked about when closing. Autosave writes them only after you change something yourself, and undo removes them.
 - Linux: on Wayland desktops Layr now starts through X11 (XWayland) as intended. Before, the setting came too late, so on some Wayland sessions the app did not open at all. Set `LAYR_WAYLAND=1` to run native Wayland. The .deb and AppImage launchers pass the flag.
 - Large dialogs and panels (New sheet, Diagram, Signature, Calculators, Card dialog, Images to PDF, Rack, Dictation setup and others) now fit small windows and screens: the card scrolls inside the window and its button row stays visible.
 - The notes panel keeps a usable text area.
@@ -114,9 +124,10 @@ Versions 3.10.1 to 3.11.0 were not published; everything since 3.10.0 is listed 
 
 ## Known limits
 
+- A tab cannot be dragged back into another window; open the file there after closing the other window. Undo history (also of a Markdown tab), zoom and scroll position do not move along.
 - Gantt: no weekends or holidays (periods are equal), only end-to-start dependencies with optional lag, no automatic rotation on portrait pages (a hint is shown), at most 60 tasks.
 - Markdown: images are not loaded (a placeholder with the alt text is shown), UTF-8 only up to 10 MB, `.md` is not registered as a file type and files do not appear in "Recently opened".
-- Word reader: read only; `.docx` is not registered as a file type and files do not appear in "Recently opened".
+- Word: no autosave or recovery of edits, no new document, no PDF export, no Layr drawing tools on the pages; `.docx` is not registered as a file type and files do not appear in "Recently opened".
 - Gantt and network plan data is kept inside the saved PDF; older Layr versions show the objects but cannot edit them again.
 - Layr files that were already saved once still do not restore unsaved changes after a crash.
 - Bookmarks and page labels are still dropped by page operations; signed PDFs lose their signature when saved; undo keeps 10 page operations.

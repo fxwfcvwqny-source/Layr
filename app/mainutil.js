@@ -59,4 +59,11 @@ function replaceDir(src, dst, { fsx = fs, wait = sleepSync, delays = [100, 300, 
   }
   try { drop(); } catch (e) {}
 }
-module.exports = { moveNoReplace, replaceFile, OPEN_MAX, openQueue, restorePrevious, replaceDir };
+// Place of a window torn off at the mouse pointer: the tab bar ends up near the pointer, the window stays inside the work area of that
+// display. at: pointer { x, y }, size: { width, height }, area: work area { x, y, width, height }; x and y can be negative (display left of or above the main one)
+function placeWindow(at, size, area) {
+  const width = Math.min(size.width, area.width), height = Math.min(size.height, area.height);
+  const fit = (v, lo, room) => Math.round(Math.max(lo, Math.min(v, lo + room)));
+  return { x: fit(at.x - 120, area.x, area.width - width), y: fit(at.y - 20, area.y, area.height - height), width, height };
+}
+module.exports = { placeWindow, moveNoReplace, replaceFile, OPEN_MAX, openQueue, restorePrevious, replaceDir };

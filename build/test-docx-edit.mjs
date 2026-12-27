@@ -72,6 +72,8 @@ const docx = (body = BODY, extra = []) => zip([
   { name: 'word/header1.xml', data: `${X}<w:hdr ${W}>${PP(R('Kopfzeile'))}</w:hdr>` },
   { name: 'word/media/image1.png', data: png }, { name: 'customXml/item1.xml', data: `${X}<eigen xmlns="urn:x"><wert>unber\u00fchrt</wert></eigen>` }, ...extra]);
 const openWord = async (n, buf) => { fs.writeFileSync(D(n), buf); return await open(n, 'docx'); };
+// waits for the pages of the reading view (or for the fallback to the simple reader)
+const viewed = async () => await run(`for(let i=0;i<300&&!(TAB.md.pg&&!TAB.md.pg.hidden&&!TAB.md.vp&&!TAB.md.reading)&&!TAB.md.noView;i++)await w(100);await w(200);const p=TAB.md.pg;return{pages:p?p.querySelectorAll('.page-box').length:0,ce:p?p.querySelectorAll('[contenteditable=true]').length:-1,old:TAB.md.rd.hidden,text:p?p.textContent:'',none:!!TAB.md.noView}`);
 // switches the active tab to editing and waits for the pages
 const edit = async () => await run(`$i('mdBtnEdit').click();for(let i=0;i<300&&!(TAB.md.view==='edit'&&TAB.md.ew)&&!TAB.md.noEdit;i++)await w(100);await w(300);return{view:TAB.md.view,ed:!!TAB.md.ed,boxes:TAB.md.ew?TAB.md.ew.querySelectorAll('.page-box').length:0,no:!!TAB.md.noEdit}`);
 const { readIndex, inflate } = createRequire(import.meta.url)('../app/docx.js');
@@ -106,8 +108,10 @@ try {
   // ---- edit mode
   await cdp('Network.enable', {}); await cdp('Page.enable', {}); const reqs = []; ws.addEventListener('message', e => { const m = JSON.parse(e.data); if (m.method === 'Network.requestWillBeSent' && !/^(file|data|blob):/.test(m.params.request.url)) reqs.push(m.params.request.url); });
   await openWord('eins.docx', docx());
-  const bar = () => run(`return{view:TAB.md.view,edit:shown('mdBtnEdit'),tools:shown('dxTools'),undo:!$i('bUndo').disabled&&shown('bUndo'),dirty:tabDirty(TAB),state:$i('mdState').textContent,save:shown('mdSave')||shown('mdSaveAs'),copy:shown('dxSave')}`);
-  const r0 = await bar(), e0 = await edit(), r1 = await bar(); await shot('edit');
+  const bar = () => run(`return{view:TAB.md.view,edit:shown('mdBtnEdit'),tools:shown('dxTools'),undo:!$i('bUndo').disabled&&shown('bUndo'),dirty:tabDirty(TAB),state:shown('hdrSave')?$i('hdrSave').textContent:'',save:shown('bSave')||shown('mdSaveAs'),copy:shown('dxSave')}`);
+  const v0 = await viewed(), r0 = await bar(); await shot('read');
+  ok('The reading view shows the same pages as edit mode, nothing on them can be edited', v0.pages === 1 && v0.ce === 0 && v0.old && /Erster Absatz/.test(v0.text) && !r0.copy && !r0.save && !r0.dirty, [v0, r0]);
+  const e0 = await edit(), r1 = await bar(); await shot('edit');
   ok('A Word tab opens in the reading view and switches to white pages with an own toolbar, unchanged', r0.view === 'read' && r0.edit && !r0.tools && !r0.undo && e0.ed && e0.boxes === 1 && r1.view === 'edit' && r1.tools && !r1.undo && !r1.dirty && !r1.save && r1.copy, [r0, e0, r1]);
   const look = await run(`document.documentElement.setAttribute('data-theme','dark');await w(200);const b=TAB.md.ew.querySelector('.page-box'),c=getComputedStyle(b),r={bg:c.backgroundColor,ink:getComputedStyle(b.querySelector('p,h1')).color,font:c.fontFamily,desk:getComputedStyle(TAB.md.ew.querySelector('#pagination-container')).backgroundColor};document.documentElement.removeAttribute('data-theme');return r`);
   ok('The paper stays white with dark text in the dark design', look.bg === 'rgb(255, 255, 255)' && look.ink === 'rgb(0, 0, 0)' && look.desk === 'rgba(0, 0, 0, 0)', look);
@@ -124,13 +128,16 @@ try {
   const z = await run(`const m=TAB.md,wd=()=>m.ew.querySelector('.page-box').getBoundingClientRect().width,a=wd();$i('dxOut').click();$i('dxOut').click();await w(200);const b=wd(),t=$i('dxZ').textContent;mdZoom(1);await w(200);return[a,b,t,wd()]`);
   ok('Zoom changes the size of the pages', Math.abs(z[1] / z[0] - .8) < .02 && z[2] === '80 %' && Math.abs(z[3] - z[0]) < 1, z);
   await cdp('Emulation.setDeviceMetricsOverride', { width: 420, height: 800, deviceScaleFactor: 1, mobile: false }); await sleep(400); await shot('narrow');
-  const nw = await run(`const f=[...$i('mdBar').querySelectorAll('button')].filter(b=>b.offsetWidth).map(b=>b.getBoundingClientRect()),p=TAB.md.ew.querySelector('.page-box').getBoundingClientRect();return[f.length,f.every(b=>b.right<=innerWidth&&b.left>=0),f.every(b=>Math.abs(b.top+b.height/2-f[0].top-f[0].height/2)<2),p.width<=420,$i('dxTools').scrollWidth>=$i('dxTools').clientWidth]`);
+  const nw = await run(`const f=[...$i('mdBar').querySelectorAll('button')].filter(b=>b.offsetWidth).map(b=>b.getBoundingClientRect()),p=TAB.md.ew.querySelector('.page-box').getBoundingClientRect();return[f.length,f.every(b=>b.right<=innerWidth&&b.left>=0),f.every(b=>Math.abs(b.top+b.height/2-f[0].top-f[0].height/2)<2),p.width<=420,$i('dxTools').scrollWidth>=$i('dxTools').clientWidth&&shown('dxSave')&&$i('dxSave').getBoundingClientRect().right<=innerWidth]`);
   await cdp('Emulation.clearDeviceMetricsOverride', {}); await sleep(300);
-  ok('Narrow window (420 px): one row of buttons, the page is fitted to the width', nw[0] === 3 && nw.slice(1).every(Boolean), nw);
+  ok('Narrow window (420 px): one row of buttons, the page is fitted to the width', nw[0] === 2 && nw.slice(1).every(Boolean), nw);
   await run(`await werkbank.mdLinkTest('reset')`); await clickAt('Weblink', 2); const l0 = await run(`return await werkbank.mdLinkTest('get')`); await clickAt('Weblink', 2, 1, 2); const l1 = await run(`await w(200);return{...await werkbank.mdLinkTest('get'),url:location.href.split('/').pop()}`);
   ok('A click on a link does nothing, Ctrl+click asks through the dialog of the main process', l0.dialogs.length === 0 && l1.dialogs.length === 1 && l1.opened[0] === 'https://example.org/seite' && l1.url === 'index.html', [l0, l1]);
   const f = await run(`key('f',{ctrlKey:true});$i('mdFindIn').value='absatz';mfRun();const a=MF.hits.length;mdFindClose();$i('mdBtnRead').click();for(let i=0;i<50&&TAB.md.view!=='read';i++)await w(100);return{a,view:TAB.md.view,text:TAB.md.doc.textContent,strong:[...TAB.md.doc.querySelectorAll('strong')].map(x=>x.textContent.trim()),li:TAB.md.doc.querySelectorAll('li').length,dirty:tabDirty(TAB),undo:shown('bUndo')}`);
   ok('Find works on the pages; the reading view shows the edited text and the tab stays unsaved', f.a === 3 && f.view === 'read' && /NEU Erster Absatz/.test(f.text) && f.strong.includes('Zweiter') && f.li === 1 && f.dirty && !f.undo, f);
+
+  const v1 = await viewed();
+  ok('The reading view pages are built again from the edited document', v1.pages === 1 && v1.ce === 0 && /NEU Erster Absatz/.test(v1.text), v1);
 
   // ---- nothing is lost on a tab switch; two editors do not disturb each other
   await run(`mdView(TAB,'edit',true);await w(200)`); await clickAt('NEU Erster', 0); await typeText('OFFEN ');
@@ -179,7 +186,7 @@ try {
   await openWord('marke.docx', docx('<w:p><w:bookmarkStart w:id="0" w:name="pwDlg"/>' + R('Marke') + '<w:bookmarkEnd w:id="0"/><w:bookmarkStart w:id="1" w:name="mdName"/>' + R(' zwei') + '<w:bookmarkEnd w:id="1"/></w:p>')); await edit();
   const bmk = await run(`const all=[...document.querySelectorAll('#pwDlg')];return{first:!!all[0].closest('.dxe'),n:all.length,q:$('#pwDlg').className,g:$i('pwDlg').className,sub:!!document.querySelector('#pwDlg #pwIn'),name:$('#mdName').textContent,none:document.querySelector('#gibtesnicht'),hidden:$('#pwDlg').hidden}`);
   await clickAt('Marke', 0); await typeText('X'); pick('marke-kopie.docx'); const bms = await run('return[await __wbSaveForClose(),(await __wbState()).dirty]');
-  ok('Bookmarks named like elements of Layr do not hide them', bmk.first && bmk.n === 2 && bmk.q === 'modal' && bmk.g === 'modal' && bmk.sub && bmk.name === 'marke.docx' && bmk.none === null && bmk.hidden === true && bms[0] === true && bms[1] === false, [bmk, bms]);
+  ok('Bookmarks named like elements of Layr do not hide them', bmk.first && bmk.n === 3 && bmk.q === 'modal' && bmk.g === 'modal' && bmk.sub && bmk.name === 'marke.docx' && bmk.none === null && bmk.hidden === true && bms[0] === true && bms[1] === false, [bmk, bms]);
 
   // ---- messages: too large, reading view not possible
   await openWord('gross.docx', docx()); await edit(); await clickAt('Erster', 0); await typeText('Z '); pick('zu-gross.docx');
@@ -196,6 +203,12 @@ try {
     const r={dirty:tabDirty(a)};await tabSwitch(n);r.to=TAB===n;r.other=tabDirty(n);await tabSwitch(a);r.back=TAB===a;await tabSwitch(n);const s=await __wbState();r.state=s.dirty;r.told=ds.length;r.dead=a.md.dead;await tabSwitch(a);r.save=await mdSaveCur(false);toast=say;
     await tabClose(a);await tabClose(a);r.closed=!TABS.includes(a);return r`);
   ok('An editor that throws keeps its tab unsaved, says so once and blocks no other tab', dead.dirty && dead.to && dead.other === false && dead.back && dead.state && dead.told === 1 && dead.dead === true && dead.save === false && dead.closed, dead);
+
+  // ---- the reading view falls back to the simple reader when Docxodus fails
+  await run(`window.__dl=dxeLoad;dxeLoad=async()=>{throw new Error('test')};return 1`);
+  await openWord('ohne.docx', docx()); const fb = await viewed(), fb2 = await run(`return[TAB.md.rd.hidden,/Erster Absatz/.test(TAB.md.doc.textContent),!!TAB.md.pane.querySelector('.dxe-view'),shown('mdBtnEdit')]`);
+  await run(`dxeLoad=window.__dl;return 1`);
+  ok('Without Docxodus pages the simple reader stays', fb.none && !fb.pages && J(fb2) === '[false,true,false,true]', [fb, fb2]);
 
   // ---- files that may only be read
   const no = async (n, buf) => { const o = await openWord(n, buf); const r = await edit(); return { o, ...r, ro: await run(`return[shown('dxRo'),$i('mdBtnEdit').disabled,toastText(),TAB.md.doc.textContent.length>0]`) }; };
