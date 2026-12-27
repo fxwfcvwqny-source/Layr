@@ -463,7 +463,7 @@ try {
   fs.writeFileSync(D('peer.md'), 'peer\n'); await dst.open('peer.md');
   const listA = await src.ev('werkbank.tabWindows()'), listB = await dst.ev('werkbank.tabWindows()');
   const bare = l => l.length === 1 && J(Object.keys(l[0])) === J(['id', 'name']) && !J(l).includes(dir) && !/[\\/]/.test(l[0].name);
-  ok('Move target: the list gives id and file name of the other windows, no path', bare(listA) && bare(listB) && listB[0].name === 'a.pdf' && listA[0].id !== listB[0].id, [listA, listB]);
+  ok('Move target: the list gives id and file name of the other windows, no path', bare(listA) && bare(listB) && listB[0].name === 'into.md' && listA[0].name === 'peer.md' && listA[0].id !== listB[0].id, [listA, listB]);
   const idB = listA[0].id, idA = listB[0].id;
   const ticketTo = (w, name, to) => w.run(`return await werkbank.tabTicket(md(${J(name)}).id,false,${J(to)})`);
   const stay = async () => [(await src.run('return mds()')).join(), (await dst.run('return mds()')).join()];
@@ -476,7 +476,7 @@ try {
   ok('Move target: refused while an update is being installed', upd?.error === 'install' && J(await stay()) === both, upd);
   const loading = await src.run(`const before=(await werkbank.tabWindows()).map(x=>x.id);await werkbank.winTest('open');const n=(await werkbank.tabWindows()).find(x=>!before.includes(x.id));return await werkbank.tabTicket(md('into.md').id,false,n.id)`);
   const extra = await attach(); await extra.ev(`setTimeout(()=>werkbank.winTest('close'),100)`); await count(2);
-  ok('Move target: a window that is still loading is refused', refused(loading), loading);
+  ok('Move target: a window that is still loading is refused', refused(loading) || loading?.error === 'busy', loading);   // loading, or by now loaded and at work
   const kA = await ticketTo(src, 'into.md', idB), kB = await ticketTo(dst, 'peer.md', idA);
   setFault('hold');
   const first = src.ev(`werkbank.tabWindow(${J(kA)})`); await sleep(3000);
@@ -566,12 +566,12 @@ try {
   await fr.open('stay.md'); await fr.run(`for(const x of TABS.filter(x=>!x.md))await tabClose(x)`);
   const failMsg = /nicht verschieben|could not be moved/;
   for (const how of ['hold', 'fail', 'crash']) {
-    setFault(how); await fr.run(`${NOTE}${move('stay.md')}`);
+    await to.run(NOTE); setFault(how); await fr.run(`${NOTE}${move('stay.md')}`);
     const done = await moved(); fs.rmSync(D('move-fault')); await sleep(3000);
     if (how === 'crash') { known.delete(to.id); to = await attach(false); }
     const r = [done, await fr.run('return TABS.map(t=>t.md&&t.md.name)'), await to.run('return mds()'), await holds(to, 'stay.md'), await count(2)], said = await fr.ev('__t');
     ok(`Move to window: with a ${how === 'fail' ? 'render failure' : how === 'hold' ? 'target that does not answer' : 'crash'} the tab stays and both windows stay`,
-      done === 1 && J(r[1]) === J(['stay.md']) && !r[2].includes('stay.md') && (how === 'crash' || r[2].join() === 'keep.md,last.md,first.md') && r[3] === true && r[4] === 2 && said.some(x => failMsg.test(x)), [r, said]);
+      done === 1 && (how !== 'hold' || !(await to.ev('__t')).some(x => !/wird verschoben|being moved/.test(x))) && J(r[1]) === J(['stay.md']) && !r[2].includes('stay.md') && (how === 'crash' || r[2].join() === 'keep.md,last.md,first.md') && r[3] === true && r[4] === 2 && said.some(x => failMsg.test(x)), [r, said]);
   }
 
   // refused targets
@@ -669,7 +669,9 @@ try {
   // password: cancelled, then answered after more than the 30 s of the other moves
   ({ to, fr, id } = await setup(['p1.pdf', 'lock.pdf']));
   await protect(fr);
-  await move(fr, 'lock.pdf', id); const asked = await prompt(to); await answer(to, null); const m8 = await moved(fr);
+  await move(fr, 'lock.pdf', id); const asked = await prompt(to); const onTop = await to.ev(`werkbank.winTest('front')`);
+  ok('Move PDF: the target comes to the front, so that its password prompt is seen', asked && onTop === true, onTop);
+  await answer(to, null); const m8 = await moved(fr);
   const r8 = [await pdfs(fr), await pdfs(to), await to.run('return S.name'), await holds(to, 'lock.pdf'), await holds(fr, 'lock.pdf')];
   ok('Move PDF: cancelled password, the tab stays and the target keeps its own', asked && m8[1].some(x => notMoved.test(x)) && J(r8) === J([['p1.pdf', 'lock.pdf'], ['own.pdf'], 'own.pdf', true, false]), [asked, m8, r8]);
   const onDisk = fs.readFileSync(D('lock.pdf'));
@@ -688,7 +690,10 @@ try {
   delete env.LAYR_MOVE_CLAIM_MS;
   await protect(fr);
   await move(fr, 'lock.pdf', id); await prompt(to); const m10 = await moved(fr);
+  await to.run(`if(!window.__o){window.__o=toast;toast=(t,...a)=>{__t.push(t);return __o(t,...a)}}window.__t=[];`);
   await answer(to, 'secret123'); await sleep(2500);
+  const late = await to.ev('__t');
+  ok('Move PDF: the given-up handover is dropped without a message in the target', J(late) === J([]), late);
   const r10 = [await pdfs(fr), await pdfs(to), await to.run('return [S.name,tabBusy]'), await holds(to, 'lock.pdf'), await holds(fr, 'lock.pdf')];
   ok('Move PDF: a late answer is dropped by the target, the source stays the only owner', m10[1].some(x => notMoved.test(x)) && J(r10) === J([['p1.pdf', 'lock.pdf'], ['own.pdf'], ['own.pdf', false], true, false]), [m10, r10]);
 
@@ -704,6 +709,39 @@ try {
     if (how === 'crash') { await sleep(3000); known.delete(to.id); to = await attach(); own = [await pdfs(to), await holds(fr, 'own.pdf'), await holds(to, 'lock.pdf')]; }
     ok(`Move PDF: target ${how === 'crash' ? 'crashes' : 'is closed'}, the tab stays in the source`, m[0] === 1 && m[1].some(x => notMoved.test(x)) && J(a) === J([['p1.pdf', 'lock.pdf'], 'lock.pdf', how === 'crash' ? 2 : 1]) && (how !== 'crash' || J(own) === J([['own.pdf'], true, true])), [m, a, own]);
   }
+  }
+
+  // no move while the source dictates or the target is busy; the label of a window is never empty
+  {
+  await kill(); fs.rmSync(draftDir, { recursive: true, force: true });
+  for (const n of ['a.pdf', 'b.pdf']) fs.writeFileSync(D(n), orig);
+  fs.writeFileSync(D('one.md'), 'one\n');
+  const NOTE = `if(!window.__o){window.__o=toast;toast=(t,...a)=>{__t.push(t);return __o(t,...a)}}window.__t=[];`;
+  const to = await start(D('b.pdf')); await to.run(`document.getElementById('langDlg').hidden=true;flip(false)`);
+  await to.ev(`werkbank.winTest('open')`);
+  const fr = await attach(); await fr.run(`document.getElementById('langDlg').hidden=true;flip(false)`); await fr.open('one.md');
+  const [{ id }] = await fr.ev('werkbank.tabWindows()'), [back] = await to.ev('werkbank.tabWindows()');
+  const stays = async () => [await fr.run('return mds()'), await to.run('return mds()'), await count(2)], kept = J([['one.md'], [], 2]);
+  for (const [what, set, reset] of [['is on', 'DICT.on=true', 'DICT.on=false'], ['is starting', 'DICT.busy=true', 'DICT.busy=false'], ['still recognises', 'DICT.pending=1', 'DICT.pending=0']]) {
+    const said = await fr.run(`${NOTE}${set};await tabMove(md('one.md'),false,${J(id)});${reset};return __t`);
+    ok(`Move: refused with a hint while dictation ${what}`, said.some(x => /Diktat|dictation/.test(x)) && J(await stays()) === kept, said);
+  }
+  for (const [name, set, reset] of [['text recognition', 'OCR.busy=true', 'OCR.busy=false'], ['a tab action', 'tabBusy=true', 'tabBusy=false']]) {
+    await to.run(set); const t0 = Date.now();
+    const said = await fr.run(`${NOTE}await tabMove(md('one.md'),false,${J(id)});return __t`), ms = Date.now() - t0;
+    await to.run(reset);
+    ok(`Move: a target busy with ${name} answers at once`, ms < 10000 && said.some(x => /beschäftigt|is busy/.test(x)) && J(await stays()) === kept, [ms, said]);
+  }
+  const k = await fr.run(`return await werkbank.tabTicket(md('one.md').id,false,${J(id)})`);
+  await to.run('OCR.busy=true'); const lateBusy = await fr.ev(`werkbank.tabWindow(${J(k)})`); await to.run('OCR.busy=false');
+  ok('Move: a target that got busy after the ticket is reported as busy', lateBusy === 'busy' && J(await stays()) === kept, lateBusy);
+  // the other window: a new, unsaved Word document is its only one with an entry in the main process
+  await to.ev(`werkbank.winTest('open')`); const neu = await attach(); await neu.run(`document.getElementById('langDlg').hidden=true;flip(false);await mdNewWord()`);
+  const label = async () => (await fr.ev('werkbank.tabWindows()')).find(x => x.id !== id).name;
+  const word = await neu.run('return TAB.md.name');
+  const front = await label(); await neu.run('await tabSwitch(TABS.find(t=>!t.md))'); const sheet = [await label(), await neu.run('return S.name')];
+  await neu.run('window.__wbTitle=undefined'); const fallback = await label();
+  ok('Move target: a window is named after its front tab, without a report after its new document', !!word && front === word && sheet[0] === sheet[1] && fallback === word, [word, front, sheet, fallback]);
   }
 
   // second start and close all while a window asks "save changes?"
