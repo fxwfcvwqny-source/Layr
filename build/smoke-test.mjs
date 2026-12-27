@@ -844,6 +844,7 @@ else {
     && !/WriteReg\w+ \S+ "Software\\Classes\\\.[^"\\]*"/.test(nsh) && !/APP_ASSOCIATE|UserChoice/.test(nsh));
   ok('Markdown and Word: Store package and Linux desktop entry list the types', JSON.stringify([...appxExt.matchAll(/<uap:FileType>([^<]*)</g)].map(m => m[1])) === '[".md",".markdown",".docx"]'
     && ['application/pdf', 'text/markdown', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'].every(m => pj.linux.mimeTypes.includes(m)));
+  ok('Store package: the PDF association gets the PDF file logo after the manifest is written', pj.appxManifestCreated === './build/appx-manifest.cjs' && fs.readFileSync('build/appx-manifest.cjs', 'utf8').includes('assets\\\\FilePdf.png') && fs.existsSync('build/appx/FilePdf.png') && fs.existsSync('build/appx/FilePdf.targetsize-256.png'));
   // Save As: the system dialog asks for overwrite, and an appended .pdf that already exists is confirmed in main.js (S9-01)
   ok('Save As: overwrite confirmation on the system dialog, appended .pdf existence check before writing', /showSaveDialog\(win, \{ title: T\('Speichern unter'\)[^\n]*properties: \['showOverwriteConfirmation', 'createDirectory'\]/.test(mainJs) && /target \+= '\.pdf';[\s\S]*?if \(fs\.existsSync\(target\) && \(await dialog\.showMessageBox\(win, \{ type: 'warning'[^\n]*\.response !== 0\) return null;/.test(mainJs));
   // Ruler rotates around its centre: the angle field and the handle (Shift = 15 degree steps) keep the centre fixed

@@ -49,6 +49,7 @@
       }
     ],
     "asar": true,
+    "appxManifestCreated": "./build/appx-manifest.cjs",
     "fileAssociations": [
       {
         "ext": "pdf",
