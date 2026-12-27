@@ -428,6 +428,12 @@ try {
     await run(`TAB.md.ed.toggleList=()=>{throw new Error('x')};try{dxeList('bullet')}catch(e){}await mdSaveCur(false);return 1`); await sleep(500);
     got.savedAfter = !draftOf('danach.docx');
     ok('A throwing editor keeps the recovery draft when the tab is closed; a successful save removes it again', Object.values(got).every(Boolean), got); }
+  // a crash while the save dialog is open: the successful copy does not give up the draft
+  { await fresh(); await openWord('dialog.docx', docx()); await edit(); await clickAt('Erster', 0); await typeText('RETTE '); await sleep(4500);
+    await fs.promises.writeFile(D('hold'), ''); pick('dialog-kopie.docx'); await run(`window.__p=mdSaveCur(false);return 1`); await sleep(300);
+    await run(`${BREAK}return 1`); fs.unlinkSync(D('hold'));
+    await run(`await __p;await tabClose(TAB);await tabClose(TAB);return 1`); await sleep(500);
+    ok('A crash while the save dialog is open keeps the recovery draft after the copy', fs.existsSync(D('dialog-kopie.docx')) && draftText('dialog.docx').includes('RETTE Erster')); }
   // typing without a pause still gets a draft after a while
   { await fresh(); await openWord('dauernd.docx', docx()); await edit(); await clickAt('Erster', 0);
     for (let i = 0; i < 16; i++) { await typeText('DAUER '); await sleep(900); }

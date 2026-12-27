@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-CaQ9U+qD4HWNbgcCX454MSa+RZOijvuiH2PEDH4JHiQ=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-zqD2Lof3IApVUPYLbm89O3qYPUNBpsbZT+pXNpwxdAA=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -9134,7 +9134,7 @@ async function dxeSave(t){const m=t.md;if(m.busy)return false;if(!dxeCommit(t)||
   if(r&&r.none)return false;                           // dialog cancelled
   if(!r||!r.ok){toast(mdErrText(r&&r.error,true),1);return false}
   if(!m.rd)return true;                                // tab was closed meanwhile
-  m.kept=false;
+  m.kept=false;if(m.dead)werkbank.mdDraftKeep(t.id);   // crashed while the dialog was open: the copy has reset the main process's flag
   if(m.untitled){const old=ntNew(m)?m.key:'';m.name=String(r.name);ntMoved(t,r.key,true);if(old&&!m.nt)ntForget(old)}   // a new document: its notes go to the file (first, they no longer make it unsaved)
   m.restored=false;if(m.ed){m.base=v;dxeCheck(t)}else m.dirty=false;
   if(!m.dirty)dxeSaved(t);tabRender();mdBar(t);
