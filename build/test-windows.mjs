@@ -437,6 +437,25 @@ try {
   const freed = await d1.open('three.md');
   ok('Move: a file does not stay locked when the old window was reloaded and the move fails', freed === true, freed);
   fs.rmSync(fault);
+
+  // into a window that was there before (test hook): a failure, a crash or a reload gives the handover up, the window stays
+  await kill();
+  fs.writeFileSync(D('into.md'), 'into\n');
+  const src = await start(D('a.pdf')); await src.open('into.md');
+  await src.ev(`werkbank.winTest('open')`); let dst = await attach(false); await sleep(3000);
+  const into = `const t=md('into.md'),k=await werkbank.tabTicket(t.id);return await werkbank.winTest('moveInto',k)`;
+  for (const how of ['fail', 'crash', 'reload']) {
+    fs.writeFileSync(fault, how === 'reload' ? 'hold' : how);
+    const moving = src.run(into);
+    if (how === 'reload') { await sleep(3000); await dst.cdp('Page.reload', {}); }
+    const r = await moving; await sleep(3000);
+    const n = await count(2); known.delete(dst.id); dst = await attach(false);   // the same window, reloaded after a crash or reload
+    const got = await dst.run('return mds()'); pick('into.md'); await src.ev(`werkbank.winTest('open')`); const held = await attach(false);
+    const dup = await held.ev(`werkbank.mdOpen(tabNewId(),null)`);
+    await held.ev(`setTimeout(()=>werkbank.winTest('close'),100)`); await count(2);
+    ok(`Move into a window: a ${how === 'fail' ? 'render failure' : how} leaves it open and the file with the source`, r === false && n === 2 && !got.length && !!dup?.dup && (await src.run('return mds()')).join() === 'into.md', [r, n, got, dup]);
+    fs.rmSync(fault);
+  }
   }
 
   // second start and close all while a window asks "save changes?"

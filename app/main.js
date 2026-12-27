@@ -36,7 +36,7 @@ function newContext(win, file) {
     closeAsk: false,                // the "save changes?" question is open: autosave must not decide for the user
     move: null,                     // a tab on its way into its own window: { t: ticket, p: path, data: bytes, sig: signature of these bytes, saved }, or for Markdown and Word { t, p, id: tab }; at: where it was dropped
     dropAt: null,                   // mouse pointer when a tab was dropped outside the window
-    moveIn: null,                   // the other side, in the new window: { p, id, from: context of the window it leaves, end(ok) } until the file is open here
+    moveIn: null,                   // the other side, in the window the tab goes to: { p, id, from: context of the window it leaves, fresh: the window was opened for it, t: its open ticket, end(ok) } until the file is open here
     moveFailed: false,              // the move into this window failed while "close all" was asking: closed once that is cancelled
     initialData: null, initialSig: null,   // bytes of initialFile when they were already read (moved tab), and the signature they were read with
     dead: false,                    // crashed twice: no automatic reload, never the target of a second start
@@ -44,13 +44,14 @@ function newContext(win, file) {
     lastCrash: 0 };
   // a second start hands its file over here; the ticket is made at delivery, after a page load has cleared the old ones
   // The queue holds only the path: the file may be saved while it waits (close question), so its bytes are read at delivery
-  ctx.opens = openQueue(file => {
-    if (win.isDestroyed()) return;
+  ctx.opens = openQueue(x => {   // a path, or the handover of a moved tab (moveInto)
+    const move = typeof x === 'string' ? null : x, file = move ? move.p : x;
+    if (win.isDestroyed() || (move && !move.fresh && ctx.moveIn !== move)) return;   // given up while it waited here
     // Markdown and Word files are announced by name only; md-open-ticket reads them with the checks and limits of md-open
     const doc = !/\.pdf$/i.test(file);
     let data = null, sig = null; if (!doc) try { if (fs.statSync(file).size > 2e9) return; sig = mdStatSig(file); data = fs.readFileSync(file); } catch (e) { return; }
     const t = crypto.randomBytes(9).toString('hex');
-    ctx.TICKETS.set(t, { p: file, g: sig, doc }); if (ctx.TICKETS.size > OPEN_MAX) { ctx.TICKETS.delete(ctx.TICKETS.keys().next().value); tooManyFiles(win); } win.webContents.send('open-file', path.basename(file), data, t);
+    ctx.TICKETS.set(t, { p: file, g: sig, doc }); if (move) move.t = t; if (ctx.TICKETS.size > OPEN_MAX) { ctx.TICKETS.delete(ctx.TICKETS.keys().next().value); tooManyFiles(win); } win.webContents.send('open-file', path.basename(file), data, t);
   }, () => tooManyFiles(win));
   return ctx;
 }
@@ -63,9 +64,10 @@ function tooManyFiles(win) {
 }
 // Files of a second start that a window had not opened yet when it closed: waiting in its queue, or announced to the page (ticket not claimed)
 function handOver(ctx) {
-  const target = targetFor(null), waiting = ctx.opens.take();
+  // a tab on its way into a window that was there before stays with the window it comes from: not handed on
+  const target = targetFor(null), v = ctx.moveIn, waiting = ctx.opens.take().filter(x => typeof x === 'string' || x.fresh).map(x => x.p || x);
   if (!target) return;
-  for (const file of [...[...ctx.TICKETS.values()].map(k => k.p), ...waiting]) target.opens.push(file);
+  for (const file of [...[...ctx.TICKETS].filter(([t]) => !(v && !v.fresh && v.t === t)).map(([, k]) => k.p), ...waiting]) target.opens.push(file);
 }
 // for work that is global (updater, dictation) and reports to the page
 const sendAll = (ch, ...a) => { for (const { win } of CTX.values()) if (!win.isDestroyed()) win.webContents.send(ch, ...a); };
@@ -313,7 +315,9 @@ function createWindow(file, saved = false, data = null, sig = null, place = null
   win.webContents.on('render-process-gone', (_e, d) => {
     crashLog(`Seite abgestürzt: ${d.reason} (Code ${d.exitCode})`); ctx.opens.setReady(false); ctx.micArmed = false;
     setTimeout(copyLatestDump, 2500);
-    if (ctx.moveIn) { ctx.allowClose = true; ctx.moveIn.end(false); if (!win.isDestroyed()) win.destroy(); return; }   // the new window of a move: the tab stays where it was
+    const move = ctx.moveIn;
+    if (move && move.fresh) { ctx.allowClose = true; move.end(false); if (!win.isDestroyed()) win.destroy(); return; }   // the new window of a move: the tab stays where it was
+    if (move) move.end(false);   // a window that was there before: only the handover is given up, then it reloads as usual
     if (Date.now() - ctx.lastCrash < 15000) { ctx.opens.close(); crashLog('zweiter Absturz kurz hintereinander, kein automatisches Neuladen'); ctx.dead = true; return; }
     ctx.lastCrash = Date.now();
     // a file the page has not asked for yet stays as it is; after "save as" the copy is the document, not the original
@@ -344,11 +348,13 @@ if (WIN_TEST) handle('win-test', (ctx, cmd, file) => {
   if (cmd === 'front') return ctx === frontCtx;
   if (cmd === 'place') { const at = screen.getCursorScreenPoint(); return { win: ctx.win.getNormalBounds(), at, area: screen.getDisplayNearestPoint(at).workArea }; }
   if (cmd === 'installing') { installStarted = file === '1'; return true; }
+  if (cmd === 'moveInto') { const m = ctx.move, n = [...CTX.values()].find(x => x !== ctx); ctx.move = null; return m && m.id && m.t === file && n ? moveInto(ctx, m, n, false) : null; }   // into the other window, which no menu offers yet
   return CTX.size;
 });
 
 handle('initial-file', ctx => {
   const { opens } = ctx;
+  if (ctx.moveIn && ctx.moveIn.t) ctx.moveIn.end(false);   // reloaded: the page that was told about the moved tab is gone
   ctx.mdGen++; ctx.move = null; ctx.dead = false; ctx.micArmed = false; ctx.draftsSeen.clear(); ctx.DOCS.clear(); ctx.MDS.clear(); ctx.activeTab = null; ctx.TICKETS.clear();   // Seite neu geladen (Start oder nach Absturz): Tabs beginnen von vorn
   opens.setReady(false); setImmediate(() => opens.setReady(true));   // the page listens before it asks; deliver waiting files after this answer
   if (!ctx.initialFile) return null;
@@ -416,12 +422,23 @@ handle('tab-window', (ctx, t) => {
 const MOVE_WAIT_MS = 30000;
 function docWindow(ctx, m) {
   let n; try { n = createWindow(null, false, null, null, dropPlace(ctx, m)); } catch (e) { crashLog('Neues Fenster: ' + e.message); return false; }
+  return moveInto(ctx, m, n, true);
+}
+// fresh: n was opened for this move and is closed when it fails. A window that was there before stays and only gives the handover up.
+function moveInto(ctx, m, n, fresh) {
   return new Promise(res => {
-    const end = ok => { const v = n.moveIn; if (!v) return; n.moveIn = null; clearTimeout(timer); if (!ok && v.undo) v.undo(); res(ok); if (!ok && !n.win.isDestroyed()) { n.moveFailed = true; n.win.close(); } };
-    const timer = setTimeout(() => end(false), MOVE_WAIT_MS);
-    n.moveIn = { p: m.p, id: m.id, from: ctx, end };
-    n.win.once('closed', () => end(false));
-    n.opens.push(m.p);
+    const v = { p: m.p, id: m.id, from: ctx, fresh, t: null };
+    const gone = () => v.end(false);
+    v.end = ok => {
+      if (n.moveIn !== v) return; n.moveIn = null; clearTimeout(timer); n.win.removeListener('closed', gone); if (!ok && v.undo) v.undo(); res(ok);
+      if (ok) return;
+      if (!fresh) n.TICKETS.delete(v.t);
+      else if (!n.win.isDestroyed()) { n.moveFailed = true; n.win.close(); }
+    };
+    const timer = setTimeout(gone, MOVE_WAIT_MS);
+    n.moveIn = v;
+    n.win.once('closed', gone);
+    n.opens.push(v);
   });
 }
 // The file changes hands in one step: no other request runs in between, so it never belongs to two windows or to none
@@ -432,7 +449,8 @@ async function docMoveIn(ctx, id, kind) {
   if (m && m.p === p && mdSigSame(m.sig, mdStatSig(p))) {
     from.MDS.delete(old);
     try { r = await docOpen(ctx, id, p, kind); } catch (e) {}
-    if (!r || !r.ok) back();
+    if (ctx.moveIn !== move) { if (r && r.ok) ctx.MDS.delete(id); back(); r = null; }   // given up while the file was read
+    else if (!r || !r.ok) back();
     else {   // the move counts only once the page shows the tab (md-moved); until then end(false) gives the entry back
       move.tab = id; move.undo = () => { ctx.MDS.delete(id); back(); };
     }
@@ -686,7 +704,7 @@ handle('md-open', docOpen);
 handle('md-open-ticket', (ctx, id, t) => {
   const k = typeof t === 'string' ? ctx.TICKETS.get(t) : null; if (!k || !k.doc) return null; ctx.TICKETS.delete(t);
   const kind = MD_EXT.test(k.p) ? undefined : 'docx';
-  return ctx.moveIn && ctx.moveIn.p === k.p ? docMoveIn(ctx, id, kind) : docOpen(ctx, id, k.p, kind);
+  return ctx.moveIn && ctx.moveIn.t === t ? docMoveIn(ctx, id, kind) : docOpen(ctx, id, k.p, kind);
 });
 async function docOpen(ctx, id, p, kind) {
   if (kind !== 'docx') return mdOpen(ctx, id, p, kind);
