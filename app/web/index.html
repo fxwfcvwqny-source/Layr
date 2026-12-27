@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-eaXuULT4mpX8KF/pU0SUOOhSz+P3ji5j38Xi4q1oQ1o=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-cMPgeYUaSVi5Dj48HYcWkS1aZCpb7/0OhlA2n3YzbgM=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -9097,7 +9097,7 @@ function dxeTextPut(t,dx,v){const m=t.md;if(m.urls)for(const u of m.urls)u&&URL.
 const dxeStale=m=>!!m&&!!m.ed&&!m.dead&&m.ver!==m.shown&&m.ver!==m.docVer;
 function spvDocSoon(t){if(!t||SPV.md!==t||!dxeStale(t.md))return;clearTimeout(SPV.dT);
   SPV.dT=setTimeout(async()=>{const m=t.md;if(SPV.md!==t||!dxeStale(m)||m.reading)return;
-    try{const v=m.ver,{dx}=await dxeText(t);if(dx&&m.rd&&v>m.docVer)dxeTextPut(t,dx,v)}catch(e){console.warn('docxodus split view',e)}},600)}
+    try{const a=performance.now(),v=m.ver,{dx}=await dxeText(t);if(dx&&m.rd&&v>m.docVer)dxeTextPut(t,dx,v);m.spvMs=performance.now()-a}catch(e){console.warn('docxodus split view',e)}},Math.max(600,5*(t.md.spvMs||0)))}   // a slow (large) document is refreshed less often
 // the reading view shows the edited document: false = it stays in the editor for now (the switch follows when the text is ready, or a message says why not)
 function dxeToRead(t){const m=t.md;if(!dxeCommit(t)||m.lost)return dxeNo(t);
   if(m.ver===m.shown)return true;if(m.reading)return false;m.reading=true;
