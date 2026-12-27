@@ -397,6 +397,18 @@ try {
   const g = await run(`await mdRestoreDrafts();await w(500);const r=[TAB.md&&TAB.md.name,/^[0-9a-f]{20}$/.test(TAB.md&&TAB.md.key),$i('ntText').value];
     $i('ntText').value='zum Entwurf';$i('ntText').dispatchEvent(new Event('input'));await w(700);await tabSwitch(TABS.find(x=>!x.md));await w(300);r.push($i('ntText').value);return r`);
   ok('Restored draft of a deleted file has its own notes, not those of the PDF behind it', J(g) === J(['gone.md', true, '', 'nur beim PDF']), g);
+  // notes that local storage refuses stay on the tab and count as unsaved until a later flush writes them
+  fs.writeFileSync(D('full.md'), '# voll\n'); await run(`for(const t of TABS.slice())if(tabDirty(t)){await tabClose(t);await tabClose(t)}`); await open('full.md'); await sleep(500);
+  const ST = `const st=()=>[$i('ntText').value,S.tasks.map(t=>t.t).join(),$i('ntState').textContent,tabDirty(TAB)],kept=()=>Object.keys(localStorage).filter(k=>k.startsWith('pdfwerkbank:md:'+TAB.md.key)).sort().map(k=>localStorage.getItem(k));`;
+  const nf1 = await run(`${ST}window.realSet=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(String(k).startsWith('pdfwerkbank:md:'))throw new DOMException('full','QuotaExceededError');return realSet.call(this,k,v)};
+    $i('ntText').value='noch nicht gespeichert';$i('ntText').dispatchEvent(new Event('input'));addTask('offen');await w(700);const t=TAB,r=[st(),tabSaved(t),(await __wbState()).dirty,$i('hdrSave').dataset.st];
+    await tabClose(t);r.push(TABS.includes(t));await tabSwitch(TABS.find(x=>!x.md));await tabSwitch(t);await w(300);r.push(st());return r`);
+  const unk = ['noch nicht gespeichert', 'offen', 'Nicht gespeichert', true];
+  ok('Notes that cannot be stored stay on the tab, which counts as unsaved (close, move, quit)', J(nf1) === J([unk, false, true, 'dirty', true, unk]), nf1);
+  pick('full-copy.md'); const nf2 = await run(`${ST}await mdSaveCur(true);await w(300);return[TAB.md.name,st()]`);
+  ok('Unsaved notes go along with Save As', J(nf2) === J(['full-copy.md', unk]), nf2);
+  const nf3 = await run(`${ST}Storage.prototype.setItem=realSet;ntFlush();await w(300);return[st(),kept(),tabSaved(TAB),(await __wbState()).dirty]`);
+  ok('The next flush writes them', J(nf3) === J([['noch nicht gespeichert', 'offen', 'In Layr gespeichert', false], ['noch nicht gespeichert', '[{"t":"offen","d":false}]'], true, false]), nf3);
 } catch (e) { ok('Lauf ohne Ausnahme', false, String(e && e.stack || e)); }
 await kill();
 for (const d of [profile, dir]) try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) {}

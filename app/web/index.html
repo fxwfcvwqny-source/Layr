@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-EW6ZkaBTjsQtDZEgNHEdNAf2Qk5DLejz5EZSB3VYjNE=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-p4U27puTv9xu55I5BvTS960FnEadm+Bz0keeof/zlFA=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -6746,19 +6746,25 @@ function tasksMigrate(){if((S.tasks||[]).length)return;const keep=[],T=[];for(co
   if(T.length){S.tasks=T;notesSet(keep.join('\n').replace(/^\n+/,''));renderTasks();try{if(!S.sample&&!crNoStore()){localStorage.setItem(storeKey()+':tasks',JSON.stringify(S.tasks));localStorage.setItem(storeKey()+':notes',S.notes)}}catch(e){}}}
 let tkT=0;
 /* Notes of a Markdown or Word tab live only in local storage, keyed by a hash of the file's path: the file itself is never touched.
-   NTK is that key while such a tab is in front ('' for a PDF); S.notes and S.tasks are then its working copy */
-var NTK='';
+   NTK is that key while such a tab is in front ('' for a PDF) and NTT that tab; S.notes and S.tasks are then its working copy.
+   What local storage refuses stays on the tab (t.md.nt, by suffix), counts as unsaved and is tried again at the next flush */
+var NTK='',NTT=null;
 const ntBase=t=>'pdfwerkbank:md:'+(t.md.key||'tab-'+t.id);   // never '': a Markdown or Word tab never shows or writes the PDF's notes
-function ntState(dirty){const ns=document.getElementById('ntState');if(!ns)return;ns.textContent=NTK?(dirty?'Wird gespeichert …':'In Layr gespeichert'):(dirty?'Wird mit dem PDF gespeichert …':'Im PDF gespeichert');ns.classList.toggle('dirty',!!dirty)}
-function ntKeep(suf,v){try{if(v)localStorage.setItem(NTK+suf,v);else localStorage.removeItem(NTK+suf);ntState(false)}catch(e){ntState(true);document.getElementById('ntState').textContent='Nicht gespeichert';toast('Die Notizen ließen sich nicht speichern.',1)}}
-function ntDoc(t){const k=t&&t.kind==='md'?ntBase(t):'';if(k===NTK)return;ntFlush();tkFlush();
-  if(!k&&notesIsOpen())notesOpen(false);NTK=k;let n='',T=[];if(k)try{n=localStorage.getItem(k+':notes')||'';T=JSON.parse(localStorage.getItem(k+':tasks')||'[]')}catch(e){}
+function ntState(dirty){const ns=document.getElementById('ntState');if(!ns)return;const un=!!(NTK&&NTT.md.nt);ns.textContent=NTK?(dirty?'Wird gespeichert …':un?'Nicht gespeichert':'In Layr gespeichert'):(dirty?'Wird mit dem PDF gespeichert …':'Im PDF gespeichert');ns.classList.toggle('dirty',!!dirty||un)}
+function ntHold(t,suf,v){const m=t.md;try{if(v)localStorage.setItem(ntBase(t)+suf,v);else localStorage.removeItem(ntBase(t)+suf)}catch(e){(m.nt||(m.nt={}))[suf]=v;return false}
+  if(m.nt){delete m.nt[suf];if(!Object.keys(m.nt).length)m.nt=null}return true}
+function ntMarks(t){mdBar(t);tabRender()}
+function ntKeep(suf,v){const t=NTT,had=!!t.md.nt,ok=ntHold(t,suf,v);ntState(false);if(had||!ok)ntMarks(t);if(!ok){mdRev++;toast('Die Notizen ließen sich nicht speichern.',1)}}
+function ntRetry(){for(const t of TABS){if(!(t.md&&t.md.nt))continue;for(const[suf,v]of Object.entries(t.md.nt))ntHold(t,suf,v);if(!t.md.nt){if(t===NTT)ntState(false);ntMarks(t)}}}
+function ntDoc(t){const md=t&&t.kind==='md'?t:null,k=md?ntBase(md):'';if(k===NTK){NTT=md;return}ntFlush();tkFlush();
+  if(!k&&notesIsOpen())notesOpen(false);NTK=k;NTT=md;const get=suf=>{const v=md.md.nt&&md.md.nt[suf];if(v!=null)return v;try{return localStorage.getItem(k+suf)||''}catch(e){return''}};
+  let n='',T=[];if(k){n=get(':notes');try{T=JSON.parse(get(':tasks')||'[]')}catch(e){}}
   notesSet(n);tasksSet(T);ntState(false);$('#ntMd').hidden=!!k;
   $('#ntSub').textContent=k?'Gehören zu diesem Dokument und bleiben in Layr auf diesem Gerät. Die Datei wird nicht geändert.':'Gehören zu diesem Dokument und werden im PDF mitgespeichert.'}
 // Save As: the notes go along to the new path, the old file keeps its own
 function ntMoved(t,key){const m=t.md;if(!key||key===m.key)return;if(t===TAB){ntFlush();tkFlush()}
-  try{for(const suf of[':notes',':tasks']){const v=localStorage.getItem(ntBase(t)+suf);if(v!=null)localStorage.setItem('pdfwerkbank:md:'+key+suf,v)}}catch(e){toast('Die Notizen ließen sich nicht speichern.',1)}
-  m.key=key;if(t===TAB&&MDON())ntDoc(t)}
+  const v={};try{for(const suf of[':notes',':tasks']){const x=m.nt&&suf in m.nt?m.nt[suf]:localStorage.getItem(ntBase(t)+suf);if(x!=null)v[suf]=x}}catch(e){}
+  m.key=key;m.nt=null;for(const suf in v)ntHold(t,suf,v[suf]);if(t===TAB&&MDON())ntDoc(t)}
 function tasksChanged(){notesUpd();ntState(true);
   clearTimeout(tkT);tkT=setTimeout(tkRun,350)}
 function tkRun(){tkT=0;if(NTK){ntKeep(':tasks',(S.tasks||[]).length?JSON.stringify(S.tasks):'');return}try{if(!S.sample&&!crNoStore())localStorage.setItem(storeKey()+':tasks',JSON.stringify(S.tasks||[]))}catch(e){}markDirty()}
@@ -6791,7 +6797,7 @@ function notesOpen(v){const n=$('#notes');if(v==null)v=!notesIsOpen();
   else animHide(n);$('#bNotes').setAttribute('aria-pressed',v);etSync()}
 var ntT=0;
 function ntRun(){ntT=0;if(NTK){ntKeep(':notes',S.notes);return}try{if(!S.sample&&!crNoStore())localStorage.setItem(storeKey()+':notes',S.notes)}catch(e){}markDirty()}
-function ntFlush(){if(ntT){clearTimeout(ntT);ntRun()}}   // apply a pending note change now (before S is parked or replaced)
+function ntFlush(){if(ntT){clearTimeout(ntT);ntRun()}ntRetry()}   // apply a pending note change now (before S is parked or replaced)
 {const n=$('#notes'),t=$('#ntText');
   const changed=()=>{S.notes=t.value;notesUpd();ntState(true);clearTimeout(ntT);ntT=setTimeout(ntRun,450)};
   const ins=(txt,lineStart)=>{t.focus();let a=t.selectionStart,b=t.selectionEnd;if(lineStart){a=b=a?t.value.lastIndexOf('\n',a-1)+1:0;t.setRangeText(txt,a,a,'preserve')}else t.setRangeText(txt,a,b,'end');changed()};
@@ -8745,7 +8751,7 @@ async function tabOpenWith(fn,noReuse){const h=await tabOpen_(noReuse);let r=fal
   return true}
 // openPdf meldet keinen Fehler zurück; geklappt hat es, wenn danach andere Bytes geladen sind
 async function tabLoad(bytes,name,opt){const b0=S.bytes;await openPdf(bytes,name,opt);return S.bytes!==b0}
-const tabDirty=t=>t.kind==='md'?!!(t.md&&(t.md.dT&&mdDirtyCheck(t,true),t.md.dirty)):t===TAB?!!(S.dirty&&!S.sample&&S.bytes)||!!((saveLock||!S.bytes)&&t.snap&&t.snap.dirty&&!t.snap.sample):!!(t.snap&&t.snap.dirty&&!t.snap.sample);   // while loading, the target's changes are still only in its snapshot
+const tabDirty=t=>t.kind==='md'?!!(t.md&&(t.md.dT&&mdDirtyCheck(t,true),t.md.dirty||!!t.md.nt)):t===TAB?!!(S.dirty&&!S.sample&&S.bytes)||!!((saveLock||!S.bytes)&&t.snap&&t.snap.dirty&&!t.snap.sample):!!(t.snap&&t.snap.dirty&&!t.snap.sample);   // while loading, the target's changes are still only in its snapshot
 function tabSwitch(t){return tabGate(()=>tabSwitch_(t))}
 function tabStep(d){if(TABS.length<2)return;const k=TABS.indexOf(TAB);tabSwitch(TABS[(k+d+TABS.length)%TABS.length])}
 function tabClose(t){if(!t)return;return tabGate(async()=>{armOff();lnPreOff();
@@ -8828,7 +8834,7 @@ window.__wbSaveForClose=async()=>{const stay=m=>{toast(tr(m),1);return false},pw
   closeEditor();ntFlush();
   const saveCur=async()=>{if(!(S.dirty&&!S.sample&&S.bytes))return true;if(S.autoSave){if(await autoSaveNow())return true}return save()};
   if(!await saveCur())return false;   // the tab in front first: the loop below leaves it and skips whatever is in front
-  for(const t of TABS.slice()){if(t.kind==='md'&&tabDirty(t)&&!await mdSaveTab(t,false,true))return false}   // Markdown tabs are saved in place (md-save), no tab switch needed
+  for(const t of TABS.slice()){if(t.kind==='md'&&tabDirty(t)&&t.md.dirty&&!await mdSaveTab(t,false,true))return false}   // Markdown tabs are saved in place (md-save), no tab switch needed
   for(const t of TABS.slice()){if(t===TAB||t.kind==='md'||!tabDirty(t))continue;await tabSwitch(t);if(TAB!==t||!S.bytes)return stay('Noch nicht alles gespeichert. Layr bleibt offen.');if(!await saveCur())return false}
   if(!await saveCur())return false;
   if(TABS.some(tabDirty))return stay('Noch nicht alles gespeichert. Layr bleibt offen.');
@@ -8853,7 +8859,7 @@ function mdLeave(t){const m=t&&t.md;if(!m||!m.rd)return;if(!m.rd.hidden)m.sRead=
 function mdBar(t){t=t||TAB;if(!t||t!==TAB||t.kind!=='md'||!t.md||!t.md.rd)return;const m=t.md;
   $('#mdBtnRead').setAttribute('aria-pressed',m.view==='read'?'true':'false');$('#mdBtnEdit').setAttribute('aria-pressed',m.view==='edit'?'true':'false');
   $('#mdName').textContent=m.name;$('#mdName').title=m.name;$('#mdNote').hidden=!m.mixed;$('#mdLocked').hidden=!m.locked;$('#mdGone').hidden=m.force!=='gone';$('#mdUnread').hidden=m.force!=='unreadable';
-  svHdr($('#hdrSave'),m.dirty?'dirty':'saved',m.ro);const disc=m.disc!=null;$('#mdResTx').hidden=disc;$('#mdDiscTx').hidden=$('#mdUndisc').hidden=!disc;$('#mdDiscard').hidden=disc||!!m.force;   // without a readable original there is nothing to go back to
+  svHdr($('#hdrSave'),m.dirty||m.nt?'dirty':'saved',m.ro);const disc=m.disc!=null;$('#mdResTx').hidden=disc;$('#mdDiscTx').hidden=$('#mdUndisc').hidden=!disc;$('#mdDiscard').hidden=disc||!!m.force;   // without a readable original there is nothing to go back to
   $('#mdRestored').hidden=!m.paused&&!disc;
   for(const id of ['mdSeg','mdBtnRead','mdBtnEdit'])$('#'+id).hidden=!!m.ro;   // Word documents are read only
   $('#mdBar').setAttribute('aria-label',m.ro?'Word-Dokument':'Markdown');
@@ -9043,7 +9049,7 @@ function mdLinkKey(e){const a=e.target;if((e.key==='Enter'||e.key===' ')&&a&&a.m
 // quiet = called while closing the app (no hints, no second click)
 async function mdSaveTab(t,saveAs,quiet){const m=t&&t.md,W=window.werkbank;if(m&&m.saving)await m.saving;if(m&&m.ro){if(!quiet)toast('Word-Dateien werden nur gelesen.');return false}if(!m||!m.ta||!W||!W.mdSave||m.busy)return false;
   mdDirtyCheck(t,true);
-  if(!saveAs&&!m.dirty){if(m.paused){m.paused=false;mdBar(t)}if(!quiet)toast('Keine Änderungen zu speichern.');return true}
+  if(!saveAs&&!m.dirty){if(m.paused){m.paused=false;mdBar(t)}if(!quiet)toast(m.nt?'Die Notizen ließen sich nicht speichern.':'Keine Änderungen zu speichern.',m.nt?1:0);return true}
   if(!quiet&&m.mixed&&!m.warned){m.warned=true;toast('Diese Datei hat gemischte oder veraltete Zeilenenden. Beim Speichern werden sie vereinheitlicht. Zum Speichern noch einmal auf Speichern klicken.');return false}
   const text=m.ta.value;m.busy=true;let r=null;
   try{r=await W.mdSave(t.id,text,!!saveAs)}catch(e){r=null}finally{m.busy=false}
@@ -9054,7 +9060,7 @@ async function mdSaveTab(t,saveAs,quiet){const m=t&&t.md,W=window.werkbank;if(m&
   ntMoved(t,r.key);m.base=text;if(r.name)m.name=r.name;if(r.normalized)m.mixed=false;m.told=null;m.fail=0;m.hasDraft=false;m.paused=false;m.force=false;
   if(m.locked){m.locked=false;m.rtext=null;if(m.view==='read')mdRenderRead(t);spvMdSoon(t)}   // Save as made a writable copy
   mdDirtyCheck(t,true);tabRender();mdBar(t);if(SPV.on)spvOpts();
-  toast(r.normalized?`Gespeichert in „${m.name}“. Die Zeilenenden wurden vereinheitlicht.`:`Gespeichert in „${m.name}“.`);return !m.dirty}
+  if(m.nt)toast('Die Notizen ließen sich nicht speichern.',1);else toast(r.normalized?`Gespeichert in „${m.name}“. Die Zeilenenden wurden vereinheitlicht.`:`Gespeichert in „${m.name}“.`);return !m.dirty}
 function mdSaveCur(saveAs){return TAB&&TAB.kind==='md'?mdSaveTab(TAB,!!saveAs):false}
 // Autosave: 2.5 s after the last input, at the latest 10 s after the first unsaved one; each tab has its own timer (background tabs too).
 // It writes straight into the .md file while "Automatisch speichern" is on. No success message; a refusal is told once and the tab stays unsaved.
