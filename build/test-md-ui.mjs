@@ -409,6 +409,16 @@ try {
   ok('Unsaved notes go along with Save As', J(nf2) === J(['full-copy.md', unk]), nf2);
   const nf3 = await run(`${ST}Storage.prototype.setItem=realSet;ntFlush();await w(300);return[st(),kept(),tabSaved(TAB),(await __wbState()).dirty]`);
   ok('The next flush writes them', J(nf3) === J([['noch nicht gespeichert', 'offen', 'In Layr gespeichert', false], ['noch nicht gespeichert', '[{"t":"offen","d":false}]'], true, false]), nf3);
+  // Save As over a file with notes of its own: the saved document has exactly the notes and tasks of the source
+  const NT = `const nt=()=>[$i('ntText').value,S.tasks.map(t=>t.t).join()],add=async(n,a)=>{$i('ntText').value=n;$i('ntText').dispatchEvent(new Event('input'));if(a)addTask(a);await w(700)};`;
+  const over2 = async (src, note) => {
+    fs.writeFileSync(D('old.md'), '# alt\n'); await open('old.md'); await run(`${NT}await add('alte Notiz','alte Aufgabe');await tabClose(TAB)`);
+    fs.writeFileSync(D(src), '# neu\n'); await open(src); if (note) await run(`${NT}await add(${J(note)})`);
+    pick('old.md'); return await run(`${NT}await mdSaveCur(true);await w(300);const a=nt(),k='pdfwerkbank:md:'+TAB.md.key,r=[a,localStorage.getItem(k+':notes'),localStorage.getItem(k+':tasks')];await tabClose(TAB);return r`); };
+  const o1 = await over2('leer.md', '');
+  ok('Save As over old notes from a file without any: none are left', J(o1) === J([['', ''], null, null]) && rd('old.md') === '# neu\n', o1);
+  const o2 = await over2('halb.md', 'nur Notiz');
+  ok('Save As over old notes: the target gets notes and tasks of the source as one unit', J(o2) === J([['nur Notiz', ''], 'nur Notiz', null]), o2);
 } catch (e) { ok('Lauf ohne Ausnahme', false, String(e && e.stack || e)); }
 await kill();
 for (const d of [profile, dir]) try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) {}
