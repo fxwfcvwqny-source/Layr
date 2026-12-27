@@ -381,6 +381,18 @@ try {
   await kill(); await start(); await run(`$i('langDlg').hidden=true;flip(false);await w(1000)`); const k4b = await notes4();
   const want4 = { gleich4: '', neu4: 'dxChg', weg4: 'dxGone', kaputt4: 'dxUnread' };
   ok('A restored Word draft tells that its file changed, is missing or cannot be read, also after further edits', J(k4a) === J(want4) && J(k4b) === J(want4), [k4a, k4b]);
+  // a draft that could not be taken is tried again without further typing
+  await fresh(); await openWord('nochmal.docx', docx()); await edit(); await clickAt('Erster', 0);
+  const dd = path.join(userData() || path.join(profile, 'Layr'), 'md-drafts'); fs.rmSync(dd, { recursive: true, force: true }); fs.mkdirSync(path.dirname(dd), { recursive: true }); fs.writeFileSync(dd, 'x');
+  await typeText('SCHREIB '); await sleep(4500); fs.rmSync(dd); await sleep(5000);
+  const k5a = draftText('nochmal.docx').includes('SCHREIB');
+  await openWord('lehnt.docx', docx()); await edit(); await clickAt('Erster', 0);
+  await run(`const m=TAB.md;m.ed.flushActiveBlock=()=>{delete m.ed.flushActiveBlock;return false};return 1`); await typeText('ABGELEHNT '); await sleep(9000);
+  const k5b = draftText('lehnt.docx').includes('ABGELEHNT');
+  await openWord('bleibt.docx', docx()); await edit(); await clickAt('Erster', 0); await typeText('OFFEN ');
+  await run(`const t=TAB,real=tabEnter;tabEnter=async()=>false;try{await tabClose(t);await tabClose(t)}finally{tabEnter=real}return TABS.includes(t)`); await sleep(5000);
+  const k5c = draftText('bleibt.docx').includes('OFFEN');
+  ok('A draft is planned again after a failed write, a refused paragraph and a close that was given up', k5a && k5b && k5c, [k5a, k5b, k5c]);
 } catch (e) { ok('Run without an exception', false, String(e && e.stack || e)); }
 await kill();
 for (const d of [profile, dir]) try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) {}

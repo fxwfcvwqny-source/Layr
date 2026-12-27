@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Rz+5fVaTgx3r7+JE5cYMv0JLW4KWtepocs1JvkAcobs=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-h36alJ1TwsjPxCFu+g5CfYYIkfef/6Xre24H7KwIsaM=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -9075,14 +9075,15 @@ const DXD_IDLE=3000,DXD_SLOW=500;
 function dxePlan(t){const m=t.md,k=m.ver+':'+m.inp;if(m.dead||m.noRec||k===m.dk)return;m.dk=k;clearTimeout(m.aT);m.aT=setTimeout(()=>dxeKeep(t),m.wait||DXD_IDLE)}
 async function dxeKeep(t){const m=t.md;m.aT=0;if(!m.ed||m.dead||!m.dirty)return;
   if(m.composing){m.aT=setTimeout(()=>dxeKeep(t),DXD_IDLE);return}
-  if(m.typed&&!dxeCommit(t))return;
+  if(m.typed&&!dxeCommit(t)){m.dk=null;dxePlan(t);return}
   clearTimeout(m.aT);m.aT=0;m.dk=m.ver+':'+m.inp;   // the commit has planned this state once more
   let data,ms;try{const a=performance.now();data=m.ed.save();ms=performance.now()-a}catch(e){dxeDead(t,e);return}
   m.wait=ms>DXD_SLOW?Math.max(DXD_IDLE,Math.round(ms*10)):0;
   let r=null;m.hasDraft=true;try{r=await werkbank.docxDraft(t.id,data)}catch(e){}
   if(!m.rd)return;
   if(r&&r.error==='size'){m.noRec=true;mdBar(t)}
-  else if(r&&r.error==='write'&&!m.draftTold){m.draftTold=true;toast(`Der Entwurf von „${m.name}“ konnte nicht gesichert werden. Bitte die Datei bald selbst speichern.`,1)}}
+  else if(!r||r.error==='write'){m.dk=null;dxePlan(t);   // try again, also without further typing
+    if(r&&!m.draftTold){m.draftTold=true;toast(`Der Entwurf von „${m.name}“ konnte nicht gesichert werden. Bitte die Datei bald selbst speichern.`,1)}}}
 // saved (or back to the saved state): no draft is kept
 function dxeSaved(t){const m=t.md;clearTimeout(m.aT);m.aT=0;m.dk=null;m.paused=false;m.hasDraft=false;werkbank.mdDraftDrop(t.id)}
 // takes over the paragraph that is being typed; false = Docxodus refused it (it has put the old text back)
@@ -9190,7 +9191,7 @@ async function mdClose(t,k){
   if(t!==TAB){TABS.splice(k,1);end();tabRender();return}
   const n=TABS[k+1]||TABS[k-1],gone=()=>{TABS.splice(TABS.indexOf(t),1);end()};
   if(n.kind==='md'){gone();TAB=n;mdShow(n);return}
-  const pdf=LASTPDF;TAB=n;mdShow(null);LASTPDF=null;await tabMain(n.id);if(await tabEnter(n,t,pdf))gone();else if(t.md.dirty)mdPlan(t)}   // the neighbour cannot be loaded: the tab stays, with its draft
+  const pdf=LASTPDF;TAB=n;mdShow(null);LASTPDF=null;await tabMain(n.id);if(await tabEnter(n,t,pdf))gone();else if(t.md.ro){t.md.dk=null;if(t.md.ed)dxePlan(t)}else if(t.md.dirty)mdPlan(t)}   // the neighbour cannot be loaded: the tab stays, with its draft
 
 /* Opening: a File (file input, drop) or null (system dialog of the main process, no longer offered in the menus: „Öffnen“ takes every type). Only names and text cross the bridge, never paths. */
 const MD_NAME=/\.(md|markdown)$/i;
