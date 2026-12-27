@@ -427,6 +427,11 @@ try {
   const rt = await run(`${ST}const real=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(String(k).startsWith('pdfwerkbank:md:'))throw new DOMException('full','QuotaExceededError');return real.call(this,k,v)};
     $i('ntText').value='erst abgelehnt';$i('ntText').dispatchEvent(new Event('input'));addTask('später');await w(700);const r=[st()[2]];Storage.prototype.setItem=real;await mdSaveCur(false);r.push(st(),kept(),toastText().includes('Keine Änderungen'));await tabClose(TAB);return r`);
   ok('Save writes held-back notes and tasks', J(rt) === J(['Nicht gespeichert', ['erst abgelehnt', 'später', 'In Layr gespeichert', false], ['erst abgelehnt', '[{"t":"später","d":false}]'], true]), rt);
+  // only Save As replaces what is stored for another path: a new key from a plain save never removes its notes
+  fs.writeFileSync(D('key.md'), '# key\n'); await open('key.md'); await sleep(500);
+  const mv = await run(`const k='pdfwerkbank:md:0123456789abcdef0123';localStorage.setItem(k+':notes','schon da');localStorage.setItem(k+':tasks','[{"t":"alt","d":false}]');
+    ntMoved(TAB,'0123456789abcdef0123');await w(300);const r=[localStorage.getItem(k+':notes'),localStorage.getItem(k+':tasks'),$i('ntText').value,S.tasks.map(t=>t.t).join()];await tabClose(TAB);return r`);
+  ok('A new path key without Save As keeps the notes already stored there', J(mv) === J(['schon da', '[{"t":"alt","d":false}]', 'schon da', 'alt']), mv);
 } catch (e) { ok('Lauf ohne Ausnahme', false, String(e && e.stack || e)); }
 await kill();
 for (const d of [profile, dir]) try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) {}

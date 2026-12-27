@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-jwQ5Zhp+8krKRsog14xE8lUbyyCxPlON07uLfUwcxg8=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-tx4JbsLTvQzbjmXIGTpFOCLgxbUTGGe2bUBfdcRIRDI=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -6769,11 +6769,12 @@ function ntDoc(t){const md=t&&t.kind==='md'?t:null,k=md?ntBase(md):'';if(k===NTK
   let n='',T=[];if(k){n=get(':notes');try{T=JSON.parse(get(':tasks')||'[]')}catch(e){}}
   notesSet(n);tasksSet(T);ntState(false);$('#ntMd').hidden=!!k;
   $('#ntSub').textContent=k?'Gehören zu diesem Dokument und bleiben in Layr auf diesem Gerät. Die Datei wird nicht geändert.':'Gehören zu diesem Dokument und werden im PDF mitgespeichert.'}
-// Save As: notes and tasks go along as one unit, what the new path had before belonged to the overwritten file; the old file keeps its own
-function ntMoved(t,key){const m=t.md;if(!key||key===m.key)return;if(t===TAB){ntFlush();tkFlush()}
+// Save As: notes and tasks go along as one unit, what the new path had before belonged to the overwritten file; the old file keeps its own.
+// Without saveAs nothing was overwritten: an empty source never removes what the new key already has
+function ntMoved(t,key,saveAs){const m=t.md;if(!key||key===m.key)return;if(t===TAB){ntFlush();tkFlush()}
   const v=[':notes',':tasks'].map(suf=>{if(m.nt&&suf in m.nt)return[suf,m.nt[suf]];try{return[suf,localStorage.getItem(ntBase(t)+suf)||'']}catch(e){return[suf,'']}});
-  m.key=key;m.nt=null;for(const[suf]of v)try{localStorage.removeItem(ntBase(t)+suf)}catch(e){}   // first: nothing of the overwritten file stays when writing fails
-  for(const[suf,x]of v)ntHold(t,suf,x);if(t===TAB&&MDON())ntDoc(t)}   // ntHold with '' removes the target's entry
+  m.key=key;m.nt=null;for(const[suf,x]of v)if(saveAs||x)try{localStorage.removeItem(ntBase(t)+suf)}catch(e){}   // first: nothing of the overwritten file stays when writing fails
+  for(const[suf,x]of v)if(saveAs||x)ntHold(t,suf,x);if(t===TAB&&MDON())ntDoc(t)}   // ntHold with '' removes the target's entry
 function tasksChanged(){notesUpd();ntState(true);
   clearTimeout(tkT);tkT=setTimeout(tkRun,350)}
 function tkRun(){tkT=0;if(NTK){ntKeep(':tasks',(S.tasks||[]).length?JSON.stringify(S.tasks):'');return}try{if(!S.sample&&!crNoStore())localStorage.setItem(storeKey()+':tasks',JSON.stringify(S.tasks||[]))}catch(e){}markDirty()}
@@ -9067,7 +9068,7 @@ async function mdSaveTab(t,saveAs,quiet){if(t===TAB)tkFlush();ntFlush();   // Sa
   if(!m.ta)return !!r.ok;                              // tab was closed meanwhile
   if(r.ro){toast(`„${r.ro}“ ist schreibgeschützt und wurde nicht überschrieben. Mit „Speichern unter“ sicherst du eine Kopie.`,1);return false}
   if(r.error||!r.ok){toast(mdErrText(r.error,true),1);return false}
-  ntMoved(t,r.key);m.base=text;if(r.name)m.name=r.name;if(r.normalized)m.mixed=false;m.told=null;m.fail=0;m.hasDraft=false;m.paused=false;m.force=false;
+  ntMoved(t,r.key,saveAs);m.base=text;if(r.name)m.name=r.name;if(r.normalized)m.mixed=false;m.told=null;m.fail=0;m.hasDraft=false;m.paused=false;m.force=false;
   if(m.locked){m.locked=false;m.rtext=null;if(m.view==='read')mdRenderRead(t);spvMdSoon(t)}   // Save as made a writable copy
   mdDirtyCheck(t,true);tabRender();mdBar(t);if(SPV.on)spvOpts();
   if(m.nt)toast('Die Notizen ließen sich nicht speichern.',1);else toast(r.normalized?`Gespeichert in „${m.name}“. Die Zeilenenden wurden vereinheitlicht.`:`Gespeichert in „${m.name}“.`);return !m.dirty}
