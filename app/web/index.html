@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-yQv5ba84uHhlztv9cAHvfAGOoDdEXqgsZEW+2SA9Xtk=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-XW/iGe45bTv7ZDTLCyBgaGLSO6ixyslp5vECfHNpOG8=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -8833,11 +8833,11 @@ async function tabRemove_(t,k){
 // only a saved, unchanged tab can move into its own window: the new window reads the file again
 const tabSaved=t=>{const m=t.md;if(t.kind==='md')return !!m&&!tabDirty(t)&&!(m.paused||m.force||m.hasDraft||m.disc!=null||m.busy||m.saving);   // disc: discarded recovered text that "undo" can still bring back
   const s=t===TAB?S:t.snap;return !!s&&!s.sample&&(!s.isNew||!!s.savedName)&&!tabDirty(t)};
-// Markdown and Word (inside a tabGate): the neighbour comes to the front first, so that nothing can fail once the other window has the file; the tab goes last
+// Into a new window (Markdown and Word) or a chosen one (every kind), inside a tabGate: the neighbour comes to the front first, so that nothing can fail once the other window has the file; the tab goes last
 // (without a neighbour it stays in front until then). By that time the main process has forgotten it here, so removing it cannot drop a draft of the other window
 async function tabMoveDoc(t,ticket){const k=TABS.indexOf(t),n=t===TAB?TABS[k+1]||TABS[k-1]:null;
   try{if(n){await tabSwitch_(n);if(TAB!==n){await werkbank.tabWindow('');return false}}
-    if(await werkbank.tabWindow(ticket)){await mdClose(t,TABS.indexOf(t));return true}
+    if(await werkbank.tabWindow(ticket)){await(t.kind==='md'?mdClose:tabRemove_)(t,TABS.indexOf(t));return true}
   }catch(e){console.error(e)}
   if(n&&TABS.includes(t))await tabSwitch_(t);return false}
 // dropped: the tab was dragged out of the window, the new one opens at the mouse pointer. into: id of an existing window (werkbank.tabWindows) to move to instead
@@ -8849,7 +8849,7 @@ function tabMove(t,dropped,into){return tabGate(async()=>{armOff();lnPreOff();
   try{const r=await werkbank.tabTicket(t.id,dropped,into);
     if(typeof r!=='string')msg=!r?'Bitte zuerst speichern.':r.error==='install'?'Während ein Update installiert wird, lässt sich kein neues Fenster öffnen.':r.error==='target'?'Der Tab lässt sich nicht in das andere Fenster verschieben. Er bleibt hier.':r.error==='changed'?'Die Datei wurde von einem anderen Programm geändert. Der Tab bleibt hier.':'Die Datei lässt sich nicht lesen. Der Tab bleibt hier.';
     else if(!tabSaved(t)||(act&&S.rev!==rev)){msg='Der Tab wurde währenddessen geändert. Er bleibt hier.';await werkbank.tabWindow('')}   // the ticket holds the old bytes: drop it
-    else if(t.kind==='md')msg=await tabMoveDoc(t,r)?'':'Der Tab ließ sich nicht verschieben.';
+    else if(t.kind==='md'||into!==undefined)msg=await tabMoveDoc(t,r)?'':'Der Tab ließ sich nicht verschieben.';
     else{let removed=false;
       try{removed=await tabRemove_(t,TABS.indexOf(t))!==false;if(!removed){msg='Der Tab ließ sich nicht verschieben.';await werkbank.tabWindow('')}}catch(e){console.error(e);msg='Der Tab ließ sich nicht verschieben.';await werkbank.tabWindow('')}
       if(removed&&!await werkbank.tabWindow(r))msg='Diese Datei lässt sich nicht öffnen.'}
@@ -12608,8 +12608,10 @@ function openSecond(name,bytes,ticket){return openChain=openChain.then(async()=>
   for(let ran=false,told=false;!ran;){while(tabBusy||rbBusy||dsBusy||OCR.busy||closeAsked){   // text recognition would give up on a tab switch: wait for it
     if(OCR.busy&&!told){told=true;toast('Die Datei wird nach der Texterkennung geöffnet.')}await tabSleep(25)}
   if(isMdName(name)||isWordName(name)){const h={ticket,ran:false};await mdOpenFile(null,isWordName(name)?'docx':undefined,h);ran=h.ran}
-  else await tabGate(()=>{ran=true;return tabOpenWith(async()=>{if(ticket&&werkbank.tabClaim){const r=await werkbank.tabClaim(ticket);if(r&&r.dup)return r;if(!r){toast(tr('Diese Datei lässt sich nicht öffnen.'));return false}} // without a path on the main side a later save would go elsewhere
-    return tabLoad(new Uint8Array(bytes),name)})});if(!ran)await tabSleep(500)}}).catch(e=>console.error(e))}
+  else await tabGate(()=>{ran=true;return tabOpenWith(async()=>{let move=false;if(ticket&&werkbank.tabClaim){const r=await werkbank.tabClaim(ticket);if(r&&r.dup)return r;if(!r){toast(tr('Diese Datei lässt sich nicht öffnen.'));return false}move=r.move} // without a path on the main side a later save would go elsewhere
+    if(!move)return tabLoad(new Uint8Array(bytes),name);
+    // a tab moved from another window: that one keeps it until this document is shown; a refused confirmation drops it here
+    let ok=false;try{ok=await tabLoad(new Uint8Array(bytes),name)}finally{ok=await werkbank.tabMoved(ticket,ok)}return ok})});if(!ran)await tabSleep(500)}}).catch(e=>console.error(e))}
 if(window.werkbank)werkbank.onOpen(openSecond);
 setColor(S.color,true);setTool('select');buildCats();updUndo();
 async function openBlank(){

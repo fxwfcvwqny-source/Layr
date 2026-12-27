@@ -468,8 +468,8 @@ try {
   const ticketTo = (w, name, to) => w.run(`return await werkbank.tabTicket(md(${J(name)}).id,false,${J(to)})`);
   const stay = async () => [(await src.run('return mds()')).join(), (await dst.run('return mds()')).join()];
   const both = J(['into.md', 'peer.md']), refused = r => r?.error === 'target';
-  const bad = [await ticketTo(src, 'into.md', '0123456789abcdef01'), await ticketTo(src, 'into.md', idA), await ticketTo(src, 'into.md', ''), await src.ev(`werkbank.tabTicket(TABS.find(t=>t.kind!=='md').id,false,${J(idB)})`)];
-  ok('Move target: an unknown id, the own window and a PDF tab are refused, the tabs stay', bad.every(refused) && J(await stay()) === both, bad);
+  const bad = [await ticketTo(src, 'into.md', '0123456789abcdef01'), await ticketTo(src, 'into.md', idA), await ticketTo(src, 'into.md', '')];
+  ok('Move target: an unknown id and the own window are refused, the tabs stay', bad.every(refused) && J(await stay()) === both, bad);
   await src.ev(`werkbank.winTest('installing','1')`);
   const upd = await ticketTo(src, 'into.md', idB);
   await src.ev(`werkbank.winTest('installing','0')`);
@@ -578,9 +578,7 @@ try {
   const refusal = /nicht in das andere Fenster|into the other window/;
   await fr.run(`${NOTE}await tabMove(md('stay.md'),false,'0123456789abcdef01')`);
   const unknown = await fr.ev('__t');
-  await to.run(`${NOTE}await tabMove(TABS.find(t=>!t.md),false,(await werkbank.tabWindows())[0].id)`);
-  const pdf = [await to.ev('__t'), await to.run('return TABS.filter(t=>!t.md).length'), await count(2)];
-  ok('Move to window: an unknown target and a PDF tab are refused with a message', unknown.some(x => refusal.test(x)) && (await fr.run('return mds()')).join() === 'stay.md' && pdf[0].some(x => refusal.test(x)) && pdf[1] === 1 && pdf[2] === 2, [unknown, pdf]);
+  ok('Move to window: an unknown target is refused with a message', unknown.some(x => refusal.test(x)) && (await fr.run('return mds()')).join() === 'stay.md' && (await count(2)) === 2, unknown);
 
   // Word, up to the limit of the target
   for (const n of words.slice(0, 19)) await to.run(word(n));
@@ -593,6 +591,119 @@ try {
   await fr.run(`${NOTE}${move(words[20])}`); await moved();
   const w21 = [await wordCount(), await fr.run('return mds()'), await holds(to, words[20]), await count(2)], full = await fr.ev('__t');
   ok('Move to window: with 20 Word tabs in the target the tab stays in the source', J(w21) === J([20, ['stay.md', words[20]], true, 2]) && full.some(x => failMsg.test(x)), [w21, full]);
+  }
+
+  // PDF tabs into a chosen window: tabMove(tab,false,id); the source gives the file up only after the target shows it
+  {
+  const NOTE = `if(!window.__o){window.__o=toast;toast=(t,...a)=>{__t.push(t);return __o(t,...a)}}window.__t=[];`;
+  const PDF = `const pdf=n=>TABS.find(t=>!t.md&&(t===TAB?S.name:t.snap&&t.snap.name)===n);`;
+  const pdfs = w => w.run(names), notMoved = /nicht verschieben|could not be moved/;
+  const load = async (w, n) => {
+    const root = (await w.cdp('DOM.getDocument', {})).result.root.nodeId, node = (await w.cdp('DOM.querySelector', { nodeId: root, selector: '#fileIn' })).result.nodeId;
+    await w.cdp('DOM.setFileInputFiles', { nodeId: node, files: [D(n)] });
+    for (let i = 0; i < 40 && !(await w.run(`return !tabBusy&&S.name===${J(n)}`)); i++) await sleep(250);
+    await sleep(500);
+  };
+  const holds = async (w, n) => !!(await w.ev(`werkbank.recentOpen(${J(D(n))})`))?.dup;   // another window has the file
+  const move = (w, n, id) => w.run(`${PDF}${NOTE}window.__mv=0;tabMove(pdf(${J(n)}),false,${J(id)}).then(()=>{__mv=1})`);
+  const moved = async w => { for (let i = 0; i < 120 && !(await w.ev('__mv')); i++) await sleep(500); await sleep(800); return [await w.ev('__mv'), (await w.ev('__t')).filter(x => !/wird verschoben|being moved/.test(x))]; };   // without the "please wait" notice
+  const prompt = async w => { for (let i = 0; i < 40 && await w.ev(`document.getElementById('pwDlg').hidden`); i++) await sleep(250); return !(await w.ev(`document.getElementById('pwDlg').hidden`)); };
+  const answer = (w, pw) => w.ev(pw === null ? `document.getElementById('pwNo').click()` : `document.getElementById('pwIn').value=${J(pw)};document.getElementById('pwGo').click()`);
+  const dialogs = async w => (await w.ev(`werkbank.mdLinkTest('get')`)).dialogs.length;
+  const protect = w => w.run(`S.crypt={pw:'secret123',P:-4,owner:false};markDirty();return await save(false)`);
+  const setup = async names_ => {
+    await kill(); fs.rmSync(draftDir, { recursive: true, force: true });
+    for (const n of names_) fs.writeFileSync(D(n), orig);
+    fs.writeFileSync(D('own.pdf'), orig);
+    const to = await start(D('own.pdf')); await to.run(`document.getElementById('langDlg').hidden=true;flip(false)`);
+    await to.ev(`werkbank.winTest('open',${J(D(names_[0]))})`);
+    const fr = await attach(); await fr.run(`document.getElementById('langDlg').hidden=true;flip(false)`);
+    for (const n of names_.slice(1)) await load(fr, n);
+    return { to, fr, id: (await fr.ev('werkbank.tabWindows()'))[0].id };
+  };
+
+  let { to, fr, id } = await setup(['p1.pdf', 'p2.pdf', 'p3.pdf']);
+  // p3 is in front, with a note and an annotation, saved
+  const made = await fr.run(`const t=document.getElementById('ntText');t.value='moved note';t.dispatchEvent(new Event('input'));S.pages[0].objs.push({type:'rect',x:20,y:20,w:60,h:40,color:'#000000',width:2});redraw(0);markDirty();await w(200);ntFlush();return [await save(false),S.pages[0].objs.length]`);
+  await move(fr, 'p3.pdf', id); const m1 = await moved(fr);
+  const got = await to.run('return [S.name,S.notes,S.pages[0].objs.map(o=>o.type),S.dirty]');
+  const r1 = [m1, await pdfs(fr), await pdfs(to), got, await holds(fr, 'p3.pdf')];
+  ok('Move PDF: the tab in front changes windows with notes and annotations', J(made) === J([true, 1]) && J(r1) === J([[1, []], ['p1.pdf', 'p2.pdf'], ['own.pdf', 'p3.pdf'], ['p3.pdf', 'moved note', ['rect'], false], true]), [made, r1]);
+  const saved = await to.run(`await werkbank.mdLinkTest('reset');S.pages[0].objs.push({type:'rect',x:100,y:100,w:60,h:40,color:'#000000',width:2});redraw(0);markDirty();return [await save(false),S.dirty]`);
+  ok('Move PDF: saving in the target asks nothing about an external change', J(saved) === J([true, false]) && (await dialogs(to)) === 0, saved);
+  fs.appendFileSync(D('p3.pdf'), '\n% changed outside\n'); const outside = fs.readFileSync(D('p3.pdf'));
+  const ext = await to.run(`await werkbank.mdLinkTest('set',2);markDirty();return [await save(false),S.dirty]`);
+  ok('Move PDF: a change from outside is still found in the target', J(ext) === J([false, true]) && (await dialogs(to)) === 1 && fs.readFileSync(D('p3.pdf')).equals(outside), ext);
+  await move(fr, 'p1.pdf', id); const m2 = await moved(fr);   // p1 is behind p2
+  const r2 = [m2, await pdfs(fr), await pdfs(to), await holds(fr, 'p1.pdf')];
+  ok('Move PDF: a tab in the background changes windows', J(r2) === J([[1, []], ['p2.pdf'], ['own.pdf', 'p3.pdf', 'p1.pdf'], true]), r2);
+  await move(fr, 'p2.pdf', id); const m3 = await moved(fr);
+  const r3 = [m3, await fr.run('return [TABS.length,!!S.isNew]'), await pdfs(to), await holds(fr, 'p2.pdf'), await count(2)];
+  ok('Move PDF: the only tab may go, the window stays with an empty sheet', J(r3) === J([[1, []], [1, true], ['own.pdf', 'p3.pdf', 'p1.pdf', 'p2.pdf'], true, 2]), r3);
+
+  // Markdown in front of the source; a tab with unsaved changes; a file changed by another program
+  ({ to, fr, id } = await setup(['p1.pdf', 'p2.pdf']));
+  fs.writeFileSync(D('front.md'), 'front\n'); await fr.open('front.md');
+  await move(fr, 'p2.pdf', id); const m4 = await moved(fr);   // the PDF tab the main process still has as its active one
+  const r4 = [m4, await pdfs(fr), await fr.run('return TAB.md&&TAB.md.name'), await pdfs(to), await holds(fr, 'p2.pdf'), await holds(to, 'p1.pdf')];
+  ok('Move PDF: from a window with Markdown in front', J(r4) === J([[1, []], ['p1.pdf'], 'front.md', ['own.pdf', 'p2.pdf'], true, true]), r4);
+  await fr.run(`${PDF}await tabSwitch(pdf('p1.pdf'));markDirty()`);
+  await move(fr, 'p1.pdf', id); const m5 = await moved(fr);
+  ok('Move PDF: unsaved changes are refused', m5[1].some(x => /zuerst speichern|save first|Save first/i.test(x)) && (await pdfs(fr)).join() === 'p1.pdf' && (await pdfs(to)).join() === 'own.pdf,p2.pdf', m5);
+  await fr.run('await save(false)'); fs.appendFileSync(D('p1.pdf'), '\n% changed outside\n');
+  await move(fr, 'p1.pdf', id); const m6 = await moved(fr);
+  ok('Move PDF: a file changed by another program stays where it was', m6[1].some(x => /anderen Programm|another program/.test(x)) && (await pdfs(fr)).join() === 'p1.pdf' && (await pdfs(to)).join() === 'own.pdf,p2.pdf', m6);
+
+  // a broken file that looks unchanged (same size and time)
+  await kill();
+  const stamp = () => fs.utimesSync(D('broken.pdf'), 1000000, 1000000);
+  fs.writeFileSync(D('broken.pdf'), orig); stamp();
+  for (const n of ['own.pdf', 'p1.pdf']) fs.writeFileSync(D(n), orig);
+  to = await start(D('own.pdf')); await to.ev(`werkbank.winTest('open',${J(D('p1.pdf'))})`); fr = await attach(); await load(fr, 'broken.pdf');
+  id = (await fr.ev('werkbank.tabWindows()'))[0].id;
+  fs.writeFileSync(D('broken.pdf'), Buffer.concat([Buffer.from('%PDF-'), Buffer.alloc(orig.length - 5, 'x')])); stamp();
+  await move(fr, 'broken.pdf', id); const m7 = await moved(fr);
+  const r7 = [await pdfs(fr), await fr.run('return S.name'), await pdfs(to), await to.run('return S.name'), await holds(to, 'broken.pdf')];
+  ok('Move PDF: a file the target cannot read stays where it was', m7[1].some(x => notMoved.test(x)) && J(r7) === J([['p1.pdf', 'broken.pdf'], 'broken.pdf', ['own.pdf'], 'own.pdf', true]), [m7, r7]);
+
+  // password: cancelled, then answered after more than the 30 s of the other moves
+  ({ to, fr, id } = await setup(['p1.pdf', 'lock.pdf']));
+  await protect(fr);
+  await move(fr, 'lock.pdf', id); const asked = await prompt(to); await answer(to, null); const m8 = await moved(fr);
+  const r8 = [await pdfs(fr), await pdfs(to), await to.run('return S.name'), await holds(to, 'lock.pdf'), await holds(fr, 'lock.pdf')];
+  ok('Move PDF: cancelled password, the tab stays and the target keeps its own', asked && m8[1].some(x => notMoved.test(x)) && J(r8) === J([['p1.pdf', 'lock.pdf'], ['own.pdf'], 'own.pdf', true, false]), [asked, m8, r8]);
+  const onDisk = fs.readFileSync(D('lock.pdf'));
+  await move(fr, 'lock.pdf', id); await prompt(to);
+  const blocked = await to.run(`const b=new TextEncoder().encode('%PDF-1.7 nothing'),n=TAB.id;return [await werkbank.save('lock.pdf',b,false,n),await werkbank.save('x.pdf',b,true,n),await werkbank.autoSave('lock.pdf',b,false,n),await werkbank.renameFile('other')]`);
+  ok('Move PDF: before the confirmation the target can neither save, autosave nor rename', J(blocked) === J([null, null, { later: true }, { error: 'moving' }]) && fs.readFileSync(D('lock.pdf')).equals(onDisk) && !fs.existsSync(D('other.pdf')), blocked);
+  await sleep(35000);
+  const waiting = [await fr.ev('__mv'), await pdfs(fr)];
+  await answer(to, 'secret123'); const m9 = await moved(fr);
+  const r9 = [await pdfs(fr), await pdfs(to), await to.run('return [S.name,!!S.crypt]'), await holds(fr, 'lock.pdf')];
+  ok('Move PDF: a password entered after 35 s still moves the tab', waiting[0] === 0 && waiting[1].includes('lock.pdf') && J(m9) === J([1, []]) && J(r9) === J([['p1.pdf'], ['own.pdf', 'lock.pdf'], ['lock.pdf', true], true]), [waiting, m9, r9]);
+
+  // the answer comes after the wait has ended (test hook shortens it): one owner, the source
+  env.LAYR_MOVE_CLAIM_MS = '4000';
+  ({ to, fr, id } = await setup(['p1.pdf', 'lock.pdf']));
+  delete env.LAYR_MOVE_CLAIM_MS;
+  await protect(fr);
+  await move(fr, 'lock.pdf', id); await prompt(to); const m10 = await moved(fr);
+  await answer(to, 'secret123'); await sleep(2500);
+  const r10 = [await pdfs(fr), await pdfs(to), await to.run('return [S.name,tabBusy]'), await holds(to, 'lock.pdf'), await holds(fr, 'lock.pdf')];
+  ok('Move PDF: a late answer is dropped by the target, the source stays the only owner', m10[1].some(x => notMoved.test(x)) && J(r10) === J([['p1.pdf', 'lock.pdf'], ['own.pdf'], ['own.pdf', false], true, false]), [m10, r10]);
+
+  // the target is closed or crashes while it asks for the password
+  for (const how of ['crash', 'close']) {
+    ({ to, fr, id } = await setup(['p1.pdf', 'lock.pdf']));
+    await protect(fr);
+    await move(fr, 'lock.pdf', id); await prompt(to);
+    if (how === 'crash') to.send('Page.crash', {}); else await to.ev(`setTimeout(()=>werkbank.winTest('close'),100)`);
+    const m = await moved(fr);
+    const a = [await pdfs(fr), await fr.run('return S.name'), await count(how === 'crash' ? 2 : 1)];
+    let own = null;
+    if (how === 'crash') { await sleep(3000); known.delete(to.id); to = await attach(); own = [await pdfs(to), await holds(fr, 'own.pdf'), await holds(to, 'lock.pdf')]; }
+    ok(`Move PDF: target ${how === 'crash' ? 'crashes' : 'is closed'}, the tab stays in the source`, m[0] === 1 && m[1].some(x => notMoved.test(x)) && J(a) === J([['p1.pdf', 'lock.pdf'], 'lock.pdf', how === 'crash' ? 2 : 1]) && (how !== 'crash' || J(own) === J([['own.pdf'], true, true])), [m, a, own]);
+  }
   }
 
   // second start and close all while a window asks "save changes?"

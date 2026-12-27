@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('werkbank', {
   tabTicket: (id, dropped, into) => ipcRenderer.invoke('tab-ticket', String(id || ''), dropped === true, into === undefined ? undefined : String(into)),
   tabWindow: t => ipcRenderer.invoke('tab-window', String(t || '')),
   tabClaim: t => ipcRenderer.invoke('tab-claim', String(t || '')),
+  tabMoved: (t, ok) => ipcRenderer.invoke('tab-moved', String(t || ''), ok === true),
   docKey: () => ipcRenderer.invoke('doc-key'),
   save: (name, data, saveAs, tab) => ipcRenderer.invoke('save', String(name || ''), data instanceof Uint8Array ? data : null, !!saveAs, String(tab || '')),
   exportFile: (name, data) => ipcRenderer.invoke('export', String(name || ''), data instanceof Uint8Array ? data : null),

@@ -166,12 +166,14 @@ const targetFor = f => { const h = f && holderOf(null, f), list = [frontCtx, ...
   return (h && !h.dead && !h.moveIn && h) || list.find(x => !x.moveIn && !x.closing && !x.closeAsk) || list.find(x => !x.moveIn) || list[0] || frontCtx; };
 const showHolder = (ctx, p) => { const x = holderOf(ctx, p); if (x) focusWin(x); };
 // every window counts; the active tab of another window too (the caller's own active tab does not)
-function dupOf(ctx, p) {
+// move: a tab on its way here; that one tab of its source window is not counted
+function dupOf(ctx, p, move) {
   const holds = (s, c) => samePath(s, p) || (!s && samePath(c, p));
   for (const x of CTX.values()) {
     for (const [id, m] of x.MDS) if (samePath(m.p, p)) return id;
-    for (const [id, d] of x.DOCS) if (id !== x.activeTab && holds(d.s, d.c)) return id;
-    if (x !== ctx && (holds(x.savedPath, x.currentFile) || (x.initialFile && samePath(x.initialFile, p)))) return x.activeTab || 'pdf';   // initialFile: the page has not asked for it yet
+    const moved = id => !!move && x === move.from && id === move.id;
+    for (const [id, d] of x.DOCS) if (id !== x.activeTab && !moved(id) && holds(d.s, d.c)) return id;
+    if (x !== ctx && !moved(x.activeTab) && (holds(x.savedPath, x.currentFile) || (x.initialFile && samePath(x.initialFile, p)))) return x.activeTab || 'pdf';   // initialFile: the page has not asked for it yet
   }
   return null;
 }
@@ -317,8 +319,11 @@ function createWindow(file, saved = false, data = null, sig = null, place = null
     crashLog(`Seite abgestürzt: ${d.reason} (Code ${d.exitCode})`); ctx.opens.setReady(false); ctx.micArmed = false;
     setTimeout(copyLatestDump, 2500);
     const move = ctx.moveIn;
+    // a claimed PDF is the active tab by now: the reload shows the window's own document again, not an empty sheet
+    const own = move && move.pdf && move.claimed && ctx.activeTab === move.tab ? ctx.DOCS.get(ctx.prevTab) : null;
     if (move && move.fresh) { ctx.allowClose = true; move.end(false); if (!win.isDestroyed()) win.destroy(); return; }   // the new window of a move: the tab stays where it was
     if (move) move.end(false);   // a window that was there before: only the handover is given up, then it reloads as usual
+    if (own) { ctx.DOCS.delete(ctx.prevTab); ctx.activeTab = ctx.prevTab; ctx.currentFile = own.c; ctx.savedPath = own.s; ctx.curSig = own.g; }
     if (Date.now() - ctx.lastCrash < 15000) { ctx.opens.close(); crashLog('zweiter Absturz kurz hintereinander, kein automatisches Neuladen'); ctx.dead = true; return; }
     ctx.lastCrash = Date.now();
     // a file the page has not asked for yet stays as it is; after "save as" the copy is the document, not the original
@@ -373,15 +378,33 @@ handle('tab-activate', (ctx, id) => {
   if (id === ctx.activeTab) return true;
   DOCS.set(ctx.activeTab, { c: ctx.currentFile, s: ctx.savedPath, g: ctx.curSig });
   const d = DOCS.get(id) || { c: null, s: null, g: null }; DOCS.delete(id);
-  ctx.currentFile = d.c; ctx.savedPath = d.s; ctx.curSig = d.g; ctx.activeTab = id;
+  ctx.currentFile = d.c; ctx.savedPath = d.s; ctx.curSig = d.g; ctx.prevTab = ctx.activeTab; ctx.activeTab = id;
   while (DOCS.size > 200) DOCS.delete(DOCS.keys().next().value);
   return true;
 });
 listen('tab-close', (ctx, id) => { if (ctx.moveIn && ctx.moveIn.tab === id) return ctx.moveIn.end(false); if (typeof id === 'string' && id !== ctx.activeTab) { if (ctx.MDS.has(id)) ctx.mdGen++; ctx.DOCS.delete(id); ctx.MDS.delete(id); } });
 handle('tab-claim', (ctx, t) => {
   const k = typeof t === 'string' ? ctx.TICKETS.get(t) : null; if (!k || k.doc) return null; ctx.TICKETS.delete(t); const p = k.p;
-  const dup = dupOf(ctx, p); if (dup) { showHolder(ctx, p); addRecent(p); return { dup }; }
-  ctx.savedPath = null; ctx.currentFile = p; ctx.curSig = k.g; ctx.lastDir = path.dirname(p); addRecent(p); return { ok: true };
+  const v = ctx.moveIn && ctx.moveIn.pdf && ctx.moveIn.t === t ? ctx.moveIn : null;
+  let src = null;
+  if (v) {   // a moved tab: the source must still hold the file, and the bytes sent here must be the ones it knows
+    src = v.id === v.from.activeTab ? { c: v.from.currentFile, s: v.from.savedPath, g: v.from.curSig } : v.from.DOCS.get(v.id);
+    if (!src || !samePath(src.s || src.c, p) || !mdSigSame(src.g, k.g)) { v.end(false); return null; }
+  }
+  const dup = dupOf(ctx, p, v); if (dup) { if (v) v.end(false); showHolder(ctx, p); addRecent(p); return { dup }; }
+  ctx.savedPath = src ? src.s : null; ctx.currentFile = p; ctx.curSig = src ? src.g : k.g; ctx.lastDir = path.dirname(p); addRecent(p);
+  if (v) v.claim(ctx.activeTab);
+  return { ok: true, move: !!v };
+});
+// A moved PDF tab is here but not confirmed: the source still has it, so nothing writes or renames it from this window
+const unconfirmed = ctx => !!(ctx.moveIn && ctx.moveIn.pdf && ctx.moveIn.claimed && ctx.moveIn.tab === ctx.activeTab);
+// ok: the page shows the document. The source gives its entry up here, before it removes its tab. false: not (or no longer) this window's file, the page drops it
+handle('tab-moved', (ctx, t, ok) => {
+  const v = ctx.moveIn; if (!v || !v.claimed || v.t !== t) return false;
+  if (ok !== true || v.tab !== ctx.activeTab) { v.end(false); return false; }
+  const { from, id } = v;
+  if (from.activeTab === id) from.currentFile = from.savedPath = from.curSig = null; else from.DOCS.delete(id);
+  v.end(true); return true;
 });
 // Opaque id of the active document's folder and name for the recovery keys of the page (equal files in two folders stay apart); the path itself stays here
 const pathKey = p => { const r = realOf(p) || path.resolve(p); return crypto.createHash('sha256').update(process.platform === 'win32' ? r.toLowerCase() : r).digest('hex').slice(0, 20); };
@@ -411,7 +434,7 @@ handle('tab-ticket', async (ctx, id, dropped, into) => {
   const md = ctx.MDS.get(id), d = id === ctx.activeTab ? { c: ctx.currentFile, s: ctx.savedPath } : ctx.DOCS.get(id), p = md ? md.p : d && (d.s || d.c);
   if (!p) return null;
   if (installing()) return { error: 'install' };
-  if (into !== undefined && (!md || !moveTarget(ctx, into))) return { error: 'target' };   // only Markdown and Word can go into an existing window so far
+  if (into !== undefined && !moveTarget(ctx, into)) return { error: 'target' };
   if (md) {   // only the path goes on; the new window reads the file itself (md-open-ticket)
     let now = null; try { const st = fs.statSync(p); if (!st.isFile()) throw new Error('type'); fs.accessSync(p, fs.constants.R_OK); now = mdSig(st); } catch (e) { return { error: 'read' }; }
     if (!mdSigSame(md.sig, now)) return { error: 'changed' };
@@ -421,6 +444,11 @@ handle('tab-ticket', async (ctx, id, dropped, into) => {
   let data, sig;
   try { const st = fs.statSync(p); if (!st.isFile() || st.size > 2e9) throw new Error('size'); sig = mdSig(st); data = fs.readFileSync(p); if (!isPdfBytes(data)) throw new Error('type'); }
   catch (e) { return { error: 'read' }; }
+  if (into !== undefined) {   // into an existing window: that one reads the file itself and takes over the entry of this tab (tab-claim)
+    if (!mdSigSame(id === ctx.activeTab ? ctx.curSig : d.g, sig)) return { error: 'changed' };
+    ctx.move = { t: crypto.randomBytes(9).toString('hex'), p, id, at, into, pdf: true };
+    return ctx.move.t;
+  }
   ctx.move = { t: crypto.randomBytes(9).toString('hex'), p, data, sig, saved: !!d.s, at };
   return ctx.move.t;
 });
@@ -439,6 +467,8 @@ handle('tab-window', (ctx, t) => {
 });
 // Markdown and Word: the tab stays until the new window has the file open (true). Anything else, a page that never asks included, leaves the tab as it was.
 const MOVE_WAIT_MS = 30000;
+// after tab-claim a PDF may sit at the password prompt; the test hook shortens the wait (unpackaged runs only)
+const MOVE_CLAIM_MS = !app.isPackaged && /^\d{3,6}$/.test(process.env.LAYR_MOVE_CLAIM_MS || '') ? +process.env.LAYR_MOVE_CLAIM_MS : 120000;
 function docWindow(ctx, m) {
   let n; try { n = createWindow(null, false, null, null, dropPlace(ctx, m)); } catch (e) { crashLog('Neues Fenster: ' + e.message); return false; }
   return moveInto(ctx, m, n, true);
@@ -447,7 +477,7 @@ function docWindow(ctx, m) {
 function moveInto(ctx, m, n, fresh) {
   if (n.moveIn) return Promise.resolve(false);   // one handover at a time: a second one would leave the first without an end
   return new Promise(res => {
-    const v = { p: m.p, id: m.id, from: ctx, fresh, t: null };
+    const v = { p: m.p, id: m.id, pdf: !!m.pdf, from: ctx, fresh, t: null };
     const gone = () => v.end(false);
     v.end = ok => {
       if (n.moveIn !== v) return; n.moveIn = null; clearTimeout(timer); n.win.removeListener('closed', gone); if (!ok && v.undo) v.undo(); res(ok);
@@ -455,7 +485,12 @@ function moveInto(ctx, m, n, fresh) {
       if (!fresh) n.TICKETS.delete(v.t);
       else if (!n.win.isDestroyed()) { n.moveFailed = true; n.win.close(); }
     };
-    const timer = setTimeout(gone, MOVE_WAIT_MS);
+    let timer = setTimeout(gone, MOVE_WAIT_MS);
+    // PDF only: the target's active tab (tab) now holds the file, until tab-moved; a failed move takes it away again
+    v.claim = tab => {
+      v.claimed = true; v.tab = tab; clearTimeout(timer); timer = setTimeout(gone, MOVE_CLAIM_MS);
+      v.undo = () => { if (n.activeTab === tab) n.savedPath = n.currentFile = n.curSig = null; else n.DOCS.delete(tab); };
+    };
     n.moveIn = v;
     n.win.once('closed', gone);
     n.opens.push(v);
@@ -491,7 +526,7 @@ handle('md-moved', (ctx, id) => { if (ctx.moveIn && ctx.moveIn.tab === id) ctx.m
 // the page says which tab the bytes belong to; a write for any other tab than the active one is refused
 const otherTab = (ctx, tab) => typeof tab === 'string' && tab !== '' && ctx.activeTab !== null && tab !== ctx.activeTab;
 handle('save', async (ctx, name, data, saveAs, tab) => {
-  if (!isPdfBytes(data) || otherTab(ctx, tab)) return null;
+  if (!isPdfBytes(data) || otherTab(ctx, tab) || unconfirmed(ctx)) return null;
   const { win } = ctx, known = ctx.savedPath || ctx.currentFile, base = safeBase(name);
   if (!saveAs && known) {
     if (isReadOnly(known)) return { ro: path.basename(known) };   // the page shows a hint; "Speichern unter" still overwrites on purpose
@@ -521,7 +556,7 @@ handle('save', async (ctx, name, data, saveAs, tab) => {
     // the system dialog only asks for the name as typed, so confirm an overwrite of the appended .pdf here
     if (fs.existsSync(target) && (await dialog.showMessageBox(win, { type: 'warning', buttons: [T('Überschreiben'), T('Abbrechen')], defaultId: 1, cancelId: 1, message: T('Die Datei existiert bereits. Überschreiben?') })).response !== 0) return null;
   }
-  if (otherTab(ctx, tab) || dupOf(ctx, target)) return null;   // the tab changed, or another window opened the target, while a dialog was open
+  if (otherTab(ctx, tab) || unconfirmed(ctx) || dupOf(ctx, target)) return null;   // the tab changed, or another window opened the target, while a dialog was open
   writeSafe(target, data); ctx.curSig = mdStatSig(target); ctx.lastDir = path.dirname(target); ctx.savedPath = target; addRecent(target);
   return path.basename(target);
 });
@@ -979,7 +1014,7 @@ listen('log', (_e, t) => { if (process.env.LAYR_DEBUG !== '1') return; try { fs.
 listen('new-doc', ctx => { ctx.savedPath = null; ctx.currentFile = null; ctx.curSig = null; });
 handle('autosave', (ctx, name, data, fresh, tab) => {
   if (!isPdfBytes(data) || otherTab(ctx, tab)) return null;
-  if (ctx.closeAsk) return { later: true };
+  if (ctx.closeAsk || unconfirmed(ctx)) return { later: true };
   const known = ctx.savedPath || (fresh ? null : ctx.currentFile);   // a new document never takes over the file that was last opened
   if (known) {
     if (dupOf(ctx, known)) return null;
@@ -1122,6 +1157,7 @@ listen('open-release', (_e, u) => {
 handle('rename-file', (ctx, base) => {
   base = safeBase(base).replace(/\.pdf$/i, '');
   if (!base) return { error: 'name' };
+  if (unconfirmed(ctx)) return { error: 'moving' };
   const src = ctx.savedPath || ctx.currentFile;
   if (!src) return { ok: true, disk: false, name: base + '.pdf' };
   const target = path.join(path.dirname(src), base + '.pdf');
