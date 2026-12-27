@@ -214,6 +214,15 @@ try {
   ok('Split view: the right column shows the edited Word text, the caret stays, the reading view is rebuilt afterwards', s1r[0] && s1r[1] === 'links.docx' && s2r.every(Boolean) && /LIVE Letzter/.test(s3r.text), [s1r, s2r, s3r.pages]);
   await run(`spvOpen(false);for(const t of TABS.slice())if(t.md&&['rechts.docx','links.docx'].includes(t.md.name)){t.md.typed=false;t.md.base=t.md.ver;t.md.dirty=false;await tabClose(t)}return 1`);
 
+  // ---- only the latest Word tabs keep their pages; unsaved edits are never dropped
+  await openWord('alt.docx', docx()); await edit(); await clickAt('Erster Absatz', 0); await typeText('BLEIBT '); await run(`$i('mdBtnRead').click();return 1`); await viewed();
+  for (const n of ['n1.docx', 'n2.docx', 'n3.docx']) { await openWord(n, docx()); await viewed(); }
+  const lr = await run(`const a=TABS.find(t=>t.md&&t.md.name==='alt.docx');return[TABS.filter(t=>t.md&&t.md.pg).length,!a.md.pg,!!a.md.ed,tabDirty(a),a.md.doc.textContent.includes('BLEIBT')]`);
+  await run(`await tabSwitch(TABS.find(t=>t.md&&t.md.name==='alt.docx'));return 1`); const lr2 = await viewed();
+  const lr3 = await run(`return[TABS.filter(t=>t.md&&t.md.pg).length,tabDirty(TAB)]`);
+  ok('Pages are kept for the three latest Word tabs; an older one with unsaved edits is rebuilt with them', lr[0] === 3 && lr.slice(1).every(Boolean) && lr2.pages === 1 && /BLEIBT Erster/.test(lr2.text) && lr3[0] === 3 && lr3[1], [lr, lr2.pages, lr3]);
+  await run(`for(const t of TABS.slice())if(t.md&&['alt.docx','n1.docx','n2.docx','n3.docx'].includes(t.md.name)){t.md.typed=false;if(t.md.ed)t.md.base=t.md.ver;t.md.dirty=false;await tabClose(t)}return 1`);
+
   // ---- Docxodus crashes: only its own tab is affected
   await openWord('nachbar.docx', docx(PP(R('Nachbar.')))); await edit(); await openWord('absturz.docx', docx()); await edit(); await clickAt('Erster', 0); await typeText('WEG ');
   const dead = await run(`const n=TABS.find(t=>t.md&&t.md.name==='nachbar.docx'),a=TAB,ds=[];const say=toast;toast=(...x)=>{if(/abgest\u00fcrzt/.test(x[0]))ds.push(1);return say(...x)};

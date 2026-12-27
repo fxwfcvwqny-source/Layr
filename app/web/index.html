@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-/ZUTIGQ8IhMBVd2gpD02W3JD4DubEyIhh0Co0+tfPZI=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-GacZ//KAmE1oQHS3yuTOyWoq4pDHmga9sHL2v12i3ik=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -8843,7 +8843,7 @@ function mdParkS(toMd=!!TAB&&TAB.kind==='md'){mdQuietS(toMd);S.bytes=null;S.dirt
 // leave the current tab for a Markdown tab (inside tabGate): a PDF tab is captured and S parked, a Markdown tab just remembers its scroll
 function mdLeavePdf(){const from=TAB;if(from&&from.kind==='md'){mdLeave(from);return}
   mdQuietS(true);if(from){if(S.bytes)from.snap=tabCapture();LASTPDF=from}mdParkS(true)}
-function mdLeave(t){const m=t&&t.md;if(!m||!m.rd)return;if(m.typed)dxeCommit(t);{const r=dxRead(m);if(!r.hidden)m.sRead=r.scrollTop}{const e=m.ta||m.ew;if(e&&!e.hidden)m.sEdit=e.scrollTop}}
+function mdLeave(t){const m=t&&t.md;if(!m||!m.rd)return;if(m.typed)dxeCommit(t);{const r=dxRead(m);if(!r.hidden){m.sRead=r.scrollTop;m.at=r.scrollTop/Math.max(1,r.scrollHeight)}}{const e=m.ta||m.ew;if(e&&!e.hidden)m.sEdit=e.scrollTop}}
 function mdBar(t){t=t||TAB;if(!t||t!==TAB||t.kind!=='md'||!t.md||!t.md.rd)return;const m=t.md;
   $('#mdBtnRead').setAttribute('aria-pressed',m.view==='read'?'true':'false');$('#mdBtnEdit').setAttribute('aria-pressed',m.view==='edit'?'true':'false');
   $('#mdName').textContent=m.name;$('#mdName').title=m.name;$('#mdNote').hidden=!m.mixed;$('#mdLocked').hidden=!m.locked;$('#mdGone').hidden=m.force!=='gone';$('#mdUnread').hidden=m.force!=='unreadable';
@@ -8877,7 +8877,7 @@ function mdTaskClick(t,e){const cb=e.target;if(!cb||!cb.matches||!cb.matches('in
   cb.focus({preventScroll:true,focusVisible:e.detail===0});mdHist(t.md);mdChanged(t)}
 function mdView(t,v,focus,fresh){const m=t.md;if(!m||!m.rd)return;if(m.ro&&v==='edit'&&!m.ed){dxeOpen(t);return}if(v==='read'&&m.view==='edit'&&m.ed&&!dxeToRead(t))return;if(!fresh)mdLeave(t);   // fresh: the pane was just unhidden, its scrollTop reads 0 and must not overwrite the remembered position
   if(v==='read')mdRenderRead(t);m.view=v;m.rd.hidden=v!=='read'||!!m.pg;if(m.pg)m.pg.hidden=v!=='read';if(m.ta)m.ta.hidden=v==='read';if(m.ew)m.ew.hidden=v==='read';if(t===TAB)document.body.classList.toggle('md-ro',!!m.ro&&v==='read');
-  const sc=v==='read'?dxRead(m):m.ta||m.ew;sc.scrollTop=v==='read'?m.sRead:m.sEdit;if(focus)sc.focus({preventScroll:true});mdBar(t);if(t===TAB)updUndo();if(v==='read'?m.vw:m.ew)dxeZoom(t);if(v==='read'&&m.ro&&!m.vw&&t===TAB)dxeView(t);if(MF.t===t){MF.cur=-1;mfRun(true)}}
+  const sc=v==='read'?dxRead(m):m.ta||m.ew;sc.scrollTop=v==='read'?m.sRead:m.sEdit;if(v==='read'&&m.keepAt!=null){sc.scrollTop=m.keepAt*sc.scrollHeight;m.keepAt=null}if(t===TAB&&m.ro)m.used=++dxvUse;if(focus)sc.focus({preventScroll:true});mdBar(t);if(t===TAB)updUndo();if(v==='read'?m.vw:m.ew)dxeZoom(t);if(v==='read'&&m.ro&&!m.vw&&t===TAB)dxeView(t);if(MF.t===t){MF.cur=-1;mfRun(true)}}
 const dxRegion=(rd,m)=>rd.setAttribute('aria-label',m.name+', '+tr('Word-Dokument, nur lesen'));
 function mdBuild(t){const m=t.md,pane=document.createElement('div');pane.className='md-pane';pane.hidden=true;pane.dataset.id=t.id;
   const rd=document.createElement('div');rd.className='md-read';rd.tabIndex=0;rd.setAttribute('data-noi18n','');rd.setAttribute('role','region');rd.setAttribute('aria-label',m.name);   // the document is user content: never translated
@@ -8977,6 +8977,11 @@ function dxeZoom(t){const m=t.md;if(m.view==='read'){if(m.vw)try{m.vw.setZoom(md
    and feeds the split view. */
 function dxRead(m){return m.pg||m.rd}
 function dxViewDrop(m){if(m.vw)try{m.vw.close()}catch(e){}if(m.pg)m.pg.remove();m.vw=m.pg=null}
+// Pages take much memory: only the most recently used Word tabs keep them. They are built again on the next visit; the edit sessions (m.ed, with
+// their unsaved changes) are never touched. keepAt = the place in the text (mdLeave), in a fraction of the height.
+const DXV_KEEP=3;
+let dxvUse=0;
+function dxViewTrim(){for(const x of TABS.filter(x=>x!==TAB&&x.md&&x.md.pg).sort((a,b)=>b.md.used-a.md.used).slice(DXV_KEEP-1)){const m=x.md;dxViewDrop(m);m.keepAt=m.at;m.rd.hidden=m.view!=='read'}}
 function dxeView(t){const m=t.md;if(m.noView||!m.rd)return Promise.resolve(false);return m.vp||(m.vp=dxeViewBuild(t).finally(()=>{m.vp=null}))}
 async function dxeViewBuild(t){const m=t.md,here=()=>!!m.rd&&TAB===t,hint='Seiten werden aufgebaut…';let w=null;
   try{let data;
@@ -8988,7 +8993,7 @@ async function dxeViewBuild(t){const m=t.md,here=()=>!!m.rd&&TAB===t,hint='Seite
     if(!here()){vw.close();w.remove();return false}
     for(const ev of ['click','auxclick'])w.addEventListener(ev,dxeLink,true);
     const old=dxRead(m),at=old.hidden?m.sRead/Math.max(1,old.scrollHeight):old.scrollTop/Math.max(1,old.scrollHeight),focus=old.contains(document.activeElement);
-    dxViewDrop(m);m.pg=w;m.vw=vw;const read=m.view==='read';m.rd.hidden=true;w.hidden=!read;
+    dxViewDrop(m);m.pg=w;m.vw=vw;dxViewTrim();const read=m.view==='read';m.rd.hidden=true;w.hidden=!read;
     if(read){w.scrollTop=at*w.scrollHeight;m.sRead=w.scrollTop;if(focus)w.focus({preventScroll:true})}
     if(MF.t===t&&read){MF.cur=-1;mfRun(true)}
     return true}
