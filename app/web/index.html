@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-qReOHIE5+uwbxRjbPsbmx9ayosUSvOmQb1WHhF4S+KA=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-UNM0mg7cfOP6Mab97AuS0Z7Tzz0FWBXCxPdctfKTuEM=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -1921,7 +1921,7 @@ html.night .dx-doc{filter:invert(.88) hue-rotate(180deg)}
       <div class="md-note" id="mdGone" role="note" hidden>Die Originaldatei gibt es nicht mehr. Beim Speichern wird sie neu angelegt.</div>
       <div class="md-note" id="mdUnread" role="note" hidden>Die Originaldatei lässt sich nicht lesen. Beim Speichern fragt Layr, ob sie überschrieben werden soll.</div>
       <div class="md-note" id="dxNote" role="note" hidden></div>
-      <div class="md-note" id="dxNoRec" role="status" hidden>Für dieses Dokument gibt es keine Wiederherstellung nach einem Absturz, dafür ist es zu groß. Bitte bald eine Kopie speichern.</div>
+      <div class="md-note" id="dxNoRec" role="status" hidden>Neuere Änderungen werden nicht mehr für die Wiederherstellung nach einem Absturz gesichert, dafür ist das Dokument zu groß. Bitte bald eine Kopie speichern.</div>
       <div class="md-bar dx-tools" id="dxTools" role="toolbar" aria-label="Text formatieren" hidden>
         <button type="button" class="ib" id="dxB" aria-pressed="false" title="Fett (Strg+B)"><svg class="ph" aria-hidden="true"><use href="#ph-text-b"/></svg></button>
         <button type="button" class="ib" id="dxI" aria-pressed="false" title="Kursiv (Strg+I)"><svg class="ph" aria-hidden="true"><use href="#ph-text-italic"/></svg></button>
@@ -9066,17 +9066,19 @@ async function dxeViewBuild(t){const m=t.md,here=()=>!!m.rd&&TAB===t,hint='Seite
 function dxeCheck(t){const m=t.md;if(!m||!m.ed)return;const was=m.dirty;dxeSync(t);m.hu=m.end?[]:[1];m.hr=Array(m.redo).fill(1);
   if(m.dirty!==was){tabRender();mdBar(t)}if(m.dirty)dxePlan(t);else if(m.hasDraft)dxeSaved(t);if(t===TAB){updUndo();dxeBar(m)}if(MF.t===t&&m.view==='edit')mfSoon(true);spvDocSoon(t)}
 /* Crash recovery: after DXD_IDLE ms without a change the edited document goes to the main process as a draft (never into the .docx). Typing puts it off.
-   A document whose draft the main process refuses (size) or whose serialization takes longer than DXD_SLOW ms gets none, and a note says so. */
+   A slow serialization (over DXD_SLOW ms) still writes and makes the next pause longer. A draft the main process refuses (size) ends the recovery
+   for this tab; an older draft stays and a note says so. */
 const DXD_IDLE=3000,DXD_SLOW=500;
-function dxePlan(t){const m=t.md,k=m.ver+':'+m.inp;if(m.dead||m.noRec||k===m.dk)return;m.dk=k;clearTimeout(m.aT);m.aT=setTimeout(()=>dxeKeep(t),DXD_IDLE)}
+function dxePlan(t){const m=t.md,k=m.ver+':'+m.inp;if(m.dead||m.noRec||k===m.dk)return;m.dk=k;clearTimeout(m.aT);m.aT=setTimeout(()=>dxeKeep(t),m.wait||DXD_IDLE)}
 async function dxeKeep(t){const m=t.md;m.aT=0;if(!m.ed||m.dead||!m.dirty)return;
   if(m.composing){m.aT=setTimeout(()=>dxeKeep(t),DXD_IDLE);return}
   if(m.typed&&!dxeCommit(t))return;
   clearTimeout(m.aT);m.aT=0;m.dk=m.ver+':'+m.inp;   // the commit has planned this state once more
   let data,ms;try{const a=performance.now();data=m.ed.save();ms=performance.now()-a}catch(e){dxeDead(t,e);return}
-  let r=null;if(ms<=DXD_SLOW){m.hasDraft=true;try{r=await werkbank.docxDraft(t.id,data)}catch(e){}}
+  m.wait=ms>DXD_SLOW?Math.max(DXD_IDLE,Math.round(ms*10)):0;
+  let r=null;m.hasDraft=true;try{r=await werkbank.docxDraft(t.id,data)}catch(e){}
   if(!m.rd)return;
-  if(ms>DXD_SLOW||r&&r.error==='size'){m.noRec=true;m.hasDraft=false;werkbank.mdDraftDrop(t.id);mdBar(t)}
+  if(r&&r.error==='size'){m.noRec=true;mdBar(t)}
   else if(r&&r.error==='write'&&!m.draftTold){m.draftTold=true;toast(`Der Entwurf von „${m.name}“ konnte nicht gesichert werden. Bitte die Datei bald selbst speichern.`,1)}}
 // saved (or back to the saved state): no draft is kept
 function dxeSaved(t){const m=t.md;clearTimeout(m.aT);m.aT=0;m.dk=null;m.paused=false;m.hasDraft=false;werkbank.mdDraftDrop(t.id)}
@@ -9432,7 +9434,7 @@ Object.assign(I18N_EN,{
   'Die Seiten sind noch nicht aufgebaut. Bitte im Bearbeitungsmodus exportieren.':'The pages are not ready yet. Please export in edit mode.',
   'Neues Word-Dokument':'New Word document','Leeres Dokument in einem neuen Tab':'Empty document in a new tab',
   'Nicht gespeicherte Änderungen wurden wiederhergestellt. Speichere sie, um sie zu behalten.':'Unsaved changes were restored. Save them to keep them.',
-  'Für dieses Dokument gibt es keine Wiederherstellung nach einem Absturz, dafür ist es zu groß. Bitte bald eine Kopie speichern.':'This document is too large to be recovered after a crash. Please save a copy soon.',
+  'Neuere Änderungen werden nicht mehr für die Wiederherstellung nach einem Absturz gesichert, dafür ist das Dokument zu groß. Bitte bald eine Kopie speichern.':'Newer changes are no longer kept for recovery after a crash, the document is too large. Please save a copy soon.',
   'Word-Bearbeitung wird geladen…':'Loading Word editing…','Seiten werden aufgebaut…':'Building pages…','Text formatieren':'Format text','Fett (Strg+B)':'Bold (Ctrl+B)','Kursiv (Strg+I)':'Italic (Ctrl+I)','Unterstrichen (Strg+U)':'Underline (Ctrl+U)','Aufzählung':'Bulleted list','Nummerierte Liste':'Numbered list',
   'Bitte zuerst Text markieren.':'Please select text first.','Diese Änderung ist an dieser Stelle nicht möglich.':'This change is not possible here.','Word-Dokument bearbeiten':'Edit Word document',
   'Der letzte Absatz ließ sich nicht übernehmen. Bitte prüfen und noch einmal versuchen.':'The last paragraph could not be applied. Please check it and try again.',

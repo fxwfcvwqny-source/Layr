@@ -642,7 +642,7 @@ handle('docx-draft', (ctx, id, data) => {
   if (!(data instanceof Uint8Array)) return { error: 'arg' };
   if (ctx.draftsClosed) return { error: 'closed' };
   const buf = Buffer.from(data.buffer, data.byteOffset, data.byteLength);
-  if (buf.length > DOCX_DRAFT_MAX || !checkDocxForEdit(buf).ok) { draftDrop(draftKey(m)); return { error: 'size' }; }   // an older state must not come back instead
+  if (buf.length > DOCX_DRAFT_MAX || !checkDocxForEdit(buf).ok) return { error: 'size' };   // the older draft stays: the page says that newer changes are not kept
   try { draftWrite({ p: draftKey(m), ...(m.p ? {} : { name: m.name, nk: m.nk }), t: Date.now(), docx: buf.toString('base64'), tries: 0 }); } catch (e) { return { error: 'write' }; }
   return { ok: true };
 });

@@ -353,6 +353,13 @@ try {
   await edit(); await run(`${BREAK}return 1`); fs.writeFileSync(D('close.txt'), '1'); await run(`setTimeout(()=>window.close(),50);return 1`); await sleep(4000);
   const k1c = draftText('tot.docx');
   ok('A crashed editor keeps its draft when the tab or the window is closed without saving; reopening restores it', k1a.includes('RETTE Erster') && /RETTE Erster/.test(k1b.text) && k1c.includes('RETTE Erster'), [k1a.slice(0, 40), k1b.text.slice(0, 40), k1c.slice(0, 40)]);
+  // a slow or too large document never loses the draft it already has
+  await fresh(); await openWord('langsam.docx', docx()); await edit(); await clickAt('Erster', 0);
+  await run(`const e=TAB.md.ed,s=e.save.bind(e);window.__save=s;e.save=()=>{const a=performance.now();while(performance.now()-a<700);return s()};return 1`); await typeText('LANGSAM '); await sleep(6000);
+  const k2a = [draftText('langsam.docx').includes('LANGSAM'), await run('return !!TAB.md.noRec')];
+  await run(`TAB.md.ed.save=()=>{const a=new Uint8Array(11e6);a.set(__save());return a};return 1`); await typeText('ZUVIEL '); await sleep(10000);
+  const k2b = [draftText('langsam.docx').includes('LANGSAM'), await run(`return[shown('dxNoRec'),/neuere Änderungen/i.test($i('dxNoRec').textContent)]`)];
+  ok('A slow save still writes the draft; over the size limit the older draft stays and the note says so', J(k2a) === '[true,false]' && J(k2b) === '[true,[true,true]]', [k2a, k2b]);
 } catch (e) { ok('Run without an exception', false, String(e && e.stack || e)); }
 await kill();
 for (const d of [profile, dir]) try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) {}
