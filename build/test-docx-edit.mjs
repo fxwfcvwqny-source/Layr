@@ -360,6 +360,17 @@ try {
   await run(`TAB.md.ed.save=()=>{const a=new Uint8Array(11e6);a.set(__save());return a};return 1`); await typeText('ZUVIEL '); await sleep(10000);
   const k2b = [draftText('langsam.docx').includes('LANGSAM'), await run(`return[shown('dxNoRec'),/neuere Änderungen/i.test($i('dxNoRec').textContent)]`)];
   ok('A slow save still writes the draft; over the size limit the older draft stays and the note says so', J(k2a) === '[true,false]' && J(k2b) === '[true,[true,true]]', [k2a, k2b]);
+  // the exported PDF keeps only web, mail and in-document links
+  await fresh();
+  const targets = ['https://example.org/ok', 'mailto:a@example.org', 'geheim/notiz.txt', '../x.docx', 'file:///etc/hostname', '\\\\server\\share\\x', 'ftp://example.org/f'];
+  const lrel = `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/styles" Target="styles.xml"/><Relationship Id="rId2" Type="${REL}/header" Target="header1.xml"/>${targets.map((t, i) => `<Relationship Id="rL${i}" Type="${REL}/hyperlink" Target="${t}" TargetMode="External"/>`).join('')}</Relationships>`;
+  const lbody = targets.map((t, i) => PP(`<w:hyperlink r:id="rL${i}">${R('Link' + i)}</w:hyperlink>`)).join('') + PP('<w:hyperlink w:anchor="fehlt">' + R('Anker') + '</w:hyperlink>');
+  const lparts = []; { const { entries } = readIndex(docx(lbody)); const b = docx(lbody); for (const [n, e] of entries) lparts.push({ name: n, data: n === 'word/_rels/document.xml.rels' ? X + lrel : inflate(b, e) }); }
+  await openWord('verweise.docx', zip(lparts)); await viewed(); pick('verweise.pdf');
+  const hrefs = await run(`return[...TAB.md.pg.querySelectorAll('a[href]')].map(a=>a.getAttribute('href'))`);
+  await run(`await dxePdf(TAB);return 1`); await sleep(2000);
+  const urls = await run(`const d=await pdfjsLib.getDocument({data:Uint8Array.from(atob('${fs.readFileSync(D('verweise.pdf')).toString('base64')}'),c=>c.charCodeAt(0))}).promise,out=[];for(let i=1;i<=d.numPages;i++)for(const a of await(await d.getPage(i)).getAnnotations())if(a.subtype==='Link'&&(a.unsafeUrl||a.url))out.push(a.unsafeUrl||a.url);return out.sort()`);
+  ok('The exported PDF has no relative, file, network-share or other links', J(urls) === J(['https://example.org/ok', 'mailto:a@example.org']), [hrefs, urls]);
 } catch (e) { ok('Run without an exception', false, String(e && e.stack || e)); }
 await kill();
 for (const d of [profile, dir]) try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) {}

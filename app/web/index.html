@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-UNM0mg7cfOP6Mab97AuS0Z7Tzz0FWBXCxPdctfKTuEM=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-dpspye8/hXQl2ydX8tjPfuzon/I6o4BfyBpAqriCHr0=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -9130,6 +9130,7 @@ function dxePrintFill(host){const src=host.querySelector('[data-docxodus-embed-r
     pg.style.cssText=`page:lp${n};width:${w};height:${h};print-color-adjust:exact;color:#000`;
     for(const e of c.querySelectorAll('.page-number'))e.remove();   // the converter's own counter, not part of the document
     for(const e of c.querySelectorAll('[contenteditable]'))e.removeAttribute('contenteditable');
+    for(const a of c.querySelectorAll('a,area'))for(const k of['href','xlink:href'])if(a.hasAttribute(k)&&!/^(https?:|mailto:|#)/i.test(a.getAttribute(k)))a.removeAttribute(k);   // a relative or file link would carry a path of this computer into the PDF
     c.style.page='lp'+n;c.style.margin='0';c.style.boxShadow='none';c.style.willChange='auto';pg.appendChild(c);root.appendChild(pg)});   // page name on the sheet itself too, or Chromium falls back to its default paper
   st.textContent=css+'@page{size:auto;margin:0}html.printing body,html.printing #lpRoot{page:lp0}';
   document.documentElement.classList.add('printing');return boxes.length}
