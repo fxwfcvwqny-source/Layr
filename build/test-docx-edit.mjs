@@ -419,7 +419,8 @@ try {
   { const got = {};
     for (const [what, code] of Object.entries({ save: `TAB.md.ed.save=()=>{throw new Error('oom')};await mdSaveCur(false);`, undo: `TAB.md.ed.undo=()=>{throw new Error('x')};mdHistGo(-1);`,
       format: `TAB.md.ed.format=()=>{throw new Error('x')};const g=getSelection(),r=document.createRange(),n=document.createTreeWalker(TAB.md.ew.querySelector('.page-content'),4).nextNode();r.setStart(n,0);r.setEnd(n,3);g.removeAllRanges();g.addRange(r);dxeFormat('bold');`,
-      list: `TAB.md.ed.toggleList=()=>{throw new Error('x')};dxeList('bullet');`, text: `const s=TAB.md.ed.save;TAB.md.ed.save=()=>{throw new Error('x')};await dxeText(TAB).catch(()=>{});TAB.md.ed.save=s;` })) {
+      list: `TAB.md.ed.toggleList=()=>{throw new Error('x')};dxeList('bullet');`, text: `const s=TAB.md.ed.save;TAB.md.ed.save=()=>{throw new Error('x')};await dxeText(TAB).catch(()=>{});TAB.md.ed.save=s;`,
+      view: `const e=TAB.md.ed,s=e.save.bind(e);let n=0;e.save=()=>{if(n++)throw new Error('x');return s()};$i('mdBtnRead').click();await w(1000);` })) {   // the second save is the one of the reading view
       await fresh(); await openWord(what + '.docx', docx()); await edit(); await clickAt('Erster', 0); await typeText('RETTE '); await sleep(4500); pick(what + '-kopie.docx');
       await run(`try{${code}}catch(e){}await w(200);await tabClose(TAB);await tabClose(TAB);return 1`); await sleep(500);
       got[what] = draftText(what + '.docx').includes('RETTE Erster');

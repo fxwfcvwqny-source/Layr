@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-zqD2Lof3IApVUPYLbm89O3qYPUNBpsbZT+pXNpwxdAA=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-+hTh8w0HA0j6Ot6BQhDs9B/0MV0DmdJH15KlaTN1m7k=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -9064,7 +9064,7 @@ function dxViewTrim(){for(const x of TABS.filter(x=>x!==TAB&&x.md&&x.md.pg).sort
 function dxeView(t){const m=t.md;if(m.noView||!m.rd)return Promise.resolve(false);return m.vp||(m.vp=dxeViewBuild(t).finally(()=>{m.vp=null}))}
 async function dxeViewBuild(t){const m=t.md,here=()=>!!m.rd&&TAB===t,hint='Seiten werden aufgebaut…';let w=null;
   try{let data;
-    if(m.ed)data=m.ed.save();else if(m.seed)data=m.seed;else{const r=await werkbank.docxEdit(t.id,true);if(!r||!r.ok){if(/^docx-edit-(bad|limit)$/.test(r&&r.error)){m.noEdit=true;mdBar(t)}throw new Error(r&&r.error)}data=r.data}   // the same checks as for editing, with a lower size limit
+    if(m.ed)try{data=m.ed.save()}catch(e){dxeThrew(t,e);throw e}else if(m.seed)data=m.seed;else{const r=await werkbank.docxEdit(t.id,true);if(!r||!r.ok){if(/^docx-edit-(bad|limit)$/.test(r&&r.error)){m.noEdit=true;mdBar(t)}throw new Error(r&&r.error)}data=r.data}   // the same checks as for editing, with a lower size limit
     if(here())toast(hint);
     const D=await dxeLoad();await mdFrame();if(!here())return false;   // a hidden pane has no size to lay the pages out in: the next visit tries again
     w=mdEl('div','dxe dxe-view');w.tabIndex=0;w.setAttribute('data-noi18n','');w.setAttribute('role','region');dxRegion(w,m);m.pane.prepend(w);   // underneath the other panes
