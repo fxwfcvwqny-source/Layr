@@ -97,6 +97,9 @@ try {
   const brk = await lay(`<w:p>${T('vor')}<w:r><w:rPr><w:b/></w:rPr><w:t>fett</w:t><w:br w:type="page"/><w:t>nach</w:t></w:r></w:p><w:p>${BR}</w:p>${P('drei')}<w:p><w:pPr><w:pStyle w:val="H"/></w:pPr>${BR}${T('Titel')}</w:p>${P('fünf', '<w:pageBreakBefore/>')}`
     + `<w:tbl><w:tr><w:tc><w:p>${T('z')}${BR}</w:p></w:tc></w:tr></w:tbl>`, { 'word/styles.xml': `<w:styles ${NS}>${st('H', 'heading 1', '', '')}</w:styles>` }, `[...box.children].map(e=>e.innerHTML)`);
   ok('Word layout: a manual page break starts a new sheet, also inside a paragraph, a bold run and before a heading; not in a table', J(brk.got.slice(0, 4)) === J(['<p>vor<strong>fett</strong></p>', '<p><strong>nach</strong></p>', '<p>drei</p>', '<h1>Titel</h1>']) && brk.got.length === 5 && brk.got[4].startsWith('<p>fünf</p>') && brk.got[4].includes('<p>z<hr class="dx-pb"></p>'), brk.got);
+  const HR = [['column break', '<w:r><w:br w:type="column"/></w:r>'], ['VML line', '<w:r><w:pict xmlns:v="urn:v" xmlns:o="urn:o"><v:rect o:hr="t"/></w:pict></w:r>']], hrs = [];
+  for (const [, hr] of HR) hrs.push((await lay(`<w:p>${hr}${BR}${T('nach')}</w:p>`, {}, `[...box.children].map(e=>e.innerHTML)`)).got);
+  ok('Word layout: text behind a page break stays when only a line stands before it (column break, VML line)', J(hrs) === J(HR.map(() => ['<p><hr></p>', '<p>nach</p>'])), hrs);
   const css = `[...box.querySelectorAll('p,li')].map(e=>[e.textContent,e.className,e.getAttribute('style')||''].join('/'))`;
   const DEF = `<w:docDefaults><w:pPrDefault><w:pPr><w:spacing w:after="150" w:line="360" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>`;
   const al = await lay(['left', 'center', 'right', 'end', 'both', 'constructor'].map(v => P(v, `<w:jc w:val="${v}"/>`)).join('') + P('ind', '<w:ind w:left="907" w:right="9in" w:hanging="99999"/>') + P('bad', '<w:ind w:left="1px;x" w:firstLine="red"/><w:spacing w:before="1e9" w:after="-5" w:line="x"/>'), {}, css);
@@ -118,6 +121,8 @@ try {
   const flood = await render(`'<w:p>'+${J(`<w:r><w:br w:type="page"/><w:t>x</w:t></w:r>`)}.repeat(20000)+'</w:p>'`, {}, `box.children.length`);
   ok('Word layout: thousands of page breaks do not freeze the window', flood.ms < 6000 && flood.got <= 1000 && flood.got > 1, flood);
 
+  const deep = await render(`'<w:p><w:r><w:drawing><w:txbxContent><w:p/>'+'<a:x>'.repeat(4000)+'<a:blip/>'.repeat(200000)+'</a:x>'.repeat(4000)+'</w:txbxContent></w:drawing></w:r></w:p>'`);
+  ok('Word: many deeply nested pictures in a text box do not freeze the window, note "shortened"', deep.ms < 4000 && deep.cut, { ms: deep.ms, cut: deep.cut });
   // ---- surface of a Markdown tab
   const size = (width, height = 800) => cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
   const media = (...f) => cdp('Emulation.setEmulatedMedia', { features: f.map(([name, value]) => ({ name, value })) });
@@ -246,6 +251,13 @@ try {
   dl.push(await dlS()); await chordL('z', 'KeyZ', 90); dl.push(await dlS()); await chordL('s', 'KeyS', 83); dl.push(await dlS());
   await run(`${TX}save=__save;setTool('select');await mdSaveTab(t2,false,true);spvOpen(false)`);
   ok('Task box ticked on the right, then drawn on the PDF on the left (mouse): Ctrl+Z and Ctrl+S belong to the PDF', J(dl) === J([[true, true], [1, true, true, 0], [0, true, true, 0], [0, true, true, 1]]), dl);
+  // the focus on the right: no key or paste edits the PDF on the left, the column keeps scrolling
+  await run(`${TX}await tabSwitch(byName('pb.pdf'));spvOpenSrc('tab:'+t2.id);await w(300);setTool('select');pushHist();S.pages[0].objs.push({type:'rect',x:40,y:40,w:50,h:30,color:'#000000',lw:1,fill:'none'});markDirty();selectItems(0,[S.pages[0].objs.at(-1)]);redraw(0)`);
+  const fr = await run(`${TX}const P=S.pages[0],sn=()=>JSON.stringify([P.objs,S.tool]),a=sn(),r=[];copySel();$i('spvBody').firstChild.focus();
+    r.push([key('Delete'),key('Backspace'),key('ArrowDown'),key('ArrowRight',{shiftKey:true}),key('d',{ctrlKey:true}),key('a',{ctrlKey:true}),key('r')].some(x=>x),sn()===a);
+    const d=new DataTransfer();d.setData('application/x-layr',CLIP.stamp);document.activeElement.dispatchEvent(new ClipboardEvent('paste',{clipboardData:d,bubbles:true,cancelable:true}));r.push(sn()===a);
+    document.activeElement.blur();selectItems(0,[P.objs.at(-1)]);const n=P.objs.length;key('Delete');r.push(n-P.objs.length);spvOpen(false);return r`);
+  ok('Split view, focus on the right: Delete, arrows, duplicate, tool keys and paste leave the PDF on the left alone', J(fr) === J([false, true, true, 1]), fr);
   await run(`${TX}await tabSwitch(t1);mdView(t1,'read');spvOpenSrc('self');await w(100)`); await tick(1);
   const own = await run(`${TX}const r=[...st().slice(0,2),t1.md.doc.querySelectorAll('input')[1].checked];t1.md.doc.querySelectorAll('input')[0].click();await w(400);r.push(box(0).checked,box(1).checked);flip(true);mdPlan(t1);await w(3300);flip(false);r.push(t1.md.dirty);spvOpen(false);return r`);
   ok('Task boxes on the right: the same document in both columns stays in step, autosave writes it', J(own) === J([T1.replace('[ ] links b', '[x] links b'), true, true, true, true, false]) && rd('t1.md') === T1.replaceAll('[ ]', '[x]'), [own, rd('t1.md')]);
