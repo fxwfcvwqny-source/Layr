@@ -232,6 +232,16 @@ Windows-Skalierung: vorab notieren (Einstellungen, Anzeige) und möglichst bei 1
 - [ ] [Windows, Store-Version] "Öffnen mit" zeigt Layr PDF bei .md, .markdown und .docx, das Standardprogramm bleibt.
 - [ ] [Linux] .deb installieren, .md und .docx im Dateimanager über "Öffnen mit" → Layr wird angeboten und öffnet die Datei, auch wenn Layr schon läuft. Auch mehrere Dateien markieren und zusammen öffnen → jede bekommt ihren Tab.
 
+## 19. Symbole, Leisten-Griffe, Notizen und Word (3.12)
+- [ ] [Windows] Layr als Standard für .pdf, .md und .docx wählen → die Dateien zeigen das Layr-Symbol mit dem Schild PDF, MD bzw. DOCX, auch in kleiner Ansicht.
+- [ ] PDF offen: die Griffe am Rand der Seitenvorschau und der Seitenleiste anklicken → Leiste klappt ein und wieder aus, der Zustand bleibt nach dem Neustart. Notizen (N) offen → auch dort ein Griff zum Einklappen. Auch bei schmalem Fenster (420 px).
+- [ ] .md und .docx: Notiz und Aufgabe über den Griff rechts oder N anlegen → Anzeige "In Layr gespeichert", die Datei bleibt unverändert. Zweite Datei hat eigene Notizen; nach Neustart sind sie noch da; bei "Speichern unter" (.md, neues Word-Dokument) gehen sie mit.
+- [ ] .docx bearbeiten → "Kopie speichern" → neue Datei, das Original bleibt unverändert; das Original als Ziel wird abgelehnt.
+- [ ] "+" bzw. Datei → "Neues Word-Dokument" → leeres A4-Blatt, tippen, "Speichern unter" → Datei lässt sich in Word öffnen.
+- [ ] .docx ändern, 5 s warten, Layr hart beenden, neu starten → Tab kommt mit dem Text zurück und gilt als nicht gespeichert. Dasselbe, aber die Originaldatei vor dem Neustart ändern bzw. löschen → Hinweis, dass sie geändert wurde bzw. fehlt.
+- [ ] Ungespeicherten Word-Tab mit "×" (zweimal) oder beim Beenden mit "Nicht speichern" verwerfen → nach dem Neustart kommt nichts zurück.
+- [ ] Word-Dokument mit Hoch- und Querformat → "Als PDF exportieren" → gleiche Seitenzahl und -größen wie am Bildschirm; Web- und Mail-Links funktionieren, andere Links sind nicht klickbar.
+
 ## Bekannte Grenzen (bitte nicht melden)
 - Gedrehter Text hat achsenparallele Hervorhebung; Texthintergrund und Wortformatierung fehlen bei gestapeltem Text.
 - Zuschneiden blendet nur aus, das ganze Bild bleibt in der Datei (Schwärzen entfernt endgültig).

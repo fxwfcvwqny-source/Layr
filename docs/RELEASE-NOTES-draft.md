@@ -10,6 +10,8 @@
 - Move objects between pages; delete table rows and columns.
 - Dictation: Parakeet Ultra is the new default, Whisper turbo the other choice, with preferred languages.
 - Open Markdown and Word files with Layr from the file manager.
+- Notes and tasks for Markdown and Word files; handles on the side bars.
+- Word: new documents, export as PDF, recovery after a crash.
 
 Versions 3.10.1 to 3.11.0 were not published; everything since 3.10.0 is listed here.
 
@@ -49,6 +51,14 @@ Versions 3.10.1 to 3.11.0 were not published; everything since 3.10.0 is listed 
 - Tables: mark columns (handle above the column, menu, or Alt+Arrow left/right) and delete them with Del or Backspace.
 - Dictation: two speech models to choose from under *Settings → Writing & spelling → Dictation*: Parakeet Ultra (new default, by Moondream, based on NVIDIA Parakeet v3) and OpenAI Whisper turbo (more languages; needs over 2 GB of memory and is slower; when German and English are mixed in one breath, one language may get lost). For Whisper you can tick preferred languages: with one ticked it always uses that language, which helps against unwanted translation; with several it keeps to those. Each one is downloaded only after you agree. Parakeet v3 is no longer offered for download; an installed one keeps working, Layr offers the switch to Ultra, and afterwards v3 can be removed in the settings.
 - Dictation: the models are downloaded from Layr's own repository (the sherpa-onnx packages, as downloaded on 2026-12-25), failures show clear messages, and "Load model from file" installs it offline with the same checks.
+
+- File type icons (Windows): PDF, Markdown and Word files that open with Layr show the Layr symbol with a PDF, MD or DOCX tag.
+- Handles at the edge of the side bars fold the page previews, the side panel and the notes in and out.
+- Markdown and Word files have notes and tasks of their own. They are stored in Layr on this device, not in the file, and go along on "Save as".
+- Word: editing changes a copy only. "Save a copy" never overwrites the opened file.
+- Word: unsaved edits are kept as a local draft and come back after a crash. Layr says when the file has changed, is missing or cannot be read since then.
+- Word: "New Word document" creates an empty A4 document; "Save as" gives it a file.
+- Word: export as PDF, one page per sheet on screen. Only web, mail and in-document links are kept.
 
 ## Interface and transitions
 
@@ -126,8 +136,10 @@ Versions 3.10.1 to 3.11.0 were not published; everything since 3.10.0 is listed 
 
 - A tab cannot be dragged back into another window; open the file there after closing the other window. Undo history (also of a Markdown tab), zoom and scroll position do not move along.
 - Gantt: no weekends or holidays (periods are equal), only end-to-start dependencies with optional lag, no automatic rotation on portrait pages (a hint is shown), at most 60 tasks.
-- Markdown: images are not loaded (a placeholder with the alt text is shown), UTF-8 only up to 10 MB, `.md` is not registered as a file type and files do not appear in "Recently opened".
-- Word: no autosave or recovery of edits, no new document, no PDF export, no Layr drawing tools on the pages; `.docx` is not registered as a file type and files do not appear in "Recently opened".
+- Markdown: images are not loaded (a placeholder with the alt text is shown), UTF-8 only up to 10 MB, files do not appear in "Recently opened".
+- Word: no autosave into a file; editing covers text, bold, italic, underline and lists; no Layr drawing tools on the pages; files do not appear in "Recently opened". Pages and the exported PDF can differ from what Word shows.
+- Word recovery: the draft is written after a short pause, so the last few seconds can be lost; very large documents are not covered (Layr says so).
+- Notes of Markdown and Word files are tied to the file's path: a file renamed or moved outside Layr starts without them.
 - Gantt and network plan data is kept inside the saved PDF; older Layr versions show the objects but cannot edit them again.
 - Layr files that were already saved once still do not restore unsaved changes after a crash.
 - Bookmarks and page labels are still dropped by page operations; signed PDFs lose their signature when saved; undo keeps 10 page operations.
