@@ -284,7 +284,7 @@ try {
   await openWord('riesig.docx', docx()); await edit(); await clickAt('Erster', 0);
   await run(`const e=TAB.md.ed,s=e.save.bind(e);e.save=()=>{const a=new Uint8Array(11e6);a.set(s());return a};return 1`); await typeText('X '); await sleep(4500);
   const big2nd = await run(`return[!!TAB.md.noRec,shown('dxNoRec'),$i('dxNoRec').textContent]`);
-  ok('A document over the size limit gets no draft and says so', big2nd[0] && big2nd[1] && /keine Wiederherstellung/.test(big2nd[2]) && !draftOf('riesig.docx'), big2nd);
+  ok('A document over the size limit gets no draft and says so', big2nd[0] && big2nd[1] && /nicht mehr für die Wiederherstellung/.test(big2nd[2]) && !draftOf('riesig.docx'), big2nd);
   await openWord('zweit.docx', docx()); await edit(); await clickAt('Zweiter', 0); await typeText('AUCH '); await sleep(4500);
   await kill(); await start(); await run(`$i('langDlg').hidden=true;flip(false)`);
   const after = await tabs();
@@ -389,8 +389,8 @@ try {
   await openWord('lehnt.docx', docx()); await edit(); await clickAt('Erster', 0);
   await run(`const m=TAB.md;m.ed.flushActiveBlock=()=>{delete m.ed.flushActiveBlock;return false};return 1`); await typeText('ABGELEHNT '); await sleep(9000);
   const k5b = draftText('lehnt.docx').includes('ABGELEHNT');
-  await openWord('bleibt.docx', docx()); await edit(); await clickAt('Erster', 0); await typeText('OFFEN ');
-  await run(`const t=TAB,real=tabEnter;tabEnter=async()=>false;try{await tabClose(t);await tabClose(t)}finally{tabEnter=real}return TABS.includes(t)`); await sleep(5000);
+  await fresh(); await openWord('bleibt.docx', docx()); await edit(); await clickAt('Erster', 0); await typeText('OFFEN ');
+  await run(`dxeCommit(TAB);const t=TAB,real=tabEnter;tabEnter=async()=>false;try{await tabClose(t);await tabClose(t)}finally{tabEnter=real}return TABS.includes(t)`); await sleep(5000);
   const k5c = draftText('bleibt.docx').includes('OFFEN');
   ok('A draft is planned again after a failed write, a refused paragraph and a close that was given up', k5a && k5b && k5c, [k5a, k5b, k5c]);
 } catch (e) { ok('Run without an exception', false, String(e && e.stack || e)); }
