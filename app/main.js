@@ -668,7 +668,9 @@ function docxDraft(d) {
 }
 // recovered text discarded: the tab now shows the file as it was read, so that is what a save compares with; undo: the state the draft was based on
 listen('md-draft-base', (ctx, id, discarded) => { const m = ctx.MDS.get(id); if (m && m.sigs) m.sig = discarded === true ? m.sigs.file : m.sigs.draft; });
-listen('md-draft-drop', (ctx, id) => { const m = ctx.MDS.get(id); if (m) draftDrop(draftKey(m)); });
+listen('md-draft-drop', (ctx, id) => { const m = ctx.MDS.get(id); if (m && !m.keepDraft) draftDrop(draftKey(m)); });
+// the editor of this tab crashed: its draft is all that is left of the changes, closing without saving does not remove it
+listen('md-draft-keep', (ctx, id) => { const m = ctx.MDS.get(id); if (m) m.keepDraft = true; });
 // state of the file when it was read or last written by us: a save over a file that changed meanwhile (other program, sync client) asks first
 const mdSig = st => ({ mt: st.mtimeMs, sz: st.size, ino: st.ino });
 const mdSigSame = (a, b) => !!a && !!b && a.mt === b.mt && a.sz === b.sz && a.ino === b.ino;
@@ -1011,7 +1013,7 @@ async function finishClose(ctx, answer) {
   if (answer.discard) {
     // the page checks the revision itself and then drops its snapshots (it must not offer the discarded changes again); run too late, it does nothing
     if (!await askRenderer(ctx, `window.__wbDiscard ? window.__wbDiscard(${Number(answer.rev)}, ${Date.now() + 5000}) : true`, 6500)) return false;
-    ctx.draftsClosed = true; for (const m of ctx.MDS.values()) draftDrop(draftKey(m));
+    ctx.draftsClosed = true; for (const m of ctx.MDS.values()) if (!m.keepDraft) draftDrop(draftKey(m));
   } else if (!answer.noAnswer) {
     const st = await pageState(ctx);
     if (!st || st.dirty) return false;   // no answer does not mean clean

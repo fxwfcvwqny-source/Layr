@@ -342,6 +342,17 @@ try {
   ok('Export never overwrites an open file; a cancelled dialog writes nothing', /anderen Tab/.test(x3) && x4 === '' && fs.readFileSync(D('aus.pdf')).equals(before), [x3, x4]);
   ok('Export loads nothing from the network', net2.length === 0, net2);
   }
+  // ---- review findings: each part starts from a fresh app without drafts
+  const fresh = async () => { await kill(); fs.rmSync(D('close.txt'), { force: true }); for (const f of drafts()) fs.rmSync(f, { force: true }); await start(); await run(`$i('langDlg').hidden=true;flip(false)`); };
+  const BREAK = `Object.defineProperty(TAB.md.ed,'version',{get(){throw new Error('wasm')}});tabDirty(TAB);await w(300);`;
+  // a crashed editor: closing without saving keeps the draft
+  await fresh(); await openWord('tot.docx', docx()); await edit(); await clickAt('Erster', 0); await typeText('RETTE '); await sleep(4500);
+  await run(`${BREAK}await tabClose(TAB);await tabClose(TAB);return 1`); await sleep(500);
+  const k1a = draftText('tot.docx');
+  await open('tot.docx', 'docx'); const k1b = await viewed();
+  await edit(); await run(`${BREAK}return 1`); fs.writeFileSync(D('close.txt'), '1'); await run(`setTimeout(()=>window.close(),50);return 1`); await sleep(4000);
+  const k1c = draftText('tot.docx');
+  ok('A crashed editor keeps its draft when the tab or the window is closed without saving; reopening restores it', k1a.includes('RETTE Erster') && /RETTE Erster/.test(k1b.text) && k1c.includes('RETTE Erster'), [k1a.slice(0, 40), k1b.text.slice(0, 40), k1c.slice(0, 40)]);
 } catch (e) { ok('Run without an exception', false, String(e && e.stack || e)); }
 await kill();
 for (const d of [profile, dir]) try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) {}
