@@ -370,6 +370,9 @@ try {
     $i('etThumbs').click();$i('etPanel').click();await w(900);r.push(et().join(),localStorage.getItem('pdfwerkbank:thumbs'),JSON.parse(localStorage.getItem('pdfwerkbank:bars')).side,$i('etThumbs').getAttribute('aria-label'));
     $i('etThumbs').click();$i('etPanel').click();await w(900);r.push(et().join(),shown('panel'));return r`);
   ok('Edge tabs: collapse and expand thumbnails and side panel through their saved view state', J(e1) === J(['true,true,-', 'false,false,-', '0', false, 'Seitenvorschau ausklappen', 'true,true,-', true]), e1);
+  // the handle looks slim; what a pointer hits is at least 24px wide, on the side away from the bar
+  const hit = await run(`return['etThumbs','etPanel'].map(i=>{const e=$i(i),b=e.getBoundingClientRect(),y=b.top+b.height/2,x=i==='etThumbs'?b.left+23:b.right-23;return[parseFloat(getComputedStyle(e,'::before').width)<=16&&b.width>=24,document.elementFromPoint(x,y)===e]})`);
+  ok('Edge tabs: slim, with a hit area of at least 24px', J(hit) === J([[true, true], [true, true]]), hit);
   await open('n1.md'); await sleep(500);
   const e2 = await run(`${ET}const r=[et().join(),shown('bNotes')];$i('etNotes').click();await w(600);r.push(et().join(),shown('notes'),shown('ntMd'),$i('ntSub').textContent.includes('nicht geändert'));
     $i('ntText').value='nur in Layr';$i('ntText').dispatchEvent(new Event('input'));addTask('Punkt eins');await w(700);r.push($i('ntState').textContent,S.dirty,TAB.md.dirty);$i('etNotes').click();await w(600);r.push(et().join(),shown('notes'));

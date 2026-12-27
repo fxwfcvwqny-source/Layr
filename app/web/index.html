@@ -833,15 +833,23 @@ header .pill{transition:background .2s,color .2s,border-color .2s}
 #bNotes[aria-pressed="true"]{color:var(--accent);background:var(--accent-soft)}
 #bNotes.has::after{content:"";position:absolute;top:6px;right:6px;width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--panel);animation:lyr-press .3s}
 @media (max-width:860px){.notes{top:auto;left:8px;right:8px;width:auto;height:min(70vh,520px);bottom:8px}}
-/* Edge tabs: a small handle on the inner edge of a side bar. They sit in the view column, so they slide along with the bar's own width transition */
-.et{grid-area:view;align-self:center;z-index:30;width:24px;height:52px;padding:0;display:grid;place-items:center;background:var(--panel);color:var(--muted);border:1px solid var(--line);box-shadow:0 1px 4px rgba(0,0,0,.14)}
-.et svg{width:14px;height:14px}
-.et:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 6%,var(--panel))}
-.et:focus-visible{outline-offset:-4px}
+/* Edge tabs: a slim tab that belongs to a side bar's inner edge and sticks out a little. They sit in the view column, so they slide along with the bar's own width transition.
+   The button itself is the invisible hit area (24px), growing away from the bar so the scroll bar stays free; ::before draws the tab */
+.et{grid-area:view;position:relative;align-self:center;z-index:30;width:24px;height:44px;padding:0;display:grid;align-items:center;background:none;color:var(--muted);border:0}
+.et::before{content:"";position:absolute;z-index:-1;top:0;bottom:0;width:11px;background:var(--panel);border:1px solid var(--line)}
+.et svg{width:9px;height:9px;margin:0 1px}
+.et:hover,.et:focus-visible{color:var(--accent)}
+.et:hover::before,.et:focus-visible::before{width:15px}
+.et:hover svg,.et:focus-visible svg{margin:0 3px}
+.et:focus-visible{outline:none}
+.et:focus-visible::before{outline:2px solid var(--accent)}
 .et[aria-expanded="false"] svg{rotate:180deg}
-#etThumbs{justify-self:start;border-left:0;border-radius:0 var(--r) var(--r) 0}
-#etPanel{justify-self:end;margin-right:var(--sbw,0px);border-radius:var(--r)}
-#etNotes{position:fixed;z-index:89;right:var(--sbw,0px);top:50%;translate:0 -50%;border-radius:var(--r);transition:translate .24s cubic-bezier(.2,.9,.25,1)}
+#etThumbs{justify-self:start;justify-items:start;margin-left:-1px}
+#etThumbs::before{left:0;border-left:0;border-radius:0 var(--r) var(--r) 0}
+#etPanel,#etNotes{justify-items:end}
+#etPanel::before,#etNotes::before{right:0;border-right:0;border-radius:var(--r) 0 0 var(--r)}
+#etPanel{justify-self:end;margin-right:var(--sbw,0px)}
+#etNotes{position:fixed;z-index:89;right:var(--sbw,0px);top:50%;translate:0 -50%;transition:translate .24s cubic-bezier(.2,.9,.25,1)}
 #etNotes[aria-expanded="true"]{translate:calc(var(--sbw,0px) - min(360px,100vw - 24px) - 12px) -50%}
 @media (max-width:860px){
   #etThumbs,#etPanel{z-index:51;transition:translate .2s ease-out}
@@ -850,7 +858,7 @@ header .pill{transition:background .2s,color .2s,border-color .2s}
   #etNotes[aria-expanded="true"]{display:none}
 }
 @media (pointer:coarse){.et{width:44px}}
-@media (forced-colors:active){.et{border-color:ButtonText}}
+@media (forced-colors:active){.et::before{border-color:ButtonText}.et:hover::before,.et:focus-visible::before{border-color:Highlight}.et:hover,.et:focus-visible{color:Highlight}.et:focus-visible::before{outline-color:Highlight}}
 /* Aufgaben in den Notizen */
 .nt-tasks{flex:none;display:flex;flex-direction:column;padding:12px 12px 8px;border-bottom:1px solid var(--line);max-height:50%;min-height:0}
 .nt-th{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:0 6px 2px;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
