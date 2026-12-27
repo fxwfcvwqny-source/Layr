@@ -371,6 +371,16 @@ try {
   await run(`await dxePdf(TAB);return 1`); await sleep(2000);
   const urls = await run(`const d=await pdfjsLib.getDocument({data:Uint8Array.from(atob('${fs.readFileSync(D('verweise.pdf')).toString('base64')}'),c=>c.charCodeAt(0))}).promise,out=[];for(let i=1;i<=d.numPages;i++)for(const a of await(await d.getPage(i)).getAnnotations())if(a.subtype==='Link'&&(a.unsafeUrl||a.url))out.push(a.unsafeUrl||a.url);return out.sort()`);
   ok('The exported PDF has no relative, file, network-share or other links', J(urls) === J(['https://example.org/ok', 'mailto:a@example.org']), [hrefs, urls]);
+  // a restored draft says when its file changed, is gone or cannot be read
+  await fresh();
+  for (const n of ['gleich4', 'neu4', 'weg4', 'kaputt4']) { await openWord(n + '.docx', docx()); await edit(); await clickAt('Erster', 0); await typeText('ENTWURF '); await sleep(4500); }
+  await kill(); fs.writeFileSync(D('neu4.docx'), docx(PP(R('Neue Fassung.')))); fs.rmSync(D('weg4.docx')); fs.writeFileSync(D('kaputt4.docx'), 'kein zip');
+  const notes4 = async () => { const o = {}; for (const n of ['gleich4', 'neu4', 'weg4', 'kaputt4']) o[n] = await run(`const t=TABS.find(t=>t.md&&t.md.name==='${n}.docx');if(!t)return null;await tabSwitch(t);await w(200);return['dxChg','dxGone','dxUnread'].filter(i=>$i(i)&&shown(i)).join()`); return o; };
+  await start(); await run(`$i('langDlg').hidden=true;flip(false);await w(1000)`); const k4a = await notes4();
+  await run(`await tabSwitch(TABS.find(t=>t.md&&t.md.name==='neu4.docx'));return 1`); await viewed(); await edit(); await clickAt('Erster', 0); await typeText('WEITER '); await sleep(4500);
+  await kill(); await start(); await run(`$i('langDlg').hidden=true;flip(false);await w(1000)`); const k4b = await notes4();
+  const want4 = { gleich4: '', neu4: 'dxChg', weg4: 'dxGone', kaputt4: 'dxUnread' };
+  ok('A restored Word draft tells that its file changed, is missing or cannot be read, also after further edits', J(k4a) === J(want4) && J(k4b) === J(want4), [k4a, k4b]);
 } catch (e) { ok('Run without an exception', false, String(e && e.stack || e)); }
 await kill();
 for (const d of [profile, dir]) try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) {}

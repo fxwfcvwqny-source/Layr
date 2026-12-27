@@ -613,8 +613,8 @@ handle('md-restore', async (ctx, id) => {
     if (typeof id !== 'string' || !TAB_RX.test(id) || id === ctx.activeTab || DOCS.has(id) || MDS.has(id) || mdClash(ctx, d.p, id) || !(word ? DOCX_EXT : MD_EXT).test(d.p)) return { skip: true };
     if (word) {
       const w = docxDraft(d); if (!w) return { skip: true };
-      MDS.set(id, { p: d.p, ro: true, sig: null });
-      return { ok: true, key: pathKey(d.p), name: path.basename(d.p), fmt: 'docx', ...w };
+      MDS.set(id, { p: d.p, ro: true, sig: null, draftSig: d.sig });
+      return { ok: true, key: pathKey(d.p), name: path.basename(d.p), fmt: 'docx', ...w, ...(unreadable ? { unreadable: true } : { missing: true }) };
     }
     const bom = d.bom === true, eol = d.eol === 'crlf' ? 'crlf' : 'lf', mixed = d.mixed === true;
     MDS.set(id, { p: d.p, bom, eol, mixed, sig: unreadable ? null : d.sig });
@@ -643,7 +643,7 @@ handle('docx-draft', (ctx, id, data) => {
   if (ctx.draftsClosed) return { error: 'closed' };
   const buf = Buffer.from(data.buffer, data.byteOffset, data.byteLength);
   if (buf.length > DOCX_DRAFT_MAX || !checkDocxForEdit(buf).ok) return { error: 'size' };   // the older draft stays: the page says that newer changes are not kept
-  try { draftWrite({ p: draftKey(m), ...(m.p ? {} : { name: m.name, nk: m.nk }), t: Date.now(), docx: buf.toString('base64'), tries: 0 }); } catch (e) { return { error: 'write' }; }
+  try { draftWrite({ p: draftKey(m), ...(m.p ? { sig: m.draftSig || m.sig } : { name: m.name, nk: m.nk }), t: Date.now(), docx: buf.toString('base64'), tries: 0 }); } catch (e) { return { error: 'write' }; }
   return { ok: true };
 });
 // where the draft of a tab lives: its file, or the key of a new document
@@ -731,8 +731,9 @@ async function mdOpen(ctx, id, p, kind) {
   if (docx) {
     const r = readDocx(buf); if (!r.ok) return { error: 'docx-' + r.error };
     if (stale()) return { error: 'tab' };
-    MDS.set(id, { p, ro: true, sig });
-    return { ok: true, key: pathKey(p), name: path.basename(p), fmt: 'docx', parts: r.parts, images: r.images, ...docxDraft(draftLoad(draftFile(p))) };   // unsaved changes from an earlier run win
+    const d = draftLoad(draftFile(p)), w = docxDraft(d);
+    MDS.set(id, { p, ro: true, sig, draftSig: w ? d.sig : undefined });   // draftSig: the state of the file the recovered changes are based on
+    return { ok: true, key: pathKey(p), name: path.basename(p), fmt: 'docx', parts: r.parts, images: r.images, ...w, ...(w && d.sig && !mdSigSame(d.sig, sig) ? { changed: true } : {}) };   // unsaved changes from an earlier run win
   }
   if (buf.includes(0)) return { error: 'nul' };
   const bom = buf.length >= 3 && buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf;

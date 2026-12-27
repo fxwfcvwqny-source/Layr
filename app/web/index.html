@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-dpspye8/hXQl2ydX8tjPfuzon/I6o4BfyBpAqriCHr0=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Rz+5fVaTgx3r7+JE5cYMv0JLW4KWtepocs1JvkAcobs=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -1920,6 +1920,9 @@ html.night .dx-doc{filter:invert(.88) hue-rotate(180deg)}
       <div class="md-note md-act" id="mdRestored" role="status" hidden><span id="mdResTx">Nicht gespeicherte Änderungen wurden wiederhergestellt. Automatisches Speichern pausiert, bis du einmal selbst speicherst.</span><span id="dxResTx" hidden>Nicht gespeicherte Änderungen wurden wiederhergestellt. Speichere sie, um sie zu behalten.</span><button type="button" class="btn" id="mdDiscard" title="Den gespeicherten Stand der Datei zeigen">Verwerfen</button><span id="mdDiscTx" hidden>Die wiederhergestellten Änderungen wurden verworfen. Rückgängig geht, bis du weiterschreibst.</span><button type="button" class="btn" id="mdUndisc" hidden>Rückgängig</button></div>
       <div class="md-note" id="mdGone" role="note" hidden>Die Originaldatei gibt es nicht mehr. Beim Speichern wird sie neu angelegt.</div>
       <div class="md-note" id="mdUnread" role="note" hidden>Die Originaldatei lässt sich nicht lesen. Beim Speichern fragt Layr, ob sie überschrieben werden soll.</div>
+      <div class="md-note" id="dxChg" role="note" hidden>Die Datei wurde seit diesem Entwurf geändert. Für die aktuelle Fassung: den Entwurf bei Bedarf als Kopie speichern, den Tab schließen und die Datei neu öffnen.</div>
+      <div class="md-note" id="dxGone" role="note" hidden>Die Originaldatei wurde nicht gefunden. Angezeigt wird der Entwurf: Bitte als Kopie speichern.</div>
+      <div class="md-note" id="dxUnread" role="note" hidden>Die Originaldatei lässt sich nicht lesen. Angezeigt wird der Entwurf: Bitte als Kopie speichern.</div>
       <div class="md-note" id="dxNote" role="note" hidden></div>
       <div class="md-note" id="dxNoRec" role="status" hidden>Neuere Änderungen werden nicht mehr für die Wiederherstellung nach einem Absturz gesichert, dafür ist das Dokument zu groß. Bitte bald eine Kopie speichern.</div>
       <div class="md-bar dx-tools" id="dxTools" role="toolbar" aria-label="Text formatieren" hidden>
@@ -8906,7 +8909,7 @@ function mdLeave(t){const m=t&&t.md;if(!m||!m.rd)return;if(m.typed)dxeCommit(t);
 function mdBar(t){t=t||TAB;if(!t||t!==TAB||t.kind!=='md'||!t.md||!t.md.rd)return;const m=t.md;
   $('#mdBtnRead').setAttribute('aria-pressed',m.view==='read'?'true':'false');$('#mdBtnEdit').setAttribute('aria-pressed',m.view==='edit'?'true':'false');
   $('#mdName').textContent=m.name;$('#mdName').title=m.name;$('#mdNote').hidden=!m.mixed;$('#mdLocked').hidden=!m.locked;$('#mdGone').hidden=m.force!=='gone';$('#mdUnread').hidden=m.force!=='unreadable';
-  svHdr($('#hdrSave'),m.dirty||m.nt?'dirty':'saved',m.ro&&!m.dirty&&!m.nt);const disc=m.disc!=null;$('#mdResTx').hidden=disc||!!m.ro;$('#dxResTx').hidden=!m.ro;$('#mdDiscTx').hidden=$('#mdUndisc').hidden=!disc;$('#mdDiscard').hidden=disc||!!m.force||!!m.ro;$('#dxNoRec').hidden=!m.noRec;   // without a readable original there is nothing to go back to
+  svHdr($('#hdrSave'),m.dirty||m.nt?'dirty':'saved',m.ro&&!m.dirty&&!m.nt);const disc=m.disc!=null;$('#mdResTx').hidden=disc||!!m.ro;$('#dxResTx').hidden=!m.ro;$('#mdDiscTx').hidden=$('#mdUndisc').hidden=!disc;$('#mdDiscard').hidden=disc||!!m.force||!!m.ro;$('#dxNoRec').hidden=!m.noRec;for(const id of['dxChg','dxGone','dxUnread'])$('#'+id).hidden=!m.restored||m.stale!==id;   // without a readable original there is nothing to go back to
   $('#mdRestored').hidden=!m.paused&&!disc;
   $('#dxPdf').hidden=!m.ed&&!m.pg;$('#dxSave').hidden=!m.ed&&!m.restored&&!m.untitled;if(m.ro){const l=tr(m.untitled?'Speichern unter':'Kopie speichern'),b=$('#dxSave');b.setAttribute('aria-label',l);b.querySelector('span').textContent=l}$('#dxRo').hidden=!m.noEdit;$('#dxTools').hidden=!m.ew||m.view!=='edit';$('#mdBtnEdit').disabled=!!m.noEdit;dxeBar(m);$('#mdBar').setAttribute('aria-label',m.ro?'Word-Dokument':'Markdown');
   const notes=$('#dxNote');notes.replaceChildren(...(m.ro?m.notes.filter(s=>s!==DX_CUT||(m.view==='read'&&!m.pg)):[]).map(s=>{const d=mdEl('div');d.textContent=s;return d}));notes.hidden=!notes.firstChild;
@@ -8993,7 +8996,7 @@ function mdEnterNew(id,r,dx){const from=TAB;mdLeavePdf();
   if(dx)Object.assign(t.md,{ro:true,fmt:'docx',base:'',frag:dx.frag,notes:dx.notes,images:dx.images});
   if(dx&&r.untitled)Object.assign(t.md,{untitled:true,seed:r.seed});   // a new document: no file yet
   // a recovered Word draft: its bytes (seed) stand in for the file until the editor has them; unsaved until a copy is saved
-  if(dx&&r.draft)Object.assign(t.md,{seed:r.draft,restored:true,dirty:true,paused:true,hasDraft:true,noView:!!r.big});
+  if(dx&&r.draft)Object.assign(t.md,{seed:r.draft,restored:true,dirty:true,paused:true,hasDraft:true,noView:!!r.big,stale:r.missing?'dxGone':r.unreadable?'dxUnread':r.changed?'dxChg':''});
   TABS.splice(from?TABS.indexOf(from)+1:TABS.length,0,t);TAB=t;mdBuild(t);mdShow(t);
   if(t.md.paused){mdDirtyCheck(t,true);mdBar(t);werkbank.mdDraftShown(id)}return t}
 /* ---------- Word editing (3.12): Docxodus ----------
@@ -9436,6 +9439,9 @@ Object.assign(I18N_EN,{
   'Neues Word-Dokument':'New Word document','Leeres Dokument in einem neuen Tab':'Empty document in a new tab',
   'Nicht gespeicherte Änderungen wurden wiederhergestellt. Speichere sie, um sie zu behalten.':'Unsaved changes were restored. Save them to keep them.',
   'Neuere Änderungen werden nicht mehr für die Wiederherstellung nach einem Absturz gesichert, dafür ist das Dokument zu groß. Bitte bald eine Kopie speichern.':'Newer changes are no longer kept for recovery after a crash, the document is too large. Please save a copy soon.',
+  'Die Datei wurde seit diesem Entwurf geändert. Für die aktuelle Fassung: den Entwurf bei Bedarf als Kopie speichern, den Tab schließen und die Datei neu öffnen.':'The file has changed since this draft. For the current version: save a copy of the draft if you need it, close the tab and open the file again.',
+  'Die Originaldatei wurde nicht gefunden. Angezeigt wird der Entwurf: Bitte als Kopie speichern.':'The original file was not found. You see the draft: please save a copy.',
+  'Die Originaldatei lässt sich nicht lesen. Angezeigt wird der Entwurf: Bitte als Kopie speichern.':'The original file cannot be read. You see the draft: please save a copy.',
   'Word-Bearbeitung wird geladen…':'Loading Word editing…','Seiten werden aufgebaut…':'Building pages…','Text formatieren':'Format text','Fett (Strg+B)':'Bold (Ctrl+B)','Kursiv (Strg+I)':'Italic (Ctrl+I)','Unterstrichen (Strg+U)':'Underline (Ctrl+U)','Aufzählung':'Bulleted list','Nummerierte Liste':'Numbered list',
   'Bitte zuerst Text markieren.':'Please select text first.','Diese Änderung ist an dieser Stelle nicht möglich.':'This change is not possible here.','Word-Dokument bearbeiten':'Edit Word document',
   'Der letzte Absatz ließ sich nicht übernehmen. Bitte prüfen und noch einmal versuchen.':'The last paragraph could not be applied. Please check it and try again.',
