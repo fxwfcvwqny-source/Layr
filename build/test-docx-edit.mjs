@@ -289,8 +289,8 @@ try {
   await kill(); await start(); await run(`$i('langDlg').hidden=true;flip(false)`);
   const after = await tabs();
   ok('After a crash the edited documents come back as unsaved tabs', J(after.map(x => x[0]).sort()) === J(['rest.docx', 'zweit.docx']) && after.every(x => x[1]), after);
-  await show('rest.docx'); const rv = await viewed(); const rb = await run(`return[shown('mdRestored'),shown('dxResTx'),shown('mdDiscard'),shown('dxSave'),TAB.md.doc.textContent.includes('WIEDER DA Erster')]`);
-  ok('The restored tab shows the recovered text, a note and "save a copy"', rv.pages === 1 && /WIEDER DA Erster/.test(rv.text) && J(rb) === '[true,true,false,true,true]', [rv.pages, rb]);
+  await show('rest.docx'); const rv = await viewed(); const rb = await run(`return[shown('mdRestored'),shown('dxResTx'),shown('mdDiscard'),shown('dxSave'),TAB.md.doc.textContent.includes('WIEDER DA Erster'),/^[a-f0-9]{20}$/.test(TAB.md.key)&&!$i('etNotes').hidden]`);
+  ok('The restored tab shows the recovered text, a note and "save a copy"', rv.pages === 1 && /WIEDER DA Erster/.test(rv.text) && J(rb) === '[true,true,false,true,true,true]', [rv.pages, rb]);
   const re = await edit(); const rd2 = await run(`return[tabDirty(TAB),TAB.md.ew.textContent.includes('WIEDER DA Erster')]`);
   pick('rest-kopie.docx'); const rs = await run(`const r=await mdSaveCur(false);await w(300);return[r,tabDirty(TAB),shown('mdRestored')]`);
   ok('Editing goes on with the recovered state; "save a copy" removes the draft', re.ed && rd2.every(Boolean) && J(rs) === '[true,false,false]' && !draftOf('rest.docx') && textOf(fs.readFileSync(D('rest-kopie.docx'))).includes('WIEDER DA Erster') && fs.readFileSync(D('rest.docx')).equals(rec), [re, rd2, rs]);
@@ -301,17 +301,22 @@ try {
   await run(`$i('langDlg').hidden=true;flip(false)`);
   const nw0 = await run(`tabRender();document.querySelector('.tplus')?.click();await w(200);const b=[...document.querySelectorAll('button')].find(b=>b.offsetWidth&&/Neues Word-Dokument/.test(b.textContent));if(b){closeMenu()}await w(600);await mdNewWord();for(let i=0;i<300&&!(TAB.md&&TAB.md.ed);i++)await w(100);await w(300);return{menu:!!b,view:TAB.md?.view,name:TAB.md?.name,dirty:tabDirty(TAB),btn:$i('dxSave').textContent,pages:TAB.md?.ew?.querySelectorAll('.page-box').length,w:TAB.md?.ew?.querySelector('.page-box').style.width}`);
   ok('A new Word document opens as an untitled A4 tab in edit mode, unchanged', nw0.menu && nw0.view === 'edit' && nw0.name === 'Neues Dokument.docx' && !nw0.dirty && nw0.pages === 1 && /^595/.test(nw0.w) && nw0.btn === 'Speichern unter', nw0);
+  // notes and edge tab of a new document: an own key from the start
+  const nn = await run(`const k=TAB.md.key,et=[$i('etNotes').hidden,$i('etPanel').hidden,$i('etThumbs').hidden];$i('etNotes').click();await w(600);$i('ntText').value='Notiz neu';$i('ntText').dispatchEvent(new Event('input'));await w(700);$i('etNotes').click();await w(600);return[/^untitled:[a-f0-9]{18}$/.test(k),et]`);
+  ok('A new Word document has its own notes key and the notes edge tab', J(nn) === '[true,[false,true,true]]', nn);
   const caret = () => run(`const p=TAB.md.ew.querySelector('.page-content [contenteditable=true]');const b=p.getBoundingClientRect();return{x:b.left+2,y:b.top+b.height/2}`);
   await sleep(800); let c = await caret(); await click(c.x, c.y); await typeText("Frisch getippt"); await sleep(4500);
   const ud = () => drafts().map(f => JSON.parse(fs.readFileSync(f, 'utf8'))).filter(d => /^untitled:/.test(d.p));
-  const nu = ud(); await kill(); await start(); await run(`$i('langDlg').hidden=true;flip(false)`);
-  const nb = await run(`const t=TABS.find(t=>t.md&&t.md.untitled);await tabSwitch(t);return[t.md.name,tabDirty(t),shown('dxSave')]`); const uv = await viewed();
-  ok('An unsaved new document comes back after a crash', nu.length === 1 && J(nb) === '["Neues Dokument.docx",true,true]' && /Frisch getippt/.test(uv.text), [nu.length, nb, uv.text]);
+  const nu = ud(); await sleep(4000); await kill(); await start(); await run(`$i('langDlg').hidden=true;flip(false)`);
+  const nb = await run(`const t=TABS.find(t=>t.md&&t.md.untitled);await tabSwitch(t);return[t.md.name,tabDirty(t),shown('dxSave'),$i('ntText').value,!$i('etNotes').hidden]`); const uv = await viewed();
+  ok('An unsaved new document comes back after a crash', nu.length === 1 && J(nb) === '["Neues Dokument.docx",true,true,"Notiz neu",true]' && /Frisch getippt/.test(uv.text), [nu.length, nb, uv.text]);
   await openWord('belegt.docx', docx()); await run(`await tabSwitch(TABS.find(t=>t.md&&t.md.untitled));return 1`);
   const busy = fs.readFileSync(D('belegt.docx')); pick('belegt.docx'); const n1 = await run(`document.querySelectorAll('.toast').forEach(x=>x.remove());return[await mdSaveCur(false),toastText(),tabDirty(TAB)]`);
   ok('"Save as" of a new document never overwrites a file open in another tab', n1[0] === false && /anderen Tab/.test(n1[1]) && n1[2] && fs.readFileSync(D('belegt.docx')).equals(busy), n1);
-  pick('frisch.docx'); const n2 = await run(`document.querySelectorAll('.toast').forEach(x=>x.remove());return[await mdSaveCur(false),toastText(),tabDirty(TAB),TAB.md.name]`);
+  pick('frisch.docx'); const n2 = await run(`document.querySelectorAll('.toast').forEach(x=>x.remove());return[await mdSaveCur(false),toastText(),tabDirty(TAB),TAB.md.name,/^[a-f0-9]{20}$/.test(TAB.md.key),$i('ntText').value]`);
   ok('"Save as" writes the new document, renames the tab and removes the draft', n2[0] === true && n2[1] === 'Gespeichert als „frisch.docx“.' && !n2[2] && n2[3] === 'frisch.docx' && textOf(fs.readFileSync(D('frisch.docx'))).includes('Frisch getippt') && ud().length === 0, n2);
+  await run('await tabClose(TAB)'); await open('frisch.docx', 'docx'); const n4 = await run(`await w(300);return $i('ntText').value`);
+  ok('The notes of a new document go along to the saved file', n2[4] && n2[5] === 'Notiz neu' && n4 === 'Notiz neu', [n2, n4]);
   // ---- export to PDF: the sheets on screen, each with the size of its section
   {
   await run(`for(const t of TABS.slice())if(t.md)await tabClose(t);return 1`);

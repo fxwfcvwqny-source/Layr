@@ -601,8 +601,9 @@ handle('md-restore', async (ctx, id) => {
     if (d.p.startsWith('untitled:')) {
       const w = typeof id === 'string' && TAB_RX.test(id) && id !== ctx.activeTab && !DOCS.has(id) && !MDS.has(id) && docxDraft(d); if (!w) return { skip: true };
       const name = path.basename(String(d.name || T('Neues Dokument') + '.docx'));
-      MDS.set(id, { p: null, ro: true, name, key: d.p });
-      return { ok: true, name, fmt: 'docx', untitled: true, ...w };
+      const nk = /^[a-f0-9]{20}$/.test(d.nk) ? d.nk : undefined;   // saved before: the notes went to that file's key
+      MDS.set(id, { p: null, ro: true, name, key: d.p, nk });
+      return { ok: true, key: nk || d.p, name, fmt: 'docx', untitled: true, ...w };
     }
     let gone = false; try { fs.statSync(d.p); } catch (e) { gone = e.code === 'ENOENT'; }
     let unreadable = false;
@@ -613,11 +614,11 @@ handle('md-restore', async (ctx, id) => {
     if (word) {
       const w = docxDraft(d); if (!w) return { skip: true };
       MDS.set(id, { p: d.p, ro: true, sig: null });
-      return { ok: true, name: path.basename(d.p), fmt: 'docx', ...w };
+      return { ok: true, key: pathKey(d.p), name: path.basename(d.p), fmt: 'docx', ...w };
     }
     const bom = d.bom === true, eol = d.eol === 'crlf' ? 'crlf' : 'lf', mixed = d.mixed === true;
     MDS.set(id, { p: d.p, bom, eol, mixed, sig: unreadable ? null : d.sig });
-    return { ok: true, name: path.basename(d.p), text: '', bom, eol, mixed, readOnly: false, draft: d.text, ...(unreadable ? { unreadable: true } : { missing: true }) };
+    return { ok: true, key: pathKey(d.p), name: path.basename(d.p), text: '', bom, eol, mixed, readOnly: false, draft: d.text, ...(unreadable ? { unreadable: true } : { missing: true }) };
   }
   return null;
 });
@@ -642,7 +643,7 @@ handle('docx-draft', (ctx, id, data) => {
   if (ctx.draftsClosed) return { error: 'closed' };
   const buf = Buffer.from(data.buffer, data.byteOffset, data.byteLength);
   if (buf.length > DOCX_DRAFT_MAX || !checkDocxForEdit(buf).ok) { draftDrop(draftKey(m)); return { error: 'size' }; }   // an older state must not come back instead
-  try { draftWrite({ p: draftKey(m), ...(m.p ? {} : { name: m.name }), t: Date.now(), docx: buf.toString('base64'), tries: 0 }); } catch (e) { return { error: 'write' }; }
+  try { draftWrite({ p: draftKey(m), ...(m.p ? {} : { name: m.name, nk: m.nk }), t: Date.now(), docx: buf.toString('base64'), tries: 0 }); } catch (e) { return { error: 'write' }; }
   return { ok: true };
 });
 // where the draft of a tab lives: its file, or the key of a new document
@@ -655,8 +656,9 @@ handle('docx-new', (ctx, id) => {
   if ([...MDS.values()].filter(m => m.ro).length >= DOCX_MAX_TABS) return { error: 'docx-tabs' };
   const buf = blankDocx(), r = readDocx(buf); if (!r.ok) return { error: 'docx-' + r.error };
   const name = T('Neues Dokument') + '.docx';
-  MDS.set(id, { p: null, ro: true, name, key: 'untitled:' + crypto.randomBytes(9).toString('hex') });
-  return { ok: true, name, fmt: 'docx', untitled: true, parts: r.parts, images: r.images, seed: new Uint8Array(buf) };
+  const key = 'untitled:' + crypto.randomBytes(9).toString('hex');
+  MDS.set(id, { p: null, ro: true, name, key });
+  return { ok: true, key, name, fmt: 'docx', untitled: true, parts: r.parts, images: r.images, seed: new Uint8Array(buf) };
 });
 // a Word draft for the page: checked again, with the parts of the draft for the simple reader; null = no usable draft
 function docxDraft(d) {
@@ -728,7 +730,7 @@ async function mdOpen(ctx, id, p, kind) {
     const r = readDocx(buf); if (!r.ok) return { error: 'docx-' + r.error };
     if (stale()) return { error: 'tab' };
     MDS.set(id, { p, ro: true, sig });
-    return { ok: true, name: path.basename(p), fmt: 'docx', parts: r.parts, images: r.images, ...docxDraft(draftLoad(draftFile(p))) };   // unsaved changes from an earlier run win
+    return { ok: true, key: pathKey(p), name: path.basename(p), fmt: 'docx', parts: r.parts, images: r.images, ...docxDraft(draftLoad(draftFile(p))) };   // unsaved changes from an earlier run win
   }
   if (buf.includes(0)) return { error: 'nul' };
   const bom = buf.length >= 3 && buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf;
@@ -744,7 +746,7 @@ async function mdOpen(ctx, id, p, kind) {
   let draft, sigs; const d = draftLoad(draftFile(p));
   if (d) { if (d.text === text) draftDrop(p); else { draft = d.text; sigs = { file: sig, draft: d.sig }; sig = d.sig; } }
   MDS.set(id, { p, bom, eol, mixed, sig, sigs });
-  return { ok: true, name: path.basename(p), text, bom, eol, mixed, readOnly: isReadOnly(p), ...(draft === undefined ? {} : { draft }) };
+  return { ok: true, key: pathKey(p), name: path.basename(p), text, bom, eol, mixed, readOnly: isReadOnly(p), ...(draft === undefined ? {} : { draft }) };
 }
 // Editing a Word document (3.12): the page gets the bytes of the file its tab was opened from, after the checks for the whole package.
 const docxTab = (ctx, id) => { const m = typeof id === 'string' && TAB_RX.test(id) ? ctx.MDS.get(id) : null; return m && m.ro ? m : null; };
@@ -793,8 +795,8 @@ handle('docx-copy', async (ctx, id, data) => {
     if (appended && !MD_TEST_DIR && fs.existsSync(target) && (await dialog.showMessageBox(win, { type: 'warning', buttons: [T('Überschreiben'), T('Abbrechen')], defaultId: 1, cancelId: 1, message: T('Die Datei existiert bereits. Überschreiben?') })).response !== 0) return null;
     no = refuse(); if (no) return no;
     try { writeSafe(target, buf, false, () => !refuse(), true); } catch (e) { return { error: 'write' }; }
-    if (!m.p) { m.out = target; m.name = path.basename(target); ctx.lastDir = path.dirname(target); }
-    return { ok: true, name: path.basename(target) };
+    if (!m.p) { m.out = target; m.name = path.basename(target); ctx.lastDir = path.dirname(target); m.nk = pathKey(target); }
+    return { ok: true, name: path.basename(target), ...(m.p ? {} : { key: m.nk }) };
   } finally { ctx.docxBusy = false; }
 });
 // Line endings on save: the page only gets LF text, the per-line original endings of a file with mixed endings cannot be rebuilt.
@@ -851,7 +853,8 @@ handle('md-save', async (ctx, id, text, saveAs, auto) => {
   }
   draftDrop(m.p); draftDrop(target);
   if (MDS.get(id) === m) MDS.set(id, { ...m, p: target, mixed: false, sig: mdStatSig(target), sigs: undefined });
-  return m.mixed ? { ok: true, name: path.basename(target), normalized: true } : { ok: true, name: path.basename(target) };
+  const done = { ok: true, key: pathKey(target), name: path.basename(target) };
+  return m.mixed ? { ...done, normalized: true } : done;
 });
 
 // 3.5: Exportieren (Bilder, ZIP, kleinere PDF-Kopie). Ändert nie die geöffnete Datei; der Ort kommt immer aus dem Dialog des Systems.

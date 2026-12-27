@@ -377,6 +377,75 @@ try {
     cmpStart(byName('qb.pdf').snap.bytes,'qb.pdf');await w(800);r.push(cv());await openSecond('qc.pdf',b.slice());await w(500);r.push(nameOf(TAB),cv());cmpClose();
     cmpOpen();await w(400);r.push(!$i('cmpDlg').hidden);await openSecond('qd.pdf',b.slice());await w(500);r.push(nameOf(TAB),!$i('cmpDlg').hidden);animHide($i('cmpDlg'));return r`);
   ok('Compare: the view and the dialog close when a file from a second start opens in a new tab', J(cn) === J([true, 'qc.pdf', false, true, 'qd.pdf', false]), cn);
+  // ---- edge tabs and notes of Markdown and Word tabs
+  fs.writeFileSync(D('n1.md'), '# eins\n'); fs.writeFileSync(D('n2.md'), '# zwei\n'); fs.writeFileSync(D('n.docx'), zip([{ name: 'word/document.xml', data: docXml(P('wort')) }]));
+  const ET = `const et=()=>['etThumbs','etPanel','etNotes'].map(i=>$i(i).hidden?'-':$i(i).getAttribute('aria-expanded'));`;
+  const e1 = await run(`${ET}const r=[];if(!$i('bThumbs').matches('[aria-pressed=true]'))toggleThumbs(true);setBars(true,true,true);await w(100);r.push(et().join());
+    $i('etThumbs').click();$i('etPanel').click();await w(900);r.push(et().join(),localStorage.getItem('pdfwerkbank:thumbs'),JSON.parse(localStorage.getItem('pdfwerkbank:bars')).side,$i('etThumbs').getAttribute('aria-label'));
+    $i('etThumbs').click();$i('etPanel').click();await w(900);r.push(et().join(),shown('panel'));return r`);
+  ok('Edge tabs: collapse and expand thumbnails and side panel through their saved view state', J(e1) === J(['true,true,-', 'false,false,-', '0', false, 'Seitenvorschau ausklappen', 'true,true,-', true]), e1);
+  // the handle looks slim; what a pointer hits is at least 24px wide, on the side away from the bar
+  const hit = await run(`return['etThumbs','etPanel'].map(i=>{const e=$i(i),b=e.getBoundingClientRect(),y=b.top+b.height/2,x=i==='etThumbs'?b.left+23:b.right-23;return[parseFloat(getComputedStyle(e,'::before').width)<=16&&b.width>=24,document.elementFromPoint(x,y)===e]})`);
+  ok('Edge tabs: slim, with a hit area of at least 24px', J(hit) === J([[true, true], [true, true]]), hit);
+  await open('n1.md'); await sleep(500);
+  const e2 = await run(`${ET}const r=[et().join(),shown('bNotes')];$i('etNotes').click();await w(600);r.push(et().join(),shown('notes'),shown('ntMd'),$i('ntSub').textContent.includes('nicht geändert'));
+    $i('ntText').value='nur in Layr';$i('ntText').dispatchEvent(new Event('input'));addTask('Punkt eins');await w(700);r.push($i('ntState').textContent,S.dirty,TAB.md.dirty);$i('etNotes').click();await w(600);r.push(et().join(),shown('notes'));
+    document.activeElement.blur();key('n');await w(600);r.push(shown('notes'));return r`);
+  ok('Markdown tab: notes through the right edge tab and the N key, nothing else is offered', J(e2) === J(['-,-,false', true, '-,-,true', true, false, true, 'In Layr gespeichert', false, false, '-,-,false', false, true]), e2);
+  await open('n2.md'); await sleep(500);
+  const e3 = await run(`const r=[$i('ntText').value,S.tasks.length];await tabSwitch(TABS.find(t=>t.md&&t.md.name==='n1.md'));await w(300);r.push($i('ntText').value,S.tasks.map(t=>t.t).join());return r`);
+  ok('Markdown notes belong to their file', J(e3) === J(['', 0, 'nur in Layr', 'Punkt eins']) && rd('n1.md') === '# eins\n' && rd('n2.md') === '# zwei\n', e3);
+  pick('n1-copy.md'); const e4 = await run(`await mdSaveCur(true);await w(300);return [TAB.md.name,$i('ntText').value,S.tasks.length]`);
+  ok('Markdown Save As: the notes go along', J(e4) === J(['n1-copy.md', 'nur in Layr', 1]), e4);
+  await open('n.docx', 'docx'); await sleep(500);
+  const e5 = await run(`${ET}const r=[TAB.md.ro,et().join(),$i('ntText').value];if(!shown('notes'))$i('etNotes').click();await w(500);$i('ntText').value='zum Word-Dokument';$i('ntText').dispatchEvent(new Event('input'));await w(100);
+    await tabSwitch(TABS.find(t=>!t.md));await w(700);r.push(shown('notes'),$i('ntText').value,et().join(),shown('ntMd'));return r`);
+  ok('Word tab has its own notes; back on the PDF they are gone and the PDF panels are back', e5[0] === true && e5[2] === '' && J(e5.slice(3)) === J([false, '', 'true,true,-', false]) && (await run(`notesOpen(true);await w(300);const v=[shown('ntMd'),$i('ntText').value,$i('etNotes').hidden,$i('etPanel').hidden];notesOpen(false);return JSON.stringify(v)`)) === J([true, '', false, true]), e5);
+  await sleep(8000); await kill();   // local storage reaches the disk a few seconds after the write
+  await start(); await run(`$i('langDlg').hidden=true;await w(500)`); await open('n.docx', 'docx'); await sleep(500);
+  const e6 = await run(`return $i('ntText').value`);
+  ok('Word notes are still there after a restart', e6 === 'zum Word-Dokument', e6);
+  // a restored draft without its original never takes over the notes of the PDF behind it
+  fs.writeFileSync(D('gone.md'), '# weg\n'); await open('gone.md'); await run(`flip(false);type(TAB,'ungespeichert\\n');await w(3300)`);
+  const gf = fs.readdirSync(profile, { recursive: true }).map(f => path.join(profile, f)).find(f => /md-drafts.*\.json$/.test(f) && JSON.parse(fs.readFileSync(f, 'utf8')).p === D('gone.md'));
+  const gd = fs.readFileSync(gf, 'utf8');
+  await run(`const t=TAB;await tabClose(t);await tabClose(t);await tabSwitch(TABS.find(x=>!x.md));$i('ntText').value='nur beim PDF';$i('ntText').dispatchEvent(new Event('input'));await w(700)`);
+  fs.rmSync(D('gone.md')); fs.writeFileSync(gf, gd);
+  const g = await run(`await mdRestoreDrafts();await w(500);const r=[TAB.md&&TAB.md.name,/^[0-9a-f]{20}$/.test(TAB.md&&TAB.md.key),$i('ntText').value];
+    $i('ntText').value='zum Entwurf';$i('ntText').dispatchEvent(new Event('input'));await w(700);await tabSwitch(TABS.find(x=>!x.md));await w(300);r.push($i('ntText').value);return r`);
+  ok('Restored draft of a deleted file has its own notes, not those of the PDF behind it', J(g) === J(['gone.md', true, '', 'nur beim PDF']), g);
+  // notes that local storage refuses stay on the tab and count as unsaved until a later flush writes them
+  fs.writeFileSync(D('full.md'), '# voll\n'); await run(`for(const t of TABS.slice())if(tabDirty(t)){await tabClose(t);await tabClose(t)}`); await open('full.md'); await sleep(500);
+  const ST = `const st=()=>[$i('ntText').value,S.tasks.map(t=>t.t).join(),$i('ntState').textContent,tabDirty(TAB)],kept=()=>Object.keys(localStorage).filter(k=>k.startsWith('pdfwerkbank:md:'+TAB.md.key)).sort().map(k=>localStorage.getItem(k));`;
+  const nf1 = await run(`${ST}window.realSet=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(String(k).startsWith('pdfwerkbank:md:'))throw new DOMException('full','QuotaExceededError');return realSet.call(this,k,v)};
+    $i('ntText').value='noch nicht gespeichert';$i('ntText').dispatchEvent(new Event('input'));addTask('offen');await w(700);const t=TAB,r=[st(),tabSaved(t),(await __wbState()).dirty,$i('hdrSave').dataset.st];
+    await tabClose(t);r.push(TABS.includes(t));await tabSwitch(TABS.find(x=>!x.md));await tabSwitch(t);await w(300);r.push(st());return r`);
+  const unk = ['noch nicht gespeichert', 'offen', 'Nicht gespeichert', true];
+  ok('Notes that cannot be stored stay on the tab, which counts as unsaved (close, move, quit)', J(nf1) === J([unk, false, true, 'dirty', true, unk]), nf1);
+  pick('full-copy.md'); const nf2 = await run(`${ST}await mdSaveCur(true);await w(300);return[TAB.md.name,st()]`);
+  ok('Unsaved notes go along with Save As', J(nf2) === J(['full-copy.md', unk]), nf2);
+  const nf3 = await run(`${ST}Storage.prototype.setItem=realSet;ntFlush();await w(300);return[st(),kept(),tabSaved(TAB),(await __wbState()).dirty]`);
+  ok('The next flush writes them', J(nf3) === J([['noch nicht gespeichert', 'offen', 'In Layr gespeichert', false], ['noch nicht gespeichert', '[{"t":"offen","d":false}]'], true, false]), nf3);
+  // Save As over a file with notes of its own: the saved document has exactly the notes and tasks of the source
+  const NT = `const nt=()=>[$i('ntText').value,S.tasks.map(t=>t.t).join()],add=async(n,a)=>{$i('ntText').value=n;$i('ntText').dispatchEvent(new Event('input'));if(a)addTask(a);await w(700)};`;
+  const over2 = async (src, note) => {
+    fs.writeFileSync(D('old.md'), '# alt\n'); await open('old.md'); await run(`${NT}await add('alte Notiz','alte Aufgabe');await tabClose(TAB)`);
+    fs.writeFileSync(D(src), '# neu\n'); await open(src); if (note) await run(`${NT}await add(${J(note)})`);
+    pick('old.md'); return await run(`${NT}await mdSaveCur(true);await w(300);const a=nt(),k='pdfwerkbank:md:'+TAB.md.key,r=[a,localStorage.getItem(k+':notes'),localStorage.getItem(k+':tasks')];await tabClose(TAB);return r`); };
+  const o1 = await over2('leer.md', '');
+  ok('Save As over old notes from a file without any: none are left', J(o1) === J([['', ''], null, null]) && rd('old.md') === '# neu\n', o1);
+  const o2 = await over2('halb.md', 'nur Notiz');
+  ok('Save As over old notes: the target gets notes and tasks of the source as one unit', J(o2) === J([['nur Notiz', ''], 'nur Notiz', null]), o2);
+  // Save on an unchanged document retries the notes that local storage refused
+  fs.writeFileSync(D('retry.md'), '# nochmal\n'); await open('retry.md'); await sleep(500);
+  const rt = await run(`${ST}const real=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(String(k).startsWith('pdfwerkbank:md:'))throw new DOMException('full','QuotaExceededError');return real.call(this,k,v)};
+    $i('ntText').value='erst abgelehnt';$i('ntText').dispatchEvent(new Event('input'));addTask('später');await w(700);const r=[st()[2]];Storage.prototype.setItem=real;await mdSaveCur(false);r.push(st(),kept(),toastText().includes('Keine Änderungen'));await tabClose(TAB);return r`);
+  ok('Save writes held-back notes and tasks', J(rt) === J(['Nicht gespeichert', ['erst abgelehnt', 'später', 'In Layr gespeichert', false], ['erst abgelehnt', '[{"t":"später","d":false}]'], true]), rt);
+  // only Save As replaces what is stored for another path: a new key from a plain save never removes its notes
+  fs.writeFileSync(D('key.md'), '# key\n'); await open('key.md'); await sleep(500);
+  const mv = await run(`const k='pdfwerkbank:md:0123456789abcdef0123';localStorage.setItem(k+':notes','schon da');localStorage.setItem(k+':tasks','[{"t":"alt","d":false}]');
+    ntMoved(TAB,'0123456789abcdef0123');await w(300);const r=[localStorage.getItem(k+':notes'),localStorage.getItem(k+':tasks'),$i('ntText').value,S.tasks.map(t=>t.t).join()];await tabClose(TAB);return r`);
+  ok('A new path key without Save As keeps the notes already stored there', J(mv) === J(['schon da', '[{"t":"alt","d":false}]', 'schon da', 'alt']), mv);
 } catch (e) { ok('Lauf ohne Ausnahme', false, String(e && e.stack || e)); }
 await kill();
 for (const d of [profile, dir]) try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) {}
