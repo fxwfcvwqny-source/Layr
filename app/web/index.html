@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-G17rWRTwrfrGH7Is0AYCOGVD3FTGfkUTTnU0+te5v4Y=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-reCgBiCYmjaURFYyMPg8cXVkqe6QnUbyo4vPtvDiB5w=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -9081,15 +9081,16 @@ async function dxeViewBuild(t){const m=t.md,here=()=>!!m.rd&&TAB===t,hint='Seite
   finally{const n=$('.toast');if(n&&n.textContent===tr(hint))animHide(n)}}
 function dxeCheck(t){const m=t.md;if(!m||!m.ed)return;const was=m.dirty;dxeSync(t);m.hu=m.end?[]:[1];m.hr=Array(m.redo).fill(1);
   if(m.dirty!==was){tabRender();mdBar(t)}if(m.dirty)dxePlan(t);else if(m.hasDraft)dxeSaved(t);if(t===TAB){updUndo();dxeBar(m)}if(MF.t===t&&m.view==='edit')mfSoon(true);spvDocSoon(t)}
-/* Crash recovery: after DXD_IDLE ms without a change the edited document goes to the main process as a draft (never into the .docx). Typing puts it off.
+/* Crash recovery: after DXD_IDLE ms without a change the edited document goes to the main process as a draft (never into the .docx). Typing puts it off, but only until MD_CAP
+   (or the longer pause of a slow document) has passed since the first change that has no draft.
    A slow serialization (over DXD_SLOW ms) still writes and makes the next pause longer. A draft the main process refuses (size) ends the recovery
    for this tab; an older draft stays and a note says so. */
 const DXD_IDLE=3000,DXD_SLOW=500;
-function dxePlan(t){const m=t.md,k=m.ver+':'+m.inp;if(m.dead||m.noRec||k===m.dk)return;m.dk=k;clearTimeout(m.aT);m.aT=setTimeout(()=>dxeKeep(t),m.wait||DXD_IDLE)}
+function dxePlan(t){const m=t.md,k=m.ver+':'+m.inp;if(m.dead||m.noRec||k===m.dk)return;m.dk=k;const now=Date.now(),w=m.wait||DXD_IDLE;if(!m.aStart)m.aStart=now;clearTimeout(m.aT);m.aT=setTimeout(()=>dxeKeep(t),Math.max(0,Math.min(w,m.aStart+Math.max(MD_CAP,w)-now)))}
 async function dxeKeep(t){const m=t.md;m.aT=0;if(!m.ed||m.dead||!m.dirty){m.dk=null;return}
   if(m.composing){m.aT=setTimeout(()=>dxeKeep(t),DXD_IDLE);return}
-  if(m.typed&&!dxeCommit(t)){m.dk=null;dxePlan(t);return}
-  clearTimeout(m.aT);m.aT=0;m.dk=m.ver+':'+m.inp;   // the commit has planned this state once more
+  if(m.typed&&!dxeCommit(t)){m.dk=null;m.aStart=0;dxePlan(t);return}
+  clearTimeout(m.aT);m.aT=m.aStart=0;m.dk=m.ver+':'+m.inp;   // the commit has planned this state once more
   let data,ms;try{const a=performance.now();data=m.ed.save();ms=performance.now()-a}catch(e){dxeDead(t,e);return}
   m.wait=ms>DXD_SLOW?Math.max(DXD_IDLE,Math.round(ms*10)):0;
   let r=null;m.hasDraft=true;try{r=await werkbank.docxDraft(t.id,data)}catch(e){}
@@ -9098,7 +9099,7 @@ async function dxeKeep(t){const m=t.md;m.aT=0;if(!m.ed||m.dead||!m.dirty){m.dk=n
   else if(!r||r.error==='write'){m.dk=null;dxePlan(t);   // try again, also without further typing
     if(r&&!m.draftTold){m.draftTold=true;toast(`Der Entwurf von „${m.name}“ konnte nicht gesichert werden. Bitte die Datei bald selbst speichern.`,1)}}}
 // saved (or back to the saved state): no draft is kept
-function dxeSaved(t){const m=t.md;clearTimeout(m.aT);m.aT=0;m.dk=null;m.paused=false;m.hasDraft=false;werkbank.mdDraftDrop(t.id)}
+function dxeSaved(t){const m=t.md;clearTimeout(m.aT);m.aT=m.aStart=0;m.dk=null;m.paused=false;m.hasDraft=false;werkbank.mdDraftDrop(t.id)}
 // takes over the paragraph that is being typed; false = Docxodus refused it (it has put the old text back)
 function dxeCommit(t){const m=t.md;if(!m.ed)return true;if(m.dead)return false;const typed=m.typed;let ok=false;try{ok=m.ed.flushActiveBlock()!==false}catch(e){dxeDead(t,e);dxeCheck(t);return false}if(ok)m.typed=false;else if(typed)m.lost=true;dxeCheck(t);return ok||!typed}   // the caret stays where it is; lost: the next attempt finds the old text and succeeds, so the refusal is remembered until dxeNo has told it
 function dxeFlush(){for(const t of TABS)if(t.md&&t.md.ed&&t.md.typed)dxeCommit(t)}

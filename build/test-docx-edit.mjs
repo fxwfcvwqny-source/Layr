@@ -428,6 +428,11 @@ try {
     await run(`TAB.md.ed.toggleList=()=>{throw new Error('x')};try{dxeList('bullet')}catch(e){}await mdSaveCur(false);return 1`); await sleep(500);
     got.savedAfter = !draftOf('danach.docx');
     ok('A throwing editor keeps the recovery draft when the tab is closed; a successful save removes it again', Object.values(got).every(Boolean), got); }
+  // typing without a pause still gets a draft after a while
+  { await fresh(); await openWord('dauernd.docx', docx()); await edit(); await clickAt('Erster', 0);
+    for (let i = 0; i < 16; i++) { await typeText('DAUER '); await sleep(900); }
+    const got = draftText('dauernd.docx').includes('DAUER');
+    ok('Typing without a pause gets a draft too', got); }
 } catch (e) { ok('Run without an exception', false, String(e && e.stack || e)); }
 await kill();
 for (const d of [profile, dir]) try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) {}
