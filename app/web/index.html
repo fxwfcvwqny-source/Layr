@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-pAV2wZlUCrX0u8opYNuDWgmCe5bjrfT7cd8Q5tpNqD4=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-6RN5i+M67AOF/De2rrjBS6f1vPgTZWxc1JwBm2Bt7Xw=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -1497,6 +1497,7 @@ html.night:root[data-sheet="night"] .page .pdf,html.night:root[data-sheet="night
 .tab-ghost{position:fixed;left:0;top:0;z-index:400;pointer-events:none;max-width:220px;padding:6px 12px;border-radius:8px;background:var(--panel);color:var(--ink);border:1px solid var(--line);
   box-shadow:0 8px 24px rgba(0,0,0,.22);font:600 12.5px var(--f-ui);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tab-ghost.out{max-width:calc(100vw - 8px)}
+.tab-drop{position:fixed;z-index:400;pointer-events:none;box-sizing:border-box;display:grid;place-items:center;overflow:hidden;white-space:nowrap;border:2px solid var(--accent);border-radius:8px;background:color-mix(in srgb,var(--accent) 18%,var(--panel));color:var(--ink);font-weight:600}
 .snap-ov{position:fixed;z-index:390;pointer-events:none;display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px;background:color-mix(in srgb,var(--ink) 8%,transparent)}
 .snap-ov.v{grid-template-columns:none;grid-template-rows:1fr 1fr}
 .snap-z{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:2px dashed color-mix(in srgb,var(--ink) 22%,transparent);border-radius:14px;color:var(--muted);font-size:12.5px;transition:opacity .15s}
@@ -3387,7 +3388,7 @@ const I18N_EN={'12,5':'12.5','Passt nicht auf die Seite':'Does not fit on the pa
 // 3.2
 'Geöffnete Dateien':'Open files','Nicht gespeichert':'Not saved','Tab schließen (Strg+W)':'Close tab (Ctrl+W)','Neuer Tab: Datei öffnen oder neues Blatt':'New tab: open a file or new sheet','Neuer Tab':'New tab','Leere PDF in einem neuen Tab':'Blank PDF in a new tab',
 'Diese Datei ist schon geöffnet.':'This file is already open.',
-'In neuem Fenster öffnen':'Open in new window','Das ist der einzige Tab in diesem Fenster.':'This is the only tab in this window.','Neues Fenster wird geöffnet…':'Opening new window…','Tab wird verschoben…':'Moving tab…','Das Verschieben hat zu lange gedauert. Der Tab ist im anderen Fenster geblieben.':'Moving took too long. The tab stayed in the other window.','Der Tab wurde während des Verschiebens geändert. Er bleibt hier als ungespeichertes Dokument.':'The tab was changed while it was being moved. It stays here as an unsaved document.','In anderes Fenster verschieben':'Move to another window','Fenster':'Window','Während des Diktats lässt sich kein Tab verschieben.':'A tab cannot be moved while dictation is running.','Das andere Fenster ist gerade beschäftigt. Der Tab bleibt hier.':'The other window is busy. The tab stays here.','Der Tab lässt sich nicht in das andere Fenster verschieben. Er bleibt hier.':'The tab cannot be moved into the other window. It stays here.','Bitte zuerst speichern.':'Please save first.','Der Tab ließ sich nicht verschieben.':'The tab could not be moved.','Die Datei lässt sich nicht lesen. Der Tab bleibt hier.':'The file cannot be read. The tab stays here.','Die Datei wurde von einem anderen Programm geändert. Der Tab bleibt hier.':'The file was changed by another program. The tab stays here.','Der Tab wurde währenddessen geändert. Er bleibt hier.':'The tab was changed meanwhile. It stays here.','Während ein Update installiert wird, lässt sich kein neues Fenster öffnen.':'No new window can be opened while an update is being installed.',
+'In neuem Fenster öffnen':'Open in new window','Das ist der einzige Tab in diesem Fenster.':'This is the only tab in this window.','Neues Fenster wird geöffnet…':'Opening new window…','Tab wird verschoben…':'Moving tab…','In dieses Fenster verschieben':'Move to this window','Das Verschieben hat zu lange gedauert. Der Tab ist im anderen Fenster geblieben.':'Moving took too long. The tab stayed in the other window.','Der Tab wurde während des Verschiebens geändert. Er bleibt hier als ungespeichertes Dokument.':'The tab was changed while it was being moved. It stays here as an unsaved document.','In anderes Fenster verschieben':'Move to another window','Fenster':'Window','Während des Diktats lässt sich kein Tab verschieben.':'A tab cannot be moved while dictation is running.','Das andere Fenster ist gerade beschäftigt. Der Tab bleibt hier.':'The other window is busy. The tab stays here.','Der Tab lässt sich nicht in das andere Fenster verschieben. Er bleibt hier.':'The tab cannot be moved into the other window. It stays here.','Bitte zuerst speichern.':'Please save first.','Der Tab ließ sich nicht verschieben.':'The tab could not be moved.','Die Datei lässt sich nicht lesen. Der Tab bleibt hier.':'The file cannot be read. The tab stays here.','Die Datei wurde von einem anderen Programm geändert. Der Tab bleibt hier.':'The file was changed by another program. The tab stays here.','Der Tab wurde währenddessen geändert. Er bleibt hier.':'The tab was changed meanwhile. It stays here.','Während ein Update installiert wird, lässt sich kein neues Fenster öffnen.':'No new window can be opened while an update is being installed.',
 'Bitte zuerst alle anderen Layr-Fenster schließen, dann installieren.':'Please close all other Layr windows first, then install.',
 'Nicht gespeichert. Zum Schließen ohne Speichern noch einmal auf × klicken.':'Not saved. Click × again to close without saving.',
 'Sonderzeichen':'Special characters','Sonderzeichen (Strg+Umschalt+K)':'Special characters (Ctrl+Shift+K)','Seitenwahl':'Page selector','Position der Seitenwahl':'Page selector position','Gilt nur für „Unten schwebend“. Die Seitenwahl bleibt in jedem Werkzeug bedienbar.':'Only applies to “Floating at the bottom”. The page selector stays usable in every tool.','Unten schwebend':'Floating at the bottom','In der Seitenvorschau':'In the page preview','Vorherige Seite':'Previous page','Nächste Seite':'Next page','Seitenzahl, Zahl eingeben und Enter drücken':'Page number, type a number and press Enter','Zu Seite springen (Strg+Alt+G)':'Jump to page (Ctrl+Alt+G)','Zu Seite springen (Seitenwahl)':'Jump to page (page selector)',
@@ -8894,11 +8895,21 @@ function tabRender(force){const bar=document.getElementById('tabBar');if(!bar)re
 // Tab pill: the accent line over the active tab glides to the new tab (transform only; tabRender rebuilds the tabs but keeps this element)
 var tabIndEl=null;
 function tabInd(){const bar=document.getElementById('tabBar');if(!bar)return;
+  tabBarReport(bar);
   if(!tabIndEl){tabIndEl=document.createElement('span');tabIndEl.className='tab-ind';tabIndEl.setAttribute('aria-hidden','true')}
   if(tabIndEl.parentNode!==bar){bar.prepend(tabIndEl);bar.classList.add('has-ind')}
   const on=bar.querySelector('.tab.on');if(bar.hidden||!on||!on.offsetWidth){tabIndEl.style.opacity=0;tabIndEl.dataset.on='';return}
   tabIndEl.style.top=on.offsetTop+'px';glideTo(tabIndEl,on.offsetLeft+9,on.offsetWidth-18,bar)}
 try{new ResizeObserver(()=>tabInd()).observe(document.getElementById('tabBar'))}catch(e){}
+// main needs to know where the tab bar is: a tab dragged from another window can be dropped there. The header above it can move it
+var tabBarSent='';
+function tabBarReport(bar){if(!window.werkbank||!werkbank.tabBar)return;const r=bar.getBoundingClientRect(),v=bar.hidden||!r.width?null:{x:r.left,y:r.top,width:r.width,height:r.height},s=JSON.stringify(v);
+  if(s!==tabBarSent){tabBarSent=s;werkbank.tabBar(v)}}
+try{new ResizeObserver(()=>tabBarReport(document.getElementById('tabBar'))).observe(document.querySelector('header'))}catch(e){}
+// a tab of another window is dragged over this tab bar
+if(window.werkbank&&werkbank.onDropHint)werkbank.onDropHint(on=>{let el=document.querySelector('.tab-drop');if(!on){el&&el.remove();return}
+  if(!el){el=document.createElement('div');el.className='tab-drop';el.textContent=tr('In dieses Fenster verschieben');document.body.appendChild(el)}
+  const r=document.getElementById('tabBar').getBoundingClientRect();Object.assign(el.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'})});
 // Manuelles Speichern blockiert Tab-Wechsel, bis es fertig ist
 {const sv=save;save=async(...a)=>{saveHold++;try{return await sv(...a)}finally{saveHold--}}}
 {const ss=setSaveState;setSaveState=function(...a){ss(...a);tabRender()}}
@@ -12435,13 +12446,19 @@ $('#bSplit').onclick=e=>spvMenu(e.currentTarget);
     const L=document.createElement('div');L.className='snap-z l';L.innerHTML='<b></b><span></span>';L.querySelector('b').textContent=tr(spvNarrow()?'Oben daneben':'Links daneben');L.querySelector('span').textContent=tr('Hier bearbeiten');
     const R=document.createElement('div');R.className='snap-z r';R.innerHTML='<b></b><span></span>';R.querySelector('b').textContent=tr(spvNarrow()?'Unten daneben':'Rechts daneben');R.querySelector('span').textContent=tr('Zum Ansehen und Vergleichen');
     const pv=document.createElement('div');pv.className='snap-pv';ov.append(L,R,pv);if(!leftOk(D.t))L.classList.add('off');document.body.appendChild(ov)}
-  function stop(){bar.classList.remove('dragging');bar.querySelectorAll('.tab.drag').forEach(x=>x.classList.remove('drag'));ghost&&ghost.remove();ov&&ov.remove();ghost=ov=null}
+  // outside the window the main process looks for another tab bar under the pointer (at most every 60 ms, the last position counts)
+  let overT=0,overOn=false;
+  const ghostText=d=>{ghost.textContent=!d.out||!canOut()?tabName(d.t):tr(d.over?'In dieses Fenster verschieben':TABS.length<2?'Das ist der einzige Tab in diesem Fenster.':tabSaved(d.t)?'In neuem Fenster öffnen':'Bitte zuerst speichern.')};
+  function overAsk(){if(overT)return;const d=D;overT=setTimeout(async()=>{overT=0;overOn=true;const hit=await werkbank.tabOver(true);if(D!==d||!d.out||hit===!!d.over)return;d.over=hit;ghostText(d)},60)}
+  function overEnd(){clearTimeout(overT);overT=0;if(overOn){overOn=false;werkbank.tabOver(false)}}
+  function stop(){overEnd();bar.classList.remove('dragging');bar.querySelectorAll('.tab.drag').forEach(x=>x.classList.remove('drag'));ghost&&ghost.remove();ov&&ov.remove();ghost=ov=null}
   const cancel=()=>{if(D&&D.on)stop();D=null};
   bar.addEventListener('pointerdown',e=>{if(e.button!==0||e.target.closest('.tx'))return;const el=e.target.closest('.tab');const t=el&&TABS.find(x=>x.id===el.dataset.id);if(!t)return;D={t,x:e.clientX,y:e.clientY,id:e.pointerId,on:false,z:''}});
   addEventListener('pointermove',e=>{if(!D||e.pointerId!==D.id)return;if(!(e.buttons&1)){cancel();return}   // released where the page did not notice
     if(!D.on){if(Math.hypot(e.clientX-D.x,e.clientY-D.y)<7)return;start()}
     e.preventDefault();const out=outside(e);
-    if(out!==!!D.out){D.out=out;ghost.classList.toggle('out',out);ghost.textContent=!out||!canOut()?tabName(D.t):tr(TABS.length<2?'Das ist der einzige Tab in diesem Fenster.':tabSaved(D.t)?'In neuem Fenster öffnen':'Bitte zuerst speichern.')}
+    if(out!==!!D.out){D.out=out;D.over=false;ghost.classList.toggle('out',out);ghostText(D)}
+    if(out&&werkbank.tabOver&&tabSaved(D.t))overAsk();else overEnd();
     ghostAt(e);if(out){ov.hidden=true;D.z='';return}
     const br=bar.getBoundingClientRect();
     if(e.clientY<br.bottom+6){ov.hidden=true;D.z='';
@@ -12451,7 +12468,7 @@ $('#bSplit').onclick=e=>spvMenu(e.currentTarget);
       return}
     ov.hidden=false;const z=zone(e);D.z=z==='left'&&!leftOk(D.t)?'':z;ov.dataset.z=D.z},true);
   const end=e=>{if(!D)return;const d=D;D=null;if(!d.on)return;justDragged=Date.now();stop();
-    if(outside(e)){if(canOut()){werkbank.tabDrop();tabMove(d.t,true)}return}
+    if(outside(e)){if(canOut())werkbank.tabDrop().then(into=>tabMove(d.t,true,into||undefined));return}
     if(d.z==='right')spvSnapRight(d.t);else if(d.z==='left')spvSnapLeft(d.t)};
   addEventListener('pointerup',end,true);addEventListener('pointercancel',cancel,true);
   addEventListener('keydown',e=>{if(e.key==='Escape'&&D&&D.on){e.preventDefault();e.stopImmediatePropagation();D=null;stop()}},true);

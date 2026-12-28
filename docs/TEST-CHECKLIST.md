@@ -193,6 +193,13 @@ Windows-Skalierung: vorab notieren (Einstellungen, Anzeige) und möglichst bei 1
 - [ ] [Windows] Dasselbe aus einem maximierten Fenster (nach oben über die Titelleiste) → neues Fenster ist nicht maximiert und ganz sichtbar, auch über der Taskleiste.
 - [ ] [Windows] Zweiter Monitor (auch links vom Hauptmonitor und mit anderer Skalierung, z. B. 100 % und 150 %) → das Fenster erscheint dort am Zeiger, richtige Größe, ganz im sichtbaren Bereich.
 - [ ] [Linux, Wayland] Tab über den Desktop und über ein anderes Programm hinausziehen → neues Fenster geht auf; Position notieren (Wayland gibt sie evtl. nicht her).
+- [ ] (3.13) Zwei oder mehr Fenster offen → Rechtsklick auf einen gespeicherten Tab → unter "In anderes Fenster verschieben" steht jedes andere Fenster mit dem Namen seiner vorderen Datei; die Wahl verschiebt PDF-, Markdown- und Word-Tabs dorthin. Ungespeicherte Tabs sind grau mit "Bitte zuerst speichern.".
+- [ ] (3.13) Fenster nebeneinander → Tab auf die Tab-Leiste des anderen Fensters ziehen: dort erscheint hervorgehoben "In dieses Fenster verschieben", beim Loslassen wandert der Tab hinüber. Neben der Leiste (auch über dem anderen Fenster) losgelassen entsteht wie bisher ein neues Fenster.
+- [ ] (3.13) Dabei Esc drücken → die Hervorhebung im anderen Fenster verschwindet, nichts passiert. Ungespeicherter Tab → keine Hervorhebung, "Bitte zuerst speichern.".
+- [ ] (3.13) Einziger Tab eines Fensters auf die Leiste eines anderen ziehen → er wandert, das leere Fenster schließt sich. Daneben losgelassen → Hinweis, der Tab bleibt.
+- [ ] (3.13) Drei Fenster, zwei davon übereinander → der Tab geht in das zuletzt benutzte. Über dem eigenen Fenster wird nichts hervorgehoben. Ein minimiertes Fenster nimmt nichts an. Bekannte Grenze: Liegt ein anderes Programm über der Tab-Leiste, erkennt Layr das nicht.
+- [ ] (3.13) [Windows] Dasselbe mit zwei Monitoren (auch links vom Hauptmonitor und mit anderer Skalierung) → Hervorhebung und Ziel stimmen mit dem Mauszeiger überein.
+- [ ] (3.13) [Linux] Mit natürlichem Wayland (`LAYR_WAYLAND=1`) gibt es das Ziehen auf eine andere Leiste nicht: es entsteht ein neues Fenster, das Menü funktioniert.
 - [ ] Eine Datei, die in Fenster 1 offen ist, in Fenster 2 öffnen (Öffnen, "Zuletzt geöffnet") → "Diese Datei ist schon geöffnet", Fenster 1 kommt nach vorn. "Speichern unter", Export und Umbenennen auf diese Datei werden abgelehnt.
 - [ ] Datei doppelklicken, während zwei Fenster offen sind → sie landet im Fenster, das sie schon offen hat, sonst im zuletzt benutzten.
 - [ ] Jedes Fenster fragt beim Schließen nur nach seinen eigenen Änderungen; "Abbrechen" lässt alle Fenster offen; das letzte Fenster beendet Layr.

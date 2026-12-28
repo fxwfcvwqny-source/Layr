@@ -92,4 +92,22 @@ const run = (fsx, platform) => { const waits = []; try { u.replaceFile('t', 'x',
   const second = { x: 1920, y: 40, width: 1280, height: 680 };
   t('new window: second display smaller than the window', at(2500, 300, size, second) === '1920,40,1280,680', at(2500, 300, size, second));
   t('new window: whole numbers', at(400.4, 100.6) === '280,81,1400,900', at(400.4, 100.6)); }
+// a tab dragged onto the tab bar of another window
+{ const bar = { x: 0, y: 50, width: 600, height: 36 }, win = (id, x, y, order, b = bar) => ({ id, bounds: { x, y, width: 600, height: 500 }, bar: b, order });
+  const hit = (x, y, wins, src = 'a') => u.barHit({ x, y }, wins, src), two = [win('a', 0, 0, 2), win('b', 700, 0, 1)];
+  t('bar hit: on the bar of another window', hit(800, 60, two) === 'b');
+  t('bar hit: off the bar, outside every window, on the own window', hit(800, 200, two) === null && hit(650, 60, two) === null && hit(100, 60, two) === null);
+  const edges = [[700, 50], [1299, 85], [699, 50], [1300, 50], [700, 49], [700, 86]].map(([x, y]) => hit(x, y, two));
+  t('bar hit: left and top edge belong to the bar, right and bottom do not', String(edges) === 'b,b,,,,', edges);
+  const left = [win('a', 0, 0, 1), win('b', -1920, -200, 2)];
+  t('bar hit: negative coordinates', hit(-1900, -140, left) === 'b' && hit(-1900, -200, left) === null && hit(-1921, -140, left) === null);
+  const over = [win('a', 0, 0, 3), win('b', 700, 0, 1), win('c', 700, 0, 2)];
+  t('bar hit: overlap, the window focused last wins', hit(800, 60, over) === 'c' && hit(800, 60, [over[0], { ...over[1], order: 4 }, over[2]]) === 'b');
+  t('bar hit: a window in front hides the bar behind it', hit(800, 60, [two[0], two[1], win('c', 700, -100, 5)]) === null);
+  t('bar hit: the source wins where it covers, even when focused earlier', hit(800, 60, [win('a', 750, 0, 1), win('b', 700, 0, 2)]) === null && hit(720, 60, [win('a', 750, 0, 1), win('b', 700, 0, 2)]) === 'b');
+  t('bar hit: a window without a bar takes nothing', hit(800, 60, [two[0], win('b', 700, 0, 1, null)]) === null);
+  t('bar hit: a bar reported larger than the window counts only inside it', hit(1350, 60, [two[0], win('b', 700, 0, 1, { x: -50, y: 0, width: 5000, height: 5000 })]) === null);
+  t('bar rect: only finite positive numbers', !!u.barRect(bar) && [null, 'x', {}, { ...bar, x: '0' }, { ...bar, y: NaN }, { ...bar, width: Infinity }, { ...bar, height: 0 }, { ...bar, width: -1 }].every(r => u.barRect(r) === null) && JSON.stringify(u.barRect({ ...bar, extra: 1 })) === JSON.stringify(bar));
+  const w = u.nativeWayland, env = { WAYLAND_DISPLAY: 'wayland-0' };
+  t('native Wayland: only on Linux with a Wayland display and without the X11 switch', w('linux', env, '') && w('linux', env, 'wayland') && !w('linux', env, 'x11') && !w('linux', {}, '') && !w('win32', env, '')); }
 process.exit(bad ? 1 : 0);

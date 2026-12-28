@@ -9,7 +9,7 @@ const REPO = 'fxwfcvwqny-source/Layr';   // öffentliche Seite für Downloads un
 const STORE = process.windowsStore === true || process.env.LAYR_STORE_TEST === '1' || (process.platform === 'linux' && require('fs').existsSync('/.flatpak-info')); // Flatpak: Updates kommen über Flathub
 const path = require('path');
 const fs = require('fs');
-const { placeWindow, moveNoReplace, replaceFile, OPEN_MAX, openQueue, restorePrevious, replaceDir } = require('./mainutil.js');
+const { barRect, barHit, nativeWayland, placeWindow, moveNoReplace, replaceFile, OPEN_MAX, openQueue, restorePrevious, replaceDir } = require('./mainutil.js');
 // Linux: Einstellungen und Zwischenspeicher immer im selben Ordner wie bisher (.deb und AppImage teilen sie sich)
 if (process.platform === 'linux') { try { app.setPath('userData', path.join(app.getPath('appData'), 'PDF-Werkbank')); } catch (e) {} }
 
@@ -17,6 +17,7 @@ if (process.platform === 'linux') { try { app.setPath('userData', path.join(app.
 const CTX = new Map();
 let frontCtx = null;                // the window that had the focus last: files of a second start go there
 const earlyOpens = [];              // files of a second start that arrive before the first window exists
+let focusCount = 0;                 // order of focus: where windows overlap, a dragged tab goes to the one focused last
 function newContext(win, file) {
   const ctx = { win,
     id: crypto.randomBytes(9).toString('hex'),   // names this window to the other pages (tab-windows)
@@ -45,6 +46,9 @@ function newContext(win, file) {
     initialData: null, initialSig: null,   // bytes of initialFile when they were already read (moved tab), and the signature they were read with
     dead: false,                    // crashed twice: no automatic reload, never the target of a second start
     held: false,                    // second-start files wait while the close question is open
+    bar: null,                      // tab bar rectangle as the page reports it (barRect)
+    over: null,                     // window that shows the drop hint for a tab dragged out of this one
+    focused: ++focusCount,
     lastCrash: 0 };
   // a second start hands its file over here; the ticket is made at delivery, after a page load has cleared the old ones
   // The queue holds only the path: the file may be saved while it waits (close question), so its bytes are read at delivery
@@ -78,7 +82,7 @@ const sendAll = (ch, ...a) => { for (const { win } of CTX.values()) if (!win.isD
 // the tab bar of every page shows as soon as there is a second window to move a tab into
 const countWindows = () => sendAll('windows', CTX.size);
 const disarmMic = () => { for (const x of CTX.values()) x.micArmed = false; };
-const focusWin = ctx => { const { win } = ctx; frontCtx = ctx; if (win.isMinimized()) win.restore(); win.focus(); };
+const focusWin = ctx => { const { win } = ctx; frontCtx = ctx; ctx.focused = ++focusCount; if (win.isMinimized()) win.restore(); win.focus(); };
 
 // ---------- Sicherheit ----------
 // Alle Renderer laufen in der Sandbox (außer jemand startet Layr ausdrücklich mit --no-sandbox, z. B. als root in Tests).
@@ -306,9 +310,9 @@ function createWindow(file, saved = false, data = null, sig = null, place = null
   const wc = win.webContents;
   CTX.set(wc, ctx); frontCtx = ctx;
   // a closed window holds no file any more; a model import ends with it; files it had not opened yet go to another window
-  win.on('closed', () => { CTX.delete(wc); countWindows(); if (frontCtx === ctx) frontCtx = [...CTX.values()].pop() || null; if (asrJob && asrJob.owner === ctx) asrCancel(); handOver(ctx); });
+  win.on('closed', () => { dropHint(ctx, null); CTX.delete(wc); countWindows(); if (frontCtx === ctx) frontCtx = [...CTX.values()].pop() || null; if (asrJob && asrJob.owner === ctx) asrCancel(); handOver(ctx); });
   for (const f of earlyOpens.splice(0)) ctx.opens.push(f);
-  win.on('focus', () => { frontCtx = ctx; });
+  win.on('focus', () => { frontCtx = ctx; ctx.focused = ++focusCount; });
   win.loadFile(path.join(__dirname, 'web', 'index.html'));
   win.on('close', e => { if (ctx.allowClose) return; e.preventDefault(); handleClose(ctx); });
   if (CLOSE_HANG_TEST) win.webContents.once('did-finish-load', () => setTimeout(() => win.close(), 1500)); // test hook: request a close
@@ -321,7 +325,7 @@ function createWindow(file, saved = false, data = null, sig = null, place = null
   // Seite abgestürzt (weißes Fenster): Grund festhalten und dieselbe Datei neu laden.
   // Die Beschriftungen kommen aus dem Zwischenspeicher zurück.
   win.webContents.on('render-process-gone', (_e, d) => {
-    crashLog(`Seite abgestürzt: ${d.reason} (Code ${d.exitCode})`); ctx.opens.setReady(false); ctx.micArmed = false;
+    crashLog(`Seite abgestürzt: ${d.reason} (Code ${d.exitCode})`); ctx.opens.setReady(false); ctx.micArmed = false; ctx.bar = null; dropHint(ctx, null);
     setTimeout(copyLatestDump, 2500);
     const move = ctx.moveIn;
     // a claimed PDF is the active tab by now: the reload shows the window's own document again, not an empty sheet
@@ -359,6 +363,9 @@ if (WIN_TEST) handle('win-test', (ctx, cmd, file) => {
   if (cmd === 'close') { setImmediate(() => ctx.win.close()); return true; }
   if (cmd === 'closeAll') { setImmediate(closeAll); return true; }
   if (cmd === 'front') return ctx === frontCtx;
+  if (cmd === 'bounds') { if (file) ctx.win.setContentBounds(JSON.parse(file)); return ctx.win.getContentBounds(); }
+  if (cmd === 'focus') { focusWin(ctx); return true; }
+  if (cmd === 'show' || cmd === 'hide') { ctx.win[cmd](); return true; }
   if (cmd === 'place') { const at = screen.getCursorScreenPoint(); return { win: ctx.win.getNormalBounds(), at, area: screen.getDisplayNearestPoint(at).workArea }; }
   if (cmd === 'installing') { installStarted = file === '1'; return true; }
   if (cmd === 'moveInto') { const m = ctx.move, n = [...CTX.values()].find(x => x !== ctx); ctx.move = null; return m && m.id && m.t === file && n ? moveInto(ctx, m, n, false) : null; }   // into the other window, which no menu offers yet
@@ -368,7 +375,7 @@ if (WIN_TEST) handle('win-test', (ctx, cmd, file) => {
 handle('initial-file', ctx => {
   const { opens } = ctx;
   if (ctx.moveIn && ctx.moveIn.t) ctx.moveIn.end(false);   // reloaded: the page that was told about the moved tab is gone
-  ctx.mdGen++; ctx.move = null; ctx.dead = false; ctx.micArmed = false; ctx.draftsSeen.clear(); ctx.DOCS.clear(); ctx.MDS.clear(); ctx.activeTab = null; ctx.TICKETS.clear();   // Seite neu geladen (Start oder nach Absturz): Tabs beginnen von vorn
+  dropHint(ctx, null); ctx.mdGen++; ctx.move = null; ctx.dead = false; ctx.micArmed = false; ctx.draftsSeen.clear(); ctx.DOCS.clear(); ctx.MDS.clear(); ctx.activeTab = null; ctx.TICKETS.clear();   // Seite neu geladen (Start oder nach Absturz): Tabs beginnen von vorn
   opens.setReady(false); setImmediate(() => opens.setReady(true));   // the page listens before it asks; deliver waiting files after this answer
   countWindows();
   if (!ctx.initialFile) return null;
@@ -419,7 +426,6 @@ const pathKey = p => { const r = realOf(p) || path.resolve(p); return crypto.cre
 handle('doc-key', ctx => { const p = ctx.savedPath || ctx.currentFile; return p ? pathKey(p) : ''; });
 // Move a saved tab into its own window: the page asks for a ticket, closes the tab, then trades the ticket for the window. No path ever reaches the page.
 // The file is read here, while the tab is still there: if that fails, nothing is closed. No new window while an update is being installed.
-listen('tab-drop', ctx => { ctx.dropAt = screen.getCursorScreenPoint(); });   // at once: the pointer moves on while the ticket is made
 // Target of a move: another window that is there to take a tab. None while either side is already part of a handover (A->B and B->A would wait for each other).
 const inHandover = x => !!x.moveIn || [...CTX.values()].some(y => y.moveIn && y.moveIn.from === x);
 const moveTarget = (ctx, id) => {
@@ -428,6 +434,28 @@ const moveTarget = (ctx, id) => {
   const wc = n.win.webContents;
   return wc.isCrashed() || wc.isLoading() || !n.opens.ready() || inHandover(ctx) || inHandover(n) ? null : n;
 };
+// A tab dragged over the tab bar of another window moves there. The page only says that it drags outside itself; where the pointer is, main asks
+const WAYLAND = nativeWayland(process.platform, process.env, app.commandLine.getSwitchValue('ozone-platform'));
+// test hook (unpackaged only): <LAYR_MD_TEST_DIR>/cursor.txt stands in for the pointer position "x y"
+function cursorPoint() {
+  if (WIN_TEST && MD_TEST_DIR) try { const [x, y] = fs.readFileSync(path.join(MD_TEST_DIR, 'cursor.txt'), 'utf8').split(' ').map(Number); return { x, y }; } catch (e) {}
+  return screen.getCursorScreenPoint();
+}
+function dropTarget(ctx, at) {
+  if (WAYLAND) return null;
+  const wins = [...CTX.values()].filter(x => !x.win.isDestroyed() && x.win.isVisible() && !x.win.isMinimized())
+    .map(x => ({ id: x.id, bounds: x.win.getContentBounds(), bar: x.bar, order: x.focused }));
+  return moveTarget(ctx, barHit(at, wins, ctx.id));
+}
+// the hint in the target of the drag that comes from ctx (n null: none)
+function dropHint(ctx, n) {
+  const o = ctx.over; if (o === n) return; ctx.over = n;
+  for (const [x, on] of [[o, false], [n, true]]) if (x && !x.win.isDestroyed()) x.win.webContents.send('drop-hint', on);
+}
+listen('tab-bar', (ctx, r) => { ctx.bar = barRect(r); });
+handle('tab-over', (ctx, on) => { const n = on === true ? dropTarget(ctx, cursorPoint()) : null; dropHint(ctx, n); return !!n; });
+// at once: the pointer moves on while the ticket is made. The answer: id of the window the tab was dropped on, '' for none
+handle('tab-drop', ctx => { ctx.dropAt = cursorPoint(); dropHint(ctx, null); const n = dropTarget(ctx, ctx.dropAt); return n ? n.id : ''; });
 // the other windows by id and file name only: the front tab as the page reports it; a page that cannot answer in time is named after one of its files
 handle('tab-windows', ctx => Promise.all([...CTX.values()].filter(x => x !== ctx).map(async x => {
   const front = await askRenderer(x, 'window.__wbTitle ? window.__wbTitle() : ""', 500);

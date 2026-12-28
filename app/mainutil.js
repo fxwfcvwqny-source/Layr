@@ -67,4 +67,20 @@ function placeWindow(at, size, area) {
   const fit = (v, lo, room) => Math.round(Math.max(lo, Math.min(v, lo + room)));
   return { x: fit(at.x - 120, area.x, area.width - width), y: fit(at.y - 20, area.y, area.height - height), width, height };
 }
-module.exports = { placeWindow, moveNoReplace, replaceFile, OPEN_MAX, openQueue, restorePrevious, replaceDir };
+// A tab dragged over the tab bar of another window. The bar is reported by the page (pixels inside its content area): anything else is null.
+function barRect(r) {
+  const v = r ? [r.x, r.y, r.width, r.height] : [];
+  return v.length && v.every(Number.isFinite) && v[2] > 0 && v[3] > 0 ? { x: v[0], y: v[1], width: v[2], height: v[3] } : null;
+}
+// Id of the window whose tab bar is at the pointer. wins: { id, bounds: content area on screen, bar: barRect or null, order: higher = focused later },
+// visible windows only. The window the drag comes from wins wherever it covers, else the one focused last; a bar counts only inside its content area
+function barHit(at, wins, source) {
+  const inside = (p, r) => p.x >= r.x && p.x < r.x + r.width && p.y >= r.y && p.y < r.y + r.height;
+  const under = wins.filter(w => inside(at, w.bounds));
+  if (under.some(w => w.id === source)) return null;
+  const top = under.sort((a, b) => b.order - a.order)[0];
+  return top && top.bar && inside({ x: at.x - top.bounds.x, y: at.y - top.bounds.y }, top.bar) ? top.id : null;
+}
+// Native Wayland gives no usable screen positions of pointer and windows. ozone: the --ozone-platform switch
+const nativeWayland = (platform, env, ozone) => platform === 'linux' && !!env.WAYLAND_DISPLAY && ozone !== 'x11';
+module.exports = { barRect, barHit, nativeWayland, placeWindow, moveNoReplace, replaceFile, OPEN_MAX, openQueue, restorePrevious, replaceDir };

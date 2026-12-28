@@ -846,6 +846,103 @@ try {
   ok('Menu: the tab bar goes again when the second window is closed', J(after) === J([false, 1]), after);
   }
 
+  // a tab dragged onto the tab bar of another window (the pointer position comes from a test hook)
+  {
+  await kill(); fs.rmSync(draftDir, { recursive: true, force: true });
+  for (const n of ['a.pdf', 'b.pdf']) fs.writeFileSync(D(n), orig);
+  for (const n of ['one.md', 'two.md']) fs.writeFileSync(D(n), n + ' original\n');
+  const hook = (w, cmd, arg) => w.ev(`werkbank.winTest(${J(cmd)},${J(arg)})`);
+  const ready = `document.getElementById('langDlg').hidden=true;flip(false)`;
+  const NAME = `const nameOf=t=>t.md?t.md.name:t===TAB?S.name:t.snap&&t.snap.name,byName=n=>TABS.find(t=>nameOf(t)===n);`;
+  const all = w => w.run(`${NAME}return TABS.map(nameOf)`);
+  const place = (w, x, y) => hook(w, 'bounds', J({ x, y, width: 600, height: 500 }));
+  const point = (x, y) => fs.writeFileSync(D('cursor.txt'), `${Math.round(x)} ${Math.round(y)}`);
+  // a point on the tab bar of a window, or dy pixels below the bar
+  const onBar = async (w, dy = 0, fx = 0.8) => { const b = await hook(w, 'bounds'), r = await w.run(`await w(200);const r=document.getElementById('tabBar').getBoundingClientRect();return[r.x,r.y,r.width,r.height]`); point(b.x + r[0] + r[2] * fx, b.y + r[1] + r[3] / 2 + dy); };
+  const hint = w => w.run(`const h=document.querySelector('.tab-drop');return h?h.textContent:''`);
+  // drags a tab out of the right edge of its window and holds it there; drop(how) ends the drag
+  const hold = async (w, name) => {
+    const g = await w.run(`${NAME}const r=document.querySelector('.tab[data-id="'+byName(${J(name)}).id+'"]').getBoundingClientRect();window.__t=[];if(!window.__o){window.__o=toast;toast=(t,...a)=>{__t.push(t);return __o(t,...a)}}return[r.x+20,r.y+r.height/2,innerWidth+200,innerHeight/2]`);
+    const m = (type, x, y, buttons) => w.cdp('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' && !buttons ? 'none' : 'left', buttons, clickCount: type === 'mouseMoved' ? 0 : 1 });
+    await m('mouseMoved', g[0], g[1], 0); await m('mousePressed', g[0], g[1], 1);
+    for (let i = 1; i <= 10; i++) { await m('mouseMoved', g[0] + (g[2] - g[0]) * i / 10, g[1] + (g[3] - g[1]) * i / 10, 1); await sleep(20); }
+    await sleep(400);
+    const label = await w.run(`const g=document.querySelector('.tab-ghost');return g&&g.textContent`);
+    return { label, drop: async (how = '') => {
+      if (how === 'esc') await w.cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+      if (how === 'lost') { await m('mouseMoved', 300, 200, 0); await sleep(50); }
+      await m('mouseReleased', g[2], g[3], 0); await w.run('await w(1500);while(tabBusy)await w(50)');
+    } };
+  };
+  const HINT = /^(In dieses Fenster verschieben|Move to this window)$/;
+  const a = await start(D('a.pdf')); await a.run(ready); await a.open('one.md'); await a.open('two.md');
+  await hook(a, 'open', D('b.pdf')); const b = await attach(); await b.run(ready);
+  await place(a, 0, 0); await place(b, 650, 0);
+
+  await onBar(b);
+  let h = await hold(a, 'one.md');
+  const shown = [h.label, await hint(b), await hint(a)];
+  ok('Drag to window: the target shows the hint over its tab bar', HINT.test(shown[0]) && HINT.test(shown[1]) && shown[2] === '', shown);
+  await onBar(b, 150); await a.cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 900, y: 260, button: 'left', buttons: 1 }); await sleep(400);
+  const offBar = [await hint(b), await a.run(`return document.querySelector('.tab-ghost').textContent`)];
+  ok('Drag to window: off the bar the hint goes', offBar[0] === '' && /neuem Fenster|new window/.test(offBar[1]), offBar);
+  await onBar(b); await a.cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 900, y: 250, button: 'left', buttons: 1 }); await sleep(400);
+  await h.drop();
+  const moved = [await all(a), await all(b), await hint(b), await count(2)];
+  ok('Drag to window: dropped on the bar the tab moves there', J(moved) === J([['a.pdf', 'two.md'], ['b.pdf', 'one.md'], '', 2]), moved);
+
+  for (const how of ['esc', 'lost']) {
+    await onBar(b); h = await hold(a, 'two.md'); const before = await hint(b);
+    await h.drop(how);
+    const r = [before, await hint(b), await all(a), await count(2)];
+    ok(`Drag to window: ${how === 'esc' ? 'Esc' : 'a lost release'} removes the hint and moves nothing`, HINT.test(r[0]) && r[1] === '' && J(r.slice(2)) === J([['a.pdf', 'two.md'], 2]), r);
+  }
+  await a.run(`type(md('two.md'),'typed\\n')`);
+  await onBar(b); h = await hold(a, 'two.md'); const un = [h.label, await hint(b)];
+  await h.drop(); un.push(await a.ev('__t'), await all(a), await count(2));
+  ok('Drag to window: an unsaved tab is refused, no hint', /zuerst speichern|save first/.test(un[0]) && un[1] === '' && un[2].some(x => /zuerst speichern|save first/.test(x)) && J(un.slice(3)) === J([['a.pdf', 'two.md'], 2]), un);
+  await a.run(`md('two.md').md.ta.value='two.md original\\n';md('two.md').md.ta.dispatchEvent(new Event('input'));await w(300)`);
+
+  // overlap: a third window exactly over the second one; hidden windows and the covering source take nothing
+  await hook(a, 'open'); const c = await attach(); await c.run(ready); await place(c, 650, 0);
+  const over = async () => { const x = await hold(a, 'two.md'); const r = [await hint(b), await hint(c)].map(t => (HINT.test(t) ? 1 : 0)); await x.drop('esc'); return r; };
+  await onBar(b);
+  await hook(c, 'focus'); const o1 = await over();
+  await hook(b, 'focus'); const o2 = await over();
+  await hook(b, 'hide'); const o3 = await over();
+  await hook(c, 'hide'); const o4 = await over();
+  await hook(b, 'show'); await hook(c, 'show'); await place(b, 650, 0); await place(c, 650, 0);
+  ok('Drag to window: the window focused last wins, hidden windows take nothing', J([o1, o2, o3, o4]) === J([[0, 1], [1, 0], [0, 1], [0, 0]]), [o1, o2, o3, o4]);
+  await hook(c, 'close'); await count(2);
+  await place(a, 500, 0); await onBar(b, 0, 0.5); h = await hold(a, 'two.md'); const covered = await hint(b); await h.drop('esc'); await place(a, 0, 0);
+  ok('Drag to window: where the source covers the other bar there is no target', covered === '', covered);
+
+  // beside the bar, over the other window: a new window as before
+  await onBar(b, 150); h = await hold(a, 'two.md'); await h.drop();
+  const torn = await attach(); await torn.run('while(!mds().length)await w(100)');
+  const beside = [await all(a), await all(b), await torn.run('return mds()'), await count(3)];
+  ok('Drag to window: dropped beside the bar a new window opens as before', J(beside) === J([['a.pdf'], ['b.pdf', 'one.md'], ['two.md'], 3]), beside);
+  await hook(torn, 'close'); await count(2);
+
+  // the only tab: stays when dropped elsewhere, moves onto another bar and its window closes
+  point(3000, 3000); h = await hold(a, 'a.pdf'); await h.drop();
+  const only = [h.label, await a.ev('__t'), await all(a), await count(2)];
+  ok('Drag to window: the only tab dropped elsewhere stays, with a hint', /einzige Tab|only tab/.test(only[0]) && only[1].some(x => /einzige Tab|only tab/.test(x)) && J(only.slice(2)) === J([['a.pdf'], 2]), only);
+  // the source crashes while it drags: the hint goes
+  await hook(a, 'open', null); const s = await attach(); await s.run(ready); await s.open('two.md'); await place(s, 0, 0);
+  await onBar(b); await hold(s, 'two.md'); const was = await hint(b);
+  s.send('Page.crash', {}); await sleep(3000);
+  const crashed = [was, await hint(b)];
+  ok('Drag to window: a crash of the source removes the hint', HINT.test(crashed[0]) && crashed[1] === '', crashed);
+  known.delete(s.id); const s2 = await attach(false); await hook(s2, 'close'); await count(2);
+
+  await onBar(b); h = await hold(a, 'a.pdf'); const lastLabel = h.label;
+  await h.drop().catch(() => {});   // the source window closes after the move
+  const left = await count(1);
+  ok('Drag to window: the only tab moves onto another bar and its window closes', HINT.test(lastLabel) && left === 1 && (await all(b)).includes('a.pdf') && (await hint(b)) === '', [lastLabel, left, await all(b)]);
+  fs.rmSync(D('cursor.txt'));
+  }
+
   // second start and close all while a window asks "save changes?"
   await kill();
   for (const n of ['a.pdf', 'b.pdf', 'c.pdf', 'd.pdf']) fs.writeFileSync(D(n), orig);
