@@ -40,6 +40,7 @@ function newContext(win, file) {
     moveIn: null,                   // the other side, in the window the tab goes to: { p, id, from: context of the window it leaves, fresh: the window was opened for it, t: its open ticket, end(ok) } until the file is open here
     moveFailed: false,              // the move into this window failed while "close all" was asking: closed once that is cancelled
     leaveUntil: 0,                  // the last tab just moved away: until then the page may ask for its window to close
+    givenUp: null,                  // tab of a given-up PDF handover that the page may still show (password prompt)
     expired: null,                  // ticket of a handover into this window that was given up: the page drops it without a message
     initialData: null, initialSig: null,   // bytes of initialFile when they were already read (moved tab), and the signature they were read with
     dead: false,                    // crashed twice: no automatic reload, never the target of a second start
@@ -324,7 +325,9 @@ function createWindow(file, saved = false, data = null, sig = null, place = null
     setTimeout(copyLatestDump, 2500);
     const move = ctx.moveIn;
     // a claimed PDF is the active tab by now: the reload shows the window's own document again, not an empty sheet
-    const own = move && move.pdf && move.claimed && ctx.activeTab === move.tab ? ctx.DOCS.get(ctx.prevTab) : null;
+    // the same after the wait has ended: the tab of the given-up handover has no file, the page may still ask for its password
+    const lost = move && move.pdf && move.claimed ? move.tab : !ctx.currentFile && !ctx.savedPath ? ctx.givenUp : null;
+    const own = lost && ctx.activeTab === lost ? ctx.DOCS.get(ctx.prevTab) : null;
     if (move && move.fresh) { ctx.allowClose = true; move.end(false); if (!win.isDestroyed()) win.destroy(); return; }   // the new window of a move: the tab stays where it was
     if (move) move.end(false);   // a window that was there before: only the handover is given up, then it reloads as usual
     if (own) { ctx.DOCS.delete(ctx.prevTab); ctx.activeTab = ctx.prevTab; ctx.currentFile = own.c; ctx.savedPath = own.s; ctx.curSig = own.g; }
@@ -513,8 +516,9 @@ function moveInto(ctx, m, n, fresh) {
     let timer = setTimeout(gone, MOVE_WAIT_MS);
     // PDF only: the target's active tab (tab) now holds the file, until tab-moved; a failed move takes it away again
     v.claim = tab => {
-      v.claimed = true; v.tab = tab; clearTimeout(timer); timer = setTimeout(gone, MOVE_CLAIM_MS);
-      v.undo = () => { if (n.activeTab === tab) n.savedPath = n.currentFile = n.curSig = null; else n.DOCS.delete(tab); };
+      v.claimed = true; v.tab = tab; clearTimeout(timer);
+      timer = setTimeout(() => { if (!n.win.isDestroyed() && !n.win.webContents.isCrashed()) n.win.webContents.send('move-expired', v.t); gone(); }, MOVE_CLAIM_MS);
+      v.undo = () => { n.givenUp = tab; if (n.activeTab === tab) n.savedPath = n.currentFile = n.curSig = null; else n.DOCS.delete(tab); };
     };
     n.moveIn = v;
     if (!fresh) focusWin(n);   // a password prompt of the target must be visible

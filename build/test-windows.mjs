@@ -688,18 +688,40 @@ try {
   const r9 = [await pdfs(fr), await pdfs(to), await to.run('return [S.name,!!S.crypt]'), await holds(fr, 'lock.pdf')];
   ok('Move PDF: a password entered after 35 s still moves the tab', waiting[0] === 0 && waiting[1].includes('lock.pdf') && J(m9) === J([1, []]) && J(r9) === J([['p1.pdf'], ['own.pdf', 'lock.pdf'], ['lock.pdf', true], true]), [waiting, m9, r9]);
 
-  // the answer comes after the wait has ended (test hook shortens it): one owner, the source
-  env.LAYR_MOVE_CLAIM_MS = '4000';
-  ({ to, fr, id } = await setup(['p1.pdf', 'lock.pdf']));
-  delete env.LAYR_MOVE_CLAIM_MS;
+  // the wait ends while the target asks for the password (test hook shortens it): one owner, the source
+  const TOASTS = `if(!window.__o){window.__o=toast;toast=(t,...a)=>{__t.push(t);return __o(t,...a)}}window.__t=[];`;
+  const expire = async (stub) => {
+    env.LAYR_MOVE_CLAIM_MS = '4000';
+    ({ to, fr, id } = await setup(['p1.pdf', 'lock.pdf']));
+    delete env.LAYR_MOVE_CLAIM_MS;
+    if (stub) await to.ev('moveExpired=()=>{}');   // a prompt that stays open, as if the page had not heard of the end
+    await protect(fr); await to.run(TOASTS);
+    await move(fr, 'lock.pdf', id); await prompt(to); const m = await moved(fr);
+    await sleep(1000);
+    return m;
+  };
+  const owners = async () => [await pdfs(fr), await pdfs(to), await to.run('return [S.name,tabBusy]'), await holds(to, 'lock.pdf'), await holds(fr, 'lock.pdf')];
+  const source = J([['p1.pdf', 'lock.pdf'], ['own.pdf'], ['own.pdf', false], true, false]);
+  const m10 = await expire(false);
+  const shut = await to.ev(`document.getElementById('pwDlg').hidden`), said = await to.ev('__t'), r10 = await owners();
+  ok('Move PDF: the password prompt is closed when the wait ends, with a message, the source stays the only owner',
+    m10[1].some(x => notMoved.test(x)) && shut && said.length === 1 && /zu lange gedauert|took too long/.test(said[0]) && J(r10) === source, [m10, shut, said, r10]);
+  await expire(true); await answer(to, 'secret123'); await sleep(2500);
+  const late = await to.ev('__t'), r11 = await owners();
+  ok('Move PDF: a late answer is dropped by the target without a message', J(late) === J([]) && J(r11) === source, [late, r11]);
+  await expire(true); to.send('Page.crash', {}); await sleep(3000); known.delete(to.id); to = await attach();
+  const r12 = [await pdfs(to), await to.run('return S.name'), await holds(fr, 'own.pdf'), await holds(to, 'lock.pdf')];
+  ok('Move PDF: a target that crashes after the wait has ended shows its own document again', J(r12) === J([['own.pdf'], 'own.pdf', true, true]), r12);
+
+  // the only tab is changed while the other window takes the file: it stays, as a document without a path
+  ({ to, fr, id } = await setup(['lock.pdf']));
   await protect(fr);
-  await move(fr, 'lock.pdf', id); await prompt(to); const m10 = await moved(fr);
-  await to.run(`if(!window.__o){window.__o=toast;toast=(t,...a)=>{__t.push(t);return __o(t,...a)}}window.__t=[];`);
-  await answer(to, 'secret123'); await sleep(2500);
-  const late = await to.ev('__t');
-  ok('Move PDF: the given-up handover is dropped without a message in the target', J(late) === J([]), late);
-  const r10 = [await pdfs(fr), await pdfs(to), await to.run('return [S.name,tabBusy]'), await holds(to, 'lock.pdf'), await holds(fr, 'lock.pdf')];
-  ok('Move PDF: a late answer is dropped by the target, the source stays the only owner', m10[1].some(x => notMoved.test(x)) && J(r10) === J([['p1.pdf', 'lock.pdf'], ['own.pdf'], ['own.pdf', false], true, false]), [m10, r10]);
+  await move(fr, 'lock.pdf', id); await prompt(to);
+  await fr.run(`S.pages[0].objs.push({type:'rect',x:20,y:20,w:60,h:40,color:'#000000',width:2});redraw(0);markDirty()`);
+  await answer(to, 'secret123'); const m13 = await moved(fr);
+  const r13 = [await pdfs(fr), await fr.run('return [!!S.isNew,S.savedName,S.dirty,S.pages[0].objs.length]'), await pdfs(to), await holds(fr, 'lock.pdf'), await count(2)];
+  ok('Move PDF: a change that arrives during the move stays in the source as an unsaved document',
+    m13[1].some(x => /während des Verschiebens|while it was being moved/.test(x)) && J(r13) === J([['lock.pdf'], [true, null, true, 1], ['own.pdf', 'lock.pdf'], true, 2]), [m13, r13]);
 
   // the target is closed or crashes while it asks for the password
   for (const how of ['crash', 'close']) {

@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-m5e0SunIXvMVWf2VWQLv4BdWI4TvCzCu9Iw4euMlyRA=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-pAV2wZlUCrX0u8opYNuDWgmCe5bjrfT7cd8Q5tpNqD4=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -3387,7 +3387,7 @@ const I18N_EN={'12,5':'12.5','Passt nicht auf die Seite':'Does not fit on the pa
 // 3.2
 'Geöffnete Dateien':'Open files','Nicht gespeichert':'Not saved','Tab schließen (Strg+W)':'Close tab (Ctrl+W)','Neuer Tab: Datei öffnen oder neues Blatt':'New tab: open a file or new sheet','Neuer Tab':'New tab','Leere PDF in einem neuen Tab':'Blank PDF in a new tab',
 'Diese Datei ist schon geöffnet.':'This file is already open.',
-'In neuem Fenster öffnen':'Open in new window','Das ist der einzige Tab in diesem Fenster.':'This is the only tab in this window.','Neues Fenster wird geöffnet…':'Opening new window…','Tab wird verschoben…':'Moving tab…','In anderes Fenster verschieben':'Move to another window','Fenster':'Window','Während des Diktats lässt sich kein Tab verschieben.':'A tab cannot be moved while dictation is running.','Das andere Fenster ist gerade beschäftigt. Der Tab bleibt hier.':'The other window is busy. The tab stays here.','Der Tab lässt sich nicht in das andere Fenster verschieben. Er bleibt hier.':'The tab cannot be moved into the other window. It stays here.','Bitte zuerst speichern.':'Please save first.','Der Tab ließ sich nicht verschieben.':'The tab could not be moved.','Die Datei lässt sich nicht lesen. Der Tab bleibt hier.':'The file cannot be read. The tab stays here.','Die Datei wurde von einem anderen Programm geändert. Der Tab bleibt hier.':'The file was changed by another program. The tab stays here.','Der Tab wurde währenddessen geändert. Er bleibt hier.':'The tab was changed meanwhile. It stays here.','Während ein Update installiert wird, lässt sich kein neues Fenster öffnen.':'No new window can be opened while an update is being installed.',
+'In neuem Fenster öffnen':'Open in new window','Das ist der einzige Tab in diesem Fenster.':'This is the only tab in this window.','Neues Fenster wird geöffnet…':'Opening new window…','Tab wird verschoben…':'Moving tab…','Das Verschieben hat zu lange gedauert. Der Tab ist im anderen Fenster geblieben.':'Moving took too long. The tab stayed in the other window.','Der Tab wurde während des Verschiebens geändert. Er bleibt hier als ungespeichertes Dokument.':'The tab was changed while it was being moved. It stays here as an unsaved document.','In anderes Fenster verschieben':'Move to another window','Fenster':'Window','Während des Diktats lässt sich kein Tab verschieben.':'A tab cannot be moved while dictation is running.','Das andere Fenster ist gerade beschäftigt. Der Tab bleibt hier.':'The other window is busy. The tab stays here.','Der Tab lässt sich nicht in das andere Fenster verschieben. Er bleibt hier.':'The tab cannot be moved into the other window. It stays here.','Bitte zuerst speichern.':'Please save first.','Der Tab ließ sich nicht verschieben.':'The tab could not be moved.','Die Datei lässt sich nicht lesen. Der Tab bleibt hier.':'The file cannot be read. The tab stays here.','Die Datei wurde von einem anderen Programm geändert. Der Tab bleibt hier.':'The file was changed by another program. The tab stays here.','Der Tab wurde währenddessen geändert. Er bleibt hier.':'The tab was changed meanwhile. It stays here.','Während ein Update installiert wird, lässt sich kein neues Fenster öffnen.':'No new window can be opened while an update is being installed.',
 'Bitte zuerst alle anderen Layr-Fenster schließen, dann installieren.':'Please close all other Layr windows first, then install.',
 'Nicht gespeichert. Zum Schließen ohne Speichern noch einmal auf × klicken.':'Not saved. Click × again to close without saving.',
 'Sonderzeichen':'Special characters','Sonderzeichen (Strg+Umschalt+K)':'Special characters (Ctrl+Shift+K)','Seitenwahl':'Page selector','Position der Seitenwahl':'Page selector position','Gilt nur für „Unten schwebend“. Die Seitenwahl bleibt in jedem Werkzeug bedienbar.':'Only applies to “Floating at the bottom”. The page selector stays usable in every tool.','Unten schwebend':'Floating at the bottom','In der Seitenvorschau':'In the page preview','Vorherige Seite':'Previous page','Nächste Seite':'Next page','Seitenzahl, Zahl eingeben und Enter drücken':'Page number, type a number and press Enter','Zu Seite springen (Strg+Alt+G)':'Jump to page (Ctrl+Alt+G)','Zu Seite springen (Seitenwahl)':'Jump to page (page selector)',
@@ -8839,7 +8839,9 @@ const tabSaved=t=>{const m=t.md;if(t.kind==='md')return !!m&&!tabDirty(t)&&!(m.p
 // (without a neighbour it stays in front until then). By that time the main process has forgotten it here, so removing it cannot drop a draft of the other window
 async function tabMoveDoc(t,ticket){const k=TABS.indexOf(t),n=t===TAB?TABS[k+1]||TABS[k-1]:null;
   try{if(n){await tabSwitch_(n);if(TAB!==n){await werkbank.tabWindow('');return false}}
-    const r=await werkbank.tabWindow(ticket);if(r===true){await(t.kind==='md'?mdClose:tabRemove_)(t,TABS.indexOf(t));return true}
+    const rev=S.rev,r=await werkbank.tabWindow(ticket);
+    if(r===true&&t===TAB&&t.kind!=='md'&&S.rev!==rev){S.isNew=true;S.savedName=null;markDirty();return 'changed'}   // the other window has the file without this change: keep it here, without a path
+    if(r===true){await(t.kind==='md'?mdClose:tabRemove_)(t,TABS.indexOf(t));return true}
     if(r==='busy'){if(n&&TABS.includes(t))await tabSwitch_(t);return r}
   }catch(e){console.error(e)}
   if(n&&TABS.includes(t))await tabSwitch_(t);return false}
@@ -8860,7 +8862,7 @@ function tabMove(t,dropped,into){
   try{const r=await werkbank.tabTicket(t.id,dropped,into);
     if(typeof r!=='string')msg=!r?'Bitte zuerst speichern.':r.error==='busy'?TAB_BUSY:r.error==='install'?'Während ein Update installiert wird, lässt sich kein neues Fenster öffnen.':r.error==='target'?'Der Tab lässt sich nicht in das andere Fenster verschieben. Er bleibt hier.':r.error==='changed'?'Die Datei wurde von einem anderen Programm geändert. Der Tab bleibt hier.':'Die Datei lässt sich nicht lesen. Der Tab bleibt hier.';
     else if(!tabSaved(t)||(act&&S.rev!==rev)){msg='Der Tab wurde währenddessen geändert. Er bleibt hier.';await werkbank.tabWindow('')}   // the ticket holds the old bytes: drop it
-    else if(t.kind==='md'||into!==undefined){const m=await tabMoveDoc(t,r);gone=last&&m===true;msg=m===true?'':m==='busy'?TAB_BUSY:'Der Tab ließ sich nicht verschieben.'}
+    else if(t.kind==='md'||into!==undefined){const m=await tabMoveDoc(t,r);gone=last&&m===true;msg=m===true?'':m==='changed'?'Der Tab wurde während des Verschiebens geändert. Er bleibt hier als ungespeichertes Dokument.':m==='busy'?TAB_BUSY:'Der Tab ließ sich nicht verschieben.'}
     else{let removed=false;
       try{removed=await tabRemove_(t,TABS.indexOf(t))!==false;if(!removed){msg='Der Tab ließ sich nicht verschieben.';await werkbank.tabWindow('')}}catch(e){console.error(e);msg='Der Tab ließ sich nicht verschieben.';await werkbank.tabWindow('')}
       if(removed&&!await werkbank.tabWindow(r))msg='Diese Datei lässt sich nicht öffnen.'}
@@ -12624,6 +12626,10 @@ addEventListener('afterprint',()=>{if(document.documentElement.classList.contain
 // The first one waits until the start is through (blank sheet, restored drafts), so it ends up in front
 let startDone,openChain=new Promise(r=>{startDone=r}),closeAsked=false; // closeAsked: main shows the "save changes?" question
 if(window.werkbank&&werkbank.onCloseAsk)werkbank.onCloseAsk(v=>{closeAsked=v;if(!v){recOff=false;recPut()}});   // false: the window stays open; a cancelled discard has already dropped the snapshots
+// the wait for a moved tab has ended: a password prompt still open for it is closed, the window it comes from has kept the tab
+let moveTicket=null;
+function moveExpired(t){const d=$('#pwDlg');if(t!==moveTicket||d.hidden||d._ah)return;$('#pwNo').click();toast(tr('Das Verschieben hat zu lange gedauert. Der Tab ist im anderen Fenster geblieben.'),1)}
+if(window.werkbank&&werkbank.onMoveExpired)werkbank.onMoveExpired(t=>moveExpired(t));
 function openSecond(name,bytes,ticket){return openChain=openChain.then(async()=>{
   // a refused gate (busy, or a save that does not finish) keeps the file in the queue
   for(let ran=false,told=false;!ran;){while(tabBusy||rbBusy||dsBusy||OCR.busy||closeAsked){   // text recognition would give up on a tab switch: wait for it
@@ -12632,7 +12638,7 @@ function openSecond(name,bytes,ticket){return openChain=openChain.then(async()=>
   else await tabGate(()=>{ran=true;return tabOpenWith(async()=>{let move=false;if(ticket&&werkbank.tabClaim){const r=await werkbank.tabClaim(ticket);if(r&&(r.dup||r.gone))return r;if(!r){toast(tr('Diese Datei lässt sich nicht öffnen.'));return false}move=r.move} // without a path on the main side a later save would go elsewhere
     if(!move)return tabLoad(new Uint8Array(bytes),name);
     // a tab moved from another window: that one keeps it until this document is shown; a refused confirmation drops it here
-    let ok=false,loaded=false;try{ok=loaded=await tabLoad(new Uint8Array(bytes),name)}finally{ok=await werkbank.tabMoved(ticket,ok)}return !ok&&loaded?{gone:true}:ok})});if(!ran)await tabSleep(500)}}).catch(e=>console.error(e))}
+    let ok=false,loaded=false;moveTicket=ticket;try{ok=loaded=await tabLoad(new Uint8Array(bytes),name)}finally{moveTicket=null;ok=await werkbank.tabMoved(ticket,ok)}return !ok&&loaded?{gone:true}:ok})});if(!ran)await tabSleep(500)}}).catch(e=>console.error(e))}
 if(window.werkbank)werkbank.onOpen(openSecond);
 setColor(S.color,true);setTool('select');buildCats();updUndo();
 async function openBlank(){
