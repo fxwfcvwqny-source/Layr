@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-PeW3FEC/xDWEeOmiqfbHzmajdUlVNnmYuzl7UXXpy9U=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-QSbTeGoVwqXqDBxC1s3PwISJwZPb9SCWR6L9YbDVtN8=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -5359,7 +5359,7 @@ function markDirty(){try{spvDocChanged()}catch(e){}try{rdBar()}catch(e){}try{if(
 // S.recHold={sigs,touched} belongs to one document (tabCapture keeps it), a save ends it. sigs: the restored state and the file without the objects (undo); a click that changes nothing also calls markDirty, so the content counts
 const recSig=js=>{const c=S.cards||{},f=S.form||{},i=S.formInit||{};return JSON.stringify([js,S.notes||'',S.tasks||[],[c.own||[],c.box||{},c.st||{}],Object.keys(f).filter(k=>f[k]!==i[k]).map(k=>[k,f[k]]),S.fp,S.crypt?[!!S.crypt.pw,S.crypt.P]:0])};
 const recHeld=()=>!!S.recHold&&(!S.recHold.touched||S.recHold.sigs.includes(recSig(snapshot())));
-function saveRun(){saveT=0;if(S.sample||crNoStore()||recOff)return;try{recWrite(S,snapshot())}catch(e){}}
+function saveRun(){saveT=0;if(tabMoving){saveT=setTimeout(saveRun,400);return}if(S.sample||crNoStore()||recOff)return;try{recWrite(S,snapshot())}catch(e){}}
 function recWrite(d,js){const k=snapKey(d);localStorage.setItem(k,js);if(d.recB)localStorage.setItem(k+':b',JSON.stringify({b:d.recB,notes:d.notes||'',tasks:d.tasks||[]}));else localStorage.removeItem(k+':b')}   // a ':b' of an earlier saved version does not belong to this snapshot
 function saveFlush(){if(saveT){clearTimeout(saveT);saveRun()}}   // run the pending recovery-snapshot write now (before S is parked or replaced)
 
@@ -6655,7 +6655,7 @@ async function autoSaveNow(){
   const tab=TAB;
   try{const rev=S.rev,cr=S.crypt,b0=S.bytes,raw=await buildOutput(),out=await crSeal(raw,cr);drawErrNotify();if(TAB!==tab)return false;
     if(S.bytes!==b0){scheduleAutoSave();setSaveState();return false}
-    const r=await werkbank.autoSave(outName(),out,S.isNew,tab&&tab.id),pk=typeof r==='string'&&!S.pk?await docPk():'';if(TAB!==tab)return!!r&&!r.ro&&!r.ext&&!r.later;
+    const r=await werkbank.autoSave(outName(),out,S.isNew,tab&&tab.id),pk=typeof r==='string'&&(!S.pk||S.isNew)?await docPk():'';if(TAB!==tab)return!!r&&!r.ro&&!r.ext&&!r.later;
     if(r&&r.later){scheduleAutoSave();setSaveState();return false}
     if(r&&r.ext){if(r.first)toast(tr('Diese Datei wurde außerhalb von Layr geändert. Automatisches Speichern überschreibt sie nicht. Mit „Speichern“ entscheidest du, was passiert.'),1);if(tab)tab.extPaused=true;setSaveState();return false}
     if(r&&r.ro){if(!S.roTold){S.roTold=1;toast(`„${r.ro}“ ist schreibgeschützt und wurde nicht überschrieben. Mit „Speichern unter“ sicherst du eine Kopie.`,1)}setSaveState();return false}
@@ -8847,7 +8847,7 @@ async function tabMoveDoc(t,ticket){const k=TABS.indexOf(t),n=t===TAB?TABS[k+1]|
   }catch(e){console.error(e)}
   if(n&&TABS.includes(t))await tabSwitch_(t);return false}
 // the PDF in front stays as a document of its own: no path and no saved version, recovery data under its own key (the entries of the file stay, they belong to the other window now)
-function tabOwnCopy(){S.isNew=true;S.savedName=null;S.pk='';S.recB='';S.recOld=[];S.recHold=null;
+function tabOwnCopy(){S.isNew=true;S.savedName=null;S.pk='copy-'+crypto.randomUUID();S.recB='';S.recOld=[];S.recHold=null;
   try{if(!S.sample&&!crNoStore()){localStorage.setItem(storeKey()+':notes',S.notes||'');localStorage.setItem(storeKey()+':tasks',JSON.stringify(S.tasks||[]))}}catch(e){}
   markDirty()}
 const TAB_BUSY='Das andere Fenster ist gerade beschäftigt. Der Tab bleibt hier.';

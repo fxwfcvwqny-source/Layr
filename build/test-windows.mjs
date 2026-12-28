@@ -728,9 +728,9 @@ try {
     const file = auto ? 'p3.pdf' : 'p1.pdf';   // two names: the data of the first copy stays in the profile
     ({ to, fr, id } = await setup([file]));
     await to.ev('window.__load=tabLoad;tabLoad=async(...a)=>{await new Promise(r=>setTimeout(r,4000));return __load(...a)}');   // the target takes its time
-    await fr.run(`${auto ? 'flip(true);' : ''}S.notes='kept note';localStorage.setItem(storeKey()+':notes','kept note');window.__old=storeKey()`);
+    await fr.run(`${auto ? "flip(true);S.notes='kept note';localStorage.setItem(storeKey()+':notes','kept note');" : ''}window.__old=storeKey()`);
     await move(fr, file, id); await sleep(1500);
-    await fr.run(`S.pages[0].objs.push({type:'rect',x:20,y:20,w:60,h:40,color:'#000000',width:2});redraw(0);markDirty()`);
+    await fr.run(`${auto ? '' : "S.notes='kept note';"}S.pages[0].objs.push({type:'rect',x:20,y:20,w:60,h:40,color:'#000000',width:2});redraw(0);markDirty()`);   // without automatic saving the note is new too
     const m = await moved(fr); await sleep(4000);
     const said = m[1].some(x => /als eigene Kopie|a copy of its own/.test(x));
     if (auto) {
@@ -738,9 +738,15 @@ try {
       ok('Move PDF: changed during the move with automatic saving on, the tab is saved as a copy and says so', said && !!c[0] && c[0] !== file && c[2] === false && fs.readFileSync(D(file)).equals(orig) && (await pdfs(to)).join() === `own.pdf,${file}`, [m, c]);
     } else {
       const k = await fr.run(`await w(600);return [__old,storeKey(),localStorage.getItem(__old+':notes'),localStorage.getItem(storeKey()+':notes'),JSON.parse(localStorage.getItem(storeKey())||'[]').length]`);
+      // nothing of the kept copy shows up in the file in the target: as handed over, after a tab switch, after closing and opening it again
+      const shown = () => to.run(`await w(600);return [S.name,S.pages[0].objs.length,S.notes||'']`);
+      const seen = [await shown()];
+      await to.run(`${PDF}await tabSwitch(pdf('own.pdf'));await tabSwitch(pdf(${J(file)}))`); seen.push(await shown());
+      await to.run(`${PDF}await tabClose(pdf(${J(file)}))`); await load(to, file); seen.push(await shown());
+      ok('Move PDF: nothing of the kept copy shows up in the file in the target, also after a tab switch and after reopening', J(seen) === J(Array(3).fill([file, 0, ''])), seen);
       const inTarget = await to.run(`S.pages[0].objs.push({type:'rect',x:100,y:100,w:60,h:40,color:'#000000',width:2});redraw(0);markDirty();return await save(false)`);
       const after = await fr.run(`return [localStorage.getItem(storeKey()+':notes'),JSON.parse(localStorage.getItem(storeKey())||'[]').length]`);
-      ok('Move PDF: the kept copy has its own recovery key, its snapshot survives saving in the target', said && k[0] !== k[1] && J(k.slice(2)) === J(['kept note', 'kept note', 1]) && inTarget === true && J(after) === J(['kept note', 1]), [m, k, inTarget, after]);
+      ok('Move PDF: the kept copy has its own recovery key, its snapshot survives saving in the target', said && k[0] !== k[1] && J(k.slice(2)) === J([null, 'kept note', 1]) && inTarget === true && J(after) === J(['kept note', 1]), [m, k, inTarget, after]);
     }
   }
 
