@@ -531,6 +531,7 @@ try {
   let to = await start(D('a.pdf')); await to.run(`document.getElementById('langDlg').hidden=true;flip(false)`); await to.open('keep.md');
   await to.ev(`werkbank.winTest('open')`);
   const fr = await attach(); await fr.open('first.md'); await fr.open('last.md');
+  await fr.ev('window.__leave=tabLeave;tabLeave=()=>{}');   // the source stays for the checks below
   const id = (await fr.ev('werkbank.tabWindows()'))[0].id;
   const move = name => `window.__mv=0;tabMove(md(${J(name)}),false,${J(id)}).then(()=>{__mv=1});`;
   const moved = async () => { for (let i = 0; i < 90 && !(await fr.ev('__mv')); i++) await sleep(500); await sleep(1000); return await fr.ev('__mv'); };
@@ -623,6 +624,7 @@ try {
   };
 
   let { to, fr, id } = await setup(['p1.pdf', 'p2.pdf', 'p3.pdf']);
+  await fr.ev('window.__leave=tabLeave;tabLeave=()=>{}');   // the source stays for the check below
   // p3 is in front, with a note and an annotation, saved
   const made = await fr.run(`const t=document.getElementById('ntText');t.value='moved note';t.dispatchEvent(new Event('input'));S.pages[0].objs.push({type:'rect',x:20,y:20,w:60,h:40,color:'#000000',width:2});redraw(0);markDirty();await w(200);ntFlush();return [await save(false),S.pages[0].objs.length]`);
   await move(fr, 'p3.pdf', id); const m1 = await moved(fr);
@@ -639,7 +641,9 @@ try {
   ok('Move PDF: a tab in the background changes windows', J(r2) === J([[1, []], ['p2.pdf'], ['own.pdf', 'p3.pdf', 'p1.pdf'], true]), r2);
   await move(fr, 'p2.pdf', id); const m3 = await moved(fr);
   const r3 = [m3, await fr.run('return [TABS.length,!!S.isNew]'), await pdfs(to), await holds(fr, 'p2.pdf'), await count(2)];
-  ok('Move PDF: the only tab may go, the window stays with an empty sheet', J(r3) === J([[1, []], [1, true], ['own.pdf', 'p3.pdf', 'p1.pdf', 'p2.pdf'], true, 2]), r3);
+  ok('Move PDF: the only tab may go, the window shows an empty sheet', J(r3) === J([[1, []], [1, true], ['own.pdf', 'p3.pdf', 'p1.pdf', 'p2.pdf'], true, 2]), r3);
+  await fr.ev('__leave()'); const again = await count(1);
+  ok('Move PDF: the request to close counts only right after the handover, and only once', again === 1, again);
 
   // Markdown in front of the source; a tab with unsaved changes; a file changed by another program
   ({ to, fr, id } = await setup(['p1.pdf', 'p2.pdf']));
@@ -742,6 +746,46 @@ try {
   const front = await label(); await neu.run('await tabSwitch(TABS.find(t=>!t.md))'); const sheet = [await label(), await neu.run('return S.name')];
   await neu.run('window.__wbTitle=undefined'); const fallback = await label();
   ok('Move target: a window is named after its front tab, without a report after its new document', !!word && front === word && sheet[0] === sheet[1] && fallback === word, [word, front, sheet, fallback]);
+  }
+
+  // the window whose last tab moved away closes, unless something else is going on or open there
+  {
+  const open2 = async file => {
+    await kill(); fs.rmSync(draftDir, { recursive: true, force: true });
+    for (const n of ['a.pdf', 'b.pdf']) fs.writeFileSync(D(n), orig);
+    for (const n of ['one.md', 'two.md']) fs.writeFileSync(D(n), n + '\n');
+    const to = await start(D('b.pdf')); await to.run(`document.getElementById('langDlg').hidden=true;flip(false)`);
+    await to.ev(`werkbank.winTest('open',${J(file || null)})`);
+    const fr = await attach(); await fr.run(`document.getElementById('langDlg').hidden=true;flip(false)`);
+    return { to, fr, id: (await fr.ev('werkbank.tabWindows()'))[0].id };
+  };
+  const go = (w, tab, id) => w.ev(`setTimeout(()=>tabMove(${tab},false,${J(id)}),50)`);
+  const arrived = async (w, code) => { for (let i = 0; i < 40 && !(await w.run(code)); i++) await sleep(250); return !!(await w.run(code)); };
+  for (const kind of ['Markdown', 'PDF']) {
+    let { to, fr, id } = await open2(kind === 'PDF' ? D('a.pdf') : null);
+    if (kind === 'Markdown') { await fr.open('one.md'); await fr.run(`for(const x of TABS.filter(x=>!x.md))await tabClose(x)`); }
+    const only = await fr.run('return TABS.length');
+    await go(fr, 'TAB', id);
+    const n = await count(1), there = await arrived(to, kind === 'Markdown' ? `return !!md('one.md')` : `return S.name==='a.pdf'`);
+    ok(`Move: the window whose last tab (${kind}) moved away closes`, only === 1 && n === 1 && there, [only, n, there]);
+  }
+  // a model import runs in the source: it stays open
+  let { to, fr, id } = await open2();
+  await fr.open('one.md'); await fr.run(`for(const x of TABS.filter(x=>!x.md))await tabClose(x)`);
+  fs.writeFileSync(D('hold-import'), ''); await fr.ev(`window.__job=werkbank.asrImport('whisper-turbo');0`); await sleep(1500);
+  await go(fr, 'TAB', id); await arrived(to, `return !!md('one.md')`); await sleep(3000);
+  const kept = [await count(2), await fr.run('return [TABS.length,!!TAB.md,!!S.isNew]')];
+  ok('Move: a window that imports a speech model stays, with its empty sheet', J(kept) === J([2, [1, false, true]]), kept);
+  await fr.ev('werkbank.asrCancel()'); await fr.ev('__job'); fs.rmSync(D('hold-import'));
+  // a request without a handover does nothing
+  await fr.ev('werkbank.tabLeave()'); await sleep(2000);
+  ok('Move: a request to close without a handover is ignored', (await count(2)) === 2);
+  // something else is unsaved on the empty sheet by the time the request comes
+  await fr.open('two.md'); await fr.run(`for(const x of TABS.filter(x=>!x.md))await tabClose(x);window.__leave=tabLeave;tabLeave=()=>{}`);
+  await fr.run(`await tabMove(md('two.md'),false,${J(id)});const t=document.getElementById('ntText');t.value='new note';t.dispatchEvent(new Event('input'));ntFlush();__leave();werkbank.tabLeave()`);
+  await sleep(2500);
+  const noted = [await count(2), await fr.run('return [S.notes,closeAsked]')];
+  ok('Move: with something new on the empty sheet the window stays, without a question', J(noted) === J([2, ['new note', false]]), noted);
   }
 
   // second start and close all while a window asks "save changes?"

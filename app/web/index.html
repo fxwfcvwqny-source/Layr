@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-d1rjjiyz675R1hc3c5QsfiA2cSW4rPbuz+nGiyEH6P8=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-tcL8nkuozRI5A9uWfxA7Ec3A2W0ZKSw/ql4Q9EjNbO8=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -8850,20 +8850,23 @@ window.__wbTitle=()=>String((TAB&&TAB.kind==='md'?TAB.md&&TAB.md.name:S.name)||'
 function tabMove(t,dropped,into){
   // before the gate: it closes the editor the dictation writes into
   if(DICT.on||DICT.busy||DICT.pending){toast(tr('Während des Diktats lässt sich kein Tab verschieben.'));return Promise.resolve(false)}
+  let gone=false;   // the last tab of this window went into another one
   return tabGate(async()=>{armOff();lnPreOff();
   if(TABS.indexOf(t)<0)return;if(TABS.length<2&&into===undefined){toast(tr('Das ist der einzige Tab in diesem Fenster.'));return}   // the last tab may go to an existing window: an empty sheet stays
   if(!tabSaved(t)){toast(tr('Bitte zuerst speichern.'));return}   // checked again: the menu may be older than the tab
-  const inert=document.body.inert,act=t===TAB,rev=S.rev;let msg='',told=false;tabMoving=true;document.body.inert=true;
+  const inert=document.body.inert,act=t===TAB,rev=S.rev,last=TABS.length===1;let msg='',told=false;tabMoving=true;document.body.inert=true;
   const wait=into===undefined?'Neues Fenster wird geöffnet…':'Tab wird verschoben…',slow=setTimeout(()=>{told=true;toast(wait)},300);
   try{const r=await werkbank.tabTicket(t.id,dropped,into);
     if(typeof r!=='string')msg=!r?'Bitte zuerst speichern.':r.error==='busy'?TAB_BUSY:r.error==='install'?'Während ein Update installiert wird, lässt sich kein neues Fenster öffnen.':r.error==='target'?'Der Tab lässt sich nicht in das andere Fenster verschieben. Er bleibt hier.':r.error==='changed'?'Die Datei wurde von einem anderen Programm geändert. Der Tab bleibt hier.':'Die Datei lässt sich nicht lesen. Der Tab bleibt hier.';
     else if(!tabSaved(t)||(act&&S.rev!==rev)){msg='Der Tab wurde währenddessen geändert. Er bleibt hier.';await werkbank.tabWindow('')}   // the ticket holds the old bytes: drop it
-    else if(t.kind==='md'||into!==undefined){const m=await tabMoveDoc(t,r);msg=m===true?'':m==='busy'?TAB_BUSY:'Der Tab ließ sich nicht verschieben.'}
+    else if(t.kind==='md'||into!==undefined){const m=await tabMoveDoc(t,r);gone=last&&m===true;msg=m===true?'':m==='busy'?TAB_BUSY:'Der Tab ließ sich nicht verschieben.'}
     else{let removed=false;
       try{removed=await tabRemove_(t,TABS.indexOf(t))!==false;if(!removed){msg='Der Tab ließ sich nicht verschieben.';await werkbank.tabWindow('')}}catch(e){console.error(e);msg='Der Tab ließ sich nicht verschieben.';await werkbank.tabWindow('')}
       if(removed&&!await werkbank.tabWindow(r))msg='Diese Datei lässt sich nicht öffnen.'}
   }finally{clearTimeout(slow);tabMoving=false;document.body.inert=inert}
-  if(msg)toast(tr(msg));else if(told){const h=$('.toast');if(h&&h.textContent===tr(wait))animHide(h)}})}
+  if(msg)toast(tr(msg));else if(told){const h=$('.toast');if(h&&h.textContent===tr(wait))animHide(h)}}).then(r=>{if(gone)tabLeave();return r})}
+// the window shows its empty sheet now and asks to close; it stays when anything else is open here
+function tabLeave(){if(TABS.length===1&&TAB.kind!=='md'&&tabPristine()&&!SPV.on&&werkbank.tabLeave)werkbank.tabLeave()}
 function tabRender(force){const bar=document.getElementById('tabBar');if(!bar)return;
   const info=TABS.map(t=>[t.id,t.kind==='md'?(t.md&&t.md.name)||'':(t===TAB?S.name:t.snap&&t.snap.name)||'',tabDirty(t),t===TAB,t.kind==='md',!!(t.md&&t.md.ro)]);const sig=JSON.stringify(info);if(!force&&sig===tabSig)return;tabSig=sig;
   bar.hidden=TABS.length<2&&!TABS.some(t=>t.kind==='md');bar.textContent='';

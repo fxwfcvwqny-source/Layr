@@ -39,6 +39,7 @@ function newContext(win, file) {
     dropAt: null,                   // mouse pointer when a tab was dropped outside the window
     moveIn: null,                   // the other side, in the window the tab goes to: { p, id, from: context of the window it leaves, fresh: the window was opened for it, t: its open ticket, end(ok) } until the file is open here
     moveFailed: false,              // the move into this window failed while "close all" was asking: closed once that is cancelled
+    leaveUntil: 0,                  // the last tab just moved away: until then the page may ask for its window to close
     expired: null,                  // ticket of a handover into this window that was given up: the page drops it without a message
     initialData: null, initialSig: null,   // bytes of initialFile when they were already read (moved tab), and the signature they were read with
     dead: false,                    // crashed twice: no automatic reload, never the target of a second start
@@ -460,6 +461,16 @@ handle('tab-ticket', async (ctx, id, dropped, into) => {
   ctx.move = { t: crypto.randomBytes(9).toString('hex'), p, data, sig, saved: !!d.s, at };
   return ctx.move.t;
 });
+// After the last tab moved into another window: the page, which now shows an empty sheet, asks for its window to close.
+// Only right after such a handover, only when nothing is left here, and through the normal close path.
+const canLeave = ctx => CTX.size > 1 && !ctx.win.isDestroyed() && !ctx.closing && !(asrJob && asrJob.owner === ctx) && !inHandover(ctx) &&
+  !ctx.currentFile && !ctx.savedPath && !ctx.MDS.size && ![...ctx.DOCS.values()].some(d => d.c || d.s);
+listen('tab-leave', async ctx => {
+  const until = ctx.leaveUntil; ctx.leaveUntil = 0;
+  if (!(Date.now() < until) || !canLeave(ctx)) return;
+  const st = await pageState(ctx);
+  if (st && !st.dirty && !await pageBusy(ctx) && canLeave(ctx)) handleClose(ctx);
+});
 // a dropped tab opens at the pointer, as large as the window it comes from (not maximised); null: the usual place
 const dropPlace = (ctx, m) => m.at ? placeWindow(m.at, ctx.win.getNormalBounds(), screen.getDisplayNearestPoint(m.at).workArea) : null;
 // one ticket, one try: any call drops the bytes kept for it
@@ -491,6 +502,7 @@ function moveInto(ctx, m, n, fresh) {
     const gone = () => v.end(false);
     v.end = ok => {
       if (n.moveIn !== v) return; n.moveIn = null; clearTimeout(timer); n.win.removeListener('closed', gone); if (!ok && v.undo) v.undo(); res(ok);
+      if (ok && !fresh) ctx.leaveUntil = Date.now() + 30000;
       if (ok) return;
       if (!fresh) { n.TICKETS.delete(v.t); n.expired = v.t; }
       else if (!n.win.isDestroyed()) { n.moveFailed = true; n.win.close(); }
@@ -1610,6 +1622,8 @@ handle('asr-install', (_ctx, id) => asrRunJob(id, async (job, part) => {
 handle('asr-import', (ctx, id) => asrRunJob(id, async (job, part) => {
   const { win } = ctx, { size, file } = job.m;
   const bad = code => Object.assign(new Error(code), { importRead: code === 'read' });
+  // test hook (unpackaged only): while <dir>/hold-import exists the import just runs, until it is canceled
+  if (WIN_TEST && MD_TEST_DIR) { const hold = path.join(MD_TEST_DIR, 'hold-import'); if (fs.existsSync(hold)) { while (fs.existsSync(hold) && !job.canceled) await new Promise(r => setTimeout(r, 50)); throw Object.assign(new Error('canceled'), { canceled: true }); } }
   let src = ASR_IMPORT_TEST;
   if (!src) {
     const r = await dialog.showOpenDialog(!win.isDestroyed() ? win : undefined, { title: T('Modell aus Datei laden'), properties: ['openFile'], filters: [{ name: T('Modellpaket') + ' (' + file + ')', extensions: ['bz2'] }] });
