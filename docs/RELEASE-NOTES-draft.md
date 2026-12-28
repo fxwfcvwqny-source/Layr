@@ -1,3 +1,7 @@
+# Layr 3.13.0 (unreleased)
+
+- Word: the text of a letter goes around text frames (address block, information block) instead of running underneath them.
+
 # Layr 3.12.0 (unreleased)
 
 ## Highlights

@@ -250,6 +250,9 @@ Windows-Skalierung: vorab notieren (Einstellungen, Anzeige) und möglichst bei 1
 - [ ] Ungespeicherten Word-Tab mit "×" (zweimal) oder beim Beenden mit "Nicht speichern" verwerfen → nach dem Neustart kommt nichts zurück.
 - [ ] Word-Dokument mit Hoch- und Querformat → "Als PDF exportieren" → gleiche Seitenzahl und -größen wie am Bildschirm; Web- und Mail-Links funktionieren, andere Links sind nicht klickbar.
 
+## 20. Word: Textrahmen (3.13)
+- [ ] Brief mit Anschrift- und Infoblock in Textrahmen (.docx) öffnen → Betreff und Text laufen um die Blöcke herum, nicht darunter (Lesen und Bearbeiten); in den Betreff klicken und tippen, Enter drücken → bleibt so. "Als PDF exportieren" sieht gleich aus; "Kopie speichern" und in Word öffnen → Rahmen und Text unverändert an ihrem Platz.
+
 ## Bekannte Grenzen (bitte nicht melden)
 - Gedrehter Text hat achsenparallele Hervorhebung; Texthintergrund und Wortformatierung fehlen bei gestapeltem Text.
 - Zuschneiden blendet nur aus, das ganze Bild bleibt in der Datei (Schwärzen entfernt endgültig).

@@ -342,6 +342,35 @@ try {
   ok('Export never overwrites an open file; a cancelled dialog writes nothing', /anderen Tab/.test(x3) && x4 === '' && fs.readFileSync(D('aus.pdf')).equals(before), [x3, x4]);
   ok('Export loads nothing from the network', net2.length === 0, net2);
   }
+  // ---- text frames (address block, information block): the body text goes around them
+  {
+  await run(`for(const t of TABS.slice())if(t.md)await tabClose(t);return 1`);
+  const fr = (t, x, y, wd) => PP(R(t), `<w:framePr w:w="${wd}" w:hSpace="141" w:wrap="around" w:vAnchor="page" w:hAnchor="page" w:x="${x}" w:y="${y}"/>`);
+  const letter = docx(['Anschrift Eins', 'Anschrift Zwei', 'Anschrift Drei', 'Anschrift Vier', 'Anschrift Fuenf'].map(t => fr(t, 1417, 1700, 4800)).join('') +
+    ['Info Eins', 'Info Zwei', 'Info Drei'].map(t => fr(t, 7090, 2000, 3400)).join('') + Array.from({ length: 14 }, (_, i) => PP(R('Rumpfzeile ' + (i + 1) + ' des Briefes.'))).join('') + BODY);   // BODY: uses the picture of the package
+  // body lines that lie under a frame, and whether a click on such a line would reach it
+  const under = pane => run(`const h=TAB.md.${pane},f=[...h.querySelectorAll('.page-box [data-docx-text-frame]')].map(e=>e.getBoundingClientRect());let n=0,miss=0,lines=0;
+    for(const p of h.querySelectorAll('.page-content p')){if(p.closest('[data-docx-text-frame]')||!/Rumpfzeile/.test(p.textContent))continue;const g=document.createRange();g.selectNodeContents(p);
+      for(const r of g.getClientRects()){if(r.width<2)continue;lines++;if(f.some(q=>r.left<q.right-1&&r.right>q.left+1&&r.top<q.bottom-1&&r.bottom>q.top+1))n++}
+      p.scrollIntoView({block:'center'});const r=g.getClientRects()[0],e=document.elementFromPoint(r.left+3,r.top+r.height/2);if(!e||!p.contains(e))miss++}
+    h.scrollTop=0;return{frames:f.length,lines,under:n,miss,floats:h.querySelectorAll('[data-layr-wrap]').length}`);
+  const clear = u => u.frames === 2 && u.lines >= 14 && u.under === 0 && u.miss === 0 && u.floats === 2;
+  await openWord('rahmen.docx', letter); await viewed(); const r1 = await under('pg'); await shot('frame-read');
+  ok('Reading view: body text goes around the text frames', clear(r1), r1);
+  await edit(); await sleep(300); const r2 = await under('ew'); await shot('frame-edit');
+  ok('Edit mode: body text goes around the text frames and can be clicked', clear(r2), r2);
+  pick('rahmen-gleich.docx'); await run(`return await mdSaveCur(false)`); const s0 = changed(letter, fs.readFileSync(D('rahmen-gleich.docx')));
+  await clickAt('Rumpfzeile 3', 0); await typeText('BETREFF '); await press('Enter', 'Enter', 13, 0, '\r'); await sleep(500); const r3 = await under('ew');
+  ok('Edit mode: typing and Enter next to a frame keep the text around it', r3.frames === 2 && r3.under === 0 && r3.floats === 2, r3);
+  pick('rahmen-kopie.docx'); await run(`return await mdSaveCur(false)`); const b = fs.readFileSync(D('rahmen-kopie.docx')), xml = partsOf(b).get('word/document.xml');
+  ok('The wrapping is never written into the Word file', s0.length === 0 && J(changed(letter, b)) === '["word/document.xml"]' && /BETREFF/.test(textOf(b)) && !/layr|shape-outside/i.test(xml), [s0, changed(letter, b)]);
+  pick('rahmen.pdf'); await run(`await dxePdf(TAB);return 1`); await sleep(2000);
+  const pdf = await run(`const d=await pdfjsLib.getDocument({data:Uint8Array.from(atob('${fs.readFileSync(D('rahmen.pdf')).toString('base64')}'),c=>c.charCodeAt(0))}).promise,p=await d.getPage(1),H=p.getViewport({scale:1}).height;
+    return{pages:d.numPages,items:(await p.getTextContent()).items.filter(i=>i.str.trim()).map(i=>[i.str,i.transform[4],H-i.transform[5]])}`);
+  // the frames in points from the top left of the sheet: x 70.85 to 310.85 from y 85, x 354.5 to 524.5 from y 100
+  const hidden = pdf.items.filter(([t, x, y]) => !/Anschrift|Info|Kopfzeile/.test(t) && ((x > 70 && x < 309 && y > 90 && y < 150) || (x > 355 && x < 522 && y > 105 && y < 140)));
+  ok('The exported PDF keeps the text around the frames', pdf.pages === 1 && pdf.items.some(i => /BETREFF/.test(i[0])) && hidden.length === 0, hidden);
+  }
   // ---- review findings: each part starts from a fresh app without drafts
   const fresh = async () => { await kill(); fs.rmSync(D('close.txt'), { force: true }); for (const f of drafts()) fs.rmSync(f, { force: true }); await start(); await run(`$i('langDlg').hidden=true;flip(false)`); };
   const BREAK = `Object.defineProperty(TAB.md.ed,'version',{get(){throw new Error('wasm')}});tabDirty(TAB);await w(300);`;
