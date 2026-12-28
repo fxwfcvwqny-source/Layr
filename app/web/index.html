@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-tcL8nkuozRI5A9uWfxA7Ec3A2W0ZKSw/ql4Q9EjNbO8=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-m5e0SunIXvMVWf2VWQLv4BdWI4TvCzCu9Iw4euMlyRA=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -1707,6 +1707,7 @@ header,.file{min-width:0}
 .ctx.hm button.hm-i{min-height:30px;padding:3px 8px;gap:10px}
 .ctx.hm .hm-ic{width:20px;height:20px}.ctx.hm .hm-ic svg{width:16px;height:16px}
 .ctx.hm .hm-l{white-space:normal}.ctx.hm .hm-d{font-size:11px;line-height:1.25}
+.ctx.hm .hm-l[data-noi18n]{overflow-wrap:anywhere}.ctx.hm .hm-tx{min-width:0}
 /* quick bar */
 .edbar{border-radius:var(--r);padding:2px;gap:1px;scale:var(--qb,1);transform-origin:left bottom}
 .tbx.flip .edbar{transform-origin:left top}
@@ -3386,7 +3387,7 @@ const I18N_EN={'12,5':'12.5','Passt nicht auf die Seite':'Does not fit on the pa
 // 3.2
 'Geöffnete Dateien':'Open files','Nicht gespeichert':'Not saved','Tab schließen (Strg+W)':'Close tab (Ctrl+W)','Neuer Tab: Datei öffnen oder neues Blatt':'New tab: open a file or new sheet','Neuer Tab':'New tab','Leere PDF in einem neuen Tab':'Blank PDF in a new tab',
 'Diese Datei ist schon geöffnet.':'This file is already open.',
-'In neuem Fenster öffnen':'Open in new window','Das ist der einzige Tab in diesem Fenster.':'This is the only tab in this window.','Neues Fenster wird geöffnet…':'Opening new window…','Tab wird verschoben…':'Moving tab…','Während des Diktats lässt sich kein Tab verschieben.':'A tab cannot be moved while dictation is running.','Das andere Fenster ist gerade beschäftigt. Der Tab bleibt hier.':'The other window is busy. The tab stays here.','Der Tab lässt sich nicht in das andere Fenster verschieben. Er bleibt hier.':'The tab cannot be moved into the other window. It stays here.','Bitte zuerst speichern.':'Please save first.','Der Tab ließ sich nicht verschieben.':'The tab could not be moved.','Die Datei lässt sich nicht lesen. Der Tab bleibt hier.':'The file cannot be read. The tab stays here.','Die Datei wurde von einem anderen Programm geändert. Der Tab bleibt hier.':'The file was changed by another program. The tab stays here.','Der Tab wurde währenddessen geändert. Er bleibt hier.':'The tab was changed meanwhile. It stays here.','Während ein Update installiert wird, lässt sich kein neues Fenster öffnen.':'No new window can be opened while an update is being installed.',
+'In neuem Fenster öffnen':'Open in new window','Das ist der einzige Tab in diesem Fenster.':'This is the only tab in this window.','Neues Fenster wird geöffnet…':'Opening new window…','Tab wird verschoben…':'Moving tab…','In anderes Fenster verschieben':'Move to another window','Fenster':'Window','Während des Diktats lässt sich kein Tab verschieben.':'A tab cannot be moved while dictation is running.','Das andere Fenster ist gerade beschäftigt. Der Tab bleibt hier.':'The other window is busy. The tab stays here.','Der Tab lässt sich nicht in das andere Fenster verschieben. Er bleibt hier.':'The tab cannot be moved into the other window. It stays here.','Bitte zuerst speichern.':'Please save first.','Der Tab ließ sich nicht verschieben.':'The tab could not be moved.','Die Datei lässt sich nicht lesen. Der Tab bleibt hier.':'The file cannot be read. The tab stays here.','Die Datei wurde von einem anderen Programm geändert. Der Tab bleibt hier.':'The file was changed by another program. The tab stays here.','Der Tab wurde währenddessen geändert. Er bleibt hier.':'The tab was changed meanwhile. It stays here.','Während ein Update installiert wird, lässt sich kein neues Fenster öffnen.':'No new window can be opened while an update is being installed.',
 'Bitte zuerst alle anderen Layr-Fenster schließen, dann installieren.':'Please close all other Layr windows first, then install.',
 'Nicht gespeichert. Zum Schließen ohne Speichern noch einmal auf × klicken.':'Not saved. Click × again to close without saving.',
 'Sonderzeichen':'Special characters','Sonderzeichen (Strg+Umschalt+K)':'Special characters (Ctrl+Shift+K)','Seitenwahl':'Page selector','Position der Seitenwahl':'Page selector position','Gilt nur für „Unten schwebend“. Die Seitenwahl bleibt in jedem Werkzeug bedienbar.':'Only applies to “Floating at the bottom”. The page selector stays usable in every tool.','Unten schwebend':'Floating at the bottom','In der Seitenvorschau':'In the page preview','Vorherige Seite':'Previous page','Nächste Seite':'Next page','Seitenzahl, Zahl eingeben und Enter drücken':'Page number, type a number and press Enter','Zu Seite springen (Strg+Alt+G)':'Jump to page (Ctrl+Alt+G)','Zu Seite springen (Seitenwahl)':'Jump to page (page selector)',
@@ -8867,9 +8868,11 @@ function tabMove(t,dropped,into){
   if(msg)toast(tr(msg));else if(told){const h=$('.toast');if(h&&h.textContent===tr(wait))animHide(h)}}).then(r=>{if(gone)tabLeave();return r})}
 // the window shows its empty sheet now and asks to close; it stays when anything else is open here
 function tabLeave(){if(TABS.length===1&&TAB.kind!=='md'&&tabPristine()&&!SPV.on&&werkbank.tabLeave)werkbank.tabLeave()}
+var winCount=1;   // open windows, told by main
+if(window.werkbank&&werkbank.onWindows)werkbank.onWindows(n=>{winCount=n;tabRender(true)});
 function tabRender(force){const bar=document.getElementById('tabBar');if(!bar)return;
   const info=TABS.map(t=>[t.id,t.kind==='md'?(t.md&&t.md.name)||'':(t===TAB?S.name:t.snap&&t.snap.name)||'',tabDirty(t),t===TAB,t.kind==='md',!!(t.md&&t.md.ro)]);const sig=JSON.stringify(info);if(!force&&sig===tabSig)return;tabSig=sig;
-  bar.hidden=TABS.length<2&&!TABS.some(t=>t.kind==='md');bar.textContent='';
+  bar.hidden=TABS.length<2&&winCount<2&&!TABS.some(t=>t.kind==='md');bar.textContent='';
   for(const[id,name,dirty,act,isMd,isDocx]of info){const t=TABS.find(x=>x.id===id);const b=document.createElement('div');b.className='tab'+(act?' on':'');b.dataset.id=id;b.setAttribute('role','tab');b.setAttribute('aria-selected',act?'true':'false');b.tabIndex=act?0:-1;if(!isMd)b.title=name;
     if(isMd)b.insertAdjacentHTML('beforeend','<svg class="ph tmd" aria-hidden="true"><use href="#ph-'+(isDocx?'file':'markdown-logo')+'"/></svg>');
     const n=document.createElement('span');n.className='tn';if(isMd){n.dataset.noi18n='';n.title=name}n.textContent=isMd?name:name.replace(/\.pdf$/i,'');b.appendChild(n);
@@ -10457,7 +10460,7 @@ function hmOpen(btn,items,title){if(!ctx.hidden&&!ctx._ah&&ctx._owner===btn){clo
     const b=document.createElement('button');b.type='button';b.className='hm-i';b.style.setProperty('--i',n++);
     const chk=typeof it.get==='function';b.setAttribute('role',chk?'menuitemcheckbox':'menuitem');
     b.insertAdjacentHTML('beforeend','<span class="hm-ic">'+(it.svg||hmSvg(it.ic))+'</span>');
-    const tx=document.createElement('span');tx.className='hm-tx';const l=document.createElement('span');l.className='hm-l';l.textContent=tr(it.t);tx.appendChild(l);
+    const tx=document.createElement('span');tx.className='hm-tx';const l=document.createElement('span');l.className='hm-l';l.textContent=it.raw?it.t:tr(it.t);if(it.raw)l.dataset.noi18n='';tx.appendChild(l);   // raw: a file name
     if(it.d){const d=document.createElement('span');d.className='hm-d';d.textContent=tr(it.d);tx.appendChild(d);b.title=tr(it.d)}b.appendChild(tx);
     if(it.badge){const g=document.createElement('span');g.className='hm-badge';g.textContent=tr(it.badge);b.appendChild(g)}
     if(it.k)b.appendChild(hmKbd(it.k));
@@ -12452,12 +12455,17 @@ $('#bSplit').onclick=e=>spvMenu(e.currentTarget);
   addEventListener('keydown',e=>{if(e.key==='Escape'&&D&&D.on){e.preventDefault();e.stopImmediatePropagation();D=null;stop()}},true);
   bar.addEventListener('click',e=>{if(Date.now()-justDragged<300){e.stopPropagation();e.preventDefault()}},true);
   // Rechtsklick am Tab
-  bar.addEventListener('contextmenu',e=>{const el=e.target.closest('.tab');const t=el&&TABS.find(x=>x.id===el.dataset.id);if(!t)return;e.preventDefault();
+  bar.addEventListener('contextmenu',async e=>{let el=e.target.closest('.tab');const t=el&&TABS.find(x=>x.id===el.dataset.id);if(!t)return;e.preventDefault();
+    let wins=[];
+    if(winCount>1&&window.werkbank&&werkbank.tabWindows){try{wins=await werkbank.tabWindows()||[]}catch(x){}
+      el=bar.querySelector(`.tab[data-id="${t.id}"]`);if(!el||!TABS.includes(t))return}   // the tab may be gone by now
+    const unsaved=()=>tabSaved(t)?{}:{d:'Bitte zuerst speichern.',off:true};
     const shown=SPV.on&&SPV.src==='tab:'+t.id;
     hmOpen(el,[t!==TAB?{ic:'open',t:'Hier bearbeiten',d:'Zu diesem Tab wechseln',run:()=>tabSwitch(t)}:null,
       shown?{ic:'splitv',t:'Rechte Spalte schließen',run:()=>spvOpen(false)}:{ic:'splitv',t:'Rechts daneben anzeigen',d:t===TAB?'Links kommt der Tab daneben':'Zum Ansehen und Vergleichen',run:()=>spvSnapRight(t)},
       shown?{ic:'swap',t:'Tauschen',d:'Die rechte Datei links bearbeiten',run:()=>spvSwap()}:null,
-      window.werkbank&&werkbank.tabTicket&&TABS.length>1?{ic:'newwin',t:'In neuem Fenster öffnen',...(tabSaved(t)?{}:{d:'Bitte zuerst speichern.',off:true}),run:()=>tabMove(t)}:null,
+      window.werkbank&&werkbank.tabTicket&&TABS.length>1?{ic:'newwin',t:'In neuem Fenster öffnen',...unsaved(),run:()=>tabMove(t)}:null,
+      ...(wins.length?[{sep:true},{h:'In anderes Fenster verschieben'},...wins.map(w=>({ic:'newwin',t:w.name||tr('Fenster'),raw:true,...unsaved(),run:()=>tabMove(t,false,w.id)}))]:[]),
       {sep:true},{ic:'close',t:'Tab schließen',k:kbOf('tabClose'),run:()=>tabClose(t)}].filter(Boolean))})}
 /* ---------- 3.7: Formularfelder bleiben bearbeitbar ----------
    Mit dem Werkzeug „Formularfeld“ wählt ein Klick auf ein eigenes Feld es aus (verschieben, Größe, Entf löscht).

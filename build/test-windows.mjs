@@ -788,6 +788,42 @@ try {
   ok('Move: with something new on the empty sheet the window stays, without a question', J(noted) === J([2, ['new note', false]]), noted);
   }
 
+  // the tab menu offers one entry per other window; the tab bar shows as soon as there are two windows
+  {
+  await kill(); fs.rmSync(draftDir, { recursive: true, force: true });
+  for (const n of ['a.pdf', 'b.pdf']) fs.writeFileSync(D(n), orig);
+  fs.writeFileSync(D('one.md'), 'one\n');
+  const fr = await start(D('a.pdf')); await fr.run(`document.getElementById('langDlg').hidden=true;flip(false)`);
+  const bar = w => w.run('await w(300);return [!document.getElementById("tabBar").hidden,TABS.length]');
+  const menu = w => w.run(`closeMenu();await w(500);document.querySelector('#tabBar .tab.on').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));await w(1200);
+    const c=document.getElementById('ctx'),h=c.querySelector('.hm-sh'),b=[];for(let n=h&&h.nextElementSibling;n&&n.tagName==='BUTTON';n=n.nextElementSibling)b.push([n.querySelector('.hm-l').textContent,n.getAttribute('aria-disabled')==='true',(n.querySelector('.hm-d')||{}).textContent||'']);
+    return [c.hidden,h?h.textContent:'',b]`);
+  const lone = [await bar(fr), await menu(fr)];
+  ok('Menu: with one window there is no tab bar for a single PDF and no move section', J(lone[0]) === J([false, 1]) && lone[1][1] === '' && !lone[1][2].length, lone);
+  await fr.ev(`closeMenu();werkbank.winTest('open',${J(D('b.pdf'))})`);
+  const to = await attach(); await to.run(`document.getElementById('langDlg').hidden=true;flip(false)`);
+  const two = [await bar(fr), await bar(to)];
+  ok('Menu: with two windows both show the tab bar, also for a single tab', J(two) === J([[true, 1], [true, 1]]), two);
+  await to.ev(`werkbank.winTest('open')`); const third = await attach();
+  const m1 = await menu(fr), head = /In anderes Fenster verschieben|Move to another window/;
+  ok('Menu: one entry per other window, named after its front tab', head.test(m1[1]) && m1[2].length === 2 && m1[2].map(x => x[0]).includes('b.pdf') && m1[2].every(x => x[0] && !x[1]), m1);
+  await third.ev(`setTimeout(()=>werkbank.winTest('close'),100)`); await count(2);
+  await fr.run(`closeMenu();markDirty()`);
+  const m2 = await menu(fr);
+  ok('Menu: with unsaved changes the entries are greyed with a hint', m2[2].length === 1 && m2[2][0][1] === true && /zuerst speichern|save first/i.test(m2[2][0][2]), m2);
+  await fr.run(`document.querySelector('#ctx .hm-sh').nextElementSibling.click();await w(800)`);
+  ok('Menu: a greyed entry moves nothing', (await count(2)) === 2 && (await bar(fr))[1] === 1 && (await to.run('return TABS.length')) === 1);
+  await fr.run('await save(false)'); await fr.open('one.md');
+  await menu(fr);
+  await fr.run(`document.querySelector('#ctx .hm-sh').nextElementSibling.click();await w(300)`);
+  let there = []; for (let i = 0; i < 40 && !there.includes('one.md'); i++) { await sleep(250); there = await to.run('return mds()'); }
+  await sleep(1000);
+  ok('Menu: the entry moves the tab into that window', J(there) === J(['one.md']) && !(await fr.run('return mds()')).length, there);
+  await fr.ev(`setTimeout(()=>werkbank.winTest('close'),100)`); await count(1);
+  const after = await to.run(`for(const x of TABS.filter(x=>x.md))await tabClose(x);await w(500);return [!document.getElementById('tabBar').hidden,TABS.length]`);
+  ok('Menu: the tab bar goes again when the second window is closed', J(after) === J([false, 1]), after);
+  }
+
   // second start and close all while a window asks "save changes?"
   await kill();
   for (const n of ['a.pdf', 'b.pdf', 'c.pdf', 'd.pdf']) fs.writeFileSync(D(n), orig);

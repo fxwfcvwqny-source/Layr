@@ -74,6 +74,8 @@ function handOver(ctx) {
 }
 // for work that is global (updater, dictation) and reports to the page
 const sendAll = (ch, ...a) => { for (const { win } of CTX.values()) if (!win.isDestroyed()) win.webContents.send(ch, ...a); };
+// the tab bar of every page shows as soon as there is a second window to move a tab into
+const countWindows = () => sendAll('windows', CTX.size);
 const disarmMic = () => { for (const x of CTX.values()) x.micArmed = false; };
 const focusWin = ctx => { const { win } = ctx; frontCtx = ctx; if (win.isMinimized()) win.restore(); win.focus(); };
 
@@ -303,7 +305,7 @@ function createWindow(file, saved = false, data = null, sig = null, place = null
   const wc = win.webContents;
   CTX.set(wc, ctx); frontCtx = ctx;
   // a closed window holds no file any more; a model import ends with it; files it had not opened yet go to another window
-  win.on('closed', () => { CTX.delete(wc); if (frontCtx === ctx) frontCtx = [...CTX.values()].pop() || null; if (asrJob && asrJob.owner === ctx) asrCancel(); handOver(ctx); });
+  win.on('closed', () => { CTX.delete(wc); countWindows(); if (frontCtx === ctx) frontCtx = [...CTX.values()].pop() || null; if (asrJob && asrJob.owner === ctx) asrCancel(); handOver(ctx); });
   for (const f of earlyOpens.splice(0)) ctx.opens.push(f);
   win.on('focus', () => { frontCtx = ctx; });
   win.loadFile(path.join(__dirname, 'web', 'index.html'));
@@ -365,6 +367,7 @@ handle('initial-file', ctx => {
   if (ctx.moveIn && ctx.moveIn.t) ctx.moveIn.end(false);   // reloaded: the page that was told about the moved tab is gone
   ctx.mdGen++; ctx.move = null; ctx.dead = false; ctx.micArmed = false; ctx.draftsSeen.clear(); ctx.DOCS.clear(); ctx.MDS.clear(); ctx.activeTab = null; ctx.TICKETS.clear();   // Seite neu geladen (Start oder nach Absturz): Tabs beginnen von vorn
   opens.setReady(false); setImmediate(() => opens.setReady(true));   // the page listens before it asks; deliver waiting files after this answer
+  countWindows();
   if (!ctx.initialFile) return null;
   const file = ctx.initialFile, saved = ctx.initialSaved, bytes = ctx.initialData, sig = ctx.initialSig;
   if (dupOf(ctx, file)) { ctx.initialFile = null; ctx.initialSaved = false; ctx.initialData = null; return null; }   // already open in another window
