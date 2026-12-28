@@ -723,6 +723,45 @@ try {
   ok('Move PDF: a change that arrives during the move stays in the source as an unsaved document',
     m13[1].some(x => /während des Verschiebens|while it was being moved/.test(x)) && J(r13) === J([['lock.pdf'], [true, null, true, 1], ['own.pdf', 'lock.pdf'], true, 2]), [m13, r13]);
 
+  // the same without a password: the kept copy has its own recovery data, the entries of the file stay; with automatic saving on it is saved as a file of its own
+  for (const auto of [false, true]) {
+    const file = auto ? 'p3.pdf' : 'p1.pdf';   // two names: the data of the first copy stays in the profile
+    ({ to, fr, id } = await setup([file]));
+    await to.ev('window.__load=tabLoad;tabLoad=async(...a)=>{await new Promise(r=>setTimeout(r,4000));return __load(...a)}');   // the target takes its time
+    await fr.run(`${auto ? 'flip(true);' : ''}S.notes='kept note';localStorage.setItem(storeKey()+':notes','kept note');window.__old=storeKey()`);
+    await move(fr, file, id); await sleep(1500);
+    await fr.run(`S.pages[0].objs.push({type:'rect',x:20,y:20,w:60,h:40,color:'#000000',width:2});redraw(0);markDirty()`);
+    const m = await moved(fr); await sleep(4000);
+    const said = m[1].some(x => /als eigene Kopie|a copy of its own/.test(x));
+    if (auto) {
+      const c = await fr.run('return [S.savedName,!!S.isNew,S.dirty]');
+      ok('Move PDF: changed during the move with automatic saving on, the tab is saved as a copy and says so', said && !!c[0] && c[0] !== file && c[2] === false && fs.readFileSync(D(file)).equals(orig) && (await pdfs(to)).join() === `own.pdf,${file}`, [m, c]);
+    } else {
+      const k = await fr.run(`await w(600);return [__old,storeKey(),localStorage.getItem(__old+':notes'),localStorage.getItem(storeKey()+':notes'),JSON.parse(localStorage.getItem(storeKey())||'[]').length]`);
+      const inTarget = await to.run(`S.pages[0].objs.push({type:'rect',x:100,y:100,w:60,h:40,color:'#000000',width:2});redraw(0);markDirty();return await save(false)`);
+      const after = await fr.run(`return [localStorage.getItem(storeKey()+':notes'),JSON.parse(localStorage.getItem(storeKey())||'[]').length]`);
+      ok('Move PDF: the kept copy has its own recovery key, its snapshot survives saving in the target', said && k[0] !== k[1] && J(k.slice(2)) === J(['kept note', 'kept note', 1]) && inTarget === true && J(after) === J(['kept note', 1]), [m, k, inTarget, after]);
+    }
+  }
+
+  // a file handed over while the target still asks for the password: the source takes it and stays open
+  for (const extra of ['extra.pdf', 'extra.md']) {
+    ({ to, fr, id } = await setup(['lock.pdf']));
+    await protect(fr);
+    fs.writeFileSync(D(extra), extra.endsWith('.pdf') ? orig : 'extra\n');
+    await fr.ev('openChain=new Promise(r=>setTimeout(r,20000));0');   // the page is slow to take the file: it is still only announced when the window asks to close
+    await move(fr, 'lock.pdf', id); await prompt(to);
+    await second(D(extra)); await answer(to, 'secret123'); await sleep(22000);
+    const n = await count(2), r = [n, n === 2 ? await fr.run(extra.endsWith('.pdf') ? names : 'return mds()') : [], await pdfs(to)];   // a closed window cannot be asked
+    ok(`Move: ${extra} opened during a handover of the last tab is not lost, the window stays`, r[0] === 2 && r[1].includes(extra) && J(r[2]) === J(['own.pdf', 'lock.pdf']), r);
+  }
+
+  // an update starts to be installed while the target is asked whether it is busy
+  ({ to, fr, id } = await setup(['p1.pdf', 'p2.pdf']));
+  await to.ev('window.__wbBusy=()=>new Promise(r=>setTimeout(()=>r(false),500))');
+  const late2 = await fr.run(`${PDF}const k=await werkbank.tabTicket(pdf('p2.pdf').id,false,${J(id)}),p=werkbank.tabWindow(k);await w(100);await werkbank.winTest('installing','1');const r=await p;await werkbank.winTest('installing','0');return [typeof k,r]`);
+  ok('Move: no handover when an installation starts while the target is asked', J(late2) === J(['string', false]) && J([await pdfs(fr), await pdfs(to)]) === J([['p1.pdf', 'p2.pdf'], ['own.pdf']]), late2);
+
   // the target is closed or crashes while it asks for the password
   for (const how of ['crash', 'close']) {
     ({ to, fr, id } = await setup(['p1.pdf', 'lock.pdf']));

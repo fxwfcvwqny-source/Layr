@@ -498,7 +498,7 @@ handle('tab-ticket', async (ctx, id, dropped, into) => {
 // After the last tab moved into another window: the page, which now shows an empty sheet, asks for its window to close.
 // Only right after such a handover, only when nothing is left here, and through the normal close path.
 const canLeave = ctx => CTX.size > 1 && !ctx.win.isDestroyed() && !ctx.closing && !(asrJob && asrJob.owner === ctx) && !inHandover(ctx) &&
-  !ctx.currentFile && !ctx.savedPath && !ctx.MDS.size && ![...ctx.DOCS.values()].some(d => d.c || d.s);
+  !ctx.currentFile && !ctx.savedPath && !ctx.MDS.size && !ctx.TICKETS.size && ![...ctx.DOCS.values()].some(d => d.c || d.s);   // TICKETS: a file announced to the page, not taken yet
 listen('tab-leave', async ctx => {
   const until = ctx.leaveUntil; ctx.leaveUntil = 0;
   if (!(Date.now() < until) || !canLeave(ctx)) return;
@@ -515,7 +515,7 @@ handle('tab-window', async (ctx, t) => {
     let n = moveTarget(ctx, m.into);   // asked again: the target may have changed since the ticket was made
     if (n && await pageBusy(n)) return 'busy';
     n = moveTarget(ctx, m.into);
-    return n ? moveInto(ctx, m, n, false) : false;
+    return n && !installing() ? moveInto(ctx, m, n, false) : false;
   }
   if (!m || m.id || t !== m.t || installing() || dupOf(null, m.p)) return false;   // dupOf: the tab still holds the file, or another window took it meanwhile
   try { createWindow(m.p, m.saved, m.data, m.sig, dropPlace(ctx, m)); return true; } catch (e) { crashLog('Neues Fenster: ' + e.message); return false; }
