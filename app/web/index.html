@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-HFWwbYziZy2KqD7uMNpKAcYXNs2XTXpeq9+Ddzr3+Jk=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-onaUxfa9oqqOTkTQvnHlxZ/ByuZEoX4RrQvbj/6WELk=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -1786,9 +1786,11 @@ body.md-on .spv-sync,.spv:has(.spv-md) .spv-sync{display:none}
 .dx-pen input[type=color]{width:24px;height:24px;padding:0;border:1px solid var(--line);border-radius:50%;background:none;overflow:hidden}.dx-pen input[type=color]::-webkit-color-swatch-wrapper{padding:0}.dx-pen input[type=color]::-webkit-color-swatch{border:0;border-radius:50%}
 .dx-pen input[type=range]{width:90px}
 /* drawings on a Word page never catch the pointer: clicks go to the text under them */
-.dxe img[alt="layr-drawing"],.dxe [data-docx-drawing-anchor]:has(>img[alt="layr-drawing"]){pointer-events:none}
+.dxe img:is([alt="layr-drawing"],[alt^="layr-text:"]),.dxe [data-docx-drawing-anchor]:has(>img:is([alt="layr-drawing"],[alt^="layr-text:"])){pointer-events:none}
 .dxe.draw .page-box,.dxe.draw .page-box *{cursor:crosshair;touch-action:none;-webkit-user-select:none;user-select:none}
 .pen-only .dxe.draw .page-box,.pen-only .dxe.draw .page-box *{touch-action:pan-x pan-y pinch-zoom}
+/* the open text box of a Word page */
+.dxe .page-box textarea.dx-text{position:absolute;z-index:52;box-sizing:content-box;margin:0;padding:0;border:0;outline:1.5px dashed var(--accent);outline-offset:2px;background:transparent;resize:none;overflow:hidden;cursor:text;touch-action:auto;-webkit-user-select:text;user-select:text}
 /* the selected drawing: frame and corner handles lie over the sheet */
 .dx-sel{position:absolute;z-index:51;box-sizing:border-box;outline:1.5px solid var(--accent);background-repeat:no-repeat;background-size:100% 100%;cursor:move;touch-action:none;-webkit-user-select:none;user-select:none}
 .dx-sel i{position:absolute;width:11px;height:11px;margin:-6px;box-sizing:border-box;border:1.5px solid var(--accent);border-radius:2px;background:#fff}
@@ -9139,7 +9141,7 @@ async function dxeOpen(t){const m=t.md;if(m.opening||m.noEdit)return;m.opening=t
     catch(e){console.error(e);w.remove();if(m.rd)fail('docx-edit');return}
     if(!m.rd||TAB!==t){ed.close();w.remove();return}
     dxeWrap(w);dxpWire(t,w);dxsWire(t,w);
-    Object.assign(m,{draw:false,shape:'pen',arrow:false,pick:'',drag:false,canPick:dxsCan(ed),pk:ed.version+':0',pT:0,pms:0,strokes:[],sT:0,stop:null,parts:dxpParts(r.data),size:r.data.length,canDraw:dxpCan(ed),ed,ew:w,typed:false,ver:ed.version,base:m.restored?-1:ed.version,shown:ed.version,docVer:ed.version,end:true,redo:0,inp:0,dk:null,seed:null});
+    Object.assign(m,{draw:false,shape:'pen',arrow:false,pick:'',drag:false,canPick:dxsCan(ed),pk:ed.version+':0',pT:0,pms:0,strokes:[],sT:0,stop:null,tbox:null,tkeep:'',tfail:false,parts:dxpParts(r.data),size:r.data.length,canDraw:dxpCan(ed),ed,ew:w,typed:false,ver:ed.version,base:m.restored?-1:ed.version,shown:ed.version,docVer:ed.version,end:true,redo:0,inp:0,dk:null,seed:null});
     w.addEventListener('input',()=>{m.typed=true;m.end=false;m.redo=0;m.inp++;mdRev++;dxeCheck(t)});
     for(const ev of ['compositionstart','compositionend'])w.addEventListener(ev,()=>{m.composing=ev==='compositionstart'});
     for(const ev of ['keyup','mouseup','paste','cut','focusout'])w.addEventListener(ev,()=>setTimeout(()=>dxeCheck(t),0));   // commands such as Enter change the document without an input event
@@ -9155,8 +9157,8 @@ const DXE_DEAD='Die Word-Bearbeitung ist abgestürzt. Bitte neuen Text herauskop
 function dxeDead(t,e){const m=t.md;console.error(e);if(m.dead)return;m.dead=true;werkbank.mdDraftKeep(t.id);toast(DXE_DEAD,1)}
 // Docxodus threw in one command: the editor goes on, but the draft stays until a save has succeeded
 function dxeThrew(t,e){console.error(e);t.md.kept=true;werkbank.mdDraftKeep(t.id)}
-const dxeNo=t=>{const m=t.md,drawing=m.dlost||m.dtell;m.lost=m.dtell=false;dxeCheck(t);toast(m.dead?DXE_DEAD:drawing?DXP_FAIL:'Der letzte Absatz ließ sich nicht übernehmen. Bitte prüfen und noch einmal versuchen.',1);return false};
-function dxeZoom(t){const m=t.md;if(m.view==='read'){if(m.vw)try{m.vw.setZoom(mdZ)}catch(e){console.warn('docxodus view',e)}return}if(m.strokes.length)dxeCommit(t);if(!m.dead)try{m.ed.setZoom(mdZ)}catch(e){dxeDead(t,e)}if(m.pick)dxsShow(t)}
+const dxeNo=t=>{const m=t.md,drawing=m.dlost||m.dtell;m.lost=m.dtell=false;dxeCheck(t);toast(m.dead?DXE_DEAD:drawing?(m.tfail?DXT_FAIL:DXP_FAIL):'Der letzte Absatz ließ sich nicht übernehmen. Bitte prüfen und noch einmal versuchen.',1);m.tfail=false;return false};
+function dxeZoom(t){const m=t.md;if(m.view==='read'){if(m.vw)try{m.vw.setZoom(mdZ)}catch(e){console.warn('docxodus view',e)}return}if(m.strokes.length||m.tbox)dxeCommit(t);if(!m.dead)try{m.ed.setZoom(mdZ)}catch(e){dxeDead(t,e)}if(m.pick)dxsShow(t)}
 /* The reading view of a Word tab is a second Docxodus editor that cannot be edited (m.vw in the pane m.pg): real pages, as in edit mode.
    The simple reader (m.rd, m.doc) stays underneath: it shows until the pages are there, is the fallback when Docxodus cannot show the file (m.noView)
    and feeds the split view. */
@@ -9214,15 +9216,15 @@ function dxeCommit(t,noBuild){const m=t.md;if(!m.ed)return true;if(m.dead)return
 function dxeFlush(noBuild){let all=true;for(const t of TABS)if(t.md&&t.md.ed&&(t.md.typed||t.md.stop)&&!dxeCommit(t,noBuild)&&t.md.dlost){all=false;t.md.dtell=true}return all}
 // before a tab is closed or moved: a stroke being drawn or waiting goes in first, so that the tab counts as unsaved; false = it did not go in
 const dxeInk=(t,noBuild)=>{const m=t.md;return !m||!m.ed||m.dead||(!m.stop&&!(m.strokes&&m.strokes.length))||dxeCommit(t,noBuild)||!m.dlost};
-function dxeHist(t,d){const m=t.md;if(m.view!=='edit'||m.dead)return;if(m.strokes.length&&!dxeCommit(t))return dxeNo(t);const v=m.ed.version,n=m.redo,typed=m.typed;m.hist=true;
+function dxeHist(t,d){const m=t.md;if(m.view!=='edit'||m.dead)return;if((m.strokes.length||m.tbox)&&!dxeCommit(t))return dxeNo(t);const v=m.ed.version,n=m.redo,typed=m.typed;m.hist=true;
   try{d<0?m.ed.undo():m.ed.redo();m.typed=false;dxeSync(t);const moved=m.ed.version!==v||typed;
     if(d<0){m.end=!moved;m.redo=moved?n+1:n}else{m.end=false;m.redo=moved&&n>0?n-1:0}}catch(e){dxeThrew(t,e)}finally{m.hist=false}
   dxeCheck(t)}
 const dxeSel=m=>{const s=getSelection();return !!s&&s.rangeCount>0&&!s.isCollapsed&&m.ew.contains(s.anchorNode)&&m.ew.contains(s.focusNode)};
 // without a selection Docxodus would format the whole paragraph
-function dxeFormat(k){const t=TAB,m=t&&t.md;if(!m||!m.ed)return;if(!dxeSel(m)){toast('Bitte zuerst Text markieren.');return}if(m.strokes.length&&!dxeCommit(t))return dxeNo(t);try{m.ed.format(k);m.typed=false}catch(e){dxeThrew(t,e)}dxeCheck(t)}
-function dxeList(k){const t=TAB,m=t&&t.md;if(!m||!m.ed)return;if(m.strokes.length&&!dxeCommit(t))return dxeNo(t);try{m.ed.toggleList(k);m.typed=false}catch(e){dxeThrew(t,e)}dxeCheck(t)}
-function dxeKey(t,e){if(e.isComposing||e.altKey||!(e.ctrlKey||e.metaKey))return;const k=String(latKey(e)).toLowerCase(),f={b:'bold',i:'italic',u:'underline'}[k];
+function dxeFormat(k){const t=TAB,m=t&&t.md;if(!m||!m.ed)return;if(!dxeSel(m)){toast('Bitte zuerst Text markieren.');return}if((m.strokes.length||m.tbox)&&!dxeCommit(t))return dxeNo(t);try{m.ed.format(k);m.typed=false}catch(e){dxeThrew(t,e)}dxeCheck(t)}
+function dxeList(k){const t=TAB,m=t&&t.md;if(!m||!m.ed)return;if((m.strokes.length||m.tbox)&&!dxeCommit(t))return dxeNo(t);try{m.ed.toggleList(k);m.typed=false}catch(e){dxeThrew(t,e)}dxeCheck(t)}
+function dxeKey(t,e){if(e.target===t.md.tbox?.el||e.isComposing||e.altKey||!(e.ctrlKey||e.metaKey))return;const k=String(latKey(e)).toLowerCase(),f={b:'bold',i:'italic',u:'underline'}[k];
   if(f)dxeFormat(f);else if(k==='z'||k==='y')dxeHist(t,k==='y'||e.shiftKey?1:-1);else return;e.preventDefault();e.stopPropagation()}
 // a link never navigates; Ctrl+click asks the main process, like a link in the reading view. In the pages of the reading view a click is enough,
 // Shift+click copies the address and a link to a bookmark (#name) scrolls there.
@@ -9237,16 +9239,20 @@ function dxeTitle(e){const a=e.target&&e.target.closest?e.target.closest('a[href
 function dxeBar(m){if(!m.ed||m.view!=='edit')return;let q={};try{q=dxeSel(m)?m.ed.queryFormatState():{}}catch(e){}
   for(const[id,k]of[['dxB','bold'],['dxI','italic'],['dxU','underline']])$('#'+id).setAttribute('aria-pressed',q[k]?'true':'false');
   $('#dxUndo').disabled=!m.hu.length;$('#dxRedo').disabled=!m.hr.length;$('#dxZ').textContent=Math.round(mdZ*100)+' %';
-  $('#dxDraw').hidden=!m.canDraw;$('#dxDraw').setAttribute('aria-pressed',m.draw?'true':'false');$('#dxPen').hidden=!m.draw;m.ew.classList.toggle('draw',!!m.draw);
+  $('#dxDraw').hidden=!m.canDraw;$('#dxDraw').setAttribute('aria-pressed',m.draw?'true':'false');$('#dxPen').hidden=!(m.draw||m.tbox);m.ew.classList.toggle('draw',!!m.draw);
   $('#dxPick').hidden=!m.canDraw||!m.canPick;$('#dxPick').setAttribute('aria-pressed',m.arrow?'true':'false');$('#dxDel').hidden=!m.pick;
   for(const b of $('#dxPen').querySelectorAll('[data-s]'))b.setAttribute('aria-pressed',b.dataset.s===m.shape);
-  for(const b of $('#dxPen').querySelectorAll('.tsw'))b.setAttribute('aria-pressed',b.dataset.c===S.color);
-  $('#dxPen input[type=color]').value=/^#[0-9a-f]{6}$/i.test(S.color)?S.color:'#000000';$('#dxLw').value=S.lw;$('#dxLwV').textContent=S.lw+' pt'}
+  const c=m.tbox?m.tbox.c:S.color,text=dxtTool(m),r=$('#dxLw'),n=text?(m.tbox?m.tbox.s:S.fs):S.lw,name=tr(text?'Größe':'Stärke');
+  for(const b of $('#dxPen').querySelectorAll('.tsw'))b.setAttribute('aria-pressed',b.dataset.c===c);
+  $('#dxPen input[type=color]').value=/^#[0-9a-f]{6}$/i.test(c)?c:'#000000';r.min=text?6:.5;r.max=text?60:16;r.step=text?1:.5;r.value=n;r.title=name;r.setAttribute('aria-label',name);$('#dxLwV').textContent=n+' pt'}
 /* Drawing on a Word page (3.13): a floating, transparent PNG anchored to the nearest paragraph, so it is saved in the .docx and moves with its text.
    Building the pages is slow, so strokes are shown on the sheet and buffered (m.strokes), nearby ones combined; DXP_WAIT ms after the last one, or in
    dxeCommit (save, draft, PDF, leaving, undo), they go into the document. Docxodus has no public method for pictures (version pinned): its session bridge and refresh() are used, and without them the button stays hidden. */
 const DXP_ALT='layr-drawing',DXP_PX=3,DXP_EMU=9525;   // picture pixels and EMU per CSS pixel
 const DXP_FAIL='Die Zeichnung konnte nicht eingefügt werden. Das Dokument ist unverändert.';
+// text boxes are pictures too; their description holds the source (DXT_ALT + JSON {t,c,s,w}: text, colour, size in pt, picture width in CSS px)
+const DXT_ALT='layr-text:',DXT_MAX=2000,DXT_PAD=2,DXT_IMG=':is(img[alt="'+DXP_ALT+'"],img[alt^="'+DXT_ALT+'"])';
+const DXT_FAIL='Das Textfeld konnte nicht eingefügt werden. Der Text steht im nächsten neuen Textfeld wieder da.';
 const DXP_LATE='Die Zeichnung ist im Dokument, wird aber erst beim nächsten Aufbau der Seiten angezeigt.',DXP_FULL='Das Dokument hat schon zu viele oder zu große Bilder. Die Zeichnung wurde nicht übernommen.';
 const DXP_WAIT=800,DXP_NEAR=40,DXP_JOIN=150000,DXP_AREA=1e6;   // pause in ms; strokes this near (CSS px) share a picture up to this area; pixels of one picture
 const DXP_IMAGES=100,DXP_PIXELS=100e6,DXP_ENTRIES=2000,DXP_BYTES=25*1024*1024;   // what app/docx.js shows and accepts
@@ -9264,6 +9270,7 @@ function dxpAnchors(m,page,x,y){const boxes=m.ew.querySelectorAll('.page-box'),b
 const dxpScale=(W,H)=>Math.min(DXP_PX,Math.sqrt(DXP_AREA/(W*H)),4000/Math.max(W,H)),dxpPixels=g=>{const W=g.x1-g.x0,H=g.y1-g.y0,k=dxpScale(W,H);return W*H*k*k};
 // one stroke or shape (l.kind, from l.pts[0] to l.pts[1]) in page coordinates; shapes look like those on a PDF, so they are drawn in points
 function dxpDraw(c,l){
+  if(l.kind==='text'){c.save();c.scale(4/3,4/3);drawObj(c,{...l.o,x:l.pts[0][0]*.75,y:l.pts[0][1]*.75});c.restore();return}
   if(!l.kind){c.lineCap=c.lineJoin='round';c.strokeStyle=l.color;c.lineWidth=l.lw;drawPen(c,{pts:l.pts});return}
   if(l.pts.length<2)return;const[[x1,y1],[x2,y2]]=l.pts.map(p=>[p[0]*.75,p[1]*.75]),o={color:l.color,lw:l.lw*.75};
   Object.assign(o,l.kind==='line'||l.kind==='arrow'?{type:'line',x1,y1,x2,y2,start:'none',end:l.kind==='arrow'?'arrow':'none'}:{type:l.kind,x:Math.min(x1,x2),y:Math.min(y1,y2),w:Math.abs(x2-x1),h:Math.abs(y2-y1),fill:'none'});
@@ -9285,7 +9292,7 @@ function dxpRoom(m,px){const seen=new Map(),ed=m.ed;for(const i of JSON.parse(ed
 function dxpAdd(t,st){const m=t.md;
   try{const xs=st.pts.map(p=>p[0]),ys=st.pts.map(p=>p[1]),pad=st.lw/2+1+(st.kind==='arrow'?headLen({lw:st.lw*.75})*2/3:0),b={x0:Math.min(...xs)-pad,y0:Math.min(...ys)-pad,x1:Math.max(...xs)+pad,y1:Math.max(...ys)+pad};
     const join=g=>({x0:Math.min(g.x0,b.x0),y0:Math.min(g.y0,b.y0),x1:Math.max(g.x1,b.x1),y1:Math.max(g.y1,b.y1)});
-    let g=m.strokes.find(g=>{const u=join(g);return g.page===st.page&&b.x0-g.x1<=DXP_NEAR&&g.x0-b.x1<=DXP_NEAR&&b.y0-g.y1<=DXP_NEAR&&g.y0-b.y1<=DXP_NEAR&&(u.x1-u.x0)*(u.y1-u.y0)<=DXP_JOIN});
+    let g=m.strokes.find(g=>{const u=join(g);return!g.alt&&g.page===st.page&&b.x0-g.x1<=DXP_NEAR&&g.x0-b.x1<=DXP_NEAR&&b.y0-g.y1<=DXP_NEAR&&g.y0-b.y1<=DXP_NEAR&&(u.x1-u.x0)*(u.y1-u.y0)<=DXP_JOIN});
     if(g)Object.assign(g,join(g));
     else{const a=dxpAnchors(m,st.page,(b.x0+b.x1)/2,b.y0+pad)[0];if(!a){toast('Auf dieser Seite gibt es keinen Absatz, an dem die Zeichnung hängen kann.',1);return false}
       g={...b,page:st.page,list:[],el:a.el,aid:a.id,idx:[...m.ew.querySelectorAll('[data-anchor]')].indexOf(a.el),top:a.top};
@@ -9296,10 +9303,10 @@ function dxpAdd(t,st){const m=t.md;
   m.typed=true;m.end=false;m.redo=0;m.inp++;mdRev++;if(!m.ew.contains(document.activeElement))m.ew.focus({preventScroll:true});
   clearTimeout(m.sT);m.sT=setTimeout(()=>dxpDue(t),DXP_WAIT);dxeCheck(t)}
 function dxpDue(t){const m=t.md;if(!m.rd||!m.ed||m.dead||!m.strokes.length)return;
-  if(TAB!==t||m.view!=='edit'||m.composing||dxpDown||m.busy){m.sT=setTimeout(()=>dxpDue(t),DXP_WAIT);return}
+  if(TAB!==t||m.view!=='edit'||m.composing||dxpDown||m.busy||m.tbox){m.sT=setTimeout(()=>dxpDue(t),DXP_WAIT);return}
   if(!dxeCommit(t))dxeNo(t)}
 // InsertImage options for a drawing with the box g (page coordinates), at a paragraph that starts at top
-const dxpPlace=(g,top,order)=>JSON.stringify({placement:'floating',widthPoints:(g.x1-g.x0)*.75,heightPoints:(g.y1-g.y0)*.75,altText:DXP_ALT,title:DXP_ALT,
+const dxpPlace=(g,top,order,alt)=>JSON.stringify({placement:'floating',widthPoints:(g.x1-g.x0)*.75,heightPoints:(g.y1-g.y0)*.75,altText:alt||DXP_ALT,title:DXP_ALT,
   floatingLayout:{horizontalRelativeFrom:'page',horizontalOffsetEmu:Math.round(g.x0*DXP_EMU),verticalRelativeFrom:'paragraph',verticalOffsetEmu:Math.round((g.y0-top)*DXP_EMU),
     wrapMode:'none',behindDocument:false,allowOverlap:true,locked:false,layoutInCell:false,relativeHeight:order}});
 // puts the buffered strokes into the document; only dxeCommit calls it, after the typed paragraph has gone in
@@ -9309,10 +9316,12 @@ function dxpFlush(t,noBuild){const m=t.md;if(!m.strokes.length)return true;const
       const el=blocks.find(e=>ed.anchorIdOf(e)===g.aid)||(g.el.isConnected?g.el:blocks[g.idx]),first=el&&m.ew.contains(el)&&ed.anchorIdOf(el);
       const tries=[...(first?[{id:first,top:g.top}]:[]),...dxpAnchors(m,g.page,(g.x0+g.x1)/2,g.y0).filter(a=>a.id!==first)];
       let r={success:false,error:{code:'no paragraph'}};
-      for(const at of tries){r=JSON.parse(B.InsertImage(h,at.id,0,data,dxpPlace(g,at.top,251659264+JSON.parse(B.ListImages(h,31)).length)));
-        if(r.success||r.error?.code!=='unsupported_inline_boundary')break}   // a paragraph that starts with a field takes no picture there: the next nearest one
-      if(r.success){done=true;m.parts++;m.size+=data.length*.75}else{all=false;console.warn('docxodus image',r.error);toast(DXP_FAIL,1)}}
-    catch(e){all=false;dxeThrew(t,e);toast(DXP_FAIL,1)}
+      const tx=g.rep?B.BeginTransaction(h):null;   // a text box that was edited: the old picture goes with the same undo step
+      try{if(!g.rep||dxsOk(B.RemoveImage(h,g.rep)))for(const at of tries){r=JSON.parse(B.InsertImage(h,at.id,0,data,dxpPlace(g,at.top,g.order||251659264+JSON.parse(B.ListImages(h,31)).length,g.alt)));
+        if(r.success||r.error?.code!=='unsupported_inline_boundary')break}}   // a paragraph that starts with a field takes no picture there: the next nearest one
+      finally{if(tx!==null){if(r.success)B.CommitTransaction(tx);else B.RollbackTransaction(tx)}}
+      if(r.success){done=true;m.parts++;m.size+=data.length*.75;if(g.rep&&m.arrow)m.pick=r.imageId}else{all=false;console.warn('docxodus image',r.error);dxtLost(m,g);toast(g.alt?DXT_FAIL:DXP_FAIL,1)}}
+    catch(e){all=false;dxeThrew(t,e);dxtLost(m,g);toast(g.alt?DXT_FAIL:DXP_FAIL,1)}
   dxeSync(t);clearTimeout(m.pT);m.pT=0;
   // no undo when the pages cannot be built: that would leave the drawing on the redo stack
   if(done&&noBuild)dxpLater(t,DXP_IDLE);   // closing: building would take too long to answer; the canvases stay until then
@@ -9324,7 +9333,7 @@ const DXP_IDLE=800,DXP_SLOW=150;
 let dxpDown=false;   // a button or finger is down: a selection or a stroke is being dragged
 addEventListener('pointerdown',()=>{dxpDown=true},true);for(const ev of['pointerup','pointercancel','blur'])addEventListener(ev,()=>{dxpDown=false},true);
 const dxpLater=(t,ms)=>{const m=t.md;clearTimeout(m.pT);m.pT=setTimeout(()=>dxpRepaint(t),ms)};
-function dxpPlan(t){const m=t.md,k=m.ver+':'+m.inp;if(m.dead||!m.canDraw||k===m.pk)return;m.pk=k;if(m.ew.querySelector('img[alt="'+DXP_ALT+'"]'))dxpLater(t,m.pms>DXP_SLOW?Math.round(Math.max(DXP_IDLE,m.pms*10)):DXP_IDLE)}
+function dxpPlan(t){const m=t.md,k=m.ver+':'+m.inp;if(m.dead||!m.canDraw||k===m.pk)return;m.pk=k;if(m.ew.querySelector(DXT_IMG))dxpLater(t,m.pms>DXP_SLOW?Math.round(Math.max(DXP_IDLE,m.pms*10)):DXP_IDLE)}
 // builds the pages again; caret, selection and scroll position stay. Blocks get new ids with it, so they are found again by their place in the document
 function dxpRebuild(t){const m=t.md;
   const w=m.ew,blocks=()=>[...w.querySelectorAll('[data-anchor]')],sl=w.scrollLeft,sc=w.scrollTop,s=getSelection();
@@ -9339,7 +9348,7 @@ function dxpRebuild(t){const m=t.md;
   w.scrollLeft=sl;w.scrollTop=sc;return ok}
 // builds them again after typing, so the drawings stay with their paragraphs
 function dxpRepaint(t){const m=t.md;m.pT=0;if(!m.rd||!m.ed||m.dead)return;
-  if(TAB!==t||m.view!=='edit'||m.composing||dxpDown||m.busy||PR.busy){dxpLater(t,DXP_IDLE);return}
+  if(TAB!==t||m.view!=='edit'||m.composing||dxpDown||m.busy||m.tbox||PR.busy){dxpLater(t,DXP_IDLE);return}
   if(m.typed&&!dxeCommit(t)){dxeNo(t);return}   // the paragraph being typed goes in first
   dxpRebuild(t);for(const c of m.ew.querySelectorAll('.dx-pending'))c.remove();dxeCheck(t);clearTimeout(m.pT);m.pT=0;m.pk=m.ver+':'+m.inp}   // the commit above has planned this state once more
 // draw mode (m.draw): the pointer draws on the sheets; the stroke is previewed on a canvas over the pane and inserted when the pointer is lifted
@@ -9354,11 +9363,15 @@ function dxpWire(t,w){let st=null;
   const tiny=s=>{if(!s.kind)return false;const[a,b]=s.pts;if(!b)return true;const dx=Math.abs(b[0]-a[0]),dy=Math.abs(b[1]-a[1]);
     return s.kind==='line'||s.kind==='arrow'?Math.hypot(dx,dy)*s.box.getBoundingClientRect().width/s.box.offsetWidth<=3:dx*.75<=2||dy*.75<=2};
   const end=keep=>{if(!st)return;const s=st;st=null;t.md.stop=null;removeEventListener('pointerup',up,true);removeEventListener('pointercancel',cancel,true);s.cv.remove();return keep&&!tiny(s)&&t.md.view==='edit'&&!t.md.dead?dxpAdd(t,s):undefined};
-  w.addEventListener('pointerdown',e=>{const m=t.md;if(!m.draw||st||e.button!==0||m.dead||m.busy||(GD.pen&&e.pointerType==='touch'))return;
+  w.addEventListener('pointerdown',e=>{const m=t.md;if(m.tbox){dxtOutside(t,e);return}
+    if(!m.draw||st||e.button!==0||m.dead||m.busy||(GD.pen&&e.pointerType==='touch'))return;
     const hit=e.target.closest&&e.target.closest('.page-box');if(!hit)return;   // the desk and the scroll bar stay as they are
     e.preventDefault();e.stopPropagation();   // no caret, no selection: typing goes on where it was
     if(e.target.closest('.page-header,.page-footer')){toast('In Kopf- und Fußzeilen lässt sich nicht zeichnen.');return}
     const page=[...w.querySelectorAll('.page-box')].indexOf(hit);
+    if(m.shape==='text'){const r=hit.getBoundingClientRect(),s=r.width/hit.offsetWidth,x=(e.clientX-r.left)/s,y=(e.clientY-r.top)/s;
+      if((m.typed||m.strokes.length)&&!dxeCommit(t)){dxeNo(t);return}
+      dxtOpen(t,page,x,y-S.fs*4/3*.625);return}
     if(m.typed&&!m.strokes.length&&!dxeCommit(t)){dxeNo(t);return}   // the paragraph being typed goes in first
     const box=w.querySelectorAll('.page-box')[page],o=w.getBoundingClientRect(),cv=document.createElement('canvas');if(!box)return;
     cv.className='dx-stroke';cv.width=Math.round(o.width*devicePixelRatio);cv.height=Math.round(o.height*devicePixelRatio);
@@ -9371,14 +9384,59 @@ function dxpWire(t,w){let st=null;
     const list=e.getCoalescedEvents?e.getCoalescedEvents():[];for(const c of list.length?list:[e]){const p=point(c),l=st.pts[st.pts.length-1];if(Math.hypot(p[0]-l[0],p[1]-l[1])>=.5)st.pts.push(p)}show()});
   w.addEventListener('lostpointercapture',cancel);
   w.addEventListener('click',e=>{if(t.md.draw&&e.target.closest&&e.target.closest('.page-box')){e.preventDefault();e.stopPropagation()}},true)}
+/* Text boxes: a textarea on the sheet while the text is written, then a picture like a drawing. The open box is m.stop, so every commit (save, draft
+   timer: waits, tab switch, closing) takes it in first. Ctrl+Enter or a click beside it takes it, Escape drops it, an empty one creates nothing. */
+const dxtClean=v=>String(v).replace(/[\x00-\x08\x0B-\x1F\uFFFE\uFFFF]/g,'').toWellFormed().slice(0,DXT_MAX);
+// the source stored in a description, null = none; it comes from the file, so every value is checked
+function dxtSource(alt){if(!String(alt).startsWith(DXT_ALT))return null;try{const o=JSON.parse(alt.slice(DXT_ALT.length));if(typeof o.t!=='string')return null;
+  return{t:dxtClean(o.t),c:/^#[0-9a-f]{6}$/i.test(o.c)?o.c:'#000000',s:clamp(+o.s||14,4,200),w:o.w>0?+o.w:0}}catch(e){return null}}
+const dxtTool=m=>!!m.tbox||!!m.draw&&m.shape==='text';
+function dxtSet(v){const b=TAB&&TAB.md&&TAB.md.tbox;if(b){Object.assign(b,v);b.fit();b.el.focus({preventScroll:true})}}
+function dxtLost(m,g){if(g.alt){m.tkeep=g.list[0].o.text;m.tfail=true}}
+// lines of the text, broken only where it would leave the sheet; sizes in points
+function dxtLayout(text,s,c,avail){const o={type:'text',text,fs:s,color:c,orient:'h'};let b=textBox(o);if(b.w>avail){o.wrapW=avail;b=textBox(o)}return{o,b}}
+// a click beside the open box takes it in
+function dxtOutside(t,e){if(e.target===t.md.tbox.el||!e.target.closest('.page-box'))return;e.preventDefault();e.stopPropagation();if(!dxeCommit(t))dxeNo(t)}
+// a new box at x, y (page coordinates), or the text of the drawing d (src) again
+function dxtOpen(t,page,x,y,d,src){const m=t.md,box=m.ew.querySelectorAll('.page-box')[page];if(!box||m.tbox)return;
+  const f=d&&src.w?(d.x1-d.x0)/src.w:1,el=document.createElement('textarea'),typed=m.typed;
+  const b=m.tbox={el,c:d?src.c:S.color,s:d?clamp(Math.round(src.s*f*2)/2,4,200):S.fs};
+  const x0=Math.max(0,d?x:Math.min(x-DXT_PAD,box.offsetWidth-b.s*4)),y0=Math.max(0,d?y:y-DXT_PAD),avail=()=>Math.max(b.s*2,(box.offsetWidth-x0-2*DXT_PAD)*.75);
+  el.className='dx-text';el.maxLength=DXT_MAX;el.spellcheck=false;el.setAttribute('aria-label',tr('Text'));el.value=d?src.t:m.tkeep;if(!d)m.tkeep='';
+  b.fit=()=>{const{o,b:q}=dxtLayout(el.value,b.s,b.c,avail()),px=b.s*4/3;el.wrap=o.wrapW?'soft':'off';
+    el.style.cssText=`left:${x0+DXT_PAD}px;top:${y0+DXT_PAD}px;width:${o.wrapW?o.wrapW*4/3:q.w*4/3+px}px;height:${q.h*4/3}px;font:${px}px ${famOf(o)};line-height:1.25;white-space:${o.wrapW?'pre-wrap':'pre'};color:${b.c}`};
+  const was={t:el.value,c:b.c,s:b.s};
+  const changed=()=>{m.typed=true;m.end=false;m.redo=0;m.inp++;mdRev++;dxeCheck(t)};
+  const end=keep=>{m.stop=m.tbox=null;const text=dxtClean(el.value);el.remove();if(d){d.el.style.visibility='';if(m.arrow)m.pick=d.id}
+    if(!keep||m.dead||(d?text===was.t&&b.c===was.c&&b.s===was.s:!text.trim())){m.typed=typed;dxeCheck(t);return}
+    if(d&&!text.trim()){try{const B=m.ed.exports.DocxSessionBridge;if(!dxsOk(B.RemoveImage(m.ed.sessionHandle,d.id)))throw new Error('remove');m.pick='';m.end=false;mdRev++;if(!dxpRebuild(t))toast(DXP_LATE,1);dxeCheck(t);return}
+      catch(e){dxeThrew(t,e);toast(DXS_FAIL,1);return false}}
+    const{o,b:q}=dxtLayout(text,b.s,b.c,avail()),W=Math.ceil(q.w*4/3)+2*DXT_PAD,H=Math.ceil(q.h*4/3)+2*DXT_PAD,sheet=m.ew.querySelectorAll('.page-box')[page];
+    const g={x0,y0:d?y0:Math.max(0,Math.min(y0,(sheet?sheet.offsetHeight:y0+H)-H)),page,alt:DXT_ALT+JSON.stringify({t:text,c:b.c,s:b.s,w:W})};
+    Object.assign(g,{x1:g.x0+W,y1:g.y0+H});g.list=[{kind:'text',o,color:b.c,pts:[[g.x0+DXT_PAD,g.y0+DXT_PAD]]}];
+    try{const blocks=[...m.ew.querySelectorAll('[data-anchor]')];
+      // an edited box stays at its paragraph and its place
+      const a=d?{id:d.img.anchorId,el:blocks.find(e=>m.ed.anchorIdOf(e)===d.img.anchorId),top:d.y0-d.img.floatingLayout.verticalOffsetEmu/DXP_EMU}:dxpAnchors(m,page,(g.x0+g.x1)/2,g.y0+DXT_PAD)[0];
+      if(!a||!d&&!dxpRoom(m,dxpPixels(g))){dxtLost(m,g);toast(a?DXP_FULL:'Auf dieser Seite gibt es keinen Absatz, an dem die Zeichnung hängen kann.',1);dxeCheck(t);return false}
+      Object.assign(g,{el:a.el||box,aid:a.id,idx:blocks.indexOf(a.el),top:a.top});if(d){g.rep=d.id;g.order=d.img.floatingLayout.relativeHeight}
+      m.strokes.push(g);if(sheet)dxpShow(g,sheet)}
+    catch(e){dxeThrew(t,e);dxtLost(m,g);toast(DXT_FAIL,1);return false}
+    changed()};
+  el.addEventListener('input',e=>{e.stopPropagation();b.fit();changed()});
+  el.addEventListener('keydown',e=>{if(e.isComposing)return;const mod=e.ctrlKey||e.metaKey;
+    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();end(false);if(d&&m.arrow)dxsShow(t);m.ew.focus({preventScroll:true});dxeBar(m)}
+    else if(e.key==='Enter'&&mod){e.preventDefault();e.stopPropagation();if(!dxeCommit(t))dxeNo(t);else m.ew.focus({preventScroll:true});dxeBar(m)}
+    else if(!mod||/^(Arrow|Home|End|Backspace|Delete)/.test(e.key)||/^[abcivuxyz]$/i.test(latKey(e)))e.stopPropagation()});   // the keys of the box, not of the document or the app
+  m.stop=end;if(d){dxsDrop(m);d.el.style.visibility='hidden'}
+  box.appendChild(el);b.fit();el.focus({preventScroll:true});el.setSelectionRange(el.value.length,el.value.length);if(el.value&&!d)changed();dxeBar(m)}
 /* Selecting drawings (m.arrow): only pictures that carry Layr's mark, never the document's own. m.pick = the image id of the selected one; ids are read
    from the session each time. Moving to another paragraph removes the picture and inserts it there, in one transaction = one undo step. */
 const DXS_FAIL='Die Zeichnung konnte nicht geändert werden. Das Dokument ist unverändert.',DXS_MIN=8;
 function dxsCan(ed){try{const B=ed.exports.DocxSessionBridge;return['SetImageFloatingLayout','SetImageDimensions','RemoveImage','BeginTransaction','CommitTransaction','RollbackTransaction'].every(k=>typeof B[k]==='function')}catch(e){return false}}
 // the drawings on the pages: id, picture element, page, box in page coordinates and their entry in the session
-function dxsAll(m){const ed=m.ed,list=JSON.parse(ed.exports.DocxSessionBridge.ListImages(ed.sessionHandle,31)).filter(i=>i.altText===DXP_ALT&&i.title===DXP_ALT&&i.placement==='floating'&&i.scope==='body'&&i.canMutate&&Number.isFinite(i.floatingLayout?.horizontalOffsetEmu)&&Number.isFinite(i.floatingLayout?.verticalOffsetEmu));
+function dxsAll(m){const ed=m.ed,list=JSON.parse(ed.exports.DocxSessionBridge.ListImages(ed.sessionHandle,31)).filter(i=>(i.altText===DXP_ALT||i.altText?.startsWith(DXT_ALT))&&i.title===DXP_ALT&&i.placement==='floating'&&i.scope==='body'&&i.canMutate&&Number.isFinite(i.floatingLayout?.horizontalOffsetEmu)&&Number.isFinite(i.floatingLayout?.verticalOffsetEmu));
   const boxes=[...m.ew.querySelectorAll('.page-box')],out=[];
-  for(const el of m.ew.querySelectorAll('.page-box img[alt="'+DXP_ALT+'"]')){const d=el.closest('[data-docx-drawing-anchor]')?.dataset,box=el.closest('.page-box');if(!d)continue;
+  for(const el of m.ew.querySelectorAll('.page-box '+DXT_IMG)){const d=el.closest('[data-docx-drawing-anchor]')?.dataset,box=el.closest('.page-box');if(!d)continue;
     // the converter names the paragraph, the offsets (points) and the stacking order of each floating picture
     const off=i=>Math.abs(d.docxAnchorHOffset*12700-i.floatingLayout.horizontalOffsetEmu)+Math.abs(d.docxAnchorVOffset*12700-i.floatingLayout.verticalOffsetEmu)+Math.abs(d.docxAnchorOrder-i.floatingLayout.relativeHeight)*1e4;
     const i=list.filter(i=>i.anchorId===d.docxAnchorHost&&off(i)<1e3).sort((a,b)=>off(a)-off(b))[0];if(!i)continue;
@@ -9411,13 +9469,13 @@ const dxsRemove=t=>dxsChange(t,(B,h,d)=>dxsOk(B.RemoveImage(h,d.id))?'':null);
 function dxsMove(t,page,g){const m=t.md;dxsChange(t,(B,h,d)=>{const at=dxpAnchors(m,page,(g.x0+g.x1)/2,g.y0),data=d.el.src.split(',')[1];
   if(at[0]&&at[0].id===d.img.anchorId&&page===d.page)return dxsOk(B.SetImageFloatingLayout(h,d.id,dxsShift(d.img,g.x0-d.x0,g.y0-d.y0)))?d.id:null;
   if(!at.length||!dxsOk(B.RemoveImage(h,d.id)))return null;   // the transaction of dxsChange brings it back if no paragraph takes it
-  for(const a of at){const r=JSON.parse(B.InsertImage(h,a.id,0,data,dxpPlace(g,a.top,d.img.floatingLayout.relativeHeight)));
+  for(const a of at){const r=JSON.parse(B.InsertImage(h,a.id,0,data,dxpPlace(g,a.top,d.img.floatingLayout.relativeHeight,d.img.altText)));
     if(r.success)return r.imageId;
     if(r.error?.code!=='unsupported_inline_boundary'){console.warn('docxodus image',r.error);return null}}   // a paragraph that starts with a field: the next nearest one
   return null})}
 const dxsSize=(t,g)=>dxsChange(t,(B,h,d)=>dxsOk(B.SetImageDimensions(h,d.id,JSON.stringify({widthPoints:(g.x1-g.x0)*.75,heightPoints:(g.y1-g.y0)*.75,preserveAspect:false})))
   &&(Math.abs(g.x0-d.x0)+Math.abs(g.y0-d.y0)<.5||dxsOk(B.SetImageFloatingLayout(h,d.id,dxsShift(d.img,g.x0-d.x0,g.y0-d.y0))))?d.id:null);
-function dxsWire(t,w){let st=null,ate=false;
+function dxsWire(t,w){let st=null,ate=false,last=null;
   const up=e=>{if(st&&e.pointerId===st.id)end(true)},cancel=e=>{if(st&&e.pointerId===st.id)end(false)};
   // where the drag has brought the box: {page, x0…} for a move, the size kept in proportion for a corner
   const target=e=>{const m=t.md,d=st.d,W=d.box.offsetWidth,H=d.box.offsetHeight,b=d.box.getBoundingClientRect(),s=b.width/W,bw=d.x1-d.x0,bh=d.y1-d.y0;
@@ -9430,7 +9488,7 @@ function dxsWire(t,w){let st=null,ate=false;
     return{page,x0:x,y0:y,x1:x+bw,y1:y+bh}};
   const end=(keep,e)=>{if(!st)return;const s=st,m=t.md;st=null;m.stop=null;m.drag=false;removeEventListener('pointerup',up,true);removeEventListener('pointercancel',cancel,true);
     if(keep&&s.to&&m.view==='edit'&&!m.dead){if(s.h)dxsSize(t,s.to);else dxsMove(t,s.to.page,s.to)}else if(m.pick)dxsShow(t)};
-  w.addEventListener('pointerdown',e=>{const m=t.md;ate=false;if(!m.arrow||st||e.button!==0||m.dead||m.busy)return;
+  w.addEventListener('pointerdown',e=>{const m=t.md;ate=false;if(!m.arrow||m.tbox||st||e.button!==0||m.dead||m.busy)return;
     const hit=e.target.closest&&e.target.closest('.page-box');if(!hit)return;
     const h=e.target.dataset.h||'';
     if((m.typed||m.strokes.length)&&!dxeCommit(t)){dxeNo(t);return}
@@ -9439,6 +9497,10 @@ function dxsWire(t,w){let st=null,ate=false;
         .sort((a,b)=>(a.x1-a.x0)*(a.y1-a.y0)-(b.x1-b.x0)*(b.y1-b.y0))[0]}catch(x){dxeThrew(t,x);return}
     if(!d){if(m.pick){dxsDrop(m);dxeBar(m)}return}   // beside the drawings the click goes to the text
     e.preventDefault();e.stopPropagation();ate=true;
+    // a second press on the same spot opens a text box (no dblclick event: the frame under the pointer is drawn anew)
+    const was=last;last=h?null:{id:d.id,at:e.timeStamp,x:e.clientX,y:e.clientY};
+    const src=was&&!h&&was.id===d.id&&e.timeStamp-was.at<500&&Math.hypot(e.clientX-was.x,e.clientY-was.y)<6&&dxtSource(d.img.altText);
+    if(src){last=null;getSelection().removeAllRanges();dxtOpen(t,d.page,d.x0,d.y0,d,src);return}
     m.pick=d.id;getSelection().removeAllRanges();m.ew.focus({preventScroll:true});dxsShow(t);dxeBar(m);   // no caret: Delete must not reach the text
     const r=d.el.getBoundingClientRect();st={id:e.pointerId,d,h,x:e.clientX,y:e.clientY,ox:e.clientX-r.left,oy:e.clientY-r.top,to:null};
     m.stop=()=>end(false);m.drag=true;addEventListener('pointerup',up,true);addEventListener('pointercancel',cancel,true);
@@ -9450,18 +9512,18 @@ function dxsWire(t,w){let st=null,ate=false;
     o.style.backgroundImage=`url("${d.el.src}")`;dxsPlaceAt(o,{x0:g.x0+dx,y0:g.y0+dy,x1:g.x1+dx,y1:g.y1+dy})});
   w.addEventListener('lostpointercapture',cancel);
   w.addEventListener('click',e=>{if(ate){ate=false;e.preventDefault();e.stopPropagation()}},true)}
-$('#dxPick').onclick=()=>{const m=TAB&&TAB.md;if(!m||!m.ed)return;m.arrow=!m.arrow;m.draw=false;if(!m.arrow)dxsDrop(m);if((m.typed||m.strokes.length)&&!dxeCommit(TAB))dxeNo(TAB);dxeBar(m)};
+$('#dxPick').onclick=()=>{const m=TAB&&TAB.md;if(!m||!m.ed)return;m.arrow=!m.arrow;m.draw=false;if(!m.arrow)dxsDrop(m);if((m.typed||m.strokes.length||m.tbox)&&!dxeCommit(TAB))dxeNo(TAB);dxeBar(m)};
 $('#dxDel').onclick=()=>{if(TAB&&TAB.md&&TAB.md.ed)dxsRemove(TAB)};
 // before every other key handler: while a drawing is selected, Delete and Backspace are meant for it
 addEventListener('keydown',e=>{const m=TAB&&TAB.md;if(!m||!m.ed||!m.pick||m.view!=='edit'||e.ctrlKey||e.metaKey||e.altKey)return;
   if(!(e.target===document.body||m.ew.contains(e.target)||$('#dxTools').contains(e.target)))return;
   if(e.key==='Delete'||e.key==='Backspace'){if(!e.repeat)dxsRemove(TAB)}else if(e.key==='Escape'){dxsDrop(m);dxeBar(m)}else return;
   e.preventDefault();e.stopImmediatePropagation()},true);
-for(const id of['pen','line','arrow','rect','ellipse']){const d=TOOLS.find(d=>d.id===id),b=mdEl('button','ib');b.type='button';b.innerHTML=d.i;b.title=d.n;b.setAttribute('aria-label',tr(d.n));b.dataset.s=id;b.onclick=()=>{TAB.md.shape=id;dxeBar(TAB.md)};$('#dxPen').insertBefore(b,$('#dxLw'))}
-for(const[c,n]of COLORS){const b=mdEl('button','tsw');b.type='button';b.style.background=c;b.title=n;b.setAttribute('aria-label',tr(n));b.dataset.c=c;b.onclick=()=>{setColor(c,true);dxeBar(TAB.md)};$('#dxPen').insertBefore(b,$('#dxLw'))}
-{const c=mdEl('input');c.type='color';c.title='Eigene Farbe';c.oninput=()=>{setColor(c.value,true);dxeBar(TAB.md)};$('#dxPen').insertBefore(c,$('#dxLw'))}
-$('#dxLw').oninput=e=>{S.lw=+e.target.value;setRange('lw',S.lw,x=>x+' pt');dxeBar(TAB.md)};
-$('#dxDraw').onclick=()=>{const m=TAB&&TAB.md;if(!m||!m.ed)return;m.draw=!m.draw;if(m.draw){m.arrow=false;dxsDrop(m)}if(!m.draw&&m.strokes.length&&!dxeCommit(TAB))dxeNo(TAB);dxeBar(m)};
+for(const id of['pen','line','arrow','rect','ellipse','text']){const d=TOOLS.find(d=>d.id===id),b=mdEl('button','ib');b.type='button';b.innerHTML=d.i;b.title=d.n;b.setAttribute('aria-label',tr(d.n));b.dataset.s=id;b.onclick=()=>{TAB.md.shape=id;dxeBar(TAB.md)};$('#dxPen').insertBefore(b,$('#dxLw'))}
+for(const[c,n]of COLORS){const b=mdEl('button','tsw');b.type='button';b.style.background=c;b.title=n;b.setAttribute('aria-label',tr(n));b.dataset.c=c;b.onclick=()=>{setColor(c,true);dxtSet({c});dxeBar(TAB.md)};$('#dxPen').insertBefore(b,$('#dxLw'))}
+{const c=mdEl('input');c.type='color';c.title='Eigene Farbe';c.oninput=()=>{setColor(c.value,true);dxtSet({c:c.value});dxeBar(TAB.md)};$('#dxPen').insertBefore(c,$('#dxLw'))}
+$('#dxLw').oninput=e=>{const v=+e.target.value;if(dxtTool(TAB.md)){S.fs=v;setRange('fs',v,x=>x+' pt');dxtSet({s:v})}else{S.lw=v;setRange('lw',v,x=>x+' pt')}dxeBar(TAB.md)};
+$('#dxDraw').onclick=()=>{const m=TAB&&TAB.md;if(!m||!m.ed)return;m.draw=!m.draw;if(m.draw){m.arrow=false;dxsDrop(m)}if(!m.draw&&(m.strokes.length||m.tbox)&&!dxeCommit(TAB))dxeNo(TAB);dxeBar(m)};
 // "Save a copy": the paragraph being typed goes in first; what is typed while the dialog is open stays unsaved
 async function dxeSave(t){const m=t.md;if(m.busy)return false;if(!dxeCommit(t)||m.lost)return dxeNo(t);
   let data;try{data=m.ed?m.ed.save():m.seed}catch(e){dxeDead(t,e);dxeCheck(t);return false}   // apart from the IPC call: the draft must survive
@@ -9810,7 +9872,7 @@ Object.assign(I18N_EN,{
   'Zeichnung auswählen: klicken, ziehen, an den Ecken die Größe ändern':'Select a drawing: click, drag, resize at the corners','Zeichnung löschen (Entf)':'Delete drawing (Del)',
   'Die Zeichnung konnte nicht geändert werden. Das Dokument ist unverändert.':'The drawing could not be changed. The document is unchanged.',
   'Zeichnen: mit dem Stift frei auf die Seite zeichnen':'Draw: draw freehand on the page with the pen','In Kopf- und Fußzeilen lässt sich nicht zeichnen.':'You cannot draw in headers and footers.',
-  'Die Zeichnung konnte nicht eingefügt werden. Das Dokument ist unverändert.':'The drawing could not be inserted. The document is unchanged.','Die Zeichnung ist im Dokument, wird aber erst beim nächsten Aufbau der Seiten angezeigt.':'The drawing is in the document but only shows when the pages are built again.','Das Dokument hat schon zu viele oder zu große Bilder. Die Zeichnung wurde nicht übernommen.':'The document already has too many or too large pictures. The drawing was not added.','Auf dieser Seite gibt es keinen Absatz, an dem die Zeichnung hängen kann.':'There is no paragraph on this page the drawing could be attached to.',
+  'Die Zeichnung konnte nicht eingefügt werden. Das Dokument ist unverändert.':'The drawing could not be inserted. The document is unchanged.','Das Textfeld konnte nicht eingefügt werden. Der Text steht im nächsten neuen Textfeld wieder da.':'The text box could not be inserted. The text comes back in the next new text box.','Die Zeichnung ist im Dokument, wird aber erst beim nächsten Aufbau der Seiten angezeigt.':'The drawing is in the document but only shows when the pages are built again.','Das Dokument hat schon zu viele oder zu große Bilder. Die Zeichnung wurde nicht übernommen.':'The document already has too many or too large pictures. The drawing was not added.','Auf dieser Seite gibt es keinen Absatz, an dem die Zeichnung hängen kann.':'There is no paragraph on this page the drawing could be attached to.',
   'Bitte zuerst Text markieren.':'Please select text first.','Diese Änderung ist an dieser Stelle nicht möglich.':'This change is not possible here.','Word-Dokument bearbeiten':'Edit Word document',
   'Der letzte Absatz ließ sich nicht übernehmen. Bitte prüfen und noch einmal versuchen.':'The last paragraph could not be applied. Please check it and try again.',
   'Die Word-Bearbeitung ist abgestürzt. Bitte neuen Text herauskopieren. Der zuletzt gesicherte Entwurf bleibt erhalten: Datei neu öffnen, bei einem neuen Dokument Layr neu starten.':'Word editing has crashed. Please copy out new text. The last saved draft is kept: open the file again, or restart Layr for a new document.',

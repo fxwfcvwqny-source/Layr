@@ -733,6 +733,84 @@ try {
         pick('formen.pdf'); await run(`window.__src=TAB;await dxePdf(TAB);return 1`); await sleep(2000); await run(`await tabSwitch(__src);return 1`); const pdf = fs.existsSync(D('formen.pdf')) ? fs.readFileSync(D('formen.pdf'), 'latin1') : '';
         ok('Saved file, reading view and PDF export hold the shapes', f.n === 5 && rd3 === 5 && /\/Subtype\s*\/Image/.test(pdf), [f.n, rd3, pdf.length]); }
       const none = Array.from({ length: 4 }, () => PP(F + R(' Ende'))).join('');
+      // ---- text boxes: a textarea on the sheet, then a picture that keeps its source in the description
+      { await fresh('text.docx'); await run(`$i('dxPen').querySelector('[data-s=text]').click();return 1`); let p = await rectOf('Zeile 10');
+        const box = () => run(`const b=TAB.md.tbox;return b?{v:b.el.value,focus:document.activeElement===b.el,c:b.c,s:b.s}:null`);
+        const src = () => run(`const ed=TAB.md.ed;return JSON.parse(ed.exports.DocxSessionBridge.ListImages(ed.sessionHandle,31)).filter(i=>i.altText?.startsWith('layr-text:')).map(i=>({...JSON.parse(i.altText.slice(10)),mark:i.title}))`);
+        const open1 = async (x, y) => { await quick(x, y, 0, 0); await sleep(300); };
+        const enter = async (mod = 2) => { await press('Enter', 'Enter', 13, mod, mod ? undefined : '\r'); await sleep(1500); };
+        const ui = await run(`return[$i('dxPen').querySelector('[data-s=text]').getAttribute('aria-pressed'),$i('dxLw').min,$i('dxLw').max,$i('dxLwV').textContent]`);
+        ok('The text tool is one of the pen tools and the slider sets the size', J(ui) === '["true","6","60","14 pt"]', ui);
+        await open1(p.x + 200, p.y + 4); const b0 = await box(); await typeText('weg damit'); await press('Escape', 'Escape', 27); await sleep(300);
+        const e1 = [await box(), (await src()).length, await run(`return tabDirty(TAB)`)];
+        await open1(p.x + 200, p.y + 4); await typeText('   '); await enter(); const e2 = [await box(), (await src()).length, await run(`return tabDirty(TAB)`)];
+        ok('Escape drops the text box, an empty one creates nothing', b0.focus && J(e1) === '[null,0,false]' && J(e2) === '[null,0,false]', [b0, e1, e2]);
+        const T = 'Hallo "Welt" <b>&amp;\nzweite Zeile \u{1F600}';
+        await open1(p.x + 200, p.y + 4); await typeText('Hallo "Welt" <b>&amp;'); await enter(0); await typeText('zweite Zeile \u{1F600}x'); await press('Backspace', 'Backspace', 8);
+        await press('z', 'KeyZ', 90, 2); await press('y', 'KeyY', 89, 2); const b1 = await box(), doc = await run(`return TAB.md.ew.querySelector('.page-content').textContent.includes('Hallo')`);
+        await enter(); const s1 = await src(), at1 = await run(`return TAB.md.ew.querySelectorAll('.page-box img[alt^="layr-text:"]').length`);
+        ok('Ctrl+Enter takes the text in as one picture that keeps its source; the keys of the box stay in the box', b1.v === T && !doc && !(await box()) && s1.length === 1 && s1[0].t === T && s1[0].s === 14 && s1[0].mark === 'layr-drawing' && (await src()).length === 1 && at1 === 1, [b1, s1, at1]);
+        // a click beside the box takes it in; no second box opens
+        await open1(p.x + 200, p.y + 120); await typeText('Zwei'); await open1(p.x + 500, p.y + 200); await sleep(1500);
+        ok('A click beside the box takes the text in', !(await box()) && (await src()).map(x => x.t).includes('Zwei') && (await src()).length === 2, await src());
+        // select mode: double-click edits again
+        await run(`$i('dxPick').click();return 1`);
+        const pic = n => run(`const i=[...TAB.md.ew.querySelectorAll('.page-box img[alt^="layr-text:"]')].find(i=>JSON.parse(i.alt.slice(10)).t.startsWith(${J(n)}));i.scrollIntoView({block:'center'});await w(300);const b=i.getBoundingClientRect();return{x:b.left+b.width/2,y:b.top+b.height/2,l:b.left,t:b.top,r:b.right,b:b.bottom,w:b.width}`);
+        const dbl = async (x, y) => { for (const c of [1, 2]) for (const type of ['mousePressed', 'mouseReleased']) await cdp('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: c }); await sleep(400); };
+        let q = await pic('Zwei'); await dbl(q.x, q.y); const r0 = await box(); await typeText(' mehr'); await enter(); const r1 = await src();
+        const r1s = await run(`return!!TAB.md.pick`); await press('z', 'KeyZ', 90, 2); await sleep(1500); const r2 = await src(); await press('y', 'KeyY', 89, 2); await sleep(1500);
+        ok('A double-click opens the text again; the change is one undo step and the box stays selected', r0?.v === 'Zwei' && r1.length === 2 && r1.some(x => x.t === 'Zwei mehr') && r1s && r2.some(x => x.t === 'Zwei') && r2.length === 2 && (await src()).some(x => x.t === 'Zwei mehr'), [r0, r1, r2]);
+        // resized, then edited: the size follows
+        q = await pic('Zwei'); await click(q.x, q.y); q = await pic('Zwei'); await mouse('mousePressed', q.r, q.b); await mouse('mouseMoved', q.r + q.w, q.b + 40); await mouse('mouseReleased', q.r + q.w, q.b + 40); await sleep(1500);
+        q = await pic('Zwei'); await dbl(q.x, q.y); const big = await box(); await press('Escape', 'Escape', 27); await sleep(300);
+        ok('A resized text box is edited at its new size; Escape leaves it as it was', big?.s > 18 && !(await box()) && (await src()).length === 2, [big, await src()]);
+        // moved: the source stays
+        q = await pic('Hallo'); await click(q.x, q.y); q = await pic('Hallo'); await mouse('mousePressed', q.x, q.y); await mouse('mouseMoved', q.x + 20, q.y + 160); await mouse('mouseReleased', q.x + 20, q.y + 160); await sleep(1500);
+        ok('A moved text box keeps its source', (await src()).some(x => x.t === T) && (await src()).length === 2, await src());
+        // emptied: removed
+        q = await pic('Zwei'); await click(q.x, q.y); q = await pic('Zwei'); await dbl(q.x, q.y); await press('a', 'KeyA', 65, 2, undefined); await run(`TAB.md.tbox.el.select();return 1`); await press('Delete', 'Delete', 46); await enter();
+        const gone = await src(); await press('z', 'KeyZ', 90, 2); await sleep(1500);
+        ok('Deleting all text removes the box, undoable', gone.length === 1 && (await src()).length === 2, [gone, await src()]);
+        // ---- nothing typed is lost
+        await run(`$i('dxDraw').click();return 1`); p = await rectOf('Zeile 20');
+        await open1(p.x + 200, p.y + 4); await typeText('beim Speichern'); pick('text-k.docx'); await run(`await dxeSave(TAB);return 1`); const out = fs.readFileSync(D('text-k.docx'));
+        const descr = [...new Set(partsOf(out).get('word/document.xml').match(/descr="layr-text:[^"]*"/g) || [])];
+        ok('Saving with the box open takes the text in; the descriptions are XML-safe', !(await box()) && descr.length === 3 && descr.every(d => !/[<>\n]/.test(d)) && descr.some(d => d.includes('beim Speichern')), descr);
+        await open1(p.x + 400, p.y + 4); await typeText('beim Tabwechsel'); const kd = await run(`await dxeKeep(TAB);return TAB.md.tbox?.el.value`);
+        ok('The draft timer keeps the box open', kd === 'beim Tabwechsel', kd);
+        await run(`window.__src=TAB;await tabSwitch(TABS.find(x=>x!==__src));await tabSwitch(__src);return 1`); await sleep(1500);
+        ok('Switching tabs takes the text in', !(await box()) && (await src()).some(x => x.t === 'beim Tabwechsel'), await src());
+        await open1(p.x + 200, p.y + 100); await typeText('beim Lesen'); await run(`mdView(TAB,'read',true);return 1`); await viewed();
+        const rdn = await run(`return TAB.md.pg.querySelectorAll('img[alt^="layr-text:"]').length`); await edit();
+        ok('Switching to the reading view takes the text in and shows it', rdn === 5 && !(await box()), rdn);
+        await openWord('text-zu.docx', docx(body)); await viewed(); await edit(); await run(`$i('dxDraw').click();$i('dxPen').querySelector('[data-s=text]').click();return 1`); p = await rectOf('Zeile 10');
+        await open1(p.x + 200, p.y + 4); await typeText('beim Schliessen');
+        const cl1 = await run(`const t=TAB;document.querySelectorAll('.toast').forEach(x=>x.remove());await tabClose(t);await w(300);return[TABS.includes(t),toastText(),!!t.md.tbox]`);
+        ok('Closing the tab with the box open takes the text in: the tab counts as unsaved', cl1[0] && /Nicht gespeichert/.test(cl1[1]) && !cl1[2] && (await src()).length === 1, cl1);
+        await open1(p.x + 200, p.y + 100); await typeText('beim Fenster'); const wb = await run(`return(await __wbState()).dirty`); await sleep(2500);
+        ok('The question at window close takes the text in', wb === true && !(await box()) && (await src()).length === 2, [wb, await src()]);
+        // ---- reopened, and descriptions written by others
+        await closeWord(); await openWord('text2.docx', out); await viewed(); await edit(); await run(`$i('dxPick').click();return 1`);
+        q = await pic('Hallo'); await click(q.x, q.y); q = await pic('Hallo'); await dbl(q.x, q.y); const again = await box();
+        await press('Escape', 'Escape', 27); ok('After save and reopen the source can be edited again', again?.v === T, again);
+        const evil = '"><img src=x onerror="window.__x=1"><script>window.__x=2</script>';
+        const made = await run(`const ed=TAB.md.ed,B=ed.exports.DocxSessionBridge,h=ed.sessionHandle;window.__x=0;
+          const l=JSON.parse(B.ListImages(h,31)).filter(i=>i.altText?.startsWith('layr-text:')),png=TAB.md.ew.querySelector('img[alt^="layr-text:"]').src.split(',')[1],n=TAB.md.ew.querySelectorAll('.page-box img').length;
+          const add=(alt,x)=>JSON.parse(B.InsertImage(h,l[0].anchorId,0,png,dxpPlace({x0:x,y0:600,x1:x+150,y1:660},600,251700000+x,alt))).success;
+          const r=[add('layr-text:'+JSON.stringify({t:${J(evil)},c:'red;background:url(x)',s:1e9,w:-5}),100),add('layr-text:{broken <img src=x onerror="window.__x=3">',300)];
+          ed.refresh();await w(800);return{r,n,n2:TAB.md.ew.querySelectorAll('.page-box img').length,inj:TAB.md.ew.querySelectorAll('.page-box :is(script,img[src=x],img[onerror])').length}`);
+        pick('evil.docx'); await run(`await dxeSave(TAB);return 1`); await closeWord(); await openWord('evil2.docx', fs.readFileSync(D('evil.docx'))); await viewed();
+        const inRead = await run(`return TAB.md.pg.querySelectorAll('script,img[src=x],img[onerror]').length`); await edit(); await run(`$i('dxPick').click();return 1`);
+        q = await pic('">'); await click(q.x, q.y); q = await pic('">'); await dbl(q.x, q.y); const ev1 = await box(); await press('Escape', 'Escape', 27);
+        const clean = await run(`return[window.__x,TAB.md.ew.querySelectorAll('script,img[src=x],img[onerror]').length]`);
+        ok('A crafted description loads as plain text and injects nothing', made.r.every(Boolean) && made.n2 === made.n + 2 && !made.inj && !inRead && ev1?.v === evil && ev1.c === '#000000' && ev1.s <= 200 && J(clean) === '[null,0]' || made.r.every(Boolean) && made.n2 === made.n + 2 && !made.inj && !inRead && ev1?.v === evil && ev1.c === '#000000' && ev1.s <= 200 && J(clean) === '[0,0]', [made, inRead, ev1, clean]);
+        // ---- a box no paragraph takes: the save stops once, the text is not lost
+        await closeWord(); await fresh('text-nirgends.docx', none); await run(`$i('dxPen').querySelector('[data-s=text]').click();return 1`); p = await rectOf('Feldzeile');
+        await open1(p.x + 200, p.y + p.h / 2); await typeText('bleibt'); pick('text-n.docx');
+        const n1 = await run(`return[await dxeSave(TAB),toastText()]`), nf = fs.existsSync(D('text-n.docx')); await run(`await dxeSave(TAB);return 1`);
+        await open1(p.x + 200, p.y + p.h / 2); const back = await box(); await press('Escape', 'Escape', 27);
+        ok('A text box that cannot be inserted stops the save once; the text comes back in the next box', n1[0] === false && !nf && /Textfeld konnte nicht/.test(n1[1]) && fs.existsSync(D('text-n.docx')) && back?.v === 'bleibt', [n1, nf, back]);
+        await run(`$i('dxPen').querySelector('[data-s=pen]').click();return 1`); }
       await fresh('nirgends.docx', none); let p = await rectOf('Feldzeile'); await quick(p.x + 200, p.y + p.h / 2, 40, 2);
       pick('nirgends-k.docx'); const r1 = await run(`return[await dxeSave(TAB),toastText()]`), first = fs.existsSync(D('nirgends-k.docx'));
       const r2 = await run(`document.querySelectorAll('.toast').forEach(x=>x.remove());await dxeSave(TAB);return[toastText(),TAB.md.strokes.length]`);
@@ -861,7 +939,9 @@ try {
     await run(`document.querySelectorAll('.toast').forEach(x=>x.remove());return 1`); await openWord('bild.docx', docx(body)); await viewed(); await edit(); await run(`$i('dxDraw').click();document.querySelectorAll('.toast').forEach(x=>x.remove());return 1`);
     const g = await rectOf('Zeile 14'); await stroke([[g.x + 320, g.y - 20], [g.x + 380, g.y + 30], [g.x + 440, g.y - 10], [g.x + 500, g.y + 40], [g.x + 560, g.y]]); await sleep(1500);
     for (const [i, id] of ['line', 'arrow', 'rect', 'ellipse'].entries()) { await run(`$i('dxPen').querySelector('[data-s=${id}]').click();return 1`); const at0 = await rectOf('Zeile 18'); await stroke([[at0.x + 40 + i * 150, at0.y], [at0.x + 140 + i * 150, at0.y + 70]]); }
+    await run(`$i('dxPen').querySelector('[data-s=text]').click();return 1`); const tx = await rectOf('Zeile 08'); for (const type of ['mousePressed', 'mouseReleased']) await cdp('Input.dispatchMouseEvent', { type, x: tx.x + 300, y: tx.y, button: 'left', clickCount: 1 }); await sleep(400); await typeText('Bitte bis Freitag prüfen'); await press('Enter', 'Enter', 13, 0, '\r'); await typeText('Danke!');
     await shot('draw-mode');
+    await cdp('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, modifiers: 2 }); await sleep(1500); await shot('text-box');
     await run(`$i('dxPick').click();return 1`);
     const k = await run(`const b=TAB.md.ew.querySelector('.page-box img[alt=layr-drawing]').getBoundingClientRect();return{x:b.left+b.width/2,y:b.top+b.height/2}`);
     for (const type of ['mousePressed', 'mouseReleased']) await cdp('Input.dispatchMouseEvent', { type, x: k.x, y: k.y, button: 'left', clickCount: 1 });
