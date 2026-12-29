@@ -1,6 +1,7 @@
 # Layr 3.13.0 (unreleased)
 
-- Word: the text of a letter goes around text frames (address block, information block) instead of running underneath them.
+- Word: the text of a letter goes around text frames (address block, information block) instead of running underneath them, and on the first page the page breaks make room for them.
+- Known limit: frames on page 2 or later of a full page get no room; the text there can still run underneath them.
 
 # Layr 3.12.0 (unreleased)
 

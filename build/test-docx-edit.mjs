@@ -370,6 +370,35 @@ try {
   // the frames in points from the top left of the sheet: x 70.85 to 310.85 from y 85, x 354.5 to 524.5 from y 100
   const hidden = pdf.items.filter(([t, x, y]) => !/Anschrift|Info|Kopfzeile/.test(t) && ((x > 70 && x < 309 && y > 90 && y < 150) || (x > 355 && x < 522 && y > 105 && y < 140)));
   ok('The exported PDF keeps the text around the frames', pdf.pages === 1 && pdf.items.some(i => /BETREFF/.test(i[0])) && hidden.length === 0, hidden);
+  // full pages: the space is reserved before the page breaks are computed, so nothing under a frame and no line off the sheet
+  const address = ['Anschrift Eins', 'Anschrift Zwei', 'Anschrift Drei', 'Anschrift Vier', 'Anschrift Fuenf'].map(t => fr(t, 1417, 1700, 4800)).join('') + ['Info Eins', 'Info Zwei', 'Info Drei'].map(t => fr(t, 7090, 2000, 3400)).join('');
+  const lines = n => Array.from({ length: n }, (_, i) => PP(R('Rumpfzeile ' + (i + 1) + ' des Briefes.'))).join('');
+  const sheets = pane => run(`const out=[];for(const box of TAB.md.${pane}.querySelectorAll('.page-box')){const c=box.querySelector('.page-content'),end=c.getBoundingClientRect().bottom+1,f=[...box.querySelectorAll('[data-docx-text-frame]')].map(e=>e.getBoundingClientRect());let under=0,cut=0;const nums=[];
+    for(const p of c.querySelectorAll('p')){const m=!p.closest('[data-docx-text-frame]')&&/Rumpfzeile (\\d+)/.exec(p.textContent);if(!m)continue;nums.push(+m[1]);const g=document.createRange();g.selectNodeContents(p);
+      for(const r of g.getClientRects()){if(r.width<2)continue;if(r.bottom>end)cut++;if(f.some(q=>r.left<q.right-1&&r.right>q.left+1&&r.top<q.bottom-1&&r.bottom>q.top+1))under++}}
+    out.push({frames:f.length,under,cut,floats:c.querySelectorAll('[data-layr-wrap]').length,nums})}return out`);
+  const whole = (s, n) => J(s.flatMap(p => p.nums)) === J(Array.from({ length: n }, (_, i) => i + 1)) && s.every(p => p.cut === 0);
+  const brief = (s, n) => whole(s, n) && s[0].frames === 2 && s[0].floats === 2 && s.every(p => p.under === 0);
+  for (const n of [40, 120]) {
+    await run(`for(const t of TABS.slice())if(t.md){t.md.dirty=false;await tabClose(t)}return 1`);
+    await openWord(`lang${n}.docx`, docx(address + lines(n) + BODY)); await viewed(); const v = await sheets('pg'); await shot('frame-long-read-' + n);
+    await edit(); await sleep(300); const e = await sheets('ew'); await shot('frame-long-edit-' + n);
+    ok(`A letter with ${n} lines keeps clear of the frames and on the sheets (reading and editing)`, brief(v, n) && brief(e, n) && (n < 100 || v.length > 2), [v, e].map(s => s.map(p => [p.under, p.cut, p.floats, p.nums.length])));
+  }
+  pick('lang.pdf'); await run(`await dxePdf(TAB);return 1`); await sleep(2500);
+  const lp = await run(`const d=await pdfjsLib.getDocument({data:Uint8Array.from(atob('${fs.readFileSync(D('lang.pdf')).toString('base64')}'),c=>c.charCodeAt(0))}).promise,out=[];
+    for(let i=1;i<=d.numPages;i++){const p=await d.getPage(i),H=p.getViewport({scale:1}).height;out.push((await p.getTextContent()).items.filter(i=>i.str.trim()).map(i=>[i.str,i.transform[4],H-i.transform[5],H]))}return out`);
+  const under1 = lp[0].filter(([t, x, y]) => /Rumpf/.test(t) && ((x > 70 && x < 309 && y > 90 && y < 150) || (x > 355 && x < 522 && y > 105 && y < 140)));
+  ok('The PDF of a long letter has every line, none under a frame or off the sheet', under1.length === 0 && lp.flat().filter(i => /Rumpfzeile/.test(i[0])).length === 120 && lp.flat().every(i => i[2] < i[3]), under1);
+  // Docxodus does not break pages anew while typing (with or without frames): only the frames are checked here
+  await run(`await tabSwitch(TABS.find(t=>t.md&&t.md.name==='lang120.docx'));await w(500);return 1`); await edit(); await sleep(500);
+  await clickAt('Rumpfzeile 3 ', 0); await press('Enter', 'Enter', 13, 0, '\r'); await sleep(800); const en = await sheets('ew');
+  ok('Edit mode: Enter on a full first page keeps the text around the frames', en[0].frames === 2 && en[0].floats === 2 && en[0].under === 0, en.map(p => [p.under, p.cut, p.floats, p.nums.length]));
+  // the guard: frames on a full later page are not reserved in advance; there the floats are left out instead of pushing text off the sheet
+  await run(`for(const t of TABS.slice())if(t.md){t.md.dirty=false;await tabClose(t)}return 1`);
+  await openWord('seite2.docx', docx(lines(3) + PP('<w:r><w:br w:type="page"/></w:r>') + address + Array.from({ length: 80 }, (_, i) => PP(R('Rumpfzeile ' + (i + 4) + ' des Briefes.'))).join('') + BODY));
+  await viewed(); const g = await sheets('pg'); const p2 = g.find(p => p.frames === 2);
+  ok('Frames on a full later page: no text leaves the sheet, the floats are dropped there', whole(g, 83) && !!p2 && p2.floats === 0, g.map(p => [p.frames, p.under, p.cut, p.floats, p.nums.length]));
   }
   // ---- review findings: each part starts from a fresh app without drafts
   const fresh = async () => { await kill(); fs.rmSync(D('close.txt'), { force: true }); for (const f of drafts()) fs.rmSync(f, { force: true }); await start(); await run(`$i('langDlg').hidden=true;flip(false)`); };

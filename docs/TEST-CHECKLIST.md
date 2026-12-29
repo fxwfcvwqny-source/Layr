@@ -252,8 +252,11 @@ Windows-Skalierung: vorab notieren (Einstellungen, Anzeige) und möglichst bei 1
 
 ## 20. Word: Textrahmen (3.13)
 - [ ] Brief mit Anschrift- und Infoblock in Textrahmen (.docx) öffnen → Betreff und Text laufen um die Blöcke herum, nicht darunter (Lesen und Bearbeiten); in den Betreff klicken und tippen, Enter drücken → bleibt so. "Als PDF exportieren" sieht gleich aus; "Kopie speichern" und in Word öffnen → Rahmen und Text unverändert an ihrem Platz.
+- [ ] Mehrseitiger Brief mit Textrahmen auf Seite 1 → nichts unter den Rahmen, auf keiner Seite eine abgeschnittene Zeile (Lesen, Bearbeiten, PDF).
 
 ## Bekannte Grenzen (bitte nicht melden)
+- Word-Textrahmen ab Seite 2 auf einer vollen Seite: Der Text kann darunter laufen.
+- Word bearbeiten: Die Seiten werden beim Tippen nicht neu umbrochen; auf einer vollen Seite verschwinden die letzten Zeilen unten, bis die Seiten neu aufgebaut werden (z. B. beim Wechsel in die Leseansicht).
 - Gedrehter Text hat achsenparallele Hervorhebung; Texthintergrund und Wortformatierung fehlen bei gestapeltem Text.
 - Zuschneiden blendet nur aus, das ganze Bild bleibt in der Datei (Schwärzen entfernt endgültig).
 - Lesezeichen gehen beim Neuaufbau und Umsortieren der Seiten verloren (Warnung erscheint).

@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-cujAiP5peZ8anA9JC2uxzwZd3rxwgS0uyOtCffDECVU=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-rd1O5K4TgGhw92YzSuPXVhhg+fvbsmxBl3m+CxQE7kI=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -9049,12 +9049,14 @@ function mdEnterNew(id,r,dx){const from=TAB;mdLeavePdf();
 const DXE_DIR='../../node_modules/docxodus/dist/';
 let dxeP=null;
 function dxeLoad(){if(!dxeP){dxeP=new Promise((res,rej)=>{const s=document.createElement('script');s.src=DXE_DIR+'embed.iife.js';s.onload=res;s.onerror=()=>rej(new Error('docxodus'));document.head.appendChild(s)})
-    .then(async()=>{await window.Docxodus.initialize(new URL(DXE_DIR+'wasm/',document.baseURI).href);return window.Docxodus});
+    .then(async()=>{await window.Docxodus.initialize(new URL(DXE_DIR+'wasm/',document.baseURI).href);dxeWrapMount(window.Docxodus.DocxEditor.prototype);return window.Docxodus});
     dxeP.catch(()=>{dxeP=null})}   // the next try starts again
   return dxeP}
 /* Text frames (w:framePr): Docxodus places them absolutely in a placeholder of height 0, so the body text runs underneath and clicks land on the frame.
    One invisible float per side at the start of .page-content, shaped like the frames there, makes the text go around them. The floats exist on screen and in
-   the PDF only; Docxodus saves from its own model. */
+   the PDF only; Docxodus saves from its own model.
+   Page 1 (the letter head) gets them before the page breaks are computed: dxeWrapMount lays the pages out, measures the frames and lays them out again with
+   the floats at the start of the body, in a holder Docxodus counts as an exclusion. Later pages only get them afterwards, if nothing would leave the sheet. */
 const DXW_GAP=96;   // CSS px: a narrower strip between a left and a right frame takes no text
 function dxeWrapCss(box,content){const c=content.getBoundingClientRect(),W=content.offsetWidth,H=content.offsetHeight,s=c.width/W,side={left:[],right:[]},css=[];
   for(const f of box.querySelectorAll('[data-docx-text-frame]')){const wrap=f.dataset.docxFrameWrap;
@@ -9071,14 +9073,24 @@ function dxeWrapCss(box,content){const c=content.getBoundingClientRect(),W=conte
     const e=k==='left'?0:w,pts=a.flatMap(x=>{const xx=k==='left'?x.w:w-x.w;return[`${e}px ${x.t}px`,`${xx}px ${x.t}px`,`${xx}px ${x.b}px`,`${e}px ${x.b}px`]});
     css.push(`float:${k};width:${w.toFixed(1)}px;height:${Math.max(...a.map(x=>x.b)).toFixed(1)}px;shape-outside:polygon(${pts.join(',')});pointer-events:none`)}
   return css}
+const dxeFloat=css=>{const d=mdEl('div');d.dataset.layrWrap=d.style.cssText=css;d.contentEditable='false';d.setAttribute('aria-hidden','true');return d};
+// mountPaginated is not a public method of Docxodus (version pinned); build/test-docx-edit.mjs fails when it is gone
+function dxeWrapMount(proto){const mount=proto.mountPaginated;
+  proto.mountPaginated=function(html){mount.call(this,html);
+    const box=this.container.querySelector('.page-box'),content=box&&box.querySelector(':scope>.page-content');
+    if(!content||!content.offsetWidth||!box.querySelector('[data-docx-text-frame]'))return;
+    const css=dxeWrapCss(box,content);if(!css.length)return;
+    const d=new DOMParser().parseFromString(html,'text/html'),body=d.querySelector('#pagination-staging>[data-section-index]');if(!body)return;
+    const hold=d.createElement('div');hold.dataset.docxShapeExclusion='layr';hold.append(...css.map(c=>d.adoptNode(dxeFloat(c))));body.prepend(hold);
+    mount.call(this,d.head.innerHTML+d.body.innerHTML)}}
 function dxeWrapPage(box){const content=box.querySelector(':scope>.page-content');if(!content||!content.offsetWidth)return;   // hidden pane: nothing to measure
-  const floats=()=>[...content.querySelectorAll(':scope>[data-layr-wrap]')];
+  const hold=content.querySelector(':scope>[data-docx-shape-exclusion="layr"]')||content,floats=()=>[...hold.querySelectorAll(':scope>[data-layr-wrap]')];
   for(let pass=0;pass<2;pass++){const want=dxeWrapCss(box,content),old=floats();   // twice at most: a frame anchored to text can move with the first pass
-    if(old.length===want.length&&old.every((e,i)=>e===content.children[i]&&e.dataset.layrWrap===want[i]))break;
+    if(old.length===want.length&&old.every((e,i)=>e===hold.children[i]&&e.dataset.layrWrap===want[i]))break;
     old.forEach(e=>e.remove());
-    content.prepend(...want.map(css=>{const d=mdEl('div');d.dataset.layrWrap=d.style.cssText=css;d.contentEditable='false';d.setAttribute('aria-hidden','true');return d}))}
-  const a=floats();if(!a.length)return;
-  // the page breaks were computed without the floats: never push text off the sheet
+    hold.prepend(...want.map(dxeFloat))}
+  const a=floats();if(!a.length||hold!==content)return;   // reserved in advance: typing past the sheet is the same as on any full page, the floats stay
+  // page breaks computed without these floats: never push text off the sheet
   const end=content.getBoundingClientRect().bottom+1;
   if([...content.querySelectorAll('p,h1,h2,h3,h4,h5,h6,table')].some(e=>e.getBoundingClientRect().bottom>end&&!e.closest('[data-docx-text-frame]')))a.forEach(e=>e.remove())}
 // w = the pane of an editor (edit mode or reading view). w.dxeWrap() applies at once; changes of the pages and a pane that is shown again do it by themselves
