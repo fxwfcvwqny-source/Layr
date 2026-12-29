@@ -519,6 +519,32 @@ try {
     await clickAt('GROSS', 0); await typeText('KLEIN '); await sleep(4500);
     const c = draftText('wachs.docx').includes('KLEIN');
     ok('A save ends the "too large for recovery" state, later changes get a draft again', J(a) === '[true,true]' && J(b) === '[false,false]' && c, [a, b, c]); }
+  // the editor does not break its pages again while typing: the PDF still holds every line (temporary layout, removed afterwards)
+  { await fresh();
+    const lines = (n) => Array.from({ length: n }, (_, i) => PP(R(`AA${String(i + 1).padStart(3, '0')} Zeile mit etwas Text.`))).join('');
+    const names = (tag, n) => Array.from({ length: n }, (_, i) => tag + String(i + 1).padStart(3, '0'));
+    await openWord('zaehlen.docx', docx(lines(100))); await viewed();
+    const full = await run(`return TAB.md.pg.querySelector('.page-content').querySelectorAll('p').length`);
+    const left = () => run(`return[TAB.md.pane.querySelectorAll('.dxe').length,document.querySelectorAll('#lpRoot > *').length,document.documentElement.classList.contains('printing')]`);
+    const exp = async n => { pick(n); return await run(`document.querySelectorAll('.toast').forEach(x=>x.remove());await dxePdf(TAB);return toastText()`); };
+    const pdfText = n => run(`const d=await pdfjsLib.getDocument({data:Uint8Array.from(atob('${fs.readFileSync(D(n)).toString('base64')}'),c=>c.charCodeAt(0))}).promise,out=[];for(let i=1;i<=d.numPages;i++)out.push((await(await d.getPage(i)).getTextContent()).items.map(x=>x.str).join(''));return out.join('').replace(/\\s+/g,'')`);
+    const hidden = () => run(`return[...TAB.md.ew.querySelectorAll('.page-box')].reduce((n,b)=>{const y=b.getBoundingClientRect().bottom-2;return n+[...b.querySelectorAll('.page-content p')].filter(p=>p.getBoundingClientRect().top>=y).length},0)`);
+    for (const [what, count, added] of [['Enter on a full page', full, 8], ['several new pages', full * 2, full + 10]]) {
+      const file = `voll${added}.docx`; await openWord(file, docx(lines(count))); await viewed(); await edit(); await run(`window.__src=TAB;return 1`);
+      await clickAt('AA' + String(full).padStart(3, '0'), 0); await press('End', 'End', 35);
+      for (let i = 0; i < added; i++) { await press('Enter', 'Enter', 13, 0, '\r'); await typeText(`NN${String(i + 1).padStart(3, '0')} neu`); }
+      const before = [await hidden(), await run(`return TAB.md.typed`), await left()];
+      const t = await exp(file + '.pdf'); await sleep(2000); await run(`await tabSwitch(__src);return 1`);
+      const txt = await pdfText(file + '.pdf'), missing = [...names('AA', count), ...names('NN', added)].filter(m => !txt.includes(m));
+      const after = await left();
+      ok(`Export while editing keeps every line (${what}), also the one being typed`, before[0] > 0 && before[1] === true && t.startsWith('Exportiert als') && missing.length === 0 && J(after) === J(before[2]), [before, t, missing.length, missing.slice(0, 3), after]);
+    }
+    const base = await left(), cancelled = await exp(''), c = await left();
+    await run(`window.__save=TAB.md.ed.save;TAB.md.ed.save=()=>{throw new Error('x')};return 1`);   // fails after the temporary pane is in place
+    const failedText = await exp('fehler.pdf'), f = await left();
+    await run(`TAB.md.ed.save=__save;return 1`);
+    await typeText(' WEITER'); const goes = await run(`return TAB.md.ew.textContent.includes('WEITER')`);
+    ok('A cancelled or failed export leaves no temporary pages behind, and typing goes on', cancelled === '' && /nicht aufgebaut/.test(failedText) && !fs.existsSync(D('fehler.pdf')) && J(c) === J(base) && J(f) === J(base) && goes, [base, c, f, failedText, goes]); }
 } catch (e) { ok('Run without an exception', false, String(e && e.stack || e)); }
 await kill();
 for (const d of [profile, dir]) try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) {}

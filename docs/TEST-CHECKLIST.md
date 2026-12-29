@@ -268,6 +268,7 @@ Windows-Skalierung: vorab notieren (Einstellungen, Anzeige) und möglichst bei 1
 - Neue Speicher-&-Backup-Symbole fehlen in älteren Versionen und gehen verloren, wenn die Datei dort erneut gespeichert wird.
 - Ältere Layr-Versionen ignorieren Wortformatierung, Zuschnitt und Gruppen; Teile einer Vorlage, die in älteren Versionen dupliziert wurden, bilden in 3.10 mit dem Original eine Gruppe.
 - [Linux] Fenstersymbol unter GNOME/Wayland bleibt schwarz.
+- Word: Beim Bearbeiten können Zeilen einer vollen Seite verdeckt sein, bis man in die Leseansicht wechselt; PDF-Export und gespeicherte Datei sind vollständig.
 
 ## Meldung an mich
 Pro Fehler: Punkt aus der Liste, was du gesehen hast, Screenshot, Betriebssystem, Windows-Skalierung.
