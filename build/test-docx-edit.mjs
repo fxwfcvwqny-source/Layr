@@ -399,6 +399,13 @@ try {
   await openWord('seite2.docx', docx(lines(3) + PP('<w:r><w:br w:type="page"/></w:r>') + address + Array.from({ length: 80 }, (_, i) => PP(R('Rumpfzeile ' + (i + 4) + ' des Briefes.'))).join('') + BODY));
   await viewed(); const g = await sheets('pg'); const p2 = g.find(p => p.frames === 2);
   ok('Frames on a full later page: no text leaves the sheet, the floats are dropped there', whole(g, 83) && !!p2 && p2.floats === 0, g.map(p => [p.frames, p.under, p.cut, p.floats, p.nums.length]));
+  // the holder of the floats counts as content: it must never leave page 1 empty
+  const tall = PP(R('Hoch'), '<w:framePr w:w="9000" w:h="14300" w:hRule="exact" w:hSpace="141" w:wrap="around" w:vAnchor="page" w:hAnchor="page" w:x="1417" w:y="1417"/>');
+  for (const [n, what, body] of [['umbruch', 'a page break before the first block', PP(R('Rumpfzeile 1 des Briefes.'), '<w:pageBreakBefore/>') + address + lines(10).replace('Rumpfzeile 1 ', 'Zeile ')], ['hoch', 'a frame as high as the page', tall + lines(10)]]) {
+    await run(`for(const t of TABS.slice())if(t.md){t.md.dirty=false;await tabClose(t)}return 1`);
+    await openWord(n + '.docx', docx(body + BODY)); await viewed(); const v = await sheets('pg'); await shot('frame-' + n);
+    ok(`Text frames with ${what}: no empty first page`, v.length === 1 && v[0].nums.includes(1), v.map(p => [p.frames, p.floats, p.nums.length]));
+  }
   }
   // ---- review findings: each part starts from a fresh app without drafts
   const fresh = async () => { await kill(); fs.rmSync(D('close.txt'), { force: true }); for (const f of drafts()) fs.rmSync(f, { force: true }); await start(); await run(`$i('langDlg').hidden=true;flip(false)`); };

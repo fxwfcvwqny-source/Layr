@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-rd1O5K4TgGhw92YzSuPXVhhg+fvbsmxBl3m+CxQE7kI=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Rz2m3EeGctFXJHBUUtenr5/VW/Ar78vj7fmeDZuk01Q=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -9077,12 +9077,16 @@ const dxeFloat=css=>{const d=mdEl('div');d.dataset.layrWrap=d.style.cssText=css;
 // mountPaginated is not a public method of Docxodus (version pinned); build/test-docx-edit.mjs fails when it is gone
 function dxeWrapMount(proto){const mount=proto.mountPaginated;
   proto.mountPaginated=function(html){mount.call(this,html);
-    const box=this.container.querySelector('.page-box'),content=box&&box.querySelector(':scope>.page-content');
-    if(!content||!content.offsetWidth||!box.querySelector('[data-docx-text-frame]'))return;
-    const css=dxeWrapCss(box,content);if(!css.length)return;
-    const d=new DOMParser().parseFromString(html,'text/html'),body=d.querySelector('#pagination-staging>[data-section-index]');if(!body)return;
-    const hold=d.createElement('div');hold.dataset.docxShapeExclusion='layr';hold.append(...css.map(c=>d.adoptNode(dxeFloat(c))));body.prepend(hold);
-    mount.call(this,d.head.innerHTML+d.body.innerHTML)}}
+    try{const box=this.container.querySelector('.page-box'),content=box&&box.querySelector(':scope>.page-content');
+      if(!content||!content.offsetWidth||!box.querySelector('[data-docx-text-frame]'))return;
+      const css=dxeWrapCss(box,content);if(!css.length)return;
+      const d=new DOMParser().parseFromString(html,'text/html'),body=d.querySelector('#pagination-staging>[data-section-index]');if(!body)return;
+      const hold=d.createElement('div');hold.dataset.docxShapeExclusion='layr';hold.append(...css.map(c=>d.adoptNode(dxeFloat(c))));body.prepend(hold);
+      mount.call(this,d.head.innerHTML+d.body.innerHTML);
+      // the holder counts as content: a page break before the first block, or a frame as high as the page, would leave page 1 empty
+      const first=this.container.querySelector('.page-content');
+      if(![...first.querySelectorAll('[data-anchor]')].some(e=>!e.closest('[data-docx-shape-exclusion="layr"]')))mount.call(this,html)}
+    catch(e){console.warn('text frames',e);mount.call(this,html)}}}
 function dxeWrapPage(box){const content=box.querySelector(':scope>.page-content');if(!content||!content.offsetWidth)return;   // hidden pane: nothing to measure
   const hold=content.querySelector(':scope>[data-docx-shape-exclusion="layr"]')||content,floats=()=>[...hold.querySelectorAll(':scope>[data-layr-wrap]')];
   for(let pass=0;pass<2;pass++){const want=dxeWrapCss(box,content),old=floats();   // twice at most: a frame anchored to text can move with the first pass
