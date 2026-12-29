@@ -262,6 +262,7 @@ Windows-Skalierung: vorab notieren (Einstellungen, Anzeige) und möglichst bei 1
 
 ## Bekannte Grenzen (bitte nicht melden)
 - Word-Zeichnungen: Beim Tippen wandert eine Zeichnung erst in einer Tipp-Pause mit (bei großen Dokumenten nach einer längeren).
+- Word-Zeichnungen: Wird eine Zeichnung an einen anderen Absatz gezogen, gehen in Word vorgenommene Änderungen an ihr (Zuschnitt, Drehung, Rahmen, Textumbruch) verloren.
 - Word-Textrahmen ab Seite 2 auf einer vollen Seite: Der Text kann darunter laufen.
 - Word bearbeiten: Die Seiten werden beim Tippen nicht neu umbrochen; auf einer vollen Seite verschwinden die letzten Zeilen unten, bis die Seiten neu aufgebaut werden (z. B. beim Wechsel in die Leseansicht).
 - Gedrehter Text hat achsenparallele Hervorhebung; Texthintergrund und Wortformatierung fehlen bei gestapeltem Text.

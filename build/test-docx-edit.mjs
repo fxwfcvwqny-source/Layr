@@ -737,6 +737,25 @@ try {
       pick('nirgends-k.docx'); const r1 = await run(`return[await dxeSave(TAB),toastText()]`), first = fs.existsSync(D('nirgends-k.docx'));
       const r2 = await run(`document.querySelectorAll('.toast').forEach(x=>x.remove());await dxeSave(TAB);return[toastText(),TAB.md.strokes.length]`);
       ok('A drawing that no paragraph takes stops the save once and says so', /Zeichnung konnte nicht/.test(r1[1]) && r1[0] === false && !first && fs.existsSync(D('nirgends-k.docx')) && r2[1] === 0, [r1, first, r2]);
+      // a drawing that fails stays reported: asked twice, the window hears "unsaved" both times
+      await fresh('zweimal.docx', none); p = await rectOf('Feldzeile'); await quick(p.x + 200, p.y + p.h / 2, 40, 2);
+      const tw = await run(`return[(await __wbState()).dirty,(await __wbState()).dirty]`);
+      const tw2 = await run(`const a=await __wbSaveForClose();return[a,(await __wbState()).dirty]`);
+      ok('A drawing that failed keeps the window unsaved until it was told', J(tw) === '[true,true]' && J(tw2) === '[false,false]', [tw, tw2]);
+      // a stroke that is refused while the pen is still down stops the save once
+      await fresh('voll-unten.docx'); p = await rectOf('Zeile 10');
+      await run(`const B=TAB.md.ed.exports.DocxSessionBridge;window.__li=B.ListImages;B.ListImages=()=>JSON.stringify(Array.from({length:100},(x,i)=>({targetPartUri:'/m'+i,intrinsicWidthPixels:10,intrinsicHeightPixels:10})));return 1`);
+      await mouse('mousePressed', p.x + 250, p.y + 4); await mouse('mouseMoved', p.x + 330, p.y + 30);
+      pick('voll-k.docx'); const v1 = await run(`return await dxeSave(TAB)`), v1f = fs.existsSync(D('voll-k.docx')); await mouse('mouseReleased', p.x + 330, p.y + 30);
+      const v2 = await run(`TAB.md.ed.exports.DocxSessionBridge.ListImages=__li;await dxeSave(TAB);return 1`);
+      ok('A refused stroke stops the save once', v1 === false && !v1f && v2 === 1 && fs.existsSync(D('voll-k.docx')), [v1, v1f]);
+      // a real window close: answering "Save" must not close the window over the lost stroke
+      await closeWord(); await fresh('fenster-weg.docx', none); p = await rectOf('Feldzeile'); fs.writeFileSync(D('close.txt'), '0'); fs.rmSync(D('close-asked.txt'), { force: true }); pick('fenster-weg-k.docx');
+      await quick(p.x + 200, p.y + p.h / 2, 40, 2); await closeWindow(); await sleep(4000);
+      const asked = fs.existsSync(D('close-asked.txt')), open1 = !!(await pages())?.length, told = open1 ? await run(`return toastText()`) : '';
+      fs.rmSync(D('close.txt'), { force: true });
+      ok('Window close with a failing drawing: answering "Save" keeps the window open and says so', asked && open1 && /Zeichnung konnte nicht/.test(told) && !fs.existsSync(D('fenster-weg-k.docx')), [asked, open1, told]);
+      if (!open1) { await kill(); await start(); await run(`$i('langDlg').hidden=true;flip(false)`); }
       // the pen is still down
       const down = async () => { const q = await rectOf('Zeile 10'); await mouse('mousePressed', q.x + 250, q.y + 4); await mouse('mouseMoved', q.x + 330, q.y + 30); return q; };
       const up = async q => { await mouse('mouseReleased', q.x + 330, q.y + 30); await sleep(1500); };

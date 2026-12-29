@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-tmgLxxs9eLAzkZqWHyQ1IxquLMusI3uVZCJl+Oku1ic=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-HFWwbYziZy2KqD7uMNpKAcYXNs2XTXpeq9+Ddzr3+Jk=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -8940,11 +8940,12 @@ if(window.werkbank&&werkbank.onDropHint)werkbank.onDropHint(on=>{let el=document
 try{new MutationObserver(()=>tabRender()).observe($('#fname'),{childList:true,characterData:true,subtree:true})}catch(e){}
 // Schließen der App: alle Tabs berücksichtigen
 // Text still being typed (open editor, task or note field) belongs to the document before it says whether it is clean
-window.__wbState=()=>{const st=()=>(closeEditor(),tkFlush(),ntFlush(),{dirty:!dxeFlush(true)||rbBusy||dsBusy||TABS.some(tabDirty)||!!(S.dirty&&!S.sample&&S.bytes),auto:!!S.autoSave,rev:(S.rev||0)+mdRev});   // rev: counts every change, so a later question can tell whether something was changed since
+window.__wbState=()=>{const st=()=>(closeEditor(),tkFlush(),ntFlush(),{dirty:!dxeFlush(true)||rbBusy||dsBusy||TABS.some(t=>tabDirty(t)||!!(t.md&&t.md.dtell))||!!(S.dirty&&!S.sample&&S.bytes),auto:!!S.autoSave,rev:(S.rev||0)+mdRev});   // rev: counts every change, so a later question can tell whether something was changed since
   const run=TABS.map(t=>t.md&&t.md.saving).filter(Boolean);return run.length?Promise.all(run).then(st):st()};   // wait for a running Markdown autosave
 window.__wbSaveForClose=async()=>{const stay=m=>{toast(tr(m),1);return false},pwOpen=()=>{const d=$('#pwDlg');return!d.hidden&&!d._ah};   // _ah: answered, only fading out
   for(let n=0;(tabBusy||rbBusy||dsBusy)&&!pwOpen()&&n<TAB_WAIT;n++)await tabSleep(25);   // a tab is still loading: save only when S belongs to TAB again
   if(pwOpen())return stay('Bitte zuerst die Passwortabfrage beenden.');if(tabBusy||rbBusy||dsBusy)return stay('Bitte kurz warten, es läuft noch eine Seitenänderung.');
+  for(const t of TABS)if(t.md&&t.md.dtell)return dxeNo(t);   // a drawing that did not go in while the window asked: told before anything closes
   closeEditor();ntFlush();
   const saveCur=async()=>{if(!(S.dirty&&!S.sample&&S.bytes))return true;if(S.autoSave){if(await autoSaveNow())return true}return save()};
   if(!await saveCur())return false;   // the tab in front first: the loop below leaves it and skips whatever is in front
@@ -9154,7 +9155,7 @@ const DXE_DEAD='Die Word-Bearbeitung ist abgestürzt. Bitte neuen Text herauskop
 function dxeDead(t,e){const m=t.md;console.error(e);if(m.dead)return;m.dead=true;werkbank.mdDraftKeep(t.id);toast(DXE_DEAD,1)}
 // Docxodus threw in one command: the editor goes on, but the draft stays until a save has succeeded
 function dxeThrew(t,e){console.error(e);t.md.kept=true;werkbank.mdDraftKeep(t.id)}
-const dxeNo=t=>{const m=t.md;m.lost=false;dxeCheck(t);toast(m.dead?DXE_DEAD:m.dlost?DXP_FAIL:'Der letzte Absatz ließ sich nicht übernehmen. Bitte prüfen und noch einmal versuchen.',1);return false};
+const dxeNo=t=>{const m=t.md,drawing=m.dlost||m.dtell;m.lost=m.dtell=false;dxeCheck(t);toast(m.dead?DXE_DEAD:drawing?DXP_FAIL:'Der letzte Absatz ließ sich nicht übernehmen. Bitte prüfen und noch einmal versuchen.',1);return false};
 function dxeZoom(t){const m=t.md;if(m.view==='read'){if(m.vw)try{m.vw.setZoom(mdZ)}catch(e){console.warn('docxodus view',e)}return}if(m.strokes.length)dxeCommit(t);if(!m.dead)try{m.ed.setZoom(mdZ)}catch(e){dxeDead(t,e)}if(m.pick)dxsShow(t)}
 /* The reading view of a Word tab is a second Docxodus editor that cannot be edited (m.vw in the pane m.pg): real pages, as in edit mode.
    The simple reader (m.rd, m.doc) stays underneath: it shows until the pages are there, is the fallback when Docxodus cannot show the file (m.noView)
@@ -9208,9 +9209,9 @@ async function dxeKeep(t){const m=t.md;m.aT=0;if(!m.ed||m.dead||!m.dirty){m.dk=n
 function dxeSaved(t){const m=t.md;clearTimeout(m.aT);m.aT=m.aStart=0;m.dk=null;m.paused=false;m.hasDraft=false;werkbank.mdDraftDrop(t.id);if(m.noRec){m.noRec=false;mdBar(t)}}   // noRec: the saved document is tried again
 // takes over the paragraph that is being typed and the drawings; false = Docxodus refused the paragraph (it has put the old text back) or a drawing
 // (m.dlost: it is dropped, so the next attempt succeeds). A stroke still being drawn ends here. noBuild: closing, the pages are built later
-function dxeCommit(t,noBuild){const m=t.md;if(!m.ed)return true;if(m.dead)return false;m.dlost=false;if(m.stop)m.stop(true);const typed=m.typed;let ok=false;try{ok=m.ed.flushActiveBlock()!==false}catch(e){dxeDead(t,e);dxeCheck(t);return false}if(ok){m.typed=false;m.dlost=!dxpFlush(t,noBuild)}else if(typed)m.lost=true;dxeCheck(t);return !m.dlost&&(ok||!typed)}   // the caret stays where it is; lost: the next attempt finds the old text and succeeds, so the refusal is remembered until dxeNo has told it
-// false = a drawing did not go in
-function dxeFlush(noBuild){let all=true;for(const t of TABS)if(t.md&&t.md.ed&&(t.md.typed||t.md.stop)&&!dxeCommit(t,noBuild)&&t.md.dlost)all=false;return all}
+function dxeCommit(t,noBuild){const m=t.md;if(!m.ed)return true;if(m.dead)return false;m.dlost=false;if(m.stop&&m.stop(true)===false)m.dlost=true;const typed=m.typed;let ok=false;try{ok=m.ed.flushActiveBlock()!==false}catch(e){dxeDead(t,e);dxeCheck(t);return false}if(ok){m.typed=false;if(!dxpFlush(t,noBuild))m.dlost=true}else if(typed)m.lost=true;dxeCheck(t);return !m.dlost&&(ok||!typed)}   // the caret stays where it is; lost: the next attempt finds the old text and succeeds, so the refusal is remembered until dxeNo has told it
+// false = a drawing did not go in; m.dtell keeps that until dxeNo has told it (the window may ask more than once)
+function dxeFlush(noBuild){let all=true;for(const t of TABS)if(t.md&&t.md.ed&&(t.md.typed||t.md.stop)&&!dxeCommit(t,noBuild)&&t.md.dlost){all=false;t.md.dtell=true}return all}
 // before a tab is closed or moved: a stroke being drawn or waiting goes in first, so that the tab counts as unsaved; false = it did not go in
 const dxeInk=(t,noBuild)=>{const m=t.md;return !m||!m.ed||m.dead||(!m.stop&&!(m.strokes&&m.strokes.length))||dxeCommit(t,noBuild)||!m.dlost};
 function dxeHist(t,d){const m=t.md;if(m.view!=='edit'||m.dead)return;if(m.strokes.length&&!dxeCommit(t))return dxeNo(t);const v=m.ed.version,n=m.redo,typed=m.typed;m.hist=true;
@@ -9280,18 +9281,18 @@ function dxpShow(g,box){if(g.cv)g.cv.remove();const c=g.cv=dxpCanvas(g);c.classN
 function dxpRoom(m,px){const seen=new Map(),ed=m.ed;for(const i of JSON.parse(ed.exports.DocxSessionBridge.ListImages(ed.sessionHandle,31)))seen.set(i.targetPartUri,(i.intrinsicWidthPixels||0)*(i.intrinsicHeightPixels||0));
   let n=seen.size;for(const v of seen.values())px+=v;for(const g of m.strokes){n++;px+=dxpPixels(g)}
   return n<DXP_IMAGES&&px<=DXP_PIXELS&&m.parts+m.strokes.length+2<=DXP_ENTRIES&&m.size<DXP_BYTES-1024*1024}
-// st = {page, box, pts in page coordinates, color, lw in CSS pixels, kind of shape ('' = pen)}
+// st = {page, box, pts in page coordinates, color, lw in CSS pixels, kind of shape ('' = pen)}; false = it is dropped
 function dxpAdd(t,st){const m=t.md;
   try{const xs=st.pts.map(p=>p[0]),ys=st.pts.map(p=>p[1]),pad=st.lw/2+1+(st.kind==='arrow'?headLen({lw:st.lw*.75})*2/3:0),b={x0:Math.min(...xs)-pad,y0:Math.min(...ys)-pad,x1:Math.max(...xs)+pad,y1:Math.max(...ys)+pad};
     const join=g=>({x0:Math.min(g.x0,b.x0),y0:Math.min(g.y0,b.y0),x1:Math.max(g.x1,b.x1),y1:Math.max(g.y1,b.y1)});
     let g=m.strokes.find(g=>{const u=join(g);return g.page===st.page&&b.x0-g.x1<=DXP_NEAR&&g.x0-b.x1<=DXP_NEAR&&b.y0-g.y1<=DXP_NEAR&&g.y0-b.y1<=DXP_NEAR&&(u.x1-u.x0)*(u.y1-u.y0)<=DXP_JOIN});
     if(g)Object.assign(g,join(g));
-    else{const a=dxpAnchors(m,st.page,(b.x0+b.x1)/2,b.y0+pad)[0];if(!a){toast('Auf dieser Seite gibt es keinen Absatz, an dem die Zeichnung hängen kann.',1);return}
+    else{const a=dxpAnchors(m,st.page,(b.x0+b.x1)/2,b.y0+pad)[0];if(!a){toast('Auf dieser Seite gibt es keinen Absatz, an dem die Zeichnung hängen kann.',1);return false}
       g={...b,page:st.page,list:[],el:a.el,aid:a.id,idx:[...m.ew.querySelectorAll('[data-anchor]')].indexOf(a.el),top:a.top};
-      if(!dxpRoom(m,dxpPixels(g))){toast(DXP_FULL,1);return}
+      if(!dxpRoom(m,dxpPixels(g))){toast(DXP_FULL,1);return false}
       m.strokes.push(g)}
     g.list.push({pts:st.pts,color:st.color,lw:st.lw,kind:st.kind});const box=m.ew.querySelectorAll('.page-box')[st.page];if(box)dxpShow(g,box)}
-  catch(e){dxeThrew(t,e);toast(DXP_FAIL,1);return}
+  catch(e){dxeThrew(t,e);toast(DXP_FAIL,1);return false}
   m.typed=true;m.end=false;m.redo=0;m.inp++;mdRev++;if(!m.ew.contains(document.activeElement))m.ew.focus({preventScroll:true});
   clearTimeout(m.sT);m.sT=setTimeout(()=>dxpDue(t),DXP_WAIT);dxeCheck(t)}
 function dxpDue(t){const m=t.md;if(!m.rd||!m.ed||m.dead||!m.strokes.length)return;
@@ -9352,7 +9353,7 @@ function dxpWire(t,w){let st=null;
   // a shape of a tiny drag is none, by the measures of the PDF tools: a line of 3 screen pixels, a box of 2 points each way
   const tiny=s=>{if(!s.kind)return false;const[a,b]=s.pts;if(!b)return true;const dx=Math.abs(b[0]-a[0]),dy=Math.abs(b[1]-a[1]);
     return s.kind==='line'||s.kind==='arrow'?Math.hypot(dx,dy)*s.box.getBoundingClientRect().width/s.box.offsetWidth<=3:dx*.75<=2||dy*.75<=2};
-  const end=keep=>{if(!st)return;const s=st;st=null;t.md.stop=null;removeEventListener('pointerup',up,true);removeEventListener('pointercancel',cancel,true);s.cv.remove();if(keep&&!tiny(s)&&t.md.view==='edit'&&!t.md.dead)dxpAdd(t,s)};
+  const end=keep=>{if(!st)return;const s=st;st=null;t.md.stop=null;removeEventListener('pointerup',up,true);removeEventListener('pointercancel',cancel,true);s.cv.remove();return keep&&!tiny(s)&&t.md.view==='edit'&&!t.md.dead?dxpAdd(t,s):undefined};
   w.addEventListener('pointerdown',e=>{const m=t.md;if(!m.draw||st||e.button!==0||m.dead||m.busy||(GD.pen&&e.pointerType==='touch'))return;
     const hit=e.target.closest&&e.target.closest('.page-box');if(!hit)return;   // the desk and the scroll bar stay as they are
     e.preventDefault();e.stopPropagation();   // no caret, no selection: typing goes on where it was
