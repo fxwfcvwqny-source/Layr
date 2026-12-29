@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-pghiUABoOQy2ggjSLENyy1Jr7ZjXLNvJnXA/CNR5SE0=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-tmgLxxs9eLAzkZqWHyQ1IxquLMusI3uVZCJl+Oku1ic=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -9138,7 +9138,7 @@ async function dxeOpen(t){const m=t.md;if(m.opening||m.noEdit)return;m.opening=t
     catch(e){console.error(e);w.remove();if(m.rd)fail('docx-edit');return}
     if(!m.rd||TAB!==t){ed.close();w.remove();return}
     dxeWrap(w);dxpWire(t,w);dxsWire(t,w);
-    Object.assign(m,{draw:false,arrow:false,pick:'',drag:false,canPick:dxsCan(ed),pk:ed.version+':0',pT:0,pms:0,strokes:[],sT:0,stop:null,parts:dxpParts(r.data),size:r.data.length,canDraw:dxpCan(ed),ed,ew:w,typed:false,ver:ed.version,base:m.restored?-1:ed.version,shown:ed.version,docVer:ed.version,end:true,redo:0,inp:0,dk:null,seed:null});
+    Object.assign(m,{draw:false,shape:'pen',arrow:false,pick:'',drag:false,canPick:dxsCan(ed),pk:ed.version+':0',pT:0,pms:0,strokes:[],sT:0,stop:null,parts:dxpParts(r.data),size:r.data.length,canDraw:dxpCan(ed),ed,ew:w,typed:false,ver:ed.version,base:m.restored?-1:ed.version,shown:ed.version,docVer:ed.version,end:true,redo:0,inp:0,dk:null,seed:null});
     w.addEventListener('input',()=>{m.typed=true;m.end=false;m.redo=0;m.inp++;mdRev++;dxeCheck(t)});
     for(const ev of ['compositionstart','compositionend'])w.addEventListener(ev,()=>{m.composing=ev==='compositionstart'});
     for(const ev of ['keyup','mouseup','paste','cut','focusout'])w.addEventListener(ev,()=>setTimeout(()=>dxeCheck(t),0));   // commands such as Enter change the document without an input event
@@ -9238,6 +9238,7 @@ function dxeBar(m){if(!m.ed||m.view!=='edit')return;let q={};try{q=dxeSel(m)?m.e
   $('#dxUndo').disabled=!m.hu.length;$('#dxRedo').disabled=!m.hr.length;$('#dxZ').textContent=Math.round(mdZ*100)+' %';
   $('#dxDraw').hidden=!m.canDraw;$('#dxDraw').setAttribute('aria-pressed',m.draw?'true':'false');$('#dxPen').hidden=!m.draw;m.ew.classList.toggle('draw',!!m.draw);
   $('#dxPick').hidden=!m.canDraw||!m.canPick;$('#dxPick').setAttribute('aria-pressed',m.arrow?'true':'false');$('#dxDel').hidden=!m.pick;
+  for(const b of $('#dxPen').querySelectorAll('[data-s]'))b.setAttribute('aria-pressed',b.dataset.s===m.shape);
   for(const b of $('#dxPen').querySelectorAll('.tsw'))b.setAttribute('aria-pressed',b.dataset.c===S.color);
   $('#dxPen input[type=color]').value=/^#[0-9a-f]{6}$/i.test(S.color)?S.color:'#000000';$('#dxLw').value=S.lw;$('#dxLwV').textContent=S.lw+' pt'}
 /* Drawing on a Word page (3.13): a floating, transparent PNG anchored to the nearest paragraph, so it is saved in the .docx and moves with its text.
@@ -9260,17 +9261,28 @@ function dxpAnchors(m,page,x,y){const boxes=m.ew.querySelectorAll('.page-box'),b
     out.push({el:e,id,top,dy,dx})}
   return out.sort((a,b)=>a.dy-b.dy||a.dx-b.dx)}
 const dxpScale=(W,H)=>Math.min(DXP_PX,Math.sqrt(DXP_AREA/(W*H)),4000/Math.max(W,H)),dxpPixels=g=>{const W=g.x1-g.x0,H=g.y1-g.y0,k=dxpScale(W,H);return W*H*k*k};
+// one stroke or shape (l.kind, from l.pts[0] to l.pts[1]) in page coordinates; shapes look like those on a PDF, so they are drawn in points
+function dxpDraw(c,l){
+  if(!l.kind){c.lineCap=c.lineJoin='round';c.strokeStyle=l.color;c.lineWidth=l.lw;drawPen(c,{pts:l.pts});return}
+  if(l.pts.length<2)return;const[[x1,y1],[x2,y2]]=l.pts.map(p=>[p[0]*.75,p[1]*.75]),o={color:l.color,lw:l.lw*.75};
+  Object.assign(o,l.kind==='line'||l.kind==='arrow'?{type:'line',x1,y1,x2,y2,start:'none',end:l.kind==='arrow'?'arrow':'none'}:{type:l.kind,x:Math.min(x1,x2),y:Math.min(y1,y2),w:Math.abs(x2-x1),h:Math.abs(y2-y1),fill:'none'});
+  c.save();c.scale(4/3,4/3);drawObj(c,o);c.restore()}
+// where a shape that starts at a ends when the pointer is at p; Shift as in the PDF tools (15° steps, square, circle), shortened to stay on the sheet (W, H)
+function dxpEnd(a,p,kind,shift,W,H){if(!shift)return p;let[x,y]=p;
+  if(kind==='line'||kind==='arrow')[x,y]=angSnap(a[0],a[1],x,y);else{const s=Math.max(Math.abs(x-a[0]),Math.abs(y-a[1]));x=a[0]+Math.sign(x-a[0]||1)*s;y=a[1]+Math.sign(y-a[1]||1)*s}
+  const dx=x-a[0],dy=y-a[1],room=(d,v,max)=>d>1e-6?(max-v)/d:d<-1e-6?-v/d:1,k=Math.min(1,room(dx,a[0],W),room(dy,a[1],H));
+  return[a[0]+dx*k,a[1]+dy*k]}
 function dxpCanvas(g){const W=g.x1-g.x0,H=g.y1-g.y0,k=dxpScale(W,H),c=document.createElement('canvas');c.width=Math.max(1,Math.floor(W*k));c.height=Math.max(1,Math.floor(H*k));const x=c.getContext('2d');
-  x.scale(c.width/W,c.height/H);x.translate(-g.x0,-g.y0);x.lineCap=x.lineJoin='round';for(const l of g.list){x.strokeStyle=l.color;x.lineWidth=l.lw;drawPen(x,{pts:l.pts})}return c}
+  x.scale(c.width/W,c.height/H);x.translate(-g.x0,-g.y0);for(const l of g.list)dxpDraw(x,l);return c}
 // the buffered strokes, shown on their sheet until they are in the document
 function dxpShow(g,box){if(g.cv)g.cv.remove();const c=g.cv=dxpCanvas(g);c.className='dx-pending';c.style.cssText=`position:absolute;left:${g.x0}px;top:${g.y0}px;width:${g.x1-g.x0}px;height:${g.y1-g.y0}px;pointer-events:none;z-index:50`;box.appendChild(c)}
 // is there room for one more picture of px pixels (app/docx.js would refuse the draft and a saved copy could not be edited again)
 function dxpRoom(m,px){const seen=new Map(),ed=m.ed;for(const i of JSON.parse(ed.exports.DocxSessionBridge.ListImages(ed.sessionHandle,31)))seen.set(i.targetPartUri,(i.intrinsicWidthPixels||0)*(i.intrinsicHeightPixels||0));
   let n=seen.size;for(const v of seen.values())px+=v;for(const g of m.strokes){n++;px+=dxpPixels(g)}
   return n<DXP_IMAGES&&px<=DXP_PIXELS&&m.parts+m.strokes.length+2<=DXP_ENTRIES&&m.size<DXP_BYTES-1024*1024}
-// st = {page, box, pts in page coordinates, color, lw in CSS pixels}
+// st = {page, box, pts in page coordinates, color, lw in CSS pixels, kind of shape ('' = pen)}
 function dxpAdd(t,st){const m=t.md;
-  try{const xs=st.pts.map(p=>p[0]),ys=st.pts.map(p=>p[1]),pad=st.lw/2+1,b={x0:Math.min(...xs)-pad,y0:Math.min(...ys)-pad,x1:Math.max(...xs)+pad,y1:Math.max(...ys)+pad};
+  try{const xs=st.pts.map(p=>p[0]),ys=st.pts.map(p=>p[1]),pad=st.lw/2+1+(st.kind==='arrow'?headLen({lw:st.lw*.75})*2/3:0),b={x0:Math.min(...xs)-pad,y0:Math.min(...ys)-pad,x1:Math.max(...xs)+pad,y1:Math.max(...ys)+pad};
     const join=g=>({x0:Math.min(g.x0,b.x0),y0:Math.min(g.y0,b.y0),x1:Math.max(g.x1,b.x1),y1:Math.max(g.y1,b.y1)});
     let g=m.strokes.find(g=>{const u=join(g);return g.page===st.page&&b.x0-g.x1<=DXP_NEAR&&g.x0-b.x1<=DXP_NEAR&&b.y0-g.y1<=DXP_NEAR&&g.y0-b.y1<=DXP_NEAR&&(u.x1-u.x0)*(u.y1-u.y0)<=DXP_JOIN});
     if(g)Object.assign(g,join(g));
@@ -9278,7 +9290,7 @@ function dxpAdd(t,st){const m=t.md;
       g={...b,page:st.page,list:[],el:a.el,aid:a.id,idx:[...m.ew.querySelectorAll('[data-anchor]')].indexOf(a.el),top:a.top};
       if(!dxpRoom(m,dxpPixels(g))){toast(DXP_FULL,1);return}
       m.strokes.push(g)}
-    g.list.push({pts:st.pts,color:st.color,lw:st.lw});const box=m.ew.querySelectorAll('.page-box')[st.page];if(box)dxpShow(g,box)}
+    g.list.push({pts:st.pts,color:st.color,lw:st.lw,kind:st.kind});const box=m.ew.querySelectorAll('.page-box')[st.page];if(box)dxpShow(g,box)}
   catch(e){dxeThrew(t,e);toast(DXP_FAIL,1);return}
   m.typed=true;m.end=false;m.redo=0;m.inp++;mdRev++;if(!m.ew.contains(document.activeElement))m.ew.focus({preventScroll:true});
   clearTimeout(m.sT);m.sT=setTimeout(()=>dxpDue(t),DXP_WAIT);dxeCheck(t)}
@@ -9335,9 +9347,12 @@ function dxpWire(t,w){let st=null;
     const b=st.box.getBoundingClientRect(),s=b.width/st.box.offsetWidth;return[clamp((e.clientX-b.left)/s,0,st.box.offsetWidth),clamp((e.clientY-b.top)/s,0,st.box.offsetHeight)]};
   const show=()=>{const g=st.cv.getContext('2d'),b=st.box.getBoundingClientRect(),o=w.getBoundingClientRect(),s=b.width/st.box.offsetWidth,d=devicePixelRatio;
     g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,st.cv.width,st.cv.height);g.setTransform(d*s,0,0,d*s,d*(b.left-o.left),d*(b.top-o.top));
-    g.strokeStyle=st.color;g.lineWidth=st.lw;g.lineCap=g.lineJoin='round';drawPen(g,{pts:st.pts})};
+    dxpDraw(g,st)};
   const up=e=>{if(st&&e.pointerId===st.id)end(true)},cancel=e=>{if(st&&e.pointerId===st.id)end(false)};
-  const end=keep=>{if(!st)return;const s=st;st=null;t.md.stop=null;removeEventListener('pointerup',up,true);removeEventListener('pointercancel',cancel,true);s.cv.remove();if(keep&&t.md.view==='edit'&&!t.md.dead)dxpAdd(t,s)};
+  // a shape of a tiny drag is none, by the measures of the PDF tools: a line of 3 screen pixels, a box of 2 points each way
+  const tiny=s=>{if(!s.kind)return false;const[a,b]=s.pts;if(!b)return true;const dx=Math.abs(b[0]-a[0]),dy=Math.abs(b[1]-a[1]);
+    return s.kind==='line'||s.kind==='arrow'?Math.hypot(dx,dy)*s.box.getBoundingClientRect().width/s.box.offsetWidth<=3:dx*.75<=2||dy*.75<=2};
+  const end=keep=>{if(!st)return;const s=st;st=null;t.md.stop=null;removeEventListener('pointerup',up,true);removeEventListener('pointercancel',cancel,true);s.cv.remove();if(keep&&!tiny(s)&&t.md.view==='edit'&&!t.md.dead)dxpAdd(t,s)};
   w.addEventListener('pointerdown',e=>{const m=t.md;if(!m.draw||st||e.button!==0||m.dead||m.busy||(GD.pen&&e.pointerType==='touch'))return;
     const hit=e.target.closest&&e.target.closest('.page-box');if(!hit)return;   // the desk and the scroll bar stay as they are
     e.preventDefault();e.stopPropagation();   // no caret, no selection: typing goes on where it was
@@ -9347,10 +9362,11 @@ function dxpWire(t,w){let st=null;
     const box=w.querySelectorAll('.page-box')[page],o=w.getBoundingClientRect(),cv=document.createElement('canvas');if(!box)return;
     cv.className='dx-stroke';cv.width=Math.round(o.width*devicePixelRatio);cv.height=Math.round(o.height*devicePixelRatio);
     cv.style.cssText=`position:fixed;left:${o.left}px;top:${o.top}px;width:${o.width}px;height:${o.height}px;pointer-events:none;z-index:50`;document.body.appendChild(cv);
-    st={id:e.pointerId,page,box,cv,pts:[],color:S.color,lw:S.lw*96/72};st.pts.push(point(e));show();
+    st={id:e.pointerId,page,box,cv,pts:[],color:S.color,lw:S.lw*96/72,kind:m.shape==='pen'?'':m.shape};st.pts.push(point(e));show();
     m.stop=end;addEventListener('pointerup',up,true);addEventListener('pointercancel',cancel,true);
     try{w.setPointerCapture(e.pointerId)}catch(x){}},true);
   w.addEventListener('pointermove',e=>{if(!st||e.pointerId!==st.id)return;e.preventDefault();
+    if(st.kind){const p=point(e);st.pts=[st.pts[0],dxpEnd(st.pts[0],p,st.kind,e.shiftKey,st.box.offsetWidth,st.box.offsetHeight)];show();return}
     const list=e.getCoalescedEvents?e.getCoalescedEvents():[];for(const c of list.length?list:[e]){const p=point(c),l=st.pts[st.pts.length-1];if(Math.hypot(p[0]-l[0],p[1]-l[1])>=.5)st.pts.push(p)}show()});
   w.addEventListener('lostpointercapture',cancel);
   w.addEventListener('click',e=>{if(t.md.draw&&e.target.closest&&e.target.closest('.page-box')){e.preventDefault();e.stopPropagation()}},true)}
@@ -9405,7 +9421,7 @@ function dxsWire(t,w){let st=null,ate=false;
   // where the drag has brought the box: {page, x0…} for a move, the size kept in proportion for a corner
   const target=e=>{const m=t.md,d=st.d,W=d.box.offsetWidth,H=d.box.offsetHeight,b=d.box.getBoundingClientRect(),s=b.width/W,bw=d.x1-d.x0,bh=d.y1-d.y0;
     if(st.h){const dx=(e.clientX-st.x)/s,dy=(e.clientY-st.y)/s,left=st.h[1]==='w',top=st.h[0]==='n',fx=left?d.x1:d.x0,fy=top?d.y1:d.y0;
-      const max=Math.min((left?fx:W-fx)/bw,(top?fy:H-fy)/bh),k=clamp(Math.max((bw+(left?-dx:dx))/bw,(bh+(top?-dy:dy))/bh),DXS_MIN/Math.min(bw,bh),Math.max(1,max)),x=left?fx-bw*k:fx,y=top?fy-bh*k:fy;
+      const max=Math.min((left?fx:W-fx)/bw,(top?fy:H-fy)/bh),k=clamp(Math.max((bw+(left?-dx:dx))/bw,(bh+(top?-dy:dy))/bh),DXS_MIN/(Math.min(bw,bh)<DXS_MIN?Math.max(bw,bh):Math.min(bw,bh)),Math.max(1,max)),x=left?fx-bw*k:fx,y=top?fy-bh*k:fy;
       return{page:d.page,x0:x,y0:y,x1:x+bw*k,y1:y+bh*k}}
     const cx=e.clientX-st.ox,cy=e.clientY-st.oy,boxes=[...m.ew.querySelectorAll('.page-box')],mx=cx+bw*s/2,my=cy+bh*s/2;
     let page=boxes.findIndex(x=>{const r=x.getBoundingClientRect();return mx>=r.left&&mx<=r.right&&my>=r.top&&my<=r.bottom});if(page<0)page=d.page;
@@ -9440,6 +9456,7 @@ addEventListener('keydown',e=>{const m=TAB&&TAB.md;if(!m||!m.ed||!m.pick||m.view
   if(!(e.target===document.body||m.ew.contains(e.target)||$('#dxTools').contains(e.target)))return;
   if(e.key==='Delete'||e.key==='Backspace'){if(!e.repeat)dxsRemove(TAB)}else if(e.key==='Escape'){dxsDrop(m);dxeBar(m)}else return;
   e.preventDefault();e.stopImmediatePropagation()},true);
+for(const id of['pen','line','arrow','rect','ellipse']){const d=TOOLS.find(d=>d.id===id),b=mdEl('button','ib');b.type='button';b.innerHTML=d.i;b.title=d.n;b.setAttribute('aria-label',tr(d.n));b.dataset.s=id;b.onclick=()=>{TAB.md.shape=id;dxeBar(TAB.md)};$('#dxPen').insertBefore(b,$('#dxLw'))}
 for(const[c,n]of COLORS){const b=mdEl('button','tsw');b.type='button';b.style.background=c;b.title=n;b.setAttribute('aria-label',tr(n));b.dataset.c=c;b.onclick=()=>{setColor(c,true);dxeBar(TAB.md)};$('#dxPen').insertBefore(b,$('#dxLw'))}
 {const c=mdEl('input');c.type='color';c.title='Eigene Farbe';c.oninput=()=>{setColor(c.value,true);dxeBar(TAB.md)};$('#dxPen').insertBefore(c,$('#dxLw'))}
 $('#dxLw').oninput=e=>{S.lw=+e.target.value;setRange('lw',S.lw,x=>x+' pt');dxeBar(TAB.md)};

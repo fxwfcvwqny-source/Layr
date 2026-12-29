@@ -700,6 +700,38 @@ try {
     const closeWord = () => run(`for(const t of TABS.filter(t=>t.md)){await tabClose(t);if(TABS.includes(t))await tabClose(t)}return TABS.filter(t=>t.md).length`);
     {
       ok('Word tabs of the checks so far are closed', await closeWord() === 0);
+      // ---- shapes: line, arrow, rectangle, ellipse
+      { await fresh('formen.docx'); const p = await rectOf('Zeile 10');
+        // pixels of the waiting picture at a place given as a part of its size: is there ink?
+        const ink = list => run(`const c=TAB.md.strokes.at(-1).cv,g=c.getContext('2d');return ${J(list)}.map(([x,y])=>{const d=g.getImageData(Math.round(x*(c.width-5)),Math.round(y*(c.height-5)),5,5).data;return d.some((v,i)=>i%4===3&&v>0)})`);
+        const size = () => run(`const g=TAB.md.strokes.at(-1),l=g.list.at(-1);return{kind:l.kind,w:l.pts[1][0]-l.pts[0][0],h:l.pts[1][1]-l.pts[0][1]}`);
+        const pickShape = id => run(`const b=$i('dxPen').querySelector('[data-s=${id}]');b.click();return[b.getAttribute('aria-pressed'),TAB.md.shape]`);
+        const drag = async (x, y, dx, dy, shift) => { const m = (type, X, Y) => cdp('Input.dispatchMouseEvent', { type, x: X, y: Y, button: 'left', clickCount: 1, modifiers: shift ? 8 : 0, ...(type === 'mouseReleased' ? {} : { buttons: 1 }) });
+          await m('mousePressed', x, y); await m('mouseMoved', x + dx, y + dy); const preview = await run(`const c=document.querySelector('.dx-stroke');return!!c&&c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3&&v>0)`); await m('mouseReleased', x + dx, y + dy); return preview; };
+        const tools = []; for (const id of ['line', 'arrow', 'rect', 'ellipse']) { tools.push(await pickShape(id)); await drag(p.x + 100, p.y + 4, 1, 1); }
+        await sleep(1500);
+        ok('The shape buttons are exclusive; a tiny drag creates nothing', J(tools) === J(['line', 'arrow', 'rect', 'ellipse'].map(i => ['true', i])) && (await pics()).length === 0 && await run(`return !TAB.md.strokes.length&&!tabDirty(TAB)`), tools);
+        await pickShape('rect'); const pre = await drag(p.x + 100, p.y + 4, 120, 60); const r = await ink([[0, .5], [.5, 0], [.5, .5]]), rs = await size(); await sleep(1500);
+        ok('A rectangle is previewed while dragging and drawn as an outline', pre && rs.kind === 'rect' && J(r) === '[true,true,false]' && (await pics()).length === 1, [pre, r, rs]);
+        await drag(p.x + 300, p.y + 4, 80, 30, true); const sq = await size(); await sleep(1500);
+        await pickShape('ellipse'); await drag(p.x + 100, p.y + 120, 90, 40, true); const ci = await size(), e = await ink([[0, .5], [.5, 0], [.03, .03], [.5, .5]]); await sleep(1500);
+        ok('Shift makes a square and a circle', Math.abs(sq.w - sq.h) < .01 && sq.w > 70 && ci.kind === 'ellipse' && Math.abs(ci.w - ci.h) < .01 && J(e) === '[true,true,false,false]', [sq, ci, e]);
+        await pickShape('line'); await drag(p.x + 250, p.y + 150, 100, 8, true); const li = await size(); await sleep(1500);
+        await pickShape('arrow'); await drag(p.x + 250, p.y + 220, 100, 4, true); const ar = await size(), head = await ink([[.9, .33], [.1, .33]]); await sleep(1500);
+        ok('Shift snaps a line to 15 degree steps; the arrow has its head at the end only', li.kind === 'line' && Math.abs(li.h) < .01 && li.w > 90 && ar.kind === 'arrow' && J(head) === '[true,false]' && (await pics()).length === 5, [li, ar, head, await pics()]);
+        await press('z', 'KeyZ', 90, 2); await sleep(1500); const u = (await pics()).length; await press('y', 'KeyY', 89, 2); await sleep(1500);
+        ok('A shape is one undo step', u === 4 && (await pics()).length === 5, u);
+        // the flat line: a corner dragged outwards a little must not blow it up
+        await run(`$i('dxPick').click();return 1`);
+        const flat = () => run(`const m=TAB.md,d=dxsAll(m).sort((a,b)=>(a.y1-a.y0)-(b.y1-b.y0))[0],i=d.el;i.scrollIntoView({block:'center'});await w(300);const b=i.getBoundingClientRect();return{l:b.left,t:b.top,r:b.right,b:b.bottom,x:b.left+b.width/2,y:b.top+b.height/2,w:b.width}`);
+        let q = await flat(); await drag(q.x, q.y, 0, 0); q = await flat(); await drag(q.r, q.b, 8, 0); await sleep(1500); const q2 = await flat();
+        ok('A straight line can be selected and resized without jumping in size', await run(`return !!TAB.md.pick`) && q2.w >= q.w - 1 && q2.w < q.w * 1.2, [q, q2]);
+        const f = await kept('formen-k.docx');
+        await run(`mdView(TAB,'read',true);return 1`); await viewed();
+        const rd3 = await run(`return TAB.md.pg.querySelectorAll('img[alt=layr-drawing]').length`);
+        // the export opens in a tab of its own
+        pick('formen.pdf'); await run(`window.__src=TAB;await dxePdf(TAB);return 1`); await sleep(2000); await run(`await tabSwitch(__src);return 1`); const pdf = fs.existsSync(D('formen.pdf')) ? fs.readFileSync(D('formen.pdf'), 'latin1') : '';
+        ok('Saved file, reading view and PDF export hold the shapes', f.n === 5 && rd3 === 5 && /\/Subtype\s*\/Image/.test(pdf), [f.n, rd3, pdf.length]); }
       const none = Array.from({ length: 4 }, () => PP(F + R(' Ende'))).join('');
       await fresh('nirgends.docx', none); let p = await rectOf('Feldzeile'); await quick(p.x + 200, p.y + p.h / 2, 40, 2);
       pick('nirgends-k.docx'); const r1 = await run(`return[await dxeSave(TAB),toastText()]`), first = fs.existsSync(D('nirgends-k.docx'));
@@ -808,7 +840,9 @@ try {
     ok('A large document is repainted after a longer pause and keeps the text', big0.due && !big1.due && big1.text, [big0, big1]);
     await cdp('Emulation.setDeviceMetricsOverride', { width: 1280, height: 860, deviceScaleFactor: 2, mobile: false }); await sleep(600);
     await run(`document.querySelectorAll('.toast').forEach(x=>x.remove());return 1`); await openWord('bild.docx', docx(body)); await viewed(); await edit(); await run(`$i('dxDraw').click();document.querySelectorAll('.toast').forEach(x=>x.remove());return 1`);
-    const g = await rectOf('Zeile 14'); await stroke([[g.x + 320, g.y - 20], [g.x + 380, g.y + 30], [g.x + 440, g.y - 10], [g.x + 500, g.y + 40], [g.x + 560, g.y]]); await shot('draw-mode');
+    const g = await rectOf('Zeile 14'); await stroke([[g.x + 320, g.y - 20], [g.x + 380, g.y + 30], [g.x + 440, g.y - 10], [g.x + 500, g.y + 40], [g.x + 560, g.y]]); await sleep(1500);
+    for (const [i, id] of ['line', 'arrow', 'rect', 'ellipse'].entries()) { await run(`$i('dxPen').querySelector('[data-s=${id}]').click();return 1`); const at0 = await rectOf('Zeile 18'); await stroke([[at0.x + 40 + i * 150, at0.y], [at0.x + 140 + i * 150, at0.y + 70]]); }
+    await shot('draw-mode');
     await run(`$i('dxPick').click();return 1`);
     const k = await run(`const b=TAB.md.ew.querySelector('.page-box img[alt=layr-drawing]').getBoundingClientRect();return{x:b.left+b.width/2,y:b.top+b.height/2}`);
     for (const type of ['mousePressed', 'mouseReleased']) await cdp('Input.dispatchMouseEvent', { type, x: k.x, y: k.y, button: 'left', clickCount: 1 });
