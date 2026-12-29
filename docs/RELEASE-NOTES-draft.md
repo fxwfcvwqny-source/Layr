@@ -1,6 +1,6 @@
 # Layr 3.13.0 (unreleased)
 
-- Word: draw on the pages with the pen ("Edit", pencil button; colour and width as in PDFs). Strokes are saved in the `.docx` as floating pictures attached to the nearest paragraph (strokes drawn in quick succession share one); undo works, and it is in the PDF export. Not yet: moving, resizing or deleting a drawing later (use undo), drawing in headers and footers. While typing, a drawing follows its paragraph at the next pause (longer for large documents).
+- Word: draw on the pages with the pen ("Edit", pencil button; colour and width as in PDFs). Strokes are saved in the `.docx` as floating pictures attached to the nearest paragraph (strokes drawn in quick succession share one); undo works, and it is in the PDF export. The select button (pointer) next to the pencil moves, resizes (corners) and deletes drawings afterwards; pictures that were already in the document cannot be selected with it. Not yet: drawing in headers and footers. While typing, a drawing follows its paragraph at the next pause (longer for large documents).
 - Word: the text of a letter goes around text frames (address block, information block) instead of running underneath them, and on the first page the page breaks make room for them.
 - Known limit: frames on page 2 or later of a full page get no room; the text there can still run underneath them.
 

@@ -695,6 +695,75 @@ try {
     await openWord('ohne.docx', docx(body)); await viewed(); await edit();
     await run(`window.__n=0;const ed=TAB.md.ed,f=ed.refresh.bind(ed);ed.refresh=()=>{__n++;f()};return 1`); await clickAt('Zeile 03', 0); await press('Enter', 'Enter', 13, 0, '\r'); await typeText('X'); await sleep(2500);
     ok('A document without drawings is not repainted', await run(`return __n===0&&!TAB.md.pT`));
+    // ---- selecting, moving, resizing and deleting drawings; pictures of the document stay untouched
+    {
+      const own = '<w:r><w:drawing><wp:anchor xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="5" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="column"><wp:posOffset>3600000</wp:posOffset></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx="720000" cy="720000"/><wp:wrapNone/><wp:docPr id="7" name="Eigenes"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="7" name="Eigenes"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rId3"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="720000" cy="720000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r>';
+      let long = BODY + PP(own + R('Mit eigenem Bild.')); for (let i = 1; i <= 60; i++) long += PP(R(`Zeile ${String(i).padStart(2, '0')} mit etwas Fliesstext zum Bemalen.`));
+      await run(`document.querySelectorAll('.toast').forEach(x=>x.remove());return 1`); const source = docx(long); await openWord('waehlen.docx', source); await viewed(); await edit(); await run(`$i('dxDraw').click();return 1`);
+      const M = (type, x, y) => cdp('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
+      const drag = async (a, b) => { await M('mousePressed', ...a); await M('mouseMoved', (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); await M('mouseMoved', ...b); await M('mouseReleased', ...b); await sleep(1500); };
+      const tap = async (x, y) => { await M('mousePressed', x, y); await M('mouseReleased', x, y); await sleep(300); };
+      const sel = () => run(`const m=TAB.md,all=dxsAll(m);return{on:!!m.pick,frames:m.ew.querySelectorAll('.dx-sel').length,del:shown('dxDel'),v:m.ed.version,dirty:tabDirty(TAB),d:all.map(d=>{const e=[...m.ew.querySelectorAll('[data-anchor]')].find(e=>m.ed.anchorIdOf(e)===d.img.anchorId);return{page:d.page,box:[d.x0,d.y0,d.x1-d.x0,d.y1-d.y0].map(Math.round),para:e?e.textContent.slice(0,8):'?'}})}`);
+      // the picture that is the drawing (nth), scrolled into view, in screen coordinates
+      const pic = (css = 'img[alt=layr-drawing]') => run(`const i=TAB.md.ew.querySelector(${J('.page-box ' + css)});i.scrollIntoView({block:'center'});await w(300);const b=i.getBoundingClientRect();return{x:b.left+b.width/2,y:b.top+b.height/2,l:b.left,t:b.top,r:b.right,b:b.bottom}`);
+      const l10 = await rectOf('Zeile 10'); await drag([l10.x + 200, l10.y + 2], [l10.x + 320, l10.y + 42]);
+      // a second stroke right before the tool is switched on: it goes into the document first
+      const l30 = await rectOf('Zeile 30'); await M('mousePressed', l30.x + 100, l30.y + 2); await M('mouseMoved', l30.x + 140, l30.y + 20); await M('mouseReleased', l30.x + 140, l30.y + 20);
+      await run(`$i('dxPick').click();return 1`);
+      const s0 = await sel(), tool = await run(`return[$i('dxPick').getAttribute('aria-pressed'),$i('dxDraw').getAttribute('aria-pressed'),TAB.md.strokes.length]`);
+      ok('The select tool replaces the pen, buffered strokes go into the document first', J(tool) === '["true","false",0]' && s0.d.length === 2 && !s0.on && !s0.del, [tool, s0]);
+      // the pictures of the document: inline and floating ones are never selected
+      const sizes = () => run(`return[...TAB.md.ew.querySelectorAll('.page-box img:not([alt=layr-drawing])')].map(i=>[i.getBoundingClientRect().width,i.getBoundingClientRect().height].map(Math.round))`);
+      const before = await sizes(), others = [];
+      for (let n = 0; n < before.length; n++) {
+        const q = await run(`const i=[...TAB.md.ew.querySelectorAll('.page-box img:not([alt=layr-drawing])')][${n}];i.scrollIntoView({block:'center'});await w(300);const b=i.getBoundingClientRect();return{x:b.left+b.width/2,y:b.top+b.height/2}`);
+        await tap(q.x, q.y); await drag([q.x, q.y], [q.x + 60, q.y + 60]); others.push(await sel());
+      }
+      ok('Pictures that belong to the document are not selected or moved', before.length === 2 && others.every(o => !o.on && !o.frames && !o.del && o.v === s0.v && o.d.length === 2) && J(await sizes()) === J(before), [before, await sizes(), others.map(o => o.on)]);
+      // caret in the text, then the drawing: Delete and Backspace never reach the text
+      await clickAt('Zeile 02', 2); let q = await pic(); await tap(q.x, q.y); const s1 = await sel(), textBefore = await run(`return TAB.md.ew.textContent`);
+      await press('Escape', 'Escape', 27); const s2 = await sel();
+      ok('A click selects a drawing, Escape deselects it', s1.on && s1.frames === 1 && s1.del && s1.v === s0.v && !s2.on && !s2.frames && !s2.del && s2.d.length === 2, [s1, s2]);
+      q = await pic(); await tap(q.x, q.y); await drag([q.x, q.y], [q.x + 30, q.y + 4]); const m1 = await sel();
+      ok('Dragging moves the drawing; it stays selected and at its paragraph', m1.on && m1.d[0].para === s0.d[0].para && Math.abs(m1.d[0].box[0] - s0.d[0].box[0] - 30) <= 2 && Math.abs(m1.d[0].box[1] - s0.d[0].box[1] - 4) <= 2, [s0.d[0], m1.d[0]]);
+      q = await pic(); await drag([q.x, q.y], [q.x - 50, q.y + 150]); const m2 = await sel();
+      await press('z', 'KeyZ', 90, 2); await sleep(1500); const m3 = await sel(); await press('y', 'KeyY', 89, 2); await sleep(1500); const m4 = await sel();
+      ok('Moved further, it is anchored to the nearest paragraph there; one undo and one redo step', m2.on && m2.d.length === 2 && m2.d.some(d => d.para === 'Zeile 15' || d.para === 'Zeile 14' || d.para === 'Zeile 16') && J(m3.d.map(d => d.para).sort()) === J(m1.d.map(d => d.para).sort()) && J(m4.d.map(d => d.para).sort()) === J(m2.d.map(d => d.para).sort()), [m1.d, m2.d, m3.d, m4.d]);
+      const moved = (s, t) => s.d.find(d => d.para === t);
+      const tag = m2.d.find(d => !m1.d.some(x => x.para === d.para)).para;
+      q = await pic(); await tap(q.x, q.y); q = await pic(); await drag([q.r, q.b], [q.r + 60, q.b + 40]); const r1 = await sel();
+      const p0 = moved(m4, tag).box, p1 = moved(r1, tag).box;
+      ok('A corner handle resizes in proportion with the opposite corner fixed', p1[2] > p0[2] + 30 && Math.abs(p1[2] / p1[3] - p0[2] / p0[3]) < .08 && Math.abs(p1[0] - p0[0]) <= 2 && Math.abs(p1[1] - p0[1]) <= 2, [p0, p1]);
+      q = await pic(); await drag([q.l, q.t], [q.l + 20, q.t + 20]); const r2 = await sel(), p2 = moved(r2, tag).box;
+      await press('z', 'KeyZ', 90, 2); await sleep(1500); const r3 = await sel();
+      ok('From the top left corner the bottom right one stays; undo takes back one resize', p2[2] < p1[2] && Math.abs(p2[0] + p2[2] - p1[0] - p1[2]) <= 2 && Math.abs(p2[1] + p2[3] - p1[1] - p1[3]) <= 2 && J(moved(r3, tag).box) === J(p1), [p1, p2, moved(r3, tag)]);
+      // onto the second page
+      const to = await run(`return TAB.md.ew.querySelectorAll('.page-box').length`);
+      await run(`const e=TAB.md.ew;e.scrollTop+=TAB.md.ew.querySelectorAll('.page-box')[1].getBoundingClientRect().top-innerHeight*.55;await w(300);return 1`);
+      q = await run(`const b=TAB.md.ew.querySelector('.page-box img[alt=layr-drawing]').getBoundingClientRect();return{x:b.left+b.width/2,y:b.top+b.height/2}`);
+      const two = await run(`const P=TAB.md.ew.querySelectorAll('.page-box')[1],e=P.querySelectorAll('.page-content p')[3],b=e.getBoundingClientRect();return{x:b.left+b.width/2,y:b.top}`);
+      await drag([q.x, q.y], [two.x, two.y + 10]); const pg = await sel();
+      ok('A drawing can be moved to the next page', to > 1 && pg.on && pg.d.some(d => d.page === 1) && pg.d.length === 2, [to, two, pg.d]);
+      // delete with the key, the button, and undo
+      await press('Delete', 'Delete', 46); await sleep(1500); const x1 = await sel();
+      await press('z', 'KeyZ', 90, 2); await sleep(1500); const x2 = await sel();
+      q = await pic(); await tap(q.x, q.y); await press('Backspace', 'Backspace', 8); await sleep(1500); const x3 = await sel();
+      q = await pic(); await tap(q.x, q.y); await run(`$i('dxDel').click();return 1`); await sleep(1500); const x4 = await sel(), textAfter = await run(`return TAB.md.ew.textContent`);
+      ok('Delete, Backspace and the button remove the selected drawing only, undoable, and no text', x1.d.length === 1 && !x1.on && x2.d.length === 2 && x3.d.length === 1 && x4.d.length === 0 && textAfter === textBefore, [x1.d.length, x2.d.length, x3.d.length, x4.d.length, textAfter === textBefore]);
+      // privacy: nothing of a removed drawing is in the saved file or the draft
+      await sleep(4500);
+      const pictures = buf => [...partsOf(buf).keys()].filter(n => /media\//.test(n));
+      const entries = buf => { let n = 0; for (let i = 0; (i = buf.indexOf('PK\u0003\u0004', i, 'latin1')) >= 0; i += 4) n++; return [n, readIndex(buf).entries.size]; };
+      const dr = draftOf('waehlen.docx'); pick('geloescht.docx'); await run(`await dxeSave(TAB);return 1`); const gone = fs.readFileSync(D('geloescht.docx'));
+      ok('The saved file holds no bytes of removed drawings', J(pictures(gone)) === J(pictures(source)) && !partsOf(gone).get('word/document.xml').includes('layr-drawing') && entries(gone)[0] === entries(gone)[1] && !!dr && J(pictures(Buffer.from(dr.docx, 'base64'))) === J(pictures(source)), [pictures(gone), entries(gone), !!dr]);
+      // saved, reopened: ids are read again, the drawing can be selected and moved
+      await press('z', 'KeyZ', 90, 2); await sleep(1500); pick('gewaehlt.docx'); await run(`await dxeSave(TAB);return 1`); const kept = fs.readFileSync(D('gewaehlt.docx'));
+      await openWord('gewaehlt2.docx', kept); await viewed(); await edit(); await run(`$i('dxPick').click();return 1`);
+      const o0 = await sel(); q = await pic(); await tap(q.x, q.y); await drag([q.x, q.y], [q.x + 40, q.y]); const o1 = await sel();
+      ok('A reopened drawing can be selected and moved; the file holds it once', pictures(kept).length === pictures(source).length + 1 && o0.d.length === 1 && o1.on && Math.abs(o1.d[0].box[0] - o0.d[0].box[0] - 40) <= 2 && o1.dirty, [pictures(kept), o0.d, o1.d]);
+      await run(`mdView(TAB,'read',true);return 1`); await viewed(); const rd2 = await run(`return[TAB.md.pick,document.querySelectorAll('.dx-sel').length]`);
+      ok('Leaving edit mode deselects', J(rd2) === '["",0]', rd2);
+    }
     // what a repaint costs on a large document
     let big = ''; for (let i = 1; i <= 400; i++) big += PP(R(`Absatz ${String(i).padStart(4, '0')} mit etwas Fliesstext, damit die Zeile gefuellt ist und das Dokument gross wird.`));
     await openWord('wiegt.docx', docx(big)); await viewed(); await edit(); await run(`$i('dxDraw').click();return 1`);
@@ -706,6 +775,10 @@ try {
     await cdp('Emulation.setDeviceMetricsOverride', { width: 1280, height: 860, deviceScaleFactor: 2, mobile: false }); await sleep(600);
     await run(`document.querySelectorAll('.toast').forEach(x=>x.remove());return 1`); await openWord('bild.docx', docx(body)); await viewed(); await edit(); await run(`$i('dxDraw').click();document.querySelectorAll('.toast').forEach(x=>x.remove());return 1`);
     const g = await rectOf('Zeile 14'); await stroke([[g.x + 320, g.y - 20], [g.x + 380, g.y + 30], [g.x + 440, g.y - 10], [g.x + 500, g.y + 40], [g.x + 560, g.y]]); await shot('draw-mode');
+    await run(`$i('dxPick').click();return 1`);
+    const k = await run(`const b=TAB.md.ew.querySelector('.page-box img[alt=layr-drawing]').getBoundingClientRect();return{x:b.left+b.width/2,y:b.top+b.height/2}`);
+    for (const type of ['mousePressed', 'mouseReleased']) await cdp('Input.dispatchMouseEvent', { type, x: k.x, y: k.y, button: 'left', clickCount: 1 });
+    await sleep(600); await shot('draw-select');
     await cdp('Emulation.clearDeviceMetricsOverride', {}); await sleep(300);
   }
 } catch (e) { ok('Run without an exception', false, String(e && e.stack || e)); }
