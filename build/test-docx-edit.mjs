@@ -556,6 +556,86 @@ try {
     pick('weg.pdf'); const pages = await left(), gone = await run(`document.querySelectorAll('.toast').forEach(x=>x.remove());const t=TAB,p=dxePdf(t);await tabSwitch(TABS.find(x=>x!==t));await p;const r=toastText();await tabSwitch(t);return r`);
     ok('Switching tabs while the export builds says so and writes nothing', /Tab wurde gewechselt/.test(gone) && !fs.existsSync(D('weg.pdf')) && J(await left()) === J(pages), [gone, pages, await left()]);
     ok('A cancelled or failed export leaves no temporary pages behind, and typing goes on', cancelled === 'Seiten werden aufgebaut…' && /nicht erstellt/.test(failedText) && !fs.existsSync(D('fehler.pdf')) && J(c) === J(base) && J(f) === J(base) && goes, [base, c, f, failedText, goes]); }
+  // ---- drawing with the pen: a floating, transparent PNG anchored to the nearest paragraph, saved in the .docx
+  {
+    let body = BODY; for (let i = 1; i <= 30; i++) body += PP(R(`Zeile ${String(i).padStart(2, '0')} mit etwas Fliesstext zum Bemalen.`));
+    const orig = docx(body); await openWord('malen.docx', orig); await viewed(); await edit(); await run(`window.__src=TAB;return 1`);
+    const imgs = () => run(`const ed=TAB.md.ed,B=ed.exports.DocxSessionBridge;return JSON.parse(B.ListImages(ed.sessionHandle,31)).filter(i=>i.altText==='layr-drawing').map(i=>{const e=[...TAB.md.ew.querySelectorAll('.page-box .page-content [data-anchor]')].find(e=>ed.anchorIdOf(e)===i.anchorId);return{para:e?e.textContent.slice(0,8):'?',place:i.placement}})`);
+    const boxOf = (pane = 'ew') => run(`return[...TAB.md.${pane}.querySelectorAll('.page-box img[alt=layr-drawing]')].map(i=>{const b=i.getBoundingClientRect(),p=i.closest('.page-box').getBoundingClientRect(),k=i.closest('.page-box').offsetWidth/p.width;return[(b.left-p.left)*k,(b.top-p.top)*k,b.width*k,b.height*k].map(Math.round)})`);
+    const rectOf = needle => run(`const e=[...TAB.md.ew.querySelectorAll('.page-box p')].find(e=>e.textContent.startsWith(${J(needle)}));e.scrollIntoView({block:'center'});await w(200);const b=e.getBoundingClientRect();return{x:b.left,y:b.top,h:b.height}`);
+    const stroke = async pts => { for (const [i, [x, y]] of pts.entries()) await cdp('Input.dispatchMouseEvent', { type: i ? 'mouseMoved' : 'mousePressed', x, y, button: 'left', buttons: 1, clickCount: 1 }); const [x, y] = pts.at(-1); await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 }); await sleep(700); };
+    // where the picture has to be: the stroke's box plus half the line width and 1 px, in page coordinates at 100 %
+    const want = (pts, page = 0) => run(`const P=${J(pts)},b=[...TAB.md.ew.querySelectorAll('.page-box')][${page}],p=b.getBoundingClientRect(),k=b.offsetWidth/p.width,pad=S.lw*96/72/2+1,x=P.map(a=>(a[0]-p.left)*k),y=P.map(a=>(a[1]-p.top)*k);return[Math.min(...x)-pad,Math.min(...y)-pad,Math.max(...x)-Math.min(...x)+2*pad,Math.max(...y)-Math.min(...y)+2*pad]`);
+    const near = (a, b, t = 3) => !!a && a.every((v, i) => Math.abs(v - b[i]) <= t);
+    const ui = () => run(`return{btn:shown('dxDraw'),on:$i('dxDraw').getAttribute('aria-pressed'),pen:shown('dxPen'),undo:!$i('dxUndo').disabled,dirty:tabDirty(TAB),toast:toastText()}`);
+
+    await clickAt('Zeile 02', 0); await typeText('VOR ');
+    const u0 = await ui(); await run(`$i('dxDraw').click();return 1`); await run(`$i('dxPen').querySelector('[data-c="#d62828"]').click();const r=$i('dxLw');r.value=4;r.dispatchEvent(new Event('input'));return 1`);
+    const u1 = await ui();
+    ok('Drawing: the toolbar toggle shows colour and width', u0.btn && u0.on === 'false' && !u0.pen && u1.on === 'true' && u1.pen && await run(`return S.color==='#d62828'&&S.lw===4&&$i('lw').value==='4'`), [u0, u1]);
+    const a = await rectOf('Zeile 10'), pts = [[a.x + 250, a.y + 4], [a.x + 300, a.y + 60], [a.x + 360, a.y + 20], [a.x + 420, a.y + 90]], w1 = await want(pts);
+    await stroke(pts); await shot('draw-one');
+    const i1 = await imgs(), b1 = await boxOf(), u2 = await ui(), typed = await run(`return TAB.md.ew.textContent.includes('VOR Zeile 02')&&!TAB.md.typed`);
+    ok('A stroke becomes one floating picture anchored to the nearest paragraph, where it was drawn; the typed paragraph is kept', i1.length === 1 && i1[0].para === 'Zeile 10' && i1[0].place === 'floating' && near(b1[0], w1) && u2.dirty && u2.undo && typed, [i1, b1, w1, u2, typed]);
+    await typeText('NACH '); const caret = await run(`return TAB.md.ew.textContent.includes('VOR NACH Zeile 02')`);
+    ok('Typing goes on where the caret was while drawing is on', caret, await run(`return[...TAB.md.ew.querySelectorAll('.page-box p')].filter(p=>/VOR|NACH/.test(p.textContent)).map(p=>p.textContent.slice(0,20))`));
+    await press('z', 'KeyZ', 90, 2); await sleep(500); await press('z', 'KeyZ', 90, 2); await sleep(700);
+    const z1 = [await imgs(), await boxOf(), await run(`return TAB.md.ew.textContent.includes('NACH')`)];
+    await press('y', 'KeyY', 89, 2); await sleep(700); const z2 = [await imgs(), await boxOf()];
+    ok('Undo takes the drawing away, redo brings it back', z1[0].length === 0 && z1[1].length === 0 && !z1[2] && z2[0].length === 1 && near(z2[1][0], w1), [z1, z2]);
+    // a second one, zoomed out, and one that may not be: the header
+    await run(`mdZoom(.8);return 1`); await sleep(500);
+    const c = await rectOf('Zeile 20'), pts2 = [[c.x + 100, c.y + 5], [c.x + 180, c.y + 30]], w2 = await want(pts2); await stroke(pts2);
+    const b2 = await boxOf(); await run(`mdZoom(1);return 1`); await sleep(500);
+    ok('Drawing on zoomed pages lands where the pointer was', (await imgs()).length === 2 && b2.some(b => near(b, w2)), [b2, w2]);
+    const h = await run(`const e=TAB.md.ew.querySelector('.page-box .page-header [data-anchor], .page-box .page-header p');e.scrollIntoView({block:'center'});await w(300);const b=e.getBoundingClientRect();document.querySelectorAll('.toast').forEach(x=>x.remove());return{x:b.left+10,y:b.top+b.height/2,v:TAB.md.ed.version}`);
+    await stroke([[h.x, h.y], [h.x + 40, h.y + 2]]);
+    const hr = await run(`return[TAB.md.ed.version,toastText()]`);
+    ok('No drawing in the header: a hint, the document unchanged', hr[0] === h.v && /Kopf- und Fußzeilen/.test(hr[1]) && (await imgs()).length === 2, [h, hr]);
+    // draw mode off: a click on the drawing reaches the text under it
+    await run(`$i('dxDraw').click();return 1`);
+    const d = await rectOf('Zeile 10'); const through = await run(`const i=[...TAB.md.ew.querySelectorAll('.page-box img[alt=layr-drawing]')][0],b=i.getBoundingClientRect();return[...[.1,.5,.9].map(f=>document.elementFromPoint(b.left+b.width*f,b.top+b.height*f).tagName),getComputedStyle(i).pointerEvents,TAB.md.ew.classList.contains('draw')]`);
+    const v = await run(`return TAB.md.ed.version`); await click(d.x + 300, d.y + d.h / 2); await typeText('DURCH'); const t2 = await run(`return[...TAB.md.ew.querySelectorAll('.page-box p')].find(p=>p.textContent.includes('Zeile 10')).textContent`);
+    ok('Outside draw mode clicks go through the drawing into the text', !through.slice(0, 3).includes('IMG') && through[3] === 'none' && through[4] === false && /DURCH/.test(t2) && (await imgs()).length === 2, [through, t2, v]);
+    // the recovery draft holds the pictures
+    await sleep(4500);
+    const media = buf => [...partsOf(buf).keys()].filter(n => /media\//.test(n)).length;
+    const dr = [draftOf('malen.docx')].filter(Boolean).map(d => Buffer.from(d.docx, 'base64'));
+    ok('The recovery draft holds the drawings', dr.some(b => media(b) === 3), [drafts().map(f => path.basename(f)), dr.map(media)]);
+    pick('gemalt.docx'); const saved = await run(`await dxeSave(TAB);return toastText()`); const out = fs.readFileSync(D('gemalt.docx'));
+    const xml = partsOf(out).get('word/document.xml'), anchors = xml.match(/<(?:wp:)?anchor [\s\S]*?<\/(?:wp:)?anchor>/g) || [], diff = changed(orig, out), ids = [...xml.matchAll(/<(?:wp:)?docPr[^>]*\bid="(\d+)"/g)].map(m => m[1]);
+    ok('The saved file has both drawings as anchored pictures, the other parts are untouched', /Gespeichert/.test(saved) && anchors.length === 2 && anchors.every(x => /wrapNone/.test(x) && /relativeFrom="paragraph"/.test(x) && /layr-drawing/.test(x)) && media(out) === 3 && new Set(ids).size === 3 &&
+      diff.every(n => n === 'word/document.xml' || n === 'word/_rels/document.xml.rels' || n === '[Content_Types].xml' || /media\//.test(n)) && /VOR Zeile 02/.test(textOf(out)) && /Zeile 30/.test(textOf(out)), [saved, anchors.length, media(out), ids, diff]);
+    await run(`mdView(TAB,'read',true);return 1`); await viewed();
+    const rb = await boxOf('pg'); ok('The reading view shows the drawings', rb.length === 2 && rb.some(b => near(b, w1)), [rb, w1]);
+    pick('gemalt.pdf'); await run(`document.querySelectorAll('.toast').forEach(x=>x.remove());await dxePdf(TAB);return 1`); await sleep(3000);
+    const n = await run(`const d=await pdfjsLib.getDocument({data:Uint8Array.from(atob('${fs.readFileSync(D('gemalt.pdf')).toString('base64')}'),c=>c.charCodeAt(0))}).promise,l=await(await d.getPage(1)).getOperatorList();return l.fnArray.filter(f=>f===pdfjsLib.OPS.paintImageXObject).length`);
+    ok('The PDF export holds the drawings', n >= 3, n);
+    await run(`await tabSwitch(__src);return 1`);
+    await openWord('gemalt2.docx', out); await viewed(); await edit();
+    const re = await boxOf(); ok('A reopened file shows the drawings at the same place', re.length === 2 && re.some(b => near(b, w1)) && (await imgs()).map(i => i.para).join() === 'Zeile 10,Zeile 20', [re, w1, await imgs()]);
+    // a failure of the engine leaves the document as it was
+    await run(`const B=TAB.md.ed.exports.DocxSessionBridge;window.__ins=B.InsertImage;B.InsertImage=()=>{throw new Error('x')};$i('dxDraw').click();document.querySelectorAll('.toast').forEach(x=>x.remove());return 1`);
+    const f = await rectOf('Zeile 05'), v3 = await run(`return TAB.md.ed.version`); await stroke([[f.x + 50, f.y], [f.x + 90, f.y + 20]]);
+    const er = await run(`const r=[TAB.md.ed.version,toastText(),document.querySelectorAll('.dx-stroke').length];TAB.md.ed.exports.DocxSessionBridge.InsertImage=__ins;return r`);
+    ok('A failed insert leaves the document unchanged and says so', er[0] === v3 && /unverändert/.test(er[1]) && er[2] === 0 && (await imgs()).length === 2, [v3, er]);
+    // a table cell, and a second page
+    const cell = t => `<w:tc><w:tcPr><w:tcW w:w="4500" w:type="dxa"/></w:tcPr>${PP(R(t))}</w:tc>`;
+    let tb = PP(R('Vor der Tabelle.')) + `<w:tbl><w:tblPr><w:tblW w:w="9000" w:type="dxa"/></w:tblPr><w:tblGrid><w:gridCol w:w="4500"/><w:gridCol w:w="4500"/></w:tblGrid><w:tr>${cell('Zelle A')}${cell('Zelle B')}</w:tr></w:tbl>`;
+    for (let i = 1; i <= 90; i++) tb += PP(R(`Reihe ${String(i).padStart(2, '0')} mit etwas Fliesstext.`));
+    await openWord('tabelle.docx', docx(tb)); await viewed(); await edit(); await run(`document.querySelectorAll('.toast').forEach(x=>x.remove());$i('dxDraw').click();return 1`);
+    const tc = await rectOf('Zelle A'), cellB = await run(`const b=[...TAB.md.ew.querySelectorAll('.page-box p')].find(p=>p.textContent==='Zelle B').getBoundingClientRect();return{x:b.left,y:b.top}`);
+    const p3 = [[cellB.x + 60, cellB.y + 3], [cellB.x + 130, cellB.y + 40]], w3 = await want(p3); await stroke(p3); const t3 = [await imgs(), await boxOf()];
+    ok('A drawing in a table cell lands where it was drawn', t3[0].length === 1 && t3[0][0].para === 'Zelle B' && near(t3[1][0], w3), [t3, w3, tc.h]);
+    const two = await run(`const e=[...TAB.md.ew.querySelectorAll('.page-box')][1].querySelector('.page-content p:nth-of-type(5)')||[...TAB.md.ew.querySelectorAll('.page-box')][1].querySelectorAll('.page-content p')[4];e.scrollIntoView({block:'center'});await w(300);const b=e.getBoundingClientRect();return{x:b.left,y:b.top,t:e.textContent.slice(0,8)}`);
+    const p4 = [[two.x + 300, two.y + 3], [two.x + 380, two.y + 50]], w4 = await want(p4, 1); await stroke(p4);
+    const t4 = [await imgs(), await run(`const P=[...TAB.md.ew.querySelectorAll('.page-box')][1],i=P.querySelector('img[alt=layr-drawing]');if(!i)return null;const b=i.getBoundingClientRect(),p=P.getBoundingClientRect(),k=P.offsetWidth/p.width;return[(b.left-p.left)*k,(b.top-p.top)*k,b.width*k,b.height*k].map(Math.round)`)];
+    ok('A drawing on the second page stays on it, at the paragraph there', t4[0].length === 2 && t4[0].some(i => i.para === two.t) && near(t4[1], w4), [two.t, t4, w4]);
+    await cdp('Emulation.setDeviceMetricsOverride', { width: 1280, height: 860, deviceScaleFactor: 2, mobile: false }); await sleep(600);
+    await run(`document.querySelectorAll('.toast').forEach(x=>x.remove());return 1`); await openWord('bild.docx', docx(body)); await viewed(); await edit(); await run(`$i('dxDraw').click();document.querySelectorAll('.toast').forEach(x=>x.remove());return 1`);
+    const g = await rectOf('Zeile 14'); await stroke([[g.x + 320, g.y - 20], [g.x + 380, g.y + 30], [g.x + 440, g.y - 10], [g.x + 500, g.y + 40], [g.x + 560, g.y]]); await shot('draw-mode');
+    await cdp('Emulation.clearDeviceMetricsOverride', {}); await sleep(300);
+  }
 } catch (e) { ok('Run without an exception', false, String(e && e.stack || e)); }
 await kill();
 for (const d of [profile, dir]) try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) {}

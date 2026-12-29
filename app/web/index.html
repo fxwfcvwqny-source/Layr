@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-3sxFHqh+arHO4EEvpeoozWfCxMKMLjNT6atFImEFZmE=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-6C0NGHRBac2LRd5c+9A6mywEJBCbmKotZguvF4wUEp0=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -1781,6 +1781,14 @@ body.md-on .spv-sync,.spv:has(.spv-md) .spv-sync{display:none}
 .dxe #pagination-container.page-container{background:none!important}   /* the pages stay white, the desk behind them is Layr's */
 .dxe [contenteditable]:focus-visible{outline:none}   /* the caret shows the focus */
 .dx-tools .md-state{flex:none;color:var(--muted);font-size:13px;white-space:nowrap}
+.dx-pen{flex:none;display:flex;align-items:center;gap:6px;padding:0 4px}.dx-pen[hidden]{display:none}
+.dx-pen .tsw{width:20px;height:20px;border-radius:50%;border:2px solid var(--panel);box-shadow:0 0 0 1px var(--line);padding:0}.dx-pen .tsw[aria-pressed=true]{box-shadow:0 0 0 2px var(--ink)}
+.dx-pen input[type=color]{width:24px;height:24px;padding:0;border:1px solid var(--line);border-radius:50%;background:none;overflow:hidden}.dx-pen input[type=color]::-webkit-color-swatch-wrapper{padding:0}.dx-pen input[type=color]::-webkit-color-swatch{border:0;border-radius:50%}
+.dx-pen input[type=range]{width:90px}
+/* drawings on a Word page never catch the pointer: clicks go to the text under them */
+.dxe img[alt="layr-drawing"],.dxe [data-docx-drawing-anchor]:has(>img[alt="layr-drawing"]){pointer-events:none}
+.dxe.draw .page-box,.dxe.draw .page-box *{cursor:crosshair;touch-action:none;-webkit-user-select:none;user-select:none}
+.pen-only .dxe.draw .page-box,.pen-only .dxe.draw .page-box *{touch-action:pan-x pan-y pinch-zoom}
 html.night .dxe .page-box{filter:invert(.88) hue-rotate(180deg)}
 .md-note{flex:none;padding:8px 14px;background:var(--accent-soft);border-bottom:1px solid var(--line);color:var(--ink);line-height:1.4}
 .md-stack{position:relative;flex:1;min-height:0}
@@ -1934,6 +1942,9 @@ html.night .dx-doc{filter:invert(.88) hue-rotate(180deg)}
         <span class="fsep"></span>
         <button type="button" class="ib" id="dxUl" title="Aufzählung"><svg class="ph" aria-hidden="true"><use href="#ph-list-bullets"/></svg></button>
         <button type="button" class="ib" id="dxOl" title="Nummerierte Liste"><svg class="ph" aria-hidden="true"><use href="#ph-list-numbers"/></svg></button>
+        <span class="fsep"></span>
+        <button type="button" class="ib" id="dxDraw" aria-pressed="false" title="Zeichnen: mit dem Stift frei auf die Seite zeichnen" hidden><svg class="ph" aria-hidden="true"><use href="#ph-pencil-simple"/></svg></button>
+        <span class="dx-pen" id="dxPen" role="group" aria-label="Stift" hidden><input type="range" id="dxLw" min="0.5" max="16" step="0.5" aria-label="Stärke" title="Stärke"><span class="md-state" id="dxLwV"></span></span>
         <span class="fsep"></span>
         <button type="button" class="ib" id="dxUndo" title="Rückgängig (Strg+Z)"><svg class="ph" aria-hidden="true"><use href="#ph-arrow-counter-clockwise"/></svg></button>
         <button type="button" class="ib" id="dxRedo" title="Wiederholen (Strg+Y)"><svg class="ph" aria-hidden="true"><use href="#ph-arrow-clockwise"/></svg></button>
@@ -9117,8 +9128,8 @@ async function dxeOpen(t){const m=t.md;if(m.opening||m.noEdit)return;m.opening=t
       onEditFailed:e=>{console.warn('docxodus',e.code,e.message);toast('Diese Änderung ist an dieser Stelle nicht möglich.',1)}})}
     catch(e){console.error(e);w.remove();if(m.rd)fail('docx-edit');return}
     if(!m.rd||TAB!==t){ed.close();w.remove();return}
-    dxeWrap(w);
-    Object.assign(m,{ed,ew:w,typed:false,ver:ed.version,base:m.restored?-1:ed.version,shown:ed.version,docVer:ed.version,end:true,redo:0,inp:0,dk:null,seed:null});
+    dxeWrap(w);dxpWire(t,w);
+    Object.assign(m,{draw:false,canDraw:dxpCan(ed),ed,ew:w,typed:false,ver:ed.version,base:m.restored?-1:ed.version,shown:ed.version,docVer:ed.version,end:true,redo:0,inp:0,dk:null,seed:null});
     w.addEventListener('input',()=>{m.typed=true;m.end=false;m.redo=0;m.inp++;mdRev++;dxeCheck(t)});
     for(const ev of ['compositionstart','compositionend'])w.addEventListener(ev,()=>{m.composing=ev==='compositionstart'});
     for(const ev of ['keyup','mouseup','paste','cut','focusout'])w.addEventListener(ev,()=>setTimeout(()=>dxeCheck(t),0));   // commands such as Enter change the document without an input event
@@ -9211,7 +9222,64 @@ function dxeLink(e){const a=e.target&&e.target.closest?e.target.closest('a[href]
 function dxeTitle(e){const a=e.target&&e.target.closest?e.target.closest('a[href]'):null;if(a&&!a.title)a.title=a.getAttribute('href')}
 function dxeBar(m){if(!m.ed||m.view!=='edit')return;let q={};try{q=dxeSel(m)?m.ed.queryFormatState():{}}catch(e){}
   for(const[id,k]of[['dxB','bold'],['dxI','italic'],['dxU','underline']])$('#'+id).setAttribute('aria-pressed',q[k]?'true':'false');
-  $('#dxUndo').disabled=!m.hu.length;$('#dxRedo').disabled=!m.hr.length;$('#dxZ').textContent=Math.round(mdZ*100)+' %'}
+  $('#dxUndo').disabled=!m.hu.length;$('#dxRedo').disabled=!m.hr.length;$('#dxZ').textContent=Math.round(mdZ*100)+' %';
+  $('#dxDraw').hidden=!m.canDraw;$('#dxDraw').setAttribute('aria-pressed',m.draw?'true':'false');$('#dxPen').hidden=!m.draw;m.ew.classList.toggle('draw',!!m.draw);
+  for(const b of $('#dxPen').querySelectorAll('.tsw'))b.setAttribute('aria-pressed',b.dataset.c===S.color);
+  $('#dxPen input[type=color]').value=/^#[0-9a-f]{6}$/i.test(S.color)?S.color:'#000000';$('#dxLw').value=S.lw;$('#dxLwV').textContent=S.lw+' pt'}
+/* Drawing on a Word page (3.13): one stroke = one floating, transparent PNG anchored to the nearest paragraph, so it is saved in the .docx and moves with
+   its text. Docxodus has no public method for pictures (version pinned): its session bridge and refresh() are used, and without them the button stays hidden. */
+const DXP_ALT='layr-drawing',DXP_PX=3,DXP_EMU=9525;   // picture pixels and EMU per CSS pixel
+const DXP_FAIL='Die Zeichnung konnte nicht eingefügt werden. Das Dokument ist unverändert.';
+function dxpCan(ed){try{const B=ed.exports.DocxSessionBridge;return['InsertImage','ListImages','Undo'].every(k=>typeof B[k]==='function')&&typeof ed.sessionHandle==='number'&&['refresh','flushActiveBlock','anchorIdOf'].every(k=>typeof ed[k]==='function')}catch(e){return false}}
+// the paragraph of this page nearest to the point (page coordinates); one continued from an earlier page starts elsewhere and does not count
+function dxpAnchor(m,page,x,y){const boxes=m.ew.querySelectorAll('.page-box'),box=boxes[page],all=b=>b.querySelectorAll(':scope>.page-content :is(p,h1,h2,h3,h4,h5,h6)[data-anchor]');
+  if(!box)return null;const r=box.getBoundingClientRect(),s=r.width/box.offsetWidth,earlier=new Set();for(let i=0;i<page;i++)for(const e of all(boxes[i]))earlier.add(e.dataset.anchor);
+  let best=null;for(const e of all(box)){if(earlier.has(e.dataset.anchor)||e.closest('[data-docx-text-frame],[data-docx-shape-exclusion]'))continue;
+    const id=m.ed.anchorIdOf(e),q=e.getBoundingClientRect();if(!id||!q.height)continue;
+    const top=(q.top-r.top)/s,dy=Math.max(0,top-y,y-(q.bottom-r.top)/s),dx=Math.max(0,(q.left-r.left)/s-x,x-(q.right-r.left)/s);
+    if(!best||dy<best.dy||(dy===best.dy&&dx<best.dx))best={id,top,dy,dx}}
+  return best}
+// st = {page, pts in page coordinates, color, lw in CSS pixels}
+function dxpInsert(t,st){const m=t.md,ed=m.ed;let done=false,B=null;const sl=m.ew.scrollLeft,sc=m.ew.scrollTop;
+  try{const xs=st.pts.map(p=>p[0]),ys=st.pts.map(p=>p[1]),pad=st.lw/2+1,x0=Math.min(...xs)-pad,y0=Math.min(...ys)-pad,W=Math.max(...xs)+pad-x0,H=Math.max(...ys)+pad-y0;
+    const at=dxpAnchor(m,st.page,x0+W/2,y0+pad);if(!at){toast('Auf dieser Seite gibt es keinen Absatz, an dem die Zeichnung hängen kann.',1);return}
+    const k=Math.min(DXP_PX,4000/Math.max(W,H)),c=document.createElement('canvas');c.width=Math.ceil(W*k);c.height=Math.ceil(H*k);const g=c.getContext('2d');
+    g.scale(k,k);g.translate(-x0,-y0);g.strokeStyle=st.color;g.lineWidth=st.lw;g.lineCap=g.lineJoin='round';drawPen(g,{pts:st.pts});
+    B=ed.exports.DocxSessionBridge;const h=ed.sessionHandle;
+    const r=JSON.parse(B.InsertImage(h,at.id,0,c.toDataURL('image/png').split(',')[1],JSON.stringify({placement:'floating',widthPoints:c.width/k*.75,heightPoints:c.height/k*.75,altText:DXP_ALT,title:DXP_ALT,
+      floatingLayout:{horizontalRelativeFrom:'page',horizontalOffsetEmu:Math.round(x0*DXP_EMU),verticalRelativeFrom:'paragraph',verticalOffsetEmu:Math.round((y0-at.top)*DXP_EMU),
+        wrapMode:'none',behindDocument:false,allowOverlap:true,locked:false,layoutInCell:false,relativeHeight:251659264+JSON.parse(B.ListImages(h,31)).length}})));
+    if(!r.success){console.warn('docxodus image',r.error);toast(DXP_FAIL,1);return}
+    done=true;ed.refresh()}
+  catch(e){if(done)try{B.Undo(ed.sessionHandle);ed.refresh()}catch(x){console.error(x)}dxeThrew(t,e);toast(DXP_FAIL,1)}
+  m.ew.scrollLeft=sl;m.ew.scrollTop=sc;if(!m.ew.contains(document.activeElement))m.ew.focus({preventScroll:true});dxeCheck(t)}
+// draw mode (m.draw): the pointer draws on the sheets; the stroke is previewed on a canvas over the pane and inserted when the pointer is lifted
+function dxpWire(t,w){let st=null;
+  const point=e=>{const b=st.box.getBoundingClientRect(),s=b.width/st.box.offsetWidth;return[clamp((e.clientX-b.left)/s,0,st.box.offsetWidth),clamp((e.clientY-b.top)/s,0,st.box.offsetHeight)]};
+  const show=()=>{const g=st.cv.getContext('2d'),b=st.box.getBoundingClientRect(),o=w.getBoundingClientRect(),s=b.width/st.box.offsetWidth,d=devicePixelRatio;
+    g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,st.cv.width,st.cv.height);g.setTransform(d*s,0,0,d*s,d*(b.left-o.left),d*(b.top-o.top));
+    g.strokeStyle=st.color;g.lineWidth=st.lw;g.lineCap=g.lineJoin='round';drawPen(g,{pts:st.pts})};
+  const end=keep=>{if(!st)return;const s=st;st=null;s.cv.remove();if(keep&&TAB===t&&t.md.view==='edit'&&!t.md.dead)dxpInsert(t,s)};
+  w.addEventListener('pointerdown',e=>{const m=t.md;if(!m.draw||st||e.button!==0||m.dead||m.busy||(GD.pen&&e.pointerType==='touch'))return;
+    const hit=e.target.closest&&e.target.closest('.page-box');if(!hit)return;   // the desk and the scroll bar stay as they are
+    e.preventDefault();e.stopPropagation();   // no caret, no selection: typing goes on where it was
+    if(e.target.closest('.page-header,.page-footer')){toast('In Kopf- und Fußzeilen lässt sich nicht zeichnen.');return}
+    const page=[...w.querySelectorAll('.page-box')].indexOf(hit);
+    if(m.typed&&!dxeCommit(t)){dxeNo(t);return}   // the paragraph being typed goes in first
+    const box=w.querySelectorAll('.page-box')[page],o=w.getBoundingClientRect(),cv=document.createElement('canvas');if(!box)return;
+    cv.className='dx-stroke';cv.width=Math.round(o.width*devicePixelRatio);cv.height=Math.round(o.height*devicePixelRatio);
+    cv.style.cssText=`position:fixed;left:${o.left}px;top:${o.top}px;width:${o.width}px;height:${o.height}px;pointer-events:none;z-index:50`;document.body.appendChild(cv);
+    st={id:e.pointerId,page,box,cv,pts:[],color:S.color,lw:S.lw*96/72};st.pts.push(point(e));show();
+    try{w.setPointerCapture(e.pointerId)}catch(x){}},true);
+  w.addEventListener('pointermove',e=>{if(!st||e.pointerId!==st.id)return;e.preventDefault();
+    const list=e.getCoalescedEvents?e.getCoalescedEvents():[];for(const c of list.length?list:[e]){const p=point(c),l=st.pts[st.pts.length-1];if(Math.hypot(p[0]-l[0],p[1]-l[1])>=.5)st.pts.push(p)}show()});
+  w.addEventListener('pointerup',e=>{if(st&&e.pointerId===st.id)end(true)});
+  for(const ev of['pointercancel','lostpointercapture'])w.addEventListener(ev,e=>{if(st&&e.pointerId===st.id)end(false)});
+  w.addEventListener('click',e=>{if(t.md.draw&&e.target.closest&&e.target.closest('.page-box')){e.preventDefault();e.stopPropagation()}},true)}
+for(const[c,n]of COLORS){const b=mdEl('button','tsw');b.type='button';b.style.background=c;b.title=n;b.setAttribute('aria-label',tr(n));b.dataset.c=c;b.onclick=()=>{setColor(c,true);dxeBar(TAB.md)};$('#dxPen').insertBefore(b,$('#dxLw'))}
+{const c=mdEl('input');c.type='color';c.title='Eigene Farbe';c.oninput=()=>{setColor(c.value,true);dxeBar(TAB.md)};$('#dxPen').insertBefore(c,$('#dxLw'))}
+$('#dxLw').oninput=e=>{S.lw=+e.target.value;setRange('lw',S.lw,x=>x+' pt');dxeBar(TAB.md)};
+$('#dxDraw').onclick=()=>{const m=TAB&&TAB.md;if(!m||!m.ed)return;m.draw=!m.draw;dxeBar(m)};
 // "Save a copy": the paragraph being typed goes in first; what is typed while the dialog is open stays unsaved
 async function dxeSave(t){const m=t.md;if(m.busy)return false;if(!dxeCommit(t)||m.lost)return dxeNo(t);
   let data;try{data=m.ed?m.ed.save():m.seed}catch(e){dxeDead(t,e);dxeCheck(t);return false}   // apart from the IPC call: the draft must survive
@@ -9557,6 +9625,8 @@ Object.assign(I18N_EN,{
   'Die Originaldatei wurde nicht gefunden. Angezeigt wird der Entwurf: Bitte als Kopie speichern.':'The original file was not found. You see the draft: please save a copy.',
   'Die Originaldatei lässt sich nicht lesen. Angezeigt wird der Entwurf: Bitte als Kopie speichern.':'The original file cannot be read. You see the draft: please save a copy.',
   'Word-Bearbeitung wird geladen…':'Loading Word editing…','Seiten werden aufgebaut…':'Building pages…','PDF konnte nicht erstellt werden.':'The PDF could not be created.','PDF-Export abgebrochen: Der Tab wurde gewechselt.':'PDF export cancelled: the tab was switched.','Text formatieren':'Format text','Fett (Strg+B)':'Bold (Ctrl+B)','Kursiv (Strg+I)':'Italic (Ctrl+I)','Unterstrichen (Strg+U)':'Underline (Ctrl+U)','Aufzählung':'Bulleted list','Nummerierte Liste':'Numbered list',
+  'Zeichnen: mit dem Stift frei auf die Seite zeichnen':'Draw: draw freehand on the page with the pen','In Kopf- und Fußzeilen lässt sich nicht zeichnen.':'You cannot draw in headers and footers.',
+  'Die Zeichnung konnte nicht eingefügt werden. Das Dokument ist unverändert.':'The drawing could not be inserted. The document is unchanged.','Auf dieser Seite gibt es keinen Absatz, an dem die Zeichnung hängen kann.':'There is no paragraph on this page the drawing could be attached to.',
   'Bitte zuerst Text markieren.':'Please select text first.','Diese Änderung ist an dieser Stelle nicht möglich.':'This change is not possible here.','Word-Dokument bearbeiten':'Edit Word document',
   'Der letzte Absatz ließ sich nicht übernehmen. Bitte prüfen und noch einmal versuchen.':'The last paragraph could not be applied. Please check it and try again.',
   'Die Word-Bearbeitung ist abgestürzt. Bitte neuen Text herauskopieren. Der zuletzt gesicherte Entwurf bleibt erhalten: Datei neu öffnen, bei einem neuen Dokument Layr neu starten.':'Word editing has crashed. Please copy out new text. The last saved draft is kept: open the file again, or restart Layr for a new document.',
