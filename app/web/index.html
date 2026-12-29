@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-onaUxfa9oqqOTkTQvnHlxZ/ByuZEoX4RrQvbj/6WELk=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-eHoDOB6s+Sw6g34oZLqkMHF2W36xJZHSfYsGIR70ckg=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -1950,7 +1950,7 @@ html.night .dx-doc{filter:invert(.88) hue-rotate(180deg)}
         <button type="button" class="ib" id="dxUl" title="Aufzählung"><svg class="ph" aria-hidden="true"><use href="#ph-list-bullets"/></svg></button>
         <button type="button" class="ib" id="dxOl" title="Nummerierte Liste"><svg class="ph" aria-hidden="true"><use href="#ph-list-numbers"/></svg></button>
         <span class="fsep"></span>
-        <button type="button" class="ib" id="dxDraw" aria-pressed="false" title="Zeichnen: mit dem Stift frei auf die Seite zeichnen" hidden><svg class="ph" aria-hidden="true"><use href="#ph-pencil-simple"/></svg></button>
+        <button type="button" class="ib" id="dxDraw" aria-pressed="false" title="Zeichnen: mit dem Stift frei auf die Seite zeichnen" hidden><svg class="ph" aria-hidden="true"><use href="#ph-shapes"/></svg></button>
         <span class="dx-pen" id="dxPen" role="group" aria-label="Stift" hidden><input type="range" id="dxLw" min="0.5" max="16" step="0.5" aria-label="Stärke" title="Stärke"><span class="md-state" id="dxLwV"></span></span>
         <button type="button" class="ib" id="dxPick" aria-pressed="false" title="Zeichnung auswählen: klicken, ziehen, an den Ecken die Größe ändern" hidden><svg class="ph" aria-hidden="true"><use href="#ph-cursor"/></svg></button>
         <button type="button" class="ib" id="dxDel" title="Zeichnung löschen (Entf)" hidden><svg class="ph" aria-hidden="true"><use href="#ph-trash"/></svg></button>
@@ -9480,7 +9480,9 @@ function dxsWire(t,w){let st=null,ate=false,last=null;
   // where the drag has brought the box: {page, x0…} for a move, the size kept in proportion for a corner
   const target=e=>{const m=t.md,d=st.d,W=d.box.offsetWidth,H=d.box.offsetHeight,b=d.box.getBoundingClientRect(),s=b.width/W,bw=d.x1-d.x0,bh=d.y1-d.y0;
     if(st.h){const dx=(e.clientX-st.x)/s,dy=(e.clientY-st.y)/s,left=st.h[1]==='w',top=st.h[0]==='n',fx=left?d.x1:d.x0,fy=top?d.y1:d.y0;
-      const max=Math.min((left?fx:W-fx)/bw,(top?fy:H-fy)/bh),k=clamp(Math.max((bw+(left?-dx:dx))/bw,(bh+(top?-dy:dy))/bh),DXS_MIN/(Math.min(bw,bh)<DXS_MIN?Math.max(bw,bh):Math.min(bw,bh)),Math.max(1,max)),x=left?fx-bw*k:fx,y=top?fy-bh*k:fy;
+      // a flat line: the long side gives the factor, and its short side stays 2 px (or what it has), so it can still be hit
+      const short=Math.min(bw,bh),flat=short<DXS_MIN,kx=(bw+(left?-dx:dx))/bw,ky=(bh+(top?-dy:dy))/bh;
+      const max=Math.min((left?fx:W-fx)/bw,(top?fy:H-fy)/bh),k=clamp(flat?(bw>=bh?kx:ky):Math.max(kx,ky),Math.max(DXS_MIN/(flat?Math.max(bw,bh):short),Math.min(1,2/short)),Math.max(1,max)),x=left?fx-bw*k:fx,y=top?fy-bh*k:fy;
       return{page:d.page,x0:x,y0:y,x1:x+bw*k,y1:y+bh*k}}
     const cx=e.clientX-st.ox,cy=e.clientY-st.oy,boxes=[...m.ew.querySelectorAll('.page-box')],mx=cx+bw*s/2,my=cy+bh*s/2;
     let page=boxes.findIndex(x=>{const r=x.getBoundingClientRect();return mx>=r.left&&mx<=r.right&&my>=r.top&&my<=r.bottom});if(page<0)page=d.page;
@@ -9532,7 +9534,7 @@ async function dxeSave(t){const m=t.md;if(m.busy)return false;if(!dxeCommit(t)||
   if(r&&r.none)return false;                           // dialog cancelled
   if(!r||!r.ok){toast(mdErrText(r&&r.error,true),1);return false}
   if(!m.rd)return true;                                // tab was closed meanwhile
-  m.kept=false;if(m.dead)werkbank.mdDraftKeep(t.id);   // crashed while the dialog was open: the copy has reset the main process's flag
+  m.kept=m.dtell=false;if(m.dead)werkbank.mdDraftKeep(t.id);   // crashed while the dialog was open: the copy has reset the main process's flag
   if(m.untitled){const old=ntNew(m)?m.key:'';m.name=String(r.name);ntMoved(t,r.key,true);if(old&&!m.nt)ntForget(old)}   // a new document: its notes go to the file (first, they no longer make it unsaved)
   m.restored=false;if(m.ed){m.base=v;dxeCheck(t)}else m.dirty=false;
   if(!m.dirty)dxeSaved(t);tabRender();mdBar(t);

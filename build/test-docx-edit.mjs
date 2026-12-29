@@ -530,7 +530,7 @@ try {
     const pdfText = n => run(`const d=await pdfjsLib.getDocument({data:Uint8Array.from(atob('${fs.readFileSync(D(n)).toString('base64')}'),c=>c.charCodeAt(0))}).promise,out=[];for(let i=1;i<=d.numPages;i++)out.push((await(await d.getPage(i)).getTextContent()).items.map(x=>x.str).join(''));return out.join('').replace(/\\s+/g,'')`);
     const hidden = () => run(`return[...TAB.md.ew.querySelectorAll('.page-box')].reduce((n,b)=>{const y=b.getBoundingClientRect().bottom-2;return n+[...b.querySelectorAll('.page-content p')].filter(p=>p.getBoundingClientRect().top>=y).length},0)`);
     for (const [what, count, added] of [['Enter on a full page', full, 8], ['several new pages', full * 2, full + 10]]) {
-      const file = `voll${added}.docx`; await openWord(file, docx(lines(count))); await viewed(); await edit(); await run(`window.__src=TAB;return 1`);
+      const file = `voll${added}.docx`; await openWord(file, docx(lines(count))); await viewed(); await edit(); await run(`window.__src=TAB;TAB.md.noRec=true;return 1`);   // no recovery draft: its timer would take the typed line in first
       await clickAt('AA' + String(full).padStart(3, '0'), 0); await press('End', 'End', 35);
       for (let i = 0; i < added; i++) { await press('Enter', 'Enter', 13, 0, '\r'); await typeText(`NN${String(i + 1).padStart(3, '0')} neu`); }
       const before = [await hidden(), await run(`return TAB.md.typed`), await left()];
@@ -724,8 +724,10 @@ try {
         // the flat line: a corner dragged outwards a little must not blow it up
         await run(`$i('dxPick').click();return 1`);
         const flat = () => run(`const m=TAB.md,d=dxsAll(m).sort((a,b)=>(a.y1-a.y0)-(b.y1-b.y0))[0],i=d.el;i.scrollIntoView({block:'center'});await w(300);const b=i.getBoundingClientRect();return{l:b.left,t:b.top,r:b.right,b:b.bottom,x:b.left+b.width/2,y:b.top+b.height/2,w:b.width}`);
-        let q = await flat(); await drag(q.x, q.y, 0, 0); q = await flat(); await drag(q.r, q.b, 8, 0); await sleep(1500); const q2 = await flat();
+        let q = await flat(); await drag(q.x, q.y, 0, 0); q = await flat(); await drag(q.r, q.b, 8, 8); await sleep(1500); const q2 = await flat();
         ok('A straight line can be selected and resized without jumping in size', await run(`return !!TAB.md.pick`) && q2.w >= q.w - 1 && q2.w < q.w * 1.2, [q, q2]);
+        await drag(q2.r, q2.b, -q2.w - 40, -40); await sleep(1500); const q3 = await flat();
+        ok('A flat line cannot be shrunk away', q3.b - q3.t >= 1.9 && q3.w >= 7, [q2, q3]);
         const f = await kept('formen-k.docx');
         await run(`mdView(TAB,'read',true);return 1`); await viewed();
         const rd3 = await run(`return TAB.md.pg.querySelectorAll('img[alt=layr-drawing]').length`);
