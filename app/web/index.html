@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-B0XzKv87/ZIvWd+MK0aDSr60+P9kWpKm7k4MMEvvGGY=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-3sxFHqh+arHO4EEvpeoozWfCxMKMLjNT6atFImEFZmE=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -9240,20 +9240,24 @@ function dxePrintFill(host){const src=host.querySelector('[data-docxodus-embed-r
     c.style.page='lp'+n;c.style.margin='0';c.style.boxShadow='none';c.style.willChange='auto';pg.appendChild(c);root.appendChild(pg)});   // page name on the sheet itself too, or Chromium falls back to its default paper
   st.textContent=css+'@page{size:auto;margin:0}html.printing body,html.printing #lpRoot{page:lp0}';
   document.documentElement.classList.add('printing');return boxes.length}
+const DXE_NOPDF='PDF konnte nicht erstellt werden.',DXE_LEFT='PDF-Export abgebrochen: Der Tab wurde gewechselt.';
 async function dxePdf(t){const m=t&&t.md;if(!m||!m.ro||m.busy||PR.busy)return;if(m.ed&&!dxeCommit(t))return dxeNo(t);
-  m.busy=PR.busy=true;let r=null,tmp=null,vw=null;
+  m.busy=PR.busy=true;let r=null,tmp=null,vw=null;const hint='Seiten werden aufgebaut…';
   try{for(let n=0;n<600&&(m.reading||m.vp);n++)await tabSleep(50);   // the reading view is still being rebuilt
     let host=m.view==='read'&&m.pg?m.pg:m.ew;
     // the pages of the editor are not broken again while typing (text runs off the sheet): print a fresh layout of the current text
-    if(m.ed&&host===m.ew&&m.rd)try{const D=await dxeLoad();tmp=mdEl('div','dxe dxe-view');m.pane.prepend(tmp);
+    if(m.ed&&host===m.ew&&m.rd)try{toast(hint);const D=await dxeLoad();await mdFrame();   // building blocks the page: show the hint first
+      if(TAB!==t){toast(DXE_LEFT,1);return}   // left meanwhile: a hidden pane has no size to lay the pages out in
+      tmp=mdEl('div','dxe dxe-view');m.pane.prepend(tmp);
+      if(!dxeCommit(t)||m.lost)return dxeNo(t);   // typed while waiting
       vw=await D.createEditor(tmp,m.ed.save(),{editable:false,paginated:true,headerFooter:true,comments:false,scale:mdZ});dxeWrap(tmp);host=tmp;
-      if(TAB!==t)return}   // left meanwhile: a hidden pane has no size to lay the pages out in
-      catch(e){console.warn('docxodus pdf',e);toast('Die Seiten sind noch nicht aufgebaut. Bitte im Bearbeitungsmodus exportieren.',1);return}
+      if(TAB!==t){toast(DXE_LEFT,1);return}}
+      catch(e){console.warn('docxodus pdf',e);toast(DXE_NOPDF,1);return}
     if(host&&host.dxeWrap)host.dxeWrap();   // the commit above may have rebuilt a page
-    if(!m.rd||!host||!dxePrintFill(host)){toast('Die Seiten sind noch nicht aufgebaut. Bitte im Bearbeitungsmodus exportieren.',1);return}
+    if(!m.rd||!host||!dxePrintFill(host)){toast(tmp?DXE_NOPDF:'Die Seiten sind noch nicht aufgebaut. Bitte im Bearbeitungsmodus exportieren.',1);return}
     await Promise.all(Array.from(document.querySelectorAll('#lpRoot img'),i=>i.decode().catch(()=>{})));
     try{r=await werkbank.docxPdf(t.id)||{none:true}}catch(e){console.error(e)}}
-  finally{prCleanup();if(vw)try{vw.close()}catch(e){}if(tmp)tmp.remove();m.busy=PR.busy=false}
+  finally{prCleanup();if(vw)try{vw.close()}catch(e){}if(tmp)tmp.remove();m.busy=PR.busy=false;const n=$('.toast');if(n&&n.textContent===tr(hint))animHide(n)}
   if(r&&r.none)return;
   if(!r||!r.ok){toast(mdErrText(r&&r.error,true),1);return}
   toast(`Exportiert als „${r.name}“.`)}
@@ -9552,7 +9556,7 @@ Object.assign(I18N_EN,{
   'Die Datei wurde seit diesem Entwurf geändert. Für die aktuelle Fassung: den Entwurf bei Bedarf als Kopie speichern, den Tab schließen und die Datei neu öffnen.':'The file has changed since this draft. For the current version: save a copy of the draft if you need it, close the tab and open the file again.',
   'Die Originaldatei wurde nicht gefunden. Angezeigt wird der Entwurf: Bitte als Kopie speichern.':'The original file was not found. You see the draft: please save a copy.',
   'Die Originaldatei lässt sich nicht lesen. Angezeigt wird der Entwurf: Bitte als Kopie speichern.':'The original file cannot be read. You see the draft: please save a copy.',
-  'Word-Bearbeitung wird geladen…':'Loading Word editing…','Seiten werden aufgebaut…':'Building pages…','Text formatieren':'Format text','Fett (Strg+B)':'Bold (Ctrl+B)','Kursiv (Strg+I)':'Italic (Ctrl+I)','Unterstrichen (Strg+U)':'Underline (Ctrl+U)','Aufzählung':'Bulleted list','Nummerierte Liste':'Numbered list',
+  'Word-Bearbeitung wird geladen…':'Loading Word editing…','Seiten werden aufgebaut…':'Building pages…','PDF konnte nicht erstellt werden.':'The PDF could not be created.','PDF-Export abgebrochen: Der Tab wurde gewechselt.':'PDF export cancelled: the tab was switched.','Text formatieren':'Format text','Fett (Strg+B)':'Bold (Ctrl+B)','Kursiv (Strg+I)':'Italic (Ctrl+I)','Unterstrichen (Strg+U)':'Underline (Ctrl+U)','Aufzählung':'Bulleted list','Nummerierte Liste':'Numbered list',
   'Bitte zuerst Text markieren.':'Please select text first.','Diese Änderung ist an dieser Stelle nicht möglich.':'This change is not possible here.','Word-Dokument bearbeiten':'Edit Word document',
   'Der letzte Absatz ließ sich nicht übernehmen. Bitte prüfen und noch einmal versuchen.':'The last paragraph could not be applied. Please check it and try again.',
   'Die Word-Bearbeitung ist abgestürzt. Bitte neuen Text herauskopieren. Der zuletzt gesicherte Entwurf bleibt erhalten: Datei neu öffnen, bei einem neuen Dokument Layr neu starten.':'Word editing has crashed. Please copy out new text. The last saved draft is kept: open the file again, or restart Layr for a new document.',
@@ -12695,7 +12699,7 @@ async function prRun(){const P=prPages();if(!P||PR.busy)return;if(saveLock){toas
   }catch(e){console.error(e);toast(tr('Drucken hat nicht geklappt: ')+(e&&e.message||e));PR.busy=false;btnProgEnd(go);prUI();prCleanup()}
   finally{if(own)pdfClose(doc)}}
 // Nach dem Druckfenster aufräumen
-addEventListener('afterprint',()=>{if(document.documentElement.classList.contains('printing'))setTimeout(prCleanup,300)});
+addEventListener('afterprint',()=>{if(document.documentElement.classList.contains('printing'))setTimeout(()=>{if(!PR.busy)prCleanup()},300)});   // not into the next export
 {const d=$('#prDlg');$('#prX').onclick=prClose;$('#prNo').onclick=prClose;$('#prGo').onclick=prRun;
   d.addEventListener('pointerdown',e=>{if(e.target===d)prClose()});d.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();prClose()}else if(e.key==='Enter'&&e.target.id==='prRange'){e.preventDefault();prRun()}});
   d.querySelectorAll('#prWhich button').forEach(b=>b.onclick=()=>{PR.which=b.dataset.v;prUI();if(PR.which==='sel')setTimeout(()=>$('#prRange').focus(),0)});

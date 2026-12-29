@@ -339,7 +339,7 @@ try {
   await run(`await tabSwitch(__src);mdZoom(1);return 1`);
   ok('Export in edit mode takes the typed text and ignores the zoom', p2.length === p1.length && squash(p2[0][2]).includes('EXPORTHochformat') && Math.abs(p2[0][0] - p1[0][0]) < 1, p2);
   const before = fs.readFileSync(D('aus.pdf')), x3 = await exp('aus.pdf'), x4 = await exp('');
-  ok('Export never overwrites an open file; a cancelled dialog writes nothing', /anderen Tab/.test(x3) && x4 === '' && fs.readFileSync(D('aus.pdf')).equals(before), [x3, x4]);
+  ok('Export never overwrites an open file; a cancelled dialog writes nothing', /anderen Tab/.test(x3) && x4 === 'Seiten werden aufgebaut…' && fs.readFileSync(D('aus.pdf')).equals(before), [x3, x4]);
   ok('Export loads nothing from the network', net2.length === 0, net2);
   }
   // ---- text frames (address block, information block): the body text goes around them
@@ -544,7 +544,18 @@ try {
     const failedText = await exp('fehler.pdf'), f = await left();
     await run(`TAB.md.ed.save=__save;return 1`);
     await typeText(' WEITER'); const goes = await run(`return TAB.md.ew.textContent.includes('WEITER')`);
-    ok('A cancelled or failed export leaves no temporary pages behind, and typing goes on', cancelled === '' && /nicht aufgebaut/.test(failedText) && !fs.existsSync(D('fehler.pdf')) && J(c) === J(base) && J(f) === J(base) && goes, [base, c, f, failedText, goes]); }
+    // afterprint of the first export must not empty the print view of the second one
+    const big = 600; await openWord('gross.docx', docx(lines(big))); await viewed(); await edit(); await run(`window.__src=TAB;return 1`);
+    pick(''); await run(`window.__ap=0;addEventListener('afterprint',()=>__ap++);await dxePdf(TAB);return 1`);
+    const again = await exp('gross.pdf'); await sleep(2000); await run(`await tabSwitch(__src);return 1`);
+    const txt = again.startsWith('Exportiert als') && await pdfText('gross.pdf');
+    // the race itself depends on timing: check the guard directly, a late afterprint while an export is running
+    const kept = await run(`const d=document.documentElement,r=$i('lpRoot');PR.busy=true;r.textContent='x';d.classList.add('printing');dispatchEvent(new Event('afterprint'));await w(600);const k=[r.textContent,d.classList.contains('printing')];PR.busy=false;prCleanup();return k`);
+    ok('Cancel, then export again at once: the large PDF holds every line, a late afterprint leaves a running export alone', !!txt && names('AA', big).every(m => txt.includes(m)) && J(kept) === '["x",true]', [again, txt && names('AA', big).filter(m => !txt.includes(m)).length, kept, await run(`return __ap`)]);
+    // left while the pages are built: a hint instead of silence, nothing is written
+    pick('weg.pdf'); const pages = await left(), gone = await run(`document.querySelectorAll('.toast').forEach(x=>x.remove());const t=TAB,p=dxePdf(t);await tabSwitch(TABS.find(x=>x!==t));await p;const r=toastText();await tabSwitch(t);return r`);
+    ok('Switching tabs while the export builds says so and writes nothing', /Tab wurde gewechselt/.test(gone) && !fs.existsSync(D('weg.pdf')) && J(await left()) === J(pages), [gone, pages, await left()]);
+    ok('A cancelled or failed export leaves no temporary pages behind, and typing goes on', cancelled === 'Seiten werden aufgebaut…' && /nicht erstellt/.test(failedText) && !fs.existsSync(D('fehler.pdf')) && J(c) === J(base) && J(f) === J(base) && goes, [base, c, f, failedText, goes]); }
 } catch (e) { ok('Run without an exception', false, String(e && e.stack || e)); }
 await kill();
 for (const d of [profile, dir]) try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) {}
