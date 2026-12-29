@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-QSbTeGoVwqXqDBxC1s3PwISJwZPb9SCWR6L9YbDVtN8=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-XqX002KwagZ1WD/Fg6DERPdynkW3QONKHOb5/5jH4ug=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -9188,13 +9188,18 @@ function dxePrintFill(host){const src=host.querySelector('[data-docxodus-embed-r
   st.textContent=css+'@page{size:auto;margin:0}html.printing body,html.printing #lpRoot{page:lp0}';
   document.documentElement.classList.add('printing');return boxes.length}
 async function dxePdf(t){const m=t&&t.md;if(!m||!m.ro||m.busy||PR.busy)return;if(m.ed&&!dxeCommit(t))return dxeNo(t);
-  m.busy=PR.busy=true;let r=null;
+  m.busy=PR.busy=true;let r=null,tmp=null,vw=null;
   try{for(let n=0;n<600&&(m.reading||m.vp);n++)await tabSleep(50);   // the reading view is still being rebuilt
-    const host=m.view==='edit'?m.ew:m.pg||m.ew;
+    let host=m.view==='read'&&m.pg?m.pg:m.ew;
+    // the pages of the editor are not broken again while typing (text runs off the sheet): print a fresh layout of the current text
+    if(m.ed&&host===m.ew&&m.rd)try{const D=await dxeLoad();tmp=mdEl('div','dxe dxe-view');m.pane.prepend(tmp);
+      vw=await D.createEditor(tmp,m.ed.save(),{editable:false,paginated:true,headerFooter:true,comments:false,scale:mdZ});host=tmp;
+      if(TAB!==t)return}   // left meanwhile: a hidden pane has no size to lay the pages out in
+      catch(e){console.warn('docxodus pdf',e);toast('Die Seiten sind noch nicht aufgebaut. Bitte im Bearbeitungsmodus exportieren.',1);return}
     if(!m.rd||!host||!dxePrintFill(host)){toast('Die Seiten sind noch nicht aufgebaut. Bitte im Bearbeitungsmodus exportieren.',1);return}
     await Promise.all(Array.from(document.querySelectorAll('#lpRoot img'),i=>i.decode().catch(()=>{})));
     try{r=await werkbank.docxPdf(t.id)||{none:true}}catch(e){console.error(e)}}
-  finally{prCleanup();m.busy=PR.busy=false}
+  finally{prCleanup();if(vw)try{vw.close()}catch(e){}if(tmp)tmp.remove();m.busy=PR.busy=false}
   if(r&&r.none)return;
   if(!r||!r.ok){toast(mdErrText(r&&r.error,true),1);return}
   toast(`Exportiert als „${r.name}“.`)}
