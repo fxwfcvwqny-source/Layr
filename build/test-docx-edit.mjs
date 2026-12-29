@@ -563,7 +563,7 @@ try {
     const imgs = () => run(`const ed=TAB.md.ed,B=ed.exports.DocxSessionBridge;return JSON.parse(B.ListImages(ed.sessionHandle,31)).filter(i=>i.altText==='layr-drawing').map(i=>{const e=[...TAB.md.ew.querySelectorAll('.page-box .page-content [data-anchor]')].find(e=>ed.anchorIdOf(e)===i.anchorId);return{para:e?e.textContent.slice(0,8):'?',place:i.placement}})`);
     const boxOf = (pane = 'ew') => run(`return[...TAB.md.${pane}.querySelectorAll('.page-box img[alt=layr-drawing]')].map(i=>{const b=i.getBoundingClientRect(),p=i.closest('.page-box').getBoundingClientRect(),k=i.closest('.page-box').offsetWidth/p.width;return[(b.left-p.left)*k,(b.top-p.top)*k,b.width*k,b.height*k].map(Math.round)})`);
     const rectOf = needle => run(`const e=[...TAB.md.ew.querySelectorAll('.page-box p')].find(e=>e.textContent.startsWith(${J(needle)}));e.scrollIntoView({block:'center'});await w(200);const b=e.getBoundingClientRect();return{x:b.left,y:b.top,h:b.height}`);
-    const stroke = async pts => { for (const [i, [x, y]] of pts.entries()) await cdp('Input.dispatchMouseEvent', { type: i ? 'mouseMoved' : 'mousePressed', x, y, button: 'left', buttons: 1, clickCount: 1 }); const [x, y] = pts.at(-1); await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 }); await sleep(700); };
+    const stroke = async pts => { for (const [i, [x, y]] of pts.entries()) await cdp('Input.dispatchMouseEvent', { type: i ? 'mouseMoved' : 'mousePressed', x, y, button: 'left', buttons: 1, clickCount: 1 }); const [x, y] = pts.at(-1); await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 }); await sleep(1500); };
     // where the picture has to be: the stroke's box plus half the line width and 1 px, in page coordinates at 100 %
     const want = (pts, page = 0) => run(`const P=${J(pts)},b=[...TAB.md.ew.querySelectorAll('.page-box')][${page}],p=b.getBoundingClientRect(),k=b.offsetWidth/p.width,pad=S.lw*96/72/2+1,x=P.map(a=>(a[0]-p.left)*k),y=P.map(a=>(a[1]-p.top)*k);return[Math.min(...x)-pad,Math.min(...y)-pad,Math.max(...x)-Math.min(...x)+2*pad,Math.max(...y)-Math.min(...y)+2*pad]`);
     const near = (a, b, t = 3) => !!a && a.every((v, i) => Math.abs(v - b[i]) <= t);
@@ -631,6 +631,41 @@ try {
     const p4 = [[two.x + 300, two.y + 3], [two.x + 380, two.y + 50]], w4 = await want(p4, 1); await stroke(p4);
     const t4 = [await imgs(), await run(`const P=[...TAB.md.ew.querySelectorAll('.page-box')][1],i=P.querySelector('img[alt=layr-drawing]');if(!i)return null;const b=i.getBoundingClientRect(),p=P.getBoundingClientRect(),k=P.offsetWidth/p.width;return[(b.left-p.left)*k,(b.top-p.top)*k,b.width*k,b.height*k].map(Math.round)`)];
     ok('A drawing on the second page stays on it, at the paragraph there', t4[0].length === 2 && t4[0].some(i => i.para === two.t) && near(t4[1], w4), [two.t, t4, w4]);
+    // ---- buffered strokes: nothing typed or drawn is lost, pictures stay small
+    const F = '<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> DATE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>' + R('Feldzeile') + '<w:r><w:fldChar w:fldCharType="end"/></w:r>';
+    const fresh = async (n, b = body) => { await run(`document.querySelectorAll('.toast').forEach(x=>x.remove());return 1`); await openWord(n, docx(b)); await viewed(); await edit(); await run(`$i('dxDraw').click();window.__n=0;const ed=TAB.md.ed,f=ed.refresh.bind(ed);ed.refresh=()=>{__n++;f()};return 1`); };
+    const mouse = (type, x, y) => cdp('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1, ...(type === 'mouseReleased' ? {} : { buttons: 1 }) });
+    const quick = async (x, y, dx = 40, dy = 20) => { await mouse('mousePressed', x, y); await mouse('mouseMoved', x + dx, y + dy); await mouse('mouseReleased', x + dx, y + dy); };
+    const pics = () => run(`const ed=TAB.md.ed;return JSON.parse(ed.exports.DocxSessionBridge.ListImages(ed.sessionHandle,31)).filter(i=>i.altText==='layr-drawing').map(i=>i.intrinsicWidthPixels*i.intrinsicHeightPixels)`);
+    const kept = async n => { pick(n); await run(`await dxeSave(TAB);return 1`); const p = partsOf(fs.readFileSync(D(n))); return { text: textOf(fs.readFileSync(D(n))), n: (p.get('word/document.xml').match(/<(?:wp:)?anchor /g) || []).length }; };
+    { await fresh('waehrend.docx'); await run(`$i('dxDraw').click();return 1`); await clickAt('Zeile 02', 0); await run(`$i('dxDraw').click();return 1`);
+      const p = await rectOf('Zeile 10'); await mouse('mousePressed', p.x + 250, p.y + 4); await typeText('WAEHREND '); await mouse('mouseMoved', p.x + 300, p.y + 30); await mouse('mouseReleased', p.x + 300, p.y + 30); await sleep(2000);
+      const dom = await run(`return TAB.md.ew.textContent.includes('WAEHREND Zeile 02')`), f = await kept('waehrend-k.docx');
+      ok('Text typed while a stroke is drawn stays on screen and in the saved file', dom && /WAEHREND Zeile 02/.test(f.text) && f.n === 1, [dom, f.n]); }
+    { await fresh('gross-strich.docx'); const p = await rectOf('Zeile 03'); await quick(p.x, p.y, 500, 400); await sleep(2000); const q = await pics();
+      ok('A large stroke is a picture of at most one megapixel', q.length === 1 && q[0] <= 1e6 && q[0] > 5e5, q);
+      await run(`const B=TAB.md.ed.exports.DocxSessionBridge;window.__li=B.ListImages;B.ListImages=()=>JSON.stringify(Array.from({length:100},(x,i)=>({targetPartUri:'/m'+i,intrinsicWidthPixels:10,intrinsicHeightPixels:10})));document.querySelectorAll('.toast').forEach(x=>x.remove());return 1`);
+      await quick(p.x, p.y + 100); await sleep(2000);
+      const full = await run(`TAB.md.ed.exports.DocxSessionBridge.ListImages=__li;return[toastText(),TAB.md.ew.querySelectorAll('.dx-pending').length]`);
+      ok('A document full of pictures takes no further drawing and says so', /zu viele oder zu große Bilder/.test(full[0]) && full[1] === 0 && (await pics()).length === 1, full); }
+    { await fresh('buendel.docx'); const p = await rectOf('Zeile 10'); await quick(p.x + 100, p.y + 4); await quick(p.x + 150, p.y + 10); await quick(p.x + 190, p.y + 4);
+      const before = await run(`return[__n,TAB.md.ew.querySelectorAll('.dx-pending').length,tabDirty(TAB)]`); await sleep(2000); const after = [await run(`return[__n,TAB.md.ew.querySelectorAll('.dx-pending').length]`), (await pics()).length];
+      ok('Strokes in quick succession are shown at once and become one picture, the pages built once', J(before) === '[0,1,true]' && J(after) === '[[1,0],1]', [before, after]);
+      await quick(p.x + 100, p.y + 150); await press('z', 'KeyZ', 90, 2); await sleep(1500);
+      ok('Undo right after a stroke takes back exactly that stroke', (await pics()).length === 1 && await run(`return !TAB.md.strokes.length`), await pics());
+      await quick(p.x + 100, p.y + 150); const f = await kept('sofort.docx');
+      ok('Saving right after a stroke holds it', f.n === 2, f.n);
+      await quick(p.x + 100, p.y + 250); await run(`mdView(TAB,'read',true);return 1`); await viewed();
+      ok('Switching to the reading view right after a stroke keeps it', await run(`return TAB.md.pg.querySelectorAll('img[alt=layr-drawing]').length`) === 3);
+      await edit(); const q = await rectOf('Zeile 20'); await run(`window.__src=TAB;return 1`); await mouse('mousePressed', q.x + 100, q.y + 4); await mouse('mouseMoved', q.x + 160, q.y + 20);
+      await run(`await tabSwitch(TABS.find(x=>x!==__src));return 1`); const left = await run(`return document.querySelectorAll('.dx-stroke').length`); await mouse('mouseReleased', q.x + 160, q.y + 20); await run(`await tabSwitch(__src);return 1`); await sleep(1500);
+      ok('Switching tabs in the middle of a stroke leaves no preview behind and keeps the stroke', left === 0 && (await pics()).length === 4, [left, await pics()]); }
+    { await fresh('feld.docx', PP(R('Davor.')) + PP(F + R(' Ende')) + PP(R('Danach.')));
+      const p = await rectOf('Feldzeile'); await quick(p.x + 200, p.y + p.h / 2, 40, 2); await sleep(2000);
+      ok('A paragraph that takes no picture passes the drawing on to the next nearest', (await pics()).length === 1 && !/nicht eingefügt/.test(await run(`return toastText()`)), [await pics(), await run(`return toastText()`)]); }
+    { await fresh('aufbau.docx'); const p = await rectOf('Zeile 10'); await run(`const ed=TAB.md.ed,f=ed.refresh;ed.refresh=()=>{ed.refresh=f;throw new Error('x')};return 1`);
+      await quick(p.x + 100, p.y + 4); await sleep(2000); const a = (await pics()).length; await press('y', 'KeyY', 89, 2); await sleep(700); const b = (await pics()).length;
+      ok('Pages that cannot be built leave no stroke waiting on the redo stack', a === b && a === 1, [a, b]); }
     // ---- the drawing follows its paragraph: the pages are built again in a pause after typing
     await run(`document.querySelectorAll('.toast').forEach(x=>x.remove());return 1`); await openWord('folgen.docx', docx(body)); await viewed(); await edit(); await run(`$i('dxDraw').click();return 1`);
     const m10 = await rectOf('Zeile 10'); await stroke([[m10.x + 300, m10.y + 2], [m10.x + 360, m10.y + 30]]); await run(`$i('dxDraw').click();return 1`);
