@@ -695,9 +695,43 @@ try {
     await openWord('ohne.docx', docx(body)); await viewed(); await edit();
     await run(`window.__n=0;const ed=TAB.md.ed,f=ed.refresh.bind(ed);ed.refresh=()=>{__n++;f()};return 1`); await clickAt('Zeile 03', 0); await press('Enter', 'Enter', 13, 0, '\r'); await typeText('X'); await sleep(2500);
     ok('A document without drawings is not repainted', await run(`return __n===0&&!TAB.md.pT`));
+    // ---- a drawing that cannot be inserted, a stroke still being drawn, closing
+    // at most 20 Word tabs can be open: the ones used so far are closed (the second close discards)
+    const closeWord = () => run(`for(const t of TABS.filter(t=>t.md)){await tabClose(t);if(TABS.includes(t))await tabClose(t)}return TABS.filter(t=>t.md).length`);
+    {
+      ok('Word tabs of the checks so far are closed', await closeWord() === 0);
+      const none = Array.from({ length: 4 }, () => PP(F + R(' Ende'))).join('');
+      await fresh('nirgends.docx', none); let p = await rectOf('Feldzeile'); await quick(p.x + 200, p.y + p.h / 2, 40, 2);
+      pick('nirgends-k.docx'); const r1 = await run(`return[await dxeSave(TAB),toastText()]`), first = fs.existsSync(D('nirgends-k.docx'));
+      const r2 = await run(`document.querySelectorAll('.toast').forEach(x=>x.remove());await dxeSave(TAB);return[toastText(),TAB.md.strokes.length]`);
+      ok('A drawing that no paragraph takes stops the save once and says so', /Zeichnung konnte nicht/.test(r1[1]) && r1[0] === false && !first && fs.existsSync(D('nirgends-k.docx')) && r2[1] === 0, [r1, first, r2]);
+      // the pen is still down
+      const down = async () => { const q = await rectOf('Zeile 10'); await mouse('mousePressed', q.x + 250, q.y + 4); await mouse('mouseMoved', q.x + 330, q.y + 30); return q; };
+      const up = async q => { await mouse('mouseReleased', q.x + 330, q.y + 30); await sleep(1500); };
+      await fresh('unten.docx'); p = await down(); const k = await kept('unten-k.docx'); await up(p);
+      ok('Saving while the pen is down holds the stroke', k.n === 1 && (await pics()).length === 1, [k.n, await pics()]);
+      await fresh('unten-zu.docx'); p = await down();
+      const c = await run(`const t=TAB;document.querySelectorAll('.toast').forEach(x=>x.remove());await tabClose(t);await w(300);return[TABS.includes(t),toastText()]`); await up(p);
+      ok('Closing the tab while the pen is down does not lose the stroke: the tab counts as unsaved', c[0] && /Nicht gespeichert/.test(c[1]) && (await pics()).length === 1, c);
+      await fresh('unten-fenster.docx'); p = await down(); const st = await run(`window.__wbState();return tabDirty(TAB)`); await up(p);
+      ok('The question at window close counts a stroke being drawn', st === true && (await pics()).length === 1, [st, await pics()]);
+      await fresh('unten-entwurf.docx'); await run(`$i('dxDraw').click();return 1`); await clickAt('Zeile 02', 0); await typeText('A'); await run(`$i('dxDraw').click();return 1`);
+      p = await down(); const kp = await run(`await dxeKeep(TAB);return[document.querySelectorAll('.dx-stroke').length,!!TAB.md.stop]`); await up(p);
+      ok('The draft timer waits while a stroke is being drawn', J(kp) === '[1,true]' && (await pics()).length === 1, kp);
+      // the paragraph is found by its id when its element was replaced and others moved
+      await fresh('kennung.docx'); p = await rectOf('Zeile 10'); await quick(p.x + 200, p.y + 4);
+      const para = await run(`const m=TAB.md,g=m.strokes[0];g.el=document.createElement('p');g.idx-=3;dxeCommit(TAB);const ed=m.ed,i=dxsAll(m)[0].img;return[...m.ew.querySelectorAll('[data-anchor]')].find(e=>ed.anchorIdOf(e)===i.anchorId).textContent.slice(0,8)`);
+      ok('A waiting stroke keeps the paragraph it was drawn at', para === 'Zeile 10', para);
+      // closing: inserted at once, the pages built afterwards
+      await fresh('zu.docx'); p = await rectOf('Zeile 10'); await quick(p.x + 200, p.y + 4);
+      const z = await run(`window.__wbState();return[__n,TAB.md.strokes.length]`), zn = (await pics()).length; await sleep(2500);
+      const z2 = await run(`return[__n,TAB.md.ew.querySelectorAll('.dx-pending').length,TAB.md.ew.querySelectorAll('img[alt=layr-drawing]').length]`);
+      ok('The question at window close inserts the drawing without building the pages; they follow', J(z) === '[0,0]' && zn === 1 && J(z2) === '[1,0,1]', [z, zn, z2]);
+    }
     // ---- selecting, moving, resizing and deleting drawings; pictures of the document stay untouched
     {
       const own = '<w:r><w:drawing><wp:anchor xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="5" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="column"><wp:posOffset>3600000</wp:posOffset></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx="720000" cy="720000"/><wp:wrapNone/><wp:docPr id="7" name="Eigenes"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="7" name="Eigenes"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rId3"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="720000" cy="720000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r>';
+      await closeWord();
       let long = BODY + PP(own + R('Mit eigenem Bild.')); for (let i = 1; i <= 60; i++) long += PP(R(`Zeile ${String(i).padStart(2, '0')} mit etwas Fliesstext zum Bemalen.`));
       await run(`document.querySelectorAll('.toast').forEach(x=>x.remove());return 1`); const source = docx(long); await openWord('waehlen.docx', source); await viewed(); await edit(); await run(`$i('dxDraw').click();return 1`);
       const M = (type, x, y) => cdp('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
