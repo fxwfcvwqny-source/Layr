@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-6C0NGHRBac2LRd5c+9A6mywEJBCbmKotZguvF4wUEp0=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-7UR1Nlb9c/pEjZ8+d0g0GfZcRnUwjkMm1EwSTgTcFcI=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -9129,7 +9129,7 @@ async function dxeOpen(t){const m=t.md;if(m.opening||m.noEdit)return;m.opening=t
     catch(e){console.error(e);w.remove();if(m.rd)fail('docx-edit');return}
     if(!m.rd||TAB!==t){ed.close();w.remove();return}
     dxeWrap(w);dxpWire(t,w);
-    Object.assign(m,{draw:false,canDraw:dxpCan(ed),ed,ew:w,typed:false,ver:ed.version,base:m.restored?-1:ed.version,shown:ed.version,docVer:ed.version,end:true,redo:0,inp:0,dk:null,seed:null});
+    Object.assign(m,{draw:false,pk:ed.version+':0',pT:0,pms:0,canDraw:dxpCan(ed),ed,ew:w,typed:false,ver:ed.version,base:m.restored?-1:ed.version,shown:ed.version,docVer:ed.version,end:true,redo:0,inp:0,dk:null,seed:null});
     w.addEventListener('input',()=>{m.typed=true;m.end=false;m.redo=0;m.inp++;mdRev++;dxeCheck(t)});
     for(const ev of ['compositionstart','compositionend'])w.addEventListener(ev,()=>{m.composing=ev==='compositionstart'});
     for(const ev of ['keyup','mouseup','paste','cut','focusout'])w.addEventListener(ev,()=>setTimeout(()=>dxeCheck(t),0));   // commands such as Enter change the document without an input event
@@ -9177,7 +9177,7 @@ async function dxeViewBuild(t){const m=t.md,here=()=>!!m.rd&&TAB===t,hint='Seite
   catch(e){console.warn('docxodus view',e);if(w)w.remove();m.noView=true;return false}
   finally{const n=$('.toast');if(n&&n.textContent===tr(hint))animHide(n)}}
 function dxeCheck(t){const m=t.md;if(!m||!m.ed)return;const was=m.dirty;dxeSync(t);m.hu=m.end?[]:[1];m.hr=Array(m.redo).fill(1);
-  if(m.dirty!==was){tabRender();mdBar(t)}if(m.dirty)dxePlan(t);else if(m.hasDraft)dxeSaved(t);if(t===TAB){updUndo();dxeBar(m)}if(MF.t===t&&m.view==='edit')mfSoon(true);spvDocSoon(t)}
+  if(m.dirty!==was){tabRender();mdBar(t)}dxpPlan(t);if(m.dirty)dxePlan(t);else if(m.hasDraft)dxeSaved(t);if(t===TAB){updUndo();dxeBar(m)}if(MF.t===t&&m.view==='edit')mfSoon(true);spvDocSoon(t)}
 /* Crash recovery: after DXD_IDLE ms without a change the edited document goes to the main process as a draft (never into the .docx). Typing puts it off, but only until MD_CAP
    (or the longer pause of a slow document) has passed since the first change that has no draft.
    A slow serialization (over DXD_SLOW ms) still writes and makes the next pause longer. A draft the main process refuses (size) ends the recovery
@@ -9250,9 +9250,30 @@ function dxpInsert(t,st){const m=t.md,ed=m.ed;let done=false,B=null;const sl=m.e
       floatingLayout:{horizontalRelativeFrom:'page',horizontalOffsetEmu:Math.round(x0*DXP_EMU),verticalRelativeFrom:'paragraph',verticalOffsetEmu:Math.round((y0-at.top)*DXP_EMU),
         wrapMode:'none',behindDocument:false,allowOverlap:true,locked:false,layoutInCell:false,relativeHeight:251659264+JSON.parse(B.ListImages(h,31)).length}})));
     if(!r.success){console.warn('docxodus image',r.error);toast(DXP_FAIL,1);return}
-    done=true;ed.refresh()}
+    done=true;const a=performance.now();ed.refresh();m.pms=performance.now()-a}
   catch(e){if(done)try{B.Undo(ed.sessionHandle);ed.refresh()}catch(x){console.error(x)}dxeThrew(t,e);toast(DXP_FAIL,1)}
-  m.ew.scrollLeft=sl;m.ew.scrollTop=sc;if(!m.ew.contains(document.activeElement))m.ew.focus({preventScroll:true});dxeCheck(t)}
+  m.ew.scrollLeft=sl;m.ew.scrollTop=sc;if(!m.ew.contains(document.activeElement))m.ew.focus({preventScroll:true});dxeCheck(t);if(done){clearTimeout(m.pT);m.pT=0}}   // just built
+/* Docxodus places a drawing when it builds the pages, so it stays behind while its paragraph moves: DXP_IDLE ms after the last change the pages are built
+   again, if there is a drawing on them. A document that is slow to build (m.pms = the last time) waits ten times as long as that took. */
+const DXP_IDLE=800,DXP_SLOW=150;
+let dxpDown=false;   // a button or finger is down: a selection or a stroke is being dragged
+addEventListener('pointerdown',()=>{dxpDown=true},true);for(const ev of['pointerup','pointercancel','blur'])addEventListener(ev,()=>{dxpDown=false},true);
+const dxpLater=(t,ms)=>{const m=t.md;clearTimeout(m.pT);m.pT=setTimeout(()=>dxpRepaint(t),ms)};
+function dxpPlan(t){const m=t.md,k=m.ver+':'+m.inp;if(m.dead||!m.canDraw||k===m.pk)return;m.pk=k;if(m.ew.querySelector('img[alt="'+DXP_ALT+'"]'))dxpLater(t,m.pms>DXP_SLOW?Math.round(Math.max(DXP_IDLE,m.pms*10)):DXP_IDLE)}
+// builds the pages again; caret, selection and scroll position stay. Blocks get new ids with it, so they are found again by their place in the document
+function dxpRepaint(t){const m=t.md;m.pT=0;if(!m.rd||!m.ed||m.dead)return;
+  if(TAB!==t||m.view!=='edit'||m.composing||dxpDown||m.busy||PR.busy){dxpLater(t,DXP_IDLE);return}
+  if(m.typed&&!dxeCommit(t)){dxeNo(t);return}   // the paragraph being typed goes in first
+  const w=m.ew,blocks=()=>[...w.querySelectorAll('[data-anchor]')],sl=w.scrollLeft,sc=w.scrollTop,s=getSelection();
+  const place=(node,off)=>{const b=node&&(node.nodeType===1?node:node.parentElement).closest('[data-anchor]');if(!b||!w.contains(b))return null;const r=document.createRange();r.setStart(b,0);r.setEnd(node,off);return[blocks().indexOf(b),r.toString().length]};
+  const point=([i,n])=>{const b=blocks()[i];if(!b)return null;const tw=document.createTreeWalker(b,NodeFilter.SHOW_TEXT);let x,last=null;
+    while((x=tw.nextNode())){if(!x.parentElement.closest('[contenteditable="false"]')){if(n<=x.length)return[x,Math.max(0,n),b];last=x}n-=x.length}
+    return last?[last,last.length,b]:[b,0,b]};
+  const kept=w.contains(document.activeElement),a=kept&&place(s.anchorNode,s.anchorOffset),f=a&&place(s.focusNode,s.focusOffset);
+  try{const t0=performance.now();m.ed.refresh();if(w.dxeWrap)w.dxeWrap();void w.scrollHeight;m.pms=performance.now()-t0}catch(e){dxeThrew(t,e)}
+  const p=f&&point(a),q=p&&point(f);
+  if(q){(q[2].closest('[contenteditable="true"]')||q[2]).focus({preventScroll:true});s.setBaseAndExtent(p[0],p[1],q[0],q[1])}else if(kept&&!w.contains(document.activeElement))w.focus({preventScroll:true});
+  w.scrollLeft=sl;w.scrollTop=sc;dxeCheck(t);clearTimeout(m.pT);m.pT=0;m.pk=m.ver+':'+m.inp}   // the commit above has planned this state once more
 // draw mode (m.draw): the pointer draws on the sheets; the stroke is previewed on a canvas over the pane and inserted when the pointer is lifted
 function dxpWire(t,w){let st=null;
   const point=e=>{const b=st.box.getBoundingClientRect(),s=b.width/st.box.offsetWidth;return[clamp((e.clientX-b.left)/s,0,st.box.offsetWidth),clamp((e.clientY-b.top)/s,0,st.box.offsetHeight)]};

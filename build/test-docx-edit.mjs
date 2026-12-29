@@ -631,6 +631,43 @@ try {
     const p4 = [[two.x + 300, two.y + 3], [two.x + 380, two.y + 50]], w4 = await want(p4, 1); await stroke(p4);
     const t4 = [await imgs(), await run(`const P=[...TAB.md.ew.querySelectorAll('.page-box')][1],i=P.querySelector('img[alt=layr-drawing]');if(!i)return null;const b=i.getBoundingClientRect(),p=P.getBoundingClientRect(),k=P.offsetWidth/p.width;return[(b.left-p.left)*k,(b.top-p.top)*k,b.width*k,b.height*k].map(Math.round)`)];
     ok('A drawing on the second page stays on it, at the paragraph there', t4[0].length === 2 && t4[0].some(i => i.para === two.t) && near(t4[1], w4), [two.t, t4, w4]);
+    // ---- the drawing follows its paragraph: the pages are built again in a pause after typing
+    await run(`document.querySelectorAll('.toast').forEach(x=>x.remove());return 1`); await openWord('folgen.docx', docx(body)); await viewed(); await edit(); await run(`$i('dxDraw').click();return 1`);
+    const m10 = await rectOf('Zeile 10'); await stroke([[m10.x + 300, m10.y + 2], [m10.x + 360, m10.y + 30]]); await run(`$i('dxDraw').click();return 1`);
+    // drawing top minus paragraph top, on screen
+    const gap = () => run(`const i=TAB.md.ew.querySelector('.page-box img[alt=layr-drawing]'),p=[...TAB.md.ew.querySelectorAll('.page-box p')].find(p=>p.textContent.includes('Zeile 10'));return{gap:i.getBoundingClientRect().top-p.getBoundingClientRect().top,img:i.getBoundingClientRect().top+TAB.md.ew.scrollTop}`);
+    await run(`window.__n=0;const ed=TAB.md.ed,f=ed.refresh.bind(ed);ed.refresh=()=>{__n++;f()};return 1`);
+    const g0 = await gap(); await clickAt('Zeile 03', 0); await press('Enter', 'Enter', 13, 0, '\r'); await press('Enter', 'Enter', 13, 0, '\r'); await typeText('GETIPPT ');
+    const s0 = await run(`return[TAB.md.ew.scrollTop,__n]`); await sleep(2500); const g1 = await gap(), s1 = await run(`return[TAB.md.ew.scrollTop,__n,TAB.md.pms|0]`);
+    ok('Enter above: in the pause the drawing moves with its paragraph, the view does not scroll', s0[1] === 0 && s1[1] === 1 && g1.img - g0.img > 15 && Math.abs(g1.gap - g0.gap) <= 3 && s1[0] === s0[0], [g0, g1, s0, s1]);
+    const lines = () => run(`return[...TAB.md.ew.querySelectorAll('.page-box .page-content p')].map(p=>p.textContent.replaceAll('\u00a0',' ').slice(0,16)).filter(x=>/GETIPPT|Zeile 0[23]|MARK|こん/.test(x))`);
+    await typeText('MARK '); const l1 = await lines();
+    ok('The caret stays where it was, the typed text is kept', l1.some(x => x.startsWith('GETIPPT MARK Zei')), l1);
+    await sleep(2500);
+    // a selection survives, and no repaint happens without a change
+    await press('ArrowLeft', 'ArrowLeft', 37, 8); await press('ArrowLeft', 'ArrowLeft', 37, 8); await press('ArrowLeft', 'ArrowLeft', 37, 8);
+    const sel0 = await run(`return[getSelection().toString(),__n]`); await sleep(1500);
+    await run(`TAB.md.pk='';dxeCheck(TAB);return 1`); await sleep(2500);
+    const sel1 = await run(`return[getSelection().toString(),__n]`);
+    ok('A selection stays through a repaint; moving the caret alone does not repaint', sel0[0].length === 3 && sel1[0] === sel0[0] && sel1[1] === sel0[1] + 1, [sel0, sel1]);
+    await press('ArrowRight', 'ArrowRight', 39); const n0 = await run(`return __n`);
+    await cdp('Input.imeSetComposition', { text: 'こん', selectionStart: 2, selectionEnd: 2 }); await sleep(2500);
+    const during = await run(`return[__n,!!TAB.md.composing]`); await typeText('こん'); await sleep(2500);
+    const after = await run(`return[__n,!!TAB.md.composing]`), l2 = await lines();
+    ok('No repaint during an IME composition; it follows afterwards with the text kept', during[0] === n0 && during[1] && after[0] === n0 + 1 && !after[1] && l2.some(x => x.startsWith('GETIPPT MARK こんZ')), [n0, during, after, l2]);
+    pick('folgt.docx'); await run(`await dxeSave(TAB);return 1`); const ft = textOf(fs.readFileSync(D('folgt.docx')));
+    ok('The saved file holds everything that was typed around the repaints', /GETIPPT MARK こんZeile 03/.test(ft) && /Zeile 30/.test(ft), ft.slice(0, 200));
+    await openWord('ohne.docx', docx(body)); await viewed(); await edit();
+    await run(`window.__n=0;const ed=TAB.md.ed,f=ed.refresh.bind(ed);ed.refresh=()=>{__n++;f()};return 1`); await clickAt('Zeile 03', 0); await press('Enter', 'Enter', 13, 0, '\r'); await typeText('X'); await sleep(2500);
+    ok('A document without drawings is not repainted', await run(`return __n===0&&!TAB.md.pT`));
+    // what a repaint costs on a large document
+    let big = ''; for (let i = 1; i <= 400; i++) big += PP(R(`Absatz ${String(i).padStart(4, '0')} mit etwas Fliesstext, damit die Zeile gefuellt ist und das Dokument gross wird.`));
+    await openWord('wiegt.docx', docx(big)); await viewed(); await edit(); await run(`$i('dxDraw').click();return 1`);
+    const bg = await rectOf('Absatz 0005'); await stroke([[bg.x + 100, bg.y], [bg.x + 140, bg.y + 20]]); await sleep(3000); await run(`$i('dxDraw').click();return 1`);
+    await clickAt('Absatz 0003', 0); await typeText('GROSS '); await sleep(300);
+    const big0 = await run(`return{ms:Math.round(TAB.md.pms),due:!!TAB.md.pT}`); for (let i = 0; i < 300 && await run(`return !!TAB.md.pT`); i++) await sleep(500);
+    const big1 = await run(`return{ms:Math.round(TAB.md.pms),due:!!TAB.md.pT,text:TAB.md.ew.textContent.includes('GROSS Absatz 0003'),pages:TAB.md.ew.querySelectorAll('.page-box').length}`);
+    ok('A large document is repainted after a longer pause and keeps the text', big0.due && !big1.due && big1.text, [big0, big1]);
     await cdp('Emulation.setDeviceMetricsOverride', { width: 1280, height: 860, deviceScaleFactor: 2, mobile: false }); await sleep(600);
     await run(`document.querySelectorAll('.toast').forEach(x=>x.remove());return 1`); await openWord('bild.docx', docx(body)); await viewed(); await edit(); await run(`$i('dxDraw').click();document.querySelectorAll('.toast').forEach(x=>x.remove());return 1`);
     const g = await rectOf('Zeile 14'); await stroke([[g.x + 320, g.y - 20], [g.x + 380, g.y + 30], [g.x + 440, g.y - 10], [g.x + 500, g.y + 40], [g.x + 560, g.y]]); await shot('draw-mode');

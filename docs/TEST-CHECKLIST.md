@@ -254,9 +254,10 @@ Windows-Skalierung: vorab notieren (Einstellungen, Anzeige) und möglichst bei 1
 - [ ] Brief mit Anschrift- und Infoblock in Textrahmen (.docx) öffnen → Betreff und Text laufen um die Blöcke herum, nicht darunter (Lesen und Bearbeiten); in den Betreff klicken und tippen, Enter drücken → bleibt so. "Als PDF exportieren" sieht gleich aus; "Kopie speichern" und in Word öffnen → Rahmen und Text unverändert an ihrem Platz.
 - [ ] Mehrseitiger Brief mit Textrahmen auf Seite 1 → nichts unter den Rahmen, auf keiner Seite eine abgeschnittene Zeile (Lesen, Bearbeiten, PDF).
 - [ ] Word, "Bearbeiten" → Stift-Knopf in der Leiste, Farbe und Stärke wählen, auf eine Seite zeichnen (Maus und Stift) → Strich bleibt genau dort, Strg+Z nimmt ihn zurück. Stift-Knopf aus → Klick auf die Zeichnung setzt den Cursor in den Text darunter. "Kopie speichern" und in Word öffnen → Zeichnung steht an derselben Stelle über dem Text und wandert mit ihrem Absatz; "Als PDF exportieren" und "Lesen" zeigen sie auch.
+- [ ] Word mit Zeichnung: oberhalb des Absatzes mit der Zeichnung ein paar Zeilen mit Enter einfügen und weitertippen → kurz nach der letzten Eingabe rückt die Zeichnung zu ihrem Absatz; Cursor, Markierung und Bildschirmausschnitt bleiben, kein getippter Text fehlt. Mit Eingabemethode (z. B. Akzent-Tasten, Emoji-Fenster) während der Eingabe nichts verschluckt.
 
 ## Bekannte Grenzen (bitte nicht melden)
-- Word-Zeichnungen: Beim Tippen wandert eine Zeichnung erst beim Neuaufbau der Seiten mit; nachträglich verschieben, vergrößern oder einzeln löschen geht noch nicht (Strg+Z).
+- Word-Zeichnungen: Beim Tippen wandert eine Zeichnung erst in einer Tipp-Pause mit (bei großen Dokumenten nach einer längeren); nachträglich verschieben, vergrößern oder einzeln löschen geht noch nicht (Strg+Z).
 - Word-Textrahmen ab Seite 2 auf einer vollen Seite: Der Text kann darunter laufen.
 - Word bearbeiten: Die Seiten werden beim Tippen nicht neu umbrochen; auf einer vollen Seite verschwinden die letzten Zeilen unten, bis die Seiten neu aufgebaut werden (z. B. beim Wechsel in die Leseansicht).
 - Gedrehter Text hat achsenparallele Hervorhebung; Texthintergrund und Wortformatierung fehlen bei gestapeltem Text.
