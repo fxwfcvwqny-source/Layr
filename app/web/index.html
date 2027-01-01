@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-eHoDOB6s+Sw6g34oZLqkMHF2W36xJZHSfYsGIR70ckg=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-W497FZtwNut1GG9T19haJCo9IMMl+X+3MbMOnkVDtzM=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -8972,7 +8972,7 @@ function mdParkS(toMd=!!TAB&&TAB.kind==='md'){mdQuietS(toMd);S.bytes=null;S.dirt
 // leave the current tab for a Markdown tab (inside tabGate): a PDF tab is captured and S parked, a Markdown tab just remembers its scroll
 function mdLeavePdf(){const from=TAB;if(from&&from.kind==='md'){mdLeave(from);return}
   mdQuietS(true);if(from){if(S.bytes)from.snap=tabCapture();LASTPDF=from}mdParkS(true)}
-function mdLeave(t){const m=t&&t.md;if(!m||!m.rd)return;if(m.stop)m.stop(true);if(m.pick)dxsDrop(m);if(m.typed)dxeCommit(t);{const r=dxRead(m);if(!r.hidden){m.sRead=r.scrollTop;m.at=r.scrollTop/Math.max(1,r.scrollHeight)}}{const e=m.ta||m.ew;if(e&&!e.hidden)m.sEdit=e.scrollTop}}
+function mdLeave(t){const m=t&&t.md;if(!m||!m.rd)return;if(m.stop&&!m.tbox)m.stop(true);if(m.tbox)dxeCommit(t);if(m.pick)dxsDrop(m);if(m.typed)dxeCommit(t);{const r=dxRead(m);if(!r.hidden){m.sRead=r.scrollTop;m.at=r.scrollTop/Math.max(1,r.scrollHeight)}}{const e=m.ta||m.ew;if(e&&!e.hidden)m.sEdit=e.scrollTop}}
 function mdBar(t){t=t||TAB;if(!t||t!==TAB||t.kind!=='md'||!t.md||!t.md.rd)return;const m=t.md;
   $('#mdBtnRead').setAttribute('aria-pressed',m.view==='read'?'true':'false');$('#mdBtnEdit').setAttribute('aria-pressed',m.view==='edit'?'true':'false');
   $('#mdName').textContent=m.name;$('#mdName').title=m.name;$('#mdNote').hidden=!m.mixed;$('#mdLocked').hidden=!m.locked;$('#mdGone').hidden=m.force!=='gone';$('#mdUnread').hidden=m.force!=='unreadable';
@@ -9141,7 +9141,7 @@ async function dxeOpen(t){const m=t.md;if(m.opening||m.noEdit)return;m.opening=t
     catch(e){console.error(e);w.remove();if(m.rd)fail('docx-edit');return}
     if(!m.rd||TAB!==t){ed.close();w.remove();return}
     dxeWrap(w);dxpWire(t,w);dxsWire(t,w);
-    Object.assign(m,{draw:false,shape:'pen',arrow:false,pick:'',drag:false,canPick:dxsCan(ed),pk:ed.version+':0',pT:0,pms:0,strokes:[],sT:0,stop:null,tbox:null,tkeep:'',tfail:false,parts:dxpParts(r.data),size:r.data.length,canDraw:dxpCan(ed),ed,ew:w,typed:false,ver:ed.version,base:m.restored?-1:ed.version,shown:ed.version,docVer:ed.version,end:true,redo:0,inp:0,dk:null,seed:null});
+    Object.assign(m,{draw:false,shape:'pen',arrow:false,pick:'',drag:false,canPick:dxsCan(ed),pk:ed.version+':0',pT:0,pms:0,strokes:[],sT:0,stop:null,tbox:null,tkeep:'',ttold:false,tok:false,tfail:false,parts:dxpParts(r.data),size:r.data.length,canDraw:dxpCan(ed),ed,ew:w,typed:false,ver:ed.version,base:m.restored?-1:ed.version,shown:ed.version,docVer:ed.version,end:true,redo:0,inp:0,dk:null,seed:null});
     w.addEventListener('input',()=>{m.typed=true;m.end=false;m.redo=0;m.inp++;mdRev++;dxeCheck(t)});
     for(const ev of ['compositionstart','compositionend'])w.addEventListener(ev,()=>{m.composing=ev==='compositionstart'});
     for(const ev of ['keyup','mouseup','paste','cut','focusout'])w.addEventListener(ev,()=>setTimeout(()=>dxeCheck(t),0));   // commands such as Enter change the document without an input event
@@ -9151,7 +9151,7 @@ async function dxeOpen(t){const m=t.md;if(m.opening||m.noEdit)return;m.opening=t
   finally{m.opening=false}}
 // brings m.dirty up to date without drawing anything
 function dxeSync(t){const m=t.md;if(!m.ed)return;if(!m.dead)try{const v=m.ed.version;if(v!==m.ver){m.ver=v;m.end=false;mdRev++;if(!m.hist)m.redo=0}}catch(e){dxeDead(t,e)}
-  m.dirty=!!m.dead||!!m.lost||m.typed||m.ver!==m.base||ntOnly(t)}
+  m.dirty=!!m.dead||!!m.lost||m.typed||!!m.tkeep&&!m.tok||m.ver!==m.base||ntOnly(t)}   // tkeep: the text of a box that did not go in; tok: saved without it after being told
 // Docxodus threw an exception: nothing can be read from it any more. The tab stays unsaved and is not asked again, so the other tabs go on working
 const DXE_DEAD='Die Word-Bearbeitung ist abgestürzt. Bitte neuen Text herauskopieren. Der zuletzt gesicherte Entwurf bleibt erhalten: Datei neu öffnen, bei einem neuen Dokument Layr neu starten.';
 function dxeDead(t,e){const m=t.md;console.error(e);if(m.dead)return;m.dead=true;werkbank.mdDraftKeep(t.id);toast(DXE_DEAD,1)}
@@ -9197,21 +9197,30 @@ function dxeCheck(t){const m=t.md;if(!m||!m.ed)return;const was=m.dirty;dxeSync(
 const DXD_IDLE=3000,DXD_SLOW=500;
 function dxePlan(t){const m=t.md,k=m.ver+':'+m.inp;if(m.dead||m.noRec||k===m.dk)return;m.dk=k;const now=Date.now(),w=m.wait||DXD_IDLE;if(!m.aStart)m.aStart=now;clearTimeout(m.aT);m.aT=setTimeout(()=>dxeKeep(t),Math.max(0,Math.min(w,m.aStart+Math.max(MD_CAP,w)-now)))}
 async function dxeKeep(t){const m=t.md;m.aT=0;if(!m.ed||m.dead||!m.dirty){m.dk=null;return}
-  if(m.composing||m.stop){m.aT=setTimeout(()=>dxeKeep(t),DXD_IDLE);return}
-  if(m.typed&&!dxeCommit(t)){m.dk=null;m.aStart=0;dxePlan(t);return}
+  if(m.composing||m.stop&&!m.tbox){m.aT=setTimeout(()=>dxeKeep(t),DXD_IDLE);return}
+  if(m.tbox){let ok;try{ok=m.ed.flushActiveBlock()!==false}catch(e){dxeDead(t,e);return}   // the box stays open: only the paragraph goes in
+    if(!ok){m.lost=true;m.dk=null;m.aStart=0;dxeCheck(t);return}}
+  else if(m.typed&&!dxeCommit(t)){m.dk=null;m.aStart=0;dxePlan(t);return}
   clearTimeout(m.aT);m.aT=m.aStart=0;m.dk=m.ver+':'+m.inp;   // the commit has planned this state once more
-  let data,ms;try{const a=performance.now();data=m.ed.save();ms=performance.now()-a}catch(e){dxeDead(t,e);return}
+  let data,ms;try{const a=performance.now();data=m.tbox&&dxtDraft(t)||m.ed.save();ms=performance.now()-a}catch(e){dxeDead(t,e);return}
   m.wait=ms>DXD_SLOW?Math.max(DXD_IDLE,Math.round(ms*10)):0;
   let r=null;m.hasDraft=true;try{r=await werkbank.docxDraft(t.id,data)}catch(e){}
   if(!m.rd)return;
   if(r&&r.error==='size'){m.noRec=true;mdBar(t)}
   else if(!r||r.error==='write'){m.dk=null;dxePlan(t);   // try again, also without further typing
     if(r&&!m.draftTold){m.draftTold=true;toast(`Der Entwurf von „${m.name}“ konnte nicht gesichert werden. Bitte die Datei bald selbst speichern.`,1)}}}
+// the document with the text of the open box: it goes in within a transaction that is always rolled back, so the box stays open and undo, redo and
+// the version stay as they are; null = save it without the box
+function dxtDraft(t){const m=t.md;if(!m.canPick)return null;const B=m.ed.exports.DocxSessionBridge,h=m.ed.sessionHandle;let put=null;
+  try{put=m.tbox.put()}catch(e){console.warn('docxodus draft',e)}
+  if(!put)return null;
+  const tx=B.BeginTransaction(h);
+  try{return put(B,h)?m.ed.save():null}catch(e){console.warn('docxodus draft',e);return null}finally{B.RollbackTransaction(tx)}}
 // saved (or back to the saved state): no draft is kept
 function dxeSaved(t){const m=t.md;clearTimeout(m.aT);m.aT=m.aStart=0;m.dk=null;m.paused=false;m.hasDraft=false;werkbank.mdDraftDrop(t.id);if(m.noRec){m.noRec=false;mdBar(t)}}   // noRec: the saved document is tried again
 // takes over the paragraph that is being typed and the drawings; false = Docxodus refused the paragraph (it has put the old text back) or a drawing
 // (m.dlost: it is dropped, so the next attempt succeeds). A stroke still being drawn ends here. noBuild: closing, the pages are built later
-function dxeCommit(t,noBuild){const m=t.md;if(!m.ed)return true;if(m.dead)return false;m.dlost=false;if(m.stop&&m.stop(true)===false)m.dlost=true;const typed=m.typed;let ok=false;try{ok=m.ed.flushActiveBlock()!==false}catch(e){dxeDead(t,e);dxeCheck(t);return false}if(ok){m.typed=false;if(!dxpFlush(t,noBuild))m.dlost=true}else if(typed)m.lost=true;dxeCheck(t);return !m.dlost&&(ok||!typed)}   // the caret stays where it is; lost: the next attempt finds the old text and succeeds, so the refusal is remembered until dxeNo has told it
+function dxeCommit(t,noBuild){const m=t.md;if(!m.ed)return true;if(m.dead)return false;m.dlost=false;const box=m.tbox&&m.tbox.el,sheet=box&&box.parentNode;if(m.stop&&m.stop(true)===false)m.dlost=true;const typed=m.typed;let ok=false;try{ok=m.ed.flushActiveBlock()!==false}catch(e){if(sheet)sheet.appendChild(box);dxeDead(t,e);dxeCheck(t);return false}if(ok){m.typed=false;if(!dxpFlush(t,noBuild))m.dlost=true}else if(typed)m.lost=true;dxeCheck(t);return !m.dlost&&(ok||!typed)}   // the caret stays where it is; lost: the next attempt finds the old text and succeeds, so the refusal is remembered until dxeNo has told it
 // false = a drawing did not go in; m.dtell keeps that until dxeNo has told it (the window may ask more than once)
 function dxeFlush(noBuild){let all=true;for(const t of TABS)if(t.md&&t.md.ed&&(t.md.typed||t.md.stop)&&!dxeCommit(t,noBuild)&&t.md.dlost){all=false;t.md.dtell=true}return all}
 // before a tab is closed or moved: a stroke being drawn or waiting goes in first, so that the tab counts as unsaved; false = it did not go in
@@ -9253,6 +9262,8 @@ const DXP_FAIL='Die Zeichnung konnte nicht eingefügt werden. Das Dokument ist u
 // text boxes are pictures too; their description holds the source (DXT_ALT + JSON {t,c,s,w}: text, colour, size in pt, picture width in CSS px)
 const DXT_ALT='layr-text:',DXT_MAX=2000,DXT_PAD=2,DXT_IMG=':is(img[alt="'+DXP_ALT+'"],img[alt^="'+DXT_ALT+'"])';
 const DXT_FAIL='Das Textfeld konnte nicht eingefügt werden. Der Text steht im nächsten neuen Textfeld wieder da.';
+const DXT_KEPT='Das Textfeld konnte nicht eingefügt werden. Der Text steht im nächsten neuen Textfeld wieder da. Noch einmal speichern sichert die Datei ohne ihn.';
+const DXT_CUT='Ein Textfeld fasst höchstens 2000 Zeichen, der Rest wurde gekürzt.',DXT_TALL='Das Textfeld ist höher als die Seite und ragt darüber hinaus.';
 const DXP_LATE='Die Zeichnung ist im Dokument, wird aber erst beim nächsten Aufbau der Seiten angezeigt.',DXP_FULL='Das Dokument hat schon zu viele oder zu große Bilder. Die Zeichnung wurde nicht übernommen.';
 const DXP_WAIT=800,DXP_NEAR=40,DXP_JOIN=150000,DXP_AREA=1e6;   // pause in ms; strokes this near (CSS px) share a picture up to this area; pixels of one picture
 const DXP_IMAGES=100,DXP_PIXELS=100e6,DXP_ENTRIES=2000,DXP_BYTES=25*1024*1024;   // what app/docx.js shows and accepts
@@ -9309,16 +9320,21 @@ function dxpDue(t){const m=t.md;if(!m.rd||!m.ed||m.dead||!m.strokes.length)retur
 const dxpPlace=(g,top,order,alt)=>JSON.stringify({placement:'floating',widthPoints:(g.x1-g.x0)*.75,heightPoints:(g.y1-g.y0)*.75,altText:alt||DXP_ALT,title:DXP_ALT,
   floatingLayout:{horizontalRelativeFrom:'page',horizontalOffsetEmu:Math.round(g.x0*DXP_EMU),verticalRelativeFrom:'paragraph',verticalOffsetEmu:Math.round((g.y0-top)*DXP_EMU),
     wrapMode:'none',behindDocument:false,allowOverlap:true,locked:false,layoutInCell:false,relativeHeight:order}});
+// puts one picture into the session, in place of the picture g.rep if there is one (the caller holds a transaction then); blocks = the paragraphs on screen
+function dxpPut(m,g,blocks){const ed=m.ed,B=ed.exports.DocxSessionBridge,h=ed.sessionHandle,data=dxpCanvas(g).toDataURL('image/png').split(',')[1];
+  const el=blocks.find(e=>ed.anchorIdOf(e)===g.aid)||(g.el.isConnected?g.el:blocks[g.idx]),first=el&&m.ew.contains(el)&&ed.anchorIdOf(el);
+  const tries=[...(first?[{id:first,top:g.top}]:[]),...dxpAnchors(m,g.page,(g.x0+g.x1)/2,g.y0).filter(a=>a.id!==first)];
+  let r={success:false,error:{code:'no paragraph'}};
+  if(!g.rep||dxsOk(B.RemoveImage(h,g.rep)))for(const at of tries){r=JSON.parse(B.InsertImage(h,at.id,0,data,dxpPlace(g,at.top,g.order||251659264+JSON.parse(B.ListImages(h,31)).length,g.alt)));
+    if(r.success||r.error?.code!=='unsupported_inline_boundary')break}   // a paragraph that starts with a field takes no picture there: the next nearest one
+  return{r,data}}
 // puts the buffered strokes into the document; only dxeCommit calls it, after the typed paragraph has gone in
 function dxpFlush(t,noBuild){const m=t.md;if(!m.strokes.length)return true;const list=m.strokes;m.strokes=[];clearTimeout(m.sT);
   const ed=m.ed,blocks=[...m.ew.querySelectorAll('[data-anchor]')];let done=false,all=true;
-  for(const g of list)try{const B=ed.exports.DocxSessionBridge,h=ed.sessionHandle,c=dxpCanvas(g),data=c.toDataURL('image/png').split(',')[1];
-      const el=blocks.find(e=>ed.anchorIdOf(e)===g.aid)||(g.el.isConnected?g.el:blocks[g.idx]),first=el&&m.ew.contains(el)&&ed.anchorIdOf(el);
-      const tries=[...(first?[{id:first,top:g.top}]:[]),...dxpAnchors(m,g.page,(g.x0+g.x1)/2,g.y0).filter(a=>a.id!==first)];
-      let r={success:false,error:{code:'no paragraph'}};
+  for(const g of list)try{const B=ed.exports.DocxSessionBridge,h=ed.sessionHandle;
+      let r={success:false,error:{code:'no paragraph'}},data='';
       const tx=g.rep?B.BeginTransaction(h):null;   // a text box that was edited: the old picture goes with the same undo step
-      try{if(!g.rep||dxsOk(B.RemoveImage(h,g.rep)))for(const at of tries){r=JSON.parse(B.InsertImage(h,at.id,0,data,dxpPlace(g,at.top,g.order||251659264+JSON.parse(B.ListImages(h,31)).length,g.alt)));
-        if(r.success||r.error?.code!=='unsupported_inline_boundary')break}}   // a paragraph that starts with a field takes no picture there: the next nearest one
+      try{({r,data}=dxpPut(m,g,blocks))}
       finally{if(tx!==null){if(r.success)B.CommitTransaction(tx);else B.RollbackTransaction(tx)}}
       if(r.success){done=true;m.parts++;m.size+=data.length*.75;if(g.rep&&m.arrow)m.pick=r.imageId}else{all=false;console.warn('docxodus image',r.error);dxtLost(m,g);toast(g.alt?DXT_FAIL:DXP_FAIL,1)}}
     catch(e){all=false;dxeThrew(t,e);dxtLost(m,g);toast(g.alt?DXT_FAIL:DXP_FAIL,1)}
@@ -9392,37 +9408,48 @@ function dxtSource(alt){if(!String(alt).startsWith(DXT_ALT))return null;try{cons
   return{t:dxtClean(o.t),c:/^#[0-9a-f]{6}$/i.test(o.c)?o.c:'#000000',s:clamp(+o.s||14,4,200),w:o.w>0?+o.w:0}}catch(e){return null}}
 const dxtTool=m=>!!m.tbox||!!m.draw&&m.shape==='text';
 function dxtSet(v){const b=TAB&&TAB.md&&TAB.md.tbox;if(b){Object.assign(b,v);b.fit();b.el.focus({preventScroll:true})}}
-function dxtLost(m,g){if(g.alt){m.tkeep=g.list[0].o.text;m.tfail=true}}
+function dxtLost(m,g){if(g.alt){m.tkeep=[m.tkeep,g.list[0].o.text].filter(Boolean).join('\n');m.tfail=true;m.ttold=m.tok=false}}
 // lines of the text, broken only where it would leave the sheet; sizes in points
 function dxtLayout(text,s,c,avail){const o={type:'text',text,fs:s,color:c,orient:'h'};let b=textBox(o);if(b.w>avail){o.wrapW=avail;b=textBox(o)}return{o,b}}
 // a click beside the open box takes it in
 function dxtOutside(t,e){if(e.target===t.md.tbox.el||!e.target.closest('.page-box'))return;e.preventDefault();e.stopPropagation();if(!dxeCommit(t))dxeNo(t)}
 // a new box at x, y (page coordinates), or the text of the drawing d (src) again
 function dxtOpen(t,page,x,y,d,src){const m=t.md,box=m.ew.querySelectorAll('.page-box')[page];if(!box||m.tbox)return;
-  const f=d&&src.w?(d.x1-d.x0)/src.w:1,el=document.createElement('textarea'),typed=m.typed;
+  const f=d&&src.w?(d.x1-d.x0)/src.w:1,el=document.createElement('textarea'),typed=m.typed,redo=m.redo,wasEnd=m.end,v0=m.ver;
   const b=m.tbox={el,c:d?src.c:S.color,s:d?clamp(Math.round(src.s*f*2)/2,4,200):S.fs};
   const x0=Math.max(0,d?x:Math.min(x-DXT_PAD,box.offsetWidth-b.s*4)),y0=Math.max(0,d?y:y-DXT_PAD),avail=()=>Math.max(b.s*2,(box.offsetWidth-x0-2*DXT_PAD)*.75);
-  el.className='dx-text';el.maxLength=DXT_MAX;el.spellcheck=false;el.setAttribute('aria-label',tr('Text'));el.value=d?src.t:m.tkeep;if(!d)m.tkeep='';
+  el.className='dx-text';el.maxLength=DXT_MAX;el.spellcheck=false;el.setAttribute('aria-label',tr('Text'));el.value=d?src.t:m.tkeep.slice(0,DXT_MAX);if(!d)m.tkeep=m.tkeep.slice(DXT_MAX);   // what does not fit waits for the box after this one
   b.fit=()=>{const{o,b:q}=dxtLayout(el.value,b.s,b.c,avail()),px=b.s*4/3;el.wrap=o.wrapW?'soft':'off';
     el.style.cssText=`left:${x0+DXT_PAD}px;top:${y0+DXT_PAD}px;width:${o.wrapW?o.wrapW*4/3:q.w*4/3+px}px;height:${q.h*4/3}px;font:${px}px ${famOf(o)};line-height:1.25;white-space:${o.wrapW?'pre-wrap':'pre'};color:${b.c}`};
   const was={t:el.value,c:b.c,s:b.s};
   const changed=()=>{m.typed=true;m.end=false;m.redo=0;m.inp++;mdRev++;dxeCheck(t)};
-  const end=keep=>{m.stop=m.tbox=null;const text=dxtClean(el.value);el.remove();if(d){d.el.style.visibility='';if(m.arrow)m.pick=d.id}
-    if(!keep||m.dead||(d?text===was.t&&b.c===was.c&&b.s===was.s:!text.trim())){m.typed=typed;dxeCheck(t);return}
+  const same=text=>d?text===was.t&&b.c===was.c&&b.s===was.s:!text.trim();
+  // the picture the text becomes, and pin: the paragraph it hangs at ('' = found, else why not)
+  const group=text=>{const{o,b:q}=dxtLayout(text,b.s,b.c,avail()),W=Math.ceil(q.w*4/3)+2*DXT_PAD,H=Math.ceil(q.h*4/3)+2*DXT_PAD,sheet=m.ew.querySelectorAll('.page-box')[page];
+    const g={x0,y0:d?y0:Math.max(0,Math.min(y0,(sheet?sheet.offsetHeight:y0+H)-H)),page,alt:DXT_ALT+JSON.stringify({t:text,c:b.c,s:b.s,w:W})};
+    Object.assign(g,{x1:g.x0+W,y1:g.y0+H});g.list=[{kind:'text',o,color:b.c,pts:[[g.x0+DXT_PAD,g.y0+DXT_PAD]]}];return g};
+  const pin=g=>{const blocks=[...m.ew.querySelectorAll('[data-anchor]')];
+    // an edited box stays at its paragraph and its place
+    const a=d?{id:d.img.anchorId,el:blocks.find(e=>m.ed.anchorIdOf(e)===d.img.anchorId),top:d.y0-d.img.floatingLayout.verticalOffsetEmu/DXP_EMU}:dxpAnchors(m,page,(g.x0+g.x1)/2,g.y0+DXT_PAD)[0];
+    if(!a)return'Auf dieser Seite gibt es keinen Absatz, an dem die Zeichnung hängen kann.';
+    if(!d&&!dxpRoom(m,dxpPixels(g)))return DXP_FULL;
+    Object.assign(g,{el:a.el||box,aid:a.id,idx:blocks.indexOf(a.el),top:a.top});if(d){g.rep=d.id;g.order=d.img.floatingLayout.relativeHeight}return''};
+  // for the recovery draft: what end(true) would do to the session, null = nothing
+  b.put=()=>{const text=dxtClean(el.value);if(same(text))return null;
+    if(d&&!text.trim())return(B,h)=>dxsOk(B.RemoveImage(h,d.id));
+    const g=group(text);return pin(g)?null:()=>dxpPut(m,g,[...m.ew.querySelectorAll('[data-anchor]')]).r.success};
+  const end=keep=>{if(keep&&m.dead)return false;   // the editor crashed: the box stays, so that its text can be copied
+    m.stop=m.tbox=null;const text=dxtClean(el.value);el.remove();if(d){d.el.style.visibility='';if(m.arrow)m.pick=d.id}
+    if(!keep||m.dead||same(text)){m.typed=typed;if(m.ver===v0){m.redo=redo;m.end=wasEnd}dxeCheck(t);return}
     if(d&&!text.trim()){try{const B=m.ed.exports.DocxSessionBridge;if(!dxsOk(B.RemoveImage(m.ed.sessionHandle,d.id)))throw new Error('remove');m.pick='';m.end=false;mdRev++;if(!dxpRebuild(t))toast(DXP_LATE,1);dxeCheck(t);return}
       catch(e){dxeThrew(t,e);toast(DXS_FAIL,1);return false}}
-    const{o,b:q}=dxtLayout(text,b.s,b.c,avail()),W=Math.ceil(q.w*4/3)+2*DXT_PAD,H=Math.ceil(q.h*4/3)+2*DXT_PAD,sheet=m.ew.querySelectorAll('.page-box')[page];
-    const g={x0,y0:d?y0:Math.max(0,Math.min(y0,(sheet?sheet.offsetHeight:y0+H)-H)),page,alt:DXT_ALT+JSON.stringify({t:text,c:b.c,s:b.s,w:W})};
-    Object.assign(g,{x1:g.x0+W,y1:g.y0+H});g.list=[{kind:'text',o,color:b.c,pts:[[g.x0+DXT_PAD,g.y0+DXT_PAD]]}];
-    try{const blocks=[...m.ew.querySelectorAll('[data-anchor]')];
-      // an edited box stays at its paragraph and its place
-      const a=d?{id:d.img.anchorId,el:blocks.find(e=>m.ed.anchorIdOf(e)===d.img.anchorId),top:d.y0-d.img.floatingLayout.verticalOffsetEmu/DXP_EMU}:dxpAnchors(m,page,(g.x0+g.x1)/2,g.y0+DXT_PAD)[0];
-      if(!a||!d&&!dxpRoom(m,dxpPixels(g))){dxtLost(m,g);toast(a?DXP_FULL:'Auf dieser Seite gibt es keinen Absatz, an dem die Zeichnung hängen kann.',1);dxeCheck(t);return false}
-      Object.assign(g,{el:a.el||box,aid:a.id,idx:blocks.indexOf(a.el),top:a.top});if(d){g.rep=d.id;g.order=d.img.floatingLayout.relativeHeight}
-      m.strokes.push(g);if(sheet)dxpShow(g,sheet)}
+    const g=group(text),sheet=m.ew.querySelectorAll('.page-box')[page];
+    try{const no=pin(g);if(no){dxtLost(m,g);toast(no,1);dxeCheck(t);return false}
+      m.strokes.push(g);if(sheet){dxpShow(g,sheet);if(g.y1-g.y0>sheet.offsetHeight)toast(DXT_TALL,1)}}
     catch(e){dxeThrew(t,e);dxtLost(m,g);toast(DXT_FAIL,1);return false}
     changed()};
   el.addEventListener('input',e=>{e.stopPropagation();b.fit();changed()});
+  el.addEventListener('paste',e=>{const n=((e.clipboardData&&e.clipboardData.getData('text/plain'))||'').replace(/\r\n?/g,'\n').length;if(el.value.length-(el.selectionEnd-el.selectionStart)+n>DXT_MAX)toast(DXT_CUT,1)});
   el.addEventListener('keydown',e=>{if(e.isComposing)return;const mod=e.ctrlKey||e.metaKey;
     if(e.key==='Escape'){e.preventDefault();e.stopPropagation();end(false);if(d&&m.arrow)dxsShow(t);m.ew.focus({preventScroll:true});dxeBar(m)}
     else if(e.key==='Enter'&&mod){e.preventDefault();e.stopPropagation();if(!dxeCommit(t))dxeNo(t);else m.ew.focus({preventScroll:true});dxeBar(m)}
@@ -9527,14 +9554,15 @@ for(const[c,n]of COLORS){const b=mdEl('button','tsw');b.type='button';b.style.ba
 $('#dxLw').oninput=e=>{const v=+e.target.value;if(dxtTool(TAB.md)){S.fs=v;setRange('fs',v,x=>x+' pt');dxtSet({s:v})}else{S.lw=v;setRange('lw',v,x=>x+' pt')}dxeBar(TAB.md)};
 $('#dxDraw').onclick=()=>{const m=TAB&&TAB.md;if(!m||!m.ed)return;m.draw=!m.draw;if(m.draw){m.arrow=false;dxsDrop(m)}if(!m.draw&&(m.strokes.length||m.tbox)&&!dxeCommit(TAB))dxeNo(TAB);dxeBar(m)};
 // "Save a copy": the paragraph being typed goes in first; what is typed while the dialog is open stays unsaved
-async function dxeSave(t){const m=t.md;if(m.busy)return false;if(!dxeCommit(t)||m.lost)return dxeNo(t);
+async function dxeSave(t){const m=t.md;if(m.busy)return false;const ok=dxeCommit(t)&&!m.lost,kept=!!m.tkeep&&!m.ttold&&!m.dead;   // kept: told once, the next save goes without that text
+  if(!ok||kept){if(!ok)dxeNo(t);if(kept){m.ttold=true;toast(DXT_KEPT,1)}return false}
   let data;try{data=m.ed?m.ed.save():m.seed}catch(e){dxeDead(t,e);dxeCheck(t);return false}   // apart from the IPC call: the draft must survive
   m.busy=true;let r=null;const v=m.ver;
   try{r=await werkbank.docxCopy(t.id,data)||{none:true}}catch(e){console.error(e)}finally{m.busy=false}
   if(r&&r.none)return false;                           // dialog cancelled
   if(!r||!r.ok){toast(mdErrText(r&&r.error,true),1);return false}
   if(!m.rd)return true;                                // tab was closed meanwhile
-  m.kept=m.dtell=false;if(m.dead)werkbank.mdDraftKeep(t.id);   // crashed while the dialog was open: the copy has reset the main process's flag
+  m.kept=m.dtell=false;if(m.ttold)m.tok=true;if(m.dead)werkbank.mdDraftKeep(t.id);   // crashed while the dialog was open: the copy has reset the main process's flag
   if(m.untitled){const old=ntNew(m)?m.key:'';m.name=String(r.name);ntMoved(t,r.key,true);if(old&&!m.nt)ntForget(old)}   // a new document: its notes go to the file (first, they no longer make it unsaved)
   m.restored=false;if(m.ed){m.base=v;dxeCheck(t)}else m.dirty=false;
   if(!m.dirty)dxeSaved(t);tabRender();mdBar(t);
@@ -9874,7 +9902,7 @@ Object.assign(I18N_EN,{
   'Zeichnung auswählen: klicken, ziehen, an den Ecken die Größe ändern':'Select a drawing: click, drag, resize at the corners','Zeichnung löschen (Entf)':'Delete drawing (Del)',
   'Die Zeichnung konnte nicht geändert werden. Das Dokument ist unverändert.':'The drawing could not be changed. The document is unchanged.',
   'Zeichnen: mit dem Stift frei auf die Seite zeichnen':'Draw: draw freehand on the page with the pen','In Kopf- und Fußzeilen lässt sich nicht zeichnen.':'You cannot draw in headers and footers.',
-  'Die Zeichnung konnte nicht eingefügt werden. Das Dokument ist unverändert.':'The drawing could not be inserted. The document is unchanged.','Das Textfeld konnte nicht eingefügt werden. Der Text steht im nächsten neuen Textfeld wieder da.':'The text box could not be inserted. The text comes back in the next new text box.','Die Zeichnung ist im Dokument, wird aber erst beim nächsten Aufbau der Seiten angezeigt.':'The drawing is in the document but only shows when the pages are built again.','Das Dokument hat schon zu viele oder zu große Bilder. Die Zeichnung wurde nicht übernommen.':'The document already has too many or too large pictures. The drawing was not added.','Auf dieser Seite gibt es keinen Absatz, an dem die Zeichnung hängen kann.':'There is no paragraph on this page the drawing could be attached to.',
+  'Die Zeichnung konnte nicht eingefügt werden. Das Dokument ist unverändert.':'The drawing could not be inserted. The document is unchanged.','Das Textfeld konnte nicht eingefügt werden. Der Text steht im nächsten neuen Textfeld wieder da.':'The text box could not be inserted. The text comes back in the next new text box.','Das Textfeld konnte nicht eingefügt werden. Der Text steht im nächsten neuen Textfeld wieder da. Noch einmal speichern sichert die Datei ohne ihn.':'The text box could not be inserted. The text comes back in the next new text box. Saving again saves the file without it.','Ein Textfeld fasst höchstens 2000 Zeichen, der Rest wurde gekürzt.':'A text box holds at most 2000 characters, the rest was cut.','Das Textfeld ist höher als die Seite und ragt darüber hinaus.':'The text box is taller than the page and extends beyond it.','Die Zeichnung ist im Dokument, wird aber erst beim nächsten Aufbau der Seiten angezeigt.':'The drawing is in the document but only shows when the pages are built again.','Das Dokument hat schon zu viele oder zu große Bilder. Die Zeichnung wurde nicht übernommen.':'The document already has too many or too large pictures. The drawing was not added.','Auf dieser Seite gibt es keinen Absatz, an dem die Zeichnung hängen kann.':'There is no paragraph on this page the drawing could be attached to.',
   'Bitte zuerst Text markieren.':'Please select text first.','Diese Änderung ist an dieser Stelle nicht möglich.':'This change is not possible here.','Word-Dokument bearbeiten':'Edit Word document',
   'Der letzte Absatz ließ sich nicht übernehmen. Bitte prüfen und noch einmal versuchen.':'The last paragraph could not be applied. Please check it and try again.',
   'Die Word-Bearbeitung ist abgestürzt. Bitte neuen Text herauskopieren. Der zuletzt gesicherte Entwurf bleibt erhalten: Datei neu öffnen, bei einem neuen Dokument Layr neu starten.':'Word editing has crashed. Please copy out new text. The last saved draft is kept: open the file again, or restart Layr for a new document.',

@@ -950,6 +950,59 @@ try {
     await sleep(600); await shot('draw-select');
     await cdp('Emulation.clearDeviceMetricsOverride', {}); await sleep(300);
   }
+  // ---- review findings on text boxes
+  {
+    const F = '<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> DATE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>' + R('Feldzeile') + '<w:r><w:fldChar w:fldCharType="end"/></w:r>';
+    const none = docx(Array.from({ length: 4 }, () => PP(F + R(' Ende'))).join(''));
+    const textTool = () => run(`if(!TAB.md.draw)$i('dxDraw').click();$i('dxPen').querySelector('[data-s=text]').click();return 1`);
+    // opens a box by a click 200 px right of the start of a paragraph
+    const boxAt = async needle => { const p = await run(`const e=[...TAB.md.ew.querySelectorAll('.page-box p')].find(e=>e.textContent.includes(${J(needle)}));e.scrollIntoView({block:'center'});await w(200);const b=e.getBoundingClientRect();return{x:b.left+200,y:b.top+b.height/2}`);
+      await click(p.x, p.y); await sleep(300); };
+    const state = () => run(`const m=TAB.md;return[m.ed.version,m.ver,m.redo,m.end,tabDirty(TAB),$i('dxUndo').disabled,$i('dxRedo').disabled,dxsAll(m).length,m.tbox?.el.value??null,document.activeElement===m.tbox?.el]`);
+    const inDraft = n => { const d = draftOf(n); return d ? [...new Set(partsOf(Buffer.from(d.docx, 'base64')).get('word/document.xml').match(/descr="layr-text:[^"]*"/g) || [])] : []; };
+    const boxes = () => run(`return dxsAll(TAB.md).map(d=>dxtSource(d.img.altText)?.t)`);
+    // an open box does not stop the recovery draft
+    await fresh(); await openWord('offen.docx', docx()); await edit(); await clickAt('Erster', 0); await typeText('ABSATZ '); await textTool(); await boxAt('Letzter'); await typeText('KASTEN');
+    const a = await state(); await sleep(11000); const b = await state();
+    ok('With a text box open the draft holds paragraph and box text; box, version, undo and redo stay as they were', draftText('offen.docx').includes('ABSATZ Erster') && inDraft('offen.docx').some(x => x.includes('KASTEN')) && J(a) === J(b) && b[8] === 'KASTEN' && b[9] && b[7] === 0, [a, b, inDraft('offen.docx')]);
+    await kill(); await start(); await run(`$i('langDlg').hidden=true;flip(false);await w(1000)`);
+    await run(`await tabSwitch(TABS.find(t=>t.md&&t.md.name==='offen.docx'));return 1`); await viewed(); await edit();
+    const re = [await run(`return TAB.md.ew.textContent.includes('ABSATZ Erster')`), await boxes()];
+    ok('After a kill paragraph and box text are recovered', J(re) === '[true,["KASTEN"]]', re);
+    // an edited box: the draft holds the new text instead of the old one, the old picture stays in the session
+    await textTool(); await run(`$i('dxPick').click();const d=dxsAll(TAB.md)[0];if(d)dxtOpen(TAB,d.page,d.x0,d.y0,d,dxtSource(d.img.altText));return 1`); await typeText(' NEU');
+    const c = await state(); await run(`await dxeKeep(TAB);return 1`); await sleep(300); const c2 = await state(), dr = inDraft('offen.docx');
+    await press('Escape', 'Escape', 27); const c3 = await boxes();
+    ok('The draft of an edited box holds its new text once', dr.length === 1 && dr[0].includes('KASTEN NEU') && J(c) === J(c2) && J(c3) === '["KASTEN"]', [c, c2, dr, c3]);
+    // Escape gives redo back, also after a draft was taken with the box open
+    await fresh(); await openWord('wieder-vor.docx', docx()); await edit(); await clickAt('Erster', 0); await typeText('VORHER '); await press('z', 'KeyZ', 90, 2); await sleep(500);
+    await textTool(); const e0 = (await state()).slice(2, 7); await boxAt('Letzter'); await typeText('weg'); await run(`await dxeKeep(TAB);return 1`); await press('Escape', 'Escape', 27); await sleep(300);
+    const e1 = (await state()).slice(2, 7); await press('y', 'KeyY', 89, 2); await sleep(700); const e2 = await run(`return TAB.md.ew.textContent.includes('VORHER Erster')`);
+    ok('Escape in a new box leaves redo as it was', J(e0) === J(e1) && e1[4] === false && e2, [e0, e1, e2]);
+    // a box that does not go in keeps the tab unsaved; a second save writes the file
+    await fresh(); await openWord('kein.docx', none); await edit(); await textTool(); await boxAt('Feldzeile'); await typeText('bleibt');
+    await run(`dxeCommit(TAB);return 1`); const k0 = await run(`return[tabDirty(TAB),dxsAll(TAB.md).length]`);
+    const k1 = await run(`const t=TAB;await tabClose(t);await w(200);return TABS.includes(t)`);
+    pick('kein-k.docx'); const k2 = await run(`return[await __wbSaveForClose(),toastText()]`), k2f = fs.existsSync(D('kein-k.docx'));
+    const k3 = await run(`const r=await __wbSaveForClose();return[r,(await __wbState()).dirty]`);
+    await textTool(); await boxAt('Feldzeile'); const k4 = await run(`return TAB.md.tbox?.el.value`); await press('Escape', 'Escape', 27);
+    ok('A text box that did not go in: unsaved, one save stops and says so, the next one saves and the window may close', J(k0) === '[true,0]' && k1 && k2[0] === false && /ohne ihn/.test(k2[1]) && !k2f && J(k3) === '[true,false]' && fs.existsSync(D('kein-k.docx')) && k4 === 'bleibt', [k0, k1, k2, k3, k4]);
+    const two = await run(`const m=TAB.md,g=t=>({alt:'x',list:[{o:{text:t}}]});m.tkeep='';dxtLost(m,g('eins'));dxtLost(m,g('zwei'));return m.tkeep`);
+    ok('A second text that did not go in does not replace the first', two === 'eins\nzwei', two);
+    // long pasted text and a box taller than the page
+    await fresh(); await openWord('lang-kasten.docx', docx()); await edit(); await textTool(); await boxAt('Letzter');
+    const paste = n => run(`document.querySelectorAll('.toast').forEach(x=>x.remove());const d=new DataTransfer();d.setData('text/plain','x'.repeat(${n}));TAB.md.tbox.el.dispatchEvent(new ClipboardEvent('paste',{clipboardData:d,bubbles:true,cancelable:true}));await w(100);return toastText()`);
+    const p1 = await paste(2000), p2 = await paste(2001);
+    ok('Pasted text that will be cut says so', p1 === '' && /2000 Zeichen/.test(p2), [p1, p2]);
+    const tall = await run(`const el=TAB.md.tbox.el;el.value='Zeile\\n'.repeat(80);el.dispatchEvent(new Event('input'));document.querySelectorAll('.toast').forEach(x=>x.remove());dxeCommit(TAB);await w(300);return toastText()`);
+    ok('A box taller than the page says so', /höher als die Seite/.test(tall), tall);
+    // a crashed editor leaves the box text on screen
+    for (const [what, code] of [['found by a check', `Object.defineProperty(TAB.md.ed,'version',{get(){throw new Error('wasm')}});tabDirty(TAB);`], ['found while the box is taken in', `TAB.md.ed.flushActiveBlock=()=>{throw new Error('wasm')};`]]) {
+      await fresh(); await openWord('kaputt.docx', docx()); await edit(); await textTool(); await boxAt('Letzter'); await typeText('KOPIERMICH');
+      const got = await run(`${code}mdLeave(TAB);dxeCommit(TAB);await w(200);const b=TAB.md.ew.querySelector('textarea.dx-text');return[TAB.md.dead,b?.value,!!b&&b.getClientRects().length>0]`);
+      ok(`A crashed editor keeps the box text visible (${what})`, J(got) === '[true,"KOPIERMICH",true]', got);
+    }
+  }
 } catch (e) { ok('Run without an exception', false, String(e && e.stack || e)); }
 await kill();
 for (const d of [profile, dir]) try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) {}
