@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-qncru7F024YHVoARbdDSXE4+8mxU+gYTvDAUW+FCoEY=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-RkifQAXCqCVIctBUDlL4EXpO1t4Mj0LItXfXM3Tp+fQ=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -9447,8 +9447,8 @@ function dxtOpen(t,page,x,y,d,src){const m=t.md,box=m.ew.querySelectorAll('.page
     if(d&&!text.trim())return(B,h)=>dxsOk(B.RemoveImage(h,d.id));
     const g=group(text);return pin(g)?null:()=>dxpPut(m,g,[...m.ew.querySelectorAll('[data-anchor]')]).r.success};
   const end=keep=>{if(keep&&m.dead)return false;   // the editor crashed: the box stays, so that its text can be copied
-    m.stop=m.tbox=null;const text=dxtClean(el.value);el.remove();if(d){d.el.style.visibility='';if(m.arrow)m.pick=d.id}
-    if(!keep||m.dead||same(text)){m.typed=typed;if(m.ver===v0){m.redo=redo;m.end=wasEnd}dxeCheck(t);return}
+    m.stop=m.tbox=null;const text=dxtClean(el.value);el.remove();m.composing=false;if(d){d.el.style.visibility='';if(m.arrow)m.pick=d.id}
+    if(!keep||m.dead||same(text)){m.typed=typed;if(m.ver===v0){m.redo=redo;m.end=wasEnd}m.dk=null;dxeCheck(t);return}   // dk: a draft taken with the box open is written anew
     if(d&&!text.trim()){try{const B=m.ed.exports.DocxSessionBridge;if(!dxsOk(B.RemoveImage(m.ed.sessionHandle,d.id)))throw new Error('remove');m.pick='';m.end=false;mdRev++;if(!dxpRebuild(t))toast(DXP_LATE,1);dxeCheck(t);return}
       catch(e){dxeThrew(t,e);toast(DXS_FAIL,1);return false}}
     const g=group(text),sheet=m.ew.querySelectorAll('.page-box')[page];
@@ -9547,7 +9547,7 @@ function dxsWire(t,w){let st=null,ate=false,last=null;
     if(!st.to&&Math.hypot(e.clientX-st.x,e.clientY-st.y)<4)return;   // a click only selects
     const g=st.to=target(e),o=w.querySelector('.dx-sel'),d=st.d;if(!o)return;
     const a=d.box.getBoundingClientRect(),b=w.querySelectorAll('.page-box')[g.page].getBoundingClientRect(),s=a.width/d.box.offsetWidth,dx=(b.left-a.left)/s,dy=(b.top-a.top)/s;
-    o.style.backgroundImage=`url("${CSS.escape(d.el.src)}")`;dxsPlaceAt(o,{x0:g.x0+dx,y0:g.y0+dy,x1:g.x1+dx,y1:g.y1+dy})});
+    if(!o.style.backgroundImage)o.style.backgroundImage=`url("${CSS.escape(d.el.src)}")`;dxsPlaceAt(o,{x0:g.x0+dx,y0:g.y0+dy,x1:g.x1+dx,y1:g.y1+dy})});
   w.addEventListener('lostpointercapture',cancel);
   w.addEventListener('click',e=>{if(ate){ate=false;e.preventDefault();e.stopPropagation()}},true)}
 $('#dxPick').onclick=()=>{const m=TAB&&TAB.md;if(!m||!m.ed)return;m.arrow=!m.arrow;m.draw=false;if(!m.arrow)dxsDrop(m);if((m.typed||m.strokes.length||m.tbox)&&!dxeCommit(TAB))dxeNo(TAB);dxeBar(m)};

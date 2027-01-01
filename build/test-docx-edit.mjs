@@ -974,6 +974,13 @@ try {
     const c = await state(); await run(`await dxeKeep(TAB);return 1`); await sleep(300); const c2 = await state(), dr = inDraft('offen.docx');
     await press('Escape', 'Escape', 27); const c3 = await boxes();
     ok('The draft of an edited box holds its new text once', dr.length === 1 && dr[0].includes('KASTEN NEU') && J(c) === J(c2) && J(c3) === '["KASTEN"]', [c, c2, dr, c3]);
+    // Escape also takes back what the draft timer took of the box
+    await textTool(); await run(`const d=dxsAll(TAB.md)[0];if(d)dxtOpen(TAB,d.page,d.x0,d.y0,d,dxtSource(d.img.altText));TAB.md.tbox.el.select();return 1`); await press('Delete', 'Delete', 46); await sleep(4500);
+    const g1 = inDraft('offen.docx'); await press('Escape', 'Escape', 27); await sleep(4500); const g2 = inDraft('offen.docx');
+    ok('Escape on an emptied box: the draft holds the old box again', g1.length === 0 && g2.length === 1 && g2[0].includes('KASTEN'), [g1, g2]);
+    await fresh(); await openWord('verworfen.docx', docx()); await edit(); await clickAt('Erster', 0); await typeText('ABSATZ '); await textTool(); await boxAt('Letzter'); await typeText('FORT'); await sleep(4500);
+    const n1 = inDraft('verworfen.docx'); await press('Escape', 'Escape', 27); await sleep(4500); const n2 = inDraft('verworfen.docx');
+    ok('Escape on a new box: the draft holds the paragraph without the box text', n1.some(x => x.includes('FORT')) && n2.length === 0 && draftText('verworfen.docx').includes('ABSATZ Erster'), [n1, n2]);
     // Escape gives redo back, also after a draft was taken with the box open
     await fresh(); await openWord('wieder-vor.docx', docx()); await edit(); await clickAt('Erster', 0); await typeText('VORHER '); await press('z', 'KeyZ', 90, 2); await sleep(500);
     await textTool(); const e0 = (await state()).slice(2, 7); await boxAt('Letzter'); await typeText('weg'); await run(`await dxeKeep(TAB);return 1`); await press('Escape', 'Escape', 27); await sleep(300);
