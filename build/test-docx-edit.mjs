@@ -981,6 +981,11 @@ try {
     await fresh(); await openWord('verworfen.docx', docx()); await edit(); await clickAt('Erster', 0); await typeText('ABSATZ '); await textTool(); await boxAt('Letzter'); await typeText('FORT'); await sleep(4500);
     const n1 = inDraft('verworfen.docx'); await press('Escape', 'Escape', 27); await sleep(4500); const n2 = inDraft('verworfen.docx');
     ok('Escape on a new box: the draft holds the paragraph without the box text', n1.some(x => x.includes('FORT')) && n2.length === 0 && draftText('verworfen.docx').includes('ABSATZ Erster'), [n1, n2]);
+    // a box taken in mid-composition ends composing with it, so the draft timer is not held up
+    await fresh(); await openWord('komponiert.docx', docx()); await edit(); await clickAt('Erster', 0); await typeText('ABSATZ '); await textTool(); await boxAt('Letzter');
+    await cdp('Input.imeSetComposition', { text: 'MITTEN', selectionStart: 6, selectionEnd: 6 }); await sleep(80);
+    const i1 = await run(`const c=TAB.md.composing;dxeCommit(TAB);return c`); await sleep(4500); const i2 = await run(`return TAB.md.composing`), i3 = inDraft('komponiert.docx');
+    ok('A box taken in mid-composition: composing ends and the draft holds the text', i1 === true && i2 === false && i3.some(x => x.includes('MITTEN')), [i1, i2, i3]);
     // Escape gives redo back, also after a draft was taken with the box open
     await fresh(); await openWord('wieder-vor.docx', docx()); await edit(); await clickAt('Erster', 0); await typeText('VORHER '); await press('z', 'KeyZ', 90, 2); await sleep(500);
     await textTool(); const e0 = (await state()).slice(2, 7); await boxAt('Letzter'); await typeText('weg'); await run(`await dxeKeep(TAB);return 1`); await press('Escape', 'Escape', 27); await sleep(300);
