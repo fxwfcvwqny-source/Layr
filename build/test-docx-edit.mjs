@@ -1003,6 +1003,17 @@ try {
       ok(`A crashed editor keeps the box text visible (${what})`, J(got) === '[true,"KOPIERMICH",true]', got);
     }
   }
+  // ---- security audit: a crafted file with hundreds of text frames must not freeze the window
+  {
+    const many = n => { const fr = (t, x, y) => PP(R(t), `<w:framePr w:w="3000" w:hSpace="141" w:wrap="around" w:vAnchor="page" w:hAnchor="page" w:x="${x}" w:y="${y}"/>`);
+      return docx(Array.from({ length: n }, (_, i) => fr('L' + i, 1417, 1500 + i * 20) + fr('R' + i, 7090, 1510 + i * 20)).join('') + PP(R('Rumpf.')) + BODY); };
+    for (const [n, limit] of [[200, 15000], [400, 30000]]) {
+      await fresh(); const t0 = Date.now(); let got;
+      try { await openWord(`viele${n}.docx`, many(n)); const v = await viewed(); got = [v.pages, v.none, await run(`return TAB.md.pg?TAB.md.pg.querySelectorAll('[data-layr-wrap]').length:-1`), Date.now() - t0]; } catch (e) { got = [0, String(e).slice(0, 80), -1, Date.now() - t0]; }
+      ok(`${n} + ${n} text frames show pages in time, without floats`, got[0] > 0 && got[2] === 0 && got[3] < limit, got);
+    }
+    ok('A colour in a description that is no string is ignored', await run(`return dxtSource('layr-text:'+JSON.stringify({t:'x',c:['#123456']})).c`) === '#000000');
+  }
 } catch (e) { ok('Run without an exception', false, String(e && e.stack || e)); }
 await kill();
 for (const d of [profile, dir]) try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) {}

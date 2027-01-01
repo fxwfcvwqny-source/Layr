@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-W497FZtwNut1GG9T19haJCo9IMMl+X+3MbMOnkVDtzM=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-qncru7F024YHVoARbdDSXE4+8mxU+gYTvDAUW+FCoEY=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -9081,17 +9081,25 @@ function dxeLoad(){if(!dxeP){dxeP=new Promise((res,rej)=>{const s=document.creat
    Page 1 (the letter head) gets them before the page breaks are computed: dxeWrapMount lays the pages out, measures the frames and lays them out again with
    the floats at the start of the body, in a holder Docxodus counts as an exclusion. Later pages only get them afterwards, if nothing would leave the sheet. */
 const DXW_GAP=96;   // CSS px: a narrower strip between a left and a right frame takes no text
+// a crafted file with hundreds of frames would freeze the window: above DXW_FRAMES on a page no float is made, and no shape gets more than DXW_POINTS
+const DXW_FRAMES=40,DXW_POINTS=400;
+// frames of one side (t..b, w) as disjoint bands, top to bottom, each as wide as the widest frame there
+function dxwBands(a){const cuts=[...new Set(a.flatMap(x=>[x.t,x.b]))].sort((m,n)=>m-n),out=[];
+  for(let i=1;i<cuts.length;i++){const t=cuts[i-1],b=cuts[i],w=a.reduce((w,x)=>x.t<b&&x.b>t?Math.max(w,x.w):w,0),last=out[out.length-1];
+    if(!w)continue;if(last&&last.b===t&&last.w===w)last.b=b;else out.push({t,b,w})}
+  return out}
 function dxeWrapCss(box,content){const c=content.getBoundingClientRect(),W=content.offsetWidth,H=content.offsetHeight,s=c.width/W,side={left:[],right:[]},css=[];
   for(const f of box.querySelectorAll('[data-docx-text-frame]')){const wrap=f.dataset.docxFrameWrap;
     if(wrap==='none'||f.closest('[data-docx-frame-exclusion],[data-docx-frame-flow]'))continue;   // Docxodus wraps these itself
     const r=f.getBoundingClientRect(),gap=(Number(f.dataset.docxFrameHspace)||0)/15;   // twips -> CSS px
     const l=(r.left-c.left)/s-gap,x=(r.right-c.left)/s+gap,t=(r.top-c.top)/s,b=(r.bottom-c.top)/s;
     if(b<=0||t>=H||x<=0||l>=W)continue;   // header, footer and margin frames
-    const k=(l+x)/2<W/2?'left':'right';side[k].push({w:wrap==='notBeside'?W:Math.min(W,k==='left'?x:W-l),t:Math.max(0,t),b})}
-  const R=side.right;
-  if(side.left.length&&R.length)side.left=side.left.flatMap(x=>{const cuts=[x.t,x.b,...R.flatMap(y=>[y.t,y.b]).filter(v=>v>x.t&&v<x.b)].sort((m,n)=>m-n);
-    return cuts.slice(1).map((b,i)=>{const t=cuts[i],y=R.find(y=>y.t<b&&y.b>t);return{t,b,w:y&&W-y.w-x.w<DXW_GAP?W-y.w-1:x.w}})});
-  let used=0;for(const k of['left','right']){const a=side[k];if(!a.length)continue;a.sort((x,y)=>x.t-y.t);
+    const k=(l+x)/2<W/2?'left':'right';side[k].push({w:wrap==='notBeside'?W:Math.min(W,k==='left'?x:W-l),t:Math.max(0,t),b});
+    if(side.left.length+side.right.length>DXW_FRAMES)return[]}
+  const R=side.right=dxwBands(side.right);side.left=dxwBands(side.left);
+  if(side.left.length&&R.length)side.left=dxwBands(side.left.flatMap(x=>{const cuts=[x.t,x.b,...R.flatMap(y=>[y.t,y.b]).filter(v=>v>x.t&&v<x.b)].sort((m,n)=>m-n);
+    return cuts.slice(1).map((b,i)=>{const t=cuts[i],y=R.find(y=>y.t<b&&y.b>t);return{t,b,w:y&&W-y.w-x.w<DXW_GAP?W-y.w-1:x.w}})}));
+  let used=0;for(const k of['left','right']){const a=side[k];if(!a.length||a.length*4>DXW_POINTS)continue;
     let w=Math.max(...a.map(x=>x.w));if(k==='right')w=Math.min(w,W-used-1);used=w;
     const e=k==='left'?0:w,pts=a.flatMap(x=>{const xx=k==='left'?x.w:w-x.w;return[`${e}px ${x.t}px`,`${xx}px ${x.t}px`,`${xx}px ${x.b}px`,`${e}px ${x.b}px`]});
     css.push(`float:${k};width:${w.toFixed(1)}px;height:${Math.max(...a.map(x=>x.b)).toFixed(1)}px;shape-outside:polygon(${pts.join(',')});pointer-events:none`)}
@@ -9405,7 +9413,7 @@ function dxpWire(t,w){let st=null;
 const dxtClean=v=>String(v).replace(/[\x00-\x08\x0B-\x1F\uFFFE\uFFFF]/g,'').toWellFormed().slice(0,DXT_MAX);
 // the source stored in a description, null = none; it comes from the file, so every value is checked
 function dxtSource(alt){if(!String(alt).startsWith(DXT_ALT))return null;try{const o=JSON.parse(alt.slice(DXT_ALT.length));if(typeof o.t!=='string')return null;
-  return{t:dxtClean(o.t),c:/^#[0-9a-f]{6}$/i.test(o.c)?o.c:'#000000',s:clamp(+o.s||14,4,200),w:o.w>0?+o.w:0}}catch(e){return null}}
+  return{t:dxtClean(o.t),c:typeof o.c==='string'&&/^#[0-9a-f]{6}$/i.test(o.c)?o.c:'#000000',s:clamp(+o.s||14,4,200),w:o.w>0?+o.w:0}}catch(e){return null}}
 const dxtTool=m=>!!m.tbox||!!m.draw&&m.shape==='text';
 function dxtSet(v){const b=TAB&&TAB.md&&TAB.md.tbox;if(b){Object.assign(b,v);b.fit();b.el.focus({preventScroll:true})}}
 function dxtLost(m,g){if(g.alt){m.tkeep=[m.tkeep,g.list[0].o.text].filter(Boolean).join('\n');m.tfail=true;m.ttold=m.tok=false}}
@@ -9461,12 +9469,13 @@ function dxtOpen(t,page,x,y,d,src){const m=t.md,box=m.ew.querySelectorAll('.page
 const DXS_FAIL='Die Zeichnung konnte nicht geändert werden. Das Dokument ist unverändert.',DXS_MIN=8;
 function dxsCan(ed){try{const B=ed.exports.DocxSessionBridge;return['SetImageFloatingLayout','SetImageDimensions','RemoveImage','BeginTransaction','CommitTransaction','RollbackTransaction'].every(k=>typeof B[k]==='function')}catch(e){return false}}
 // the drawings on the pages: id, picture element, page, box in page coordinates and their entry in the session
-function dxsAll(m){const ed=m.ed,list=JSON.parse(ed.exports.DocxSessionBridge.ListImages(ed.sessionHandle,31)).filter(i=>(i.altText===DXP_ALT||i.altText?.startsWith(DXT_ALT))&&i.title===DXP_ALT&&i.placement==='floating'&&i.scope==='body'&&i.canMutate&&Number.isFinite(i.floatingLayout?.horizontalOffsetEmu)&&Number.isFinite(i.floatingLayout?.verticalOffsetEmu));
+function dxsAll(m){const ed=m.ed,host=new Map(),list=JSON.parse(ed.exports.DocxSessionBridge.ListImages(ed.sessionHandle,31)).filter(i=>(i.altText===DXP_ALT||i.altText?.startsWith(DXT_ALT))&&i.title===DXP_ALT&&i.placement==='floating'&&i.scope==='body'&&i.canMutate&&Number.isFinite(i.floatingLayout?.horizontalOffsetEmu)&&Number.isFinite(i.floatingLayout?.verticalOffsetEmu));
+  for(const i of list){const a=host.get(i.anchorId);if(a)a.push(i);else host.set(i.anchorId,[i])}
   const boxes=[...m.ew.querySelectorAll('.page-box')],out=[];
   for(const el of m.ew.querySelectorAll('.page-box '+DXT_IMG)){const d=el.closest('[data-docx-drawing-anchor]')?.dataset,box=el.closest('.page-box');if(!d)continue;
     // the converter names the paragraph, the offsets (points) and the stacking order of each floating picture
     const off=i=>Math.abs(d.docxAnchorHOffset*12700-i.floatingLayout.horizontalOffsetEmu)+Math.abs(d.docxAnchorVOffset*12700-i.floatingLayout.verticalOffsetEmu)+Math.abs(d.docxAnchorOrder-i.floatingLayout.relativeHeight)*1e4;
-    const i=list.filter(i=>i.anchorId===d.docxAnchorHost&&off(i)<1e3).sort((a,b)=>off(a)-off(b))[0];if(!i)continue;
+    const i=(host.get(d.docxAnchorHost)||[]).filter(i=>off(i)<1e3).sort((a,b)=>off(a)-off(b))[0];if(!i)continue;
     const p=box.getBoundingClientRect(),r=el.getBoundingClientRect(),s=p.width/box.offsetWidth,x0=(r.left-p.left)/s,y0=(r.top-p.top)/s;
     out.push({id:i.id,img:i,el,box,page:boxes.indexOf(box),x0,y0,x1:x0+r.width/s,y1:y0+r.height/s})}
   return out}
@@ -9538,7 +9547,7 @@ function dxsWire(t,w){let st=null,ate=false,last=null;
     if(!st.to&&Math.hypot(e.clientX-st.x,e.clientY-st.y)<4)return;   // a click only selects
     const g=st.to=target(e),o=w.querySelector('.dx-sel'),d=st.d;if(!o)return;
     const a=d.box.getBoundingClientRect(),b=w.querySelectorAll('.page-box')[g.page].getBoundingClientRect(),s=a.width/d.box.offsetWidth,dx=(b.left-a.left)/s,dy=(b.top-a.top)/s;
-    o.style.backgroundImage=`url("${d.el.src}")`;dxsPlaceAt(o,{x0:g.x0+dx,y0:g.y0+dy,x1:g.x1+dx,y1:g.y1+dy})});
+    o.style.backgroundImage=`url("${CSS.escape(d.el.src)}")`;dxsPlaceAt(o,{x0:g.x0+dx,y0:g.y0+dy,x1:g.x1+dx,y1:g.y1+dy})});
   w.addEventListener('lostpointercapture',cancel);
   w.addEventListener('click',e=>{if(ate){ate=false;e.preventDefault();e.stopPropagation()}},true)}
 $('#dxPick').onclick=()=>{const m=TAB&&TAB.md;if(!m||!m.ed)return;m.arrow=!m.arrow;m.draw=false;if(!m.arrow)dxsDrop(m);if((m.typed||m.strokes.length||m.tbox)&&!dxeCommit(TAB))dxeNo(TAB);dxeBar(m)};
