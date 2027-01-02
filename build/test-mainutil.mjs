@@ -110,4 +110,8 @@ const run = (fsx, platform) => { const waits = []; try { u.replaceFile('t', 'x',
   t('bar rect: only finite positive numbers', !!u.barRect(bar) && [null, 'x', {}, { ...bar, x: '0' }, { ...bar, y: NaN }, { ...bar, width: Infinity }, { ...bar, height: 0 }, { ...bar, width: -1 }].every(r => u.barRect(r) === null) && JSON.stringify(u.barRect({ ...bar, extra: 1 })) === JSON.stringify(bar));
   const w = u.nativeWayland, env = { WAYLAND_DISPLAY: 'wayland-0' };
   t('native Wayland: only on Linux with a Wayland display and without the X11 switch', w('linux', env, '') && w('linux', env, 'wayland') && !w('linux', env, 'x11') && !w('linux', {}, '') && !w('win32', env, '')); }
+// Windows taskbar: the ID set by the program equals build.appId, which the installer writes into the shortcuts
+{ const fs = require('node:fs'), main = fs.readFileSync(new URL('../app/main.js', import.meta.url), 'utf8'), id = require('../package.json').build.appId;
+  const set = [...main.matchAll(/setAppUserModelId\('([^']*)'\)/g)].map(m => m[1]);
+  t('taskbar: the app user model id equals build.appId', set.length === 1 && set[0] === id, [set, id]); }
 process.exit(bad ? 1 : 0);

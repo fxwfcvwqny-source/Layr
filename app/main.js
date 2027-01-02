@@ -12,6 +12,9 @@ const fs = require('fs');
 const { barRect, barHit, nativeWayland, placeWindow, moveNoReplace, replaceFile, OPEN_MAX, openQueue, restorePrevious, replaceDir } = require('./mainutil.js');
 // Linux: Einstellungen und Zwischenspeicher immer im selben Ordner wie bisher (.deb und AppImage teilen sie sich)
 if (process.platform === 'linux') { try { app.setPath('userData', path.join(app.getPath('appData'), 'PDF-Werkbank')); } catch (e) {} }
+// Windows taskbar: the installer writes build.appId into the shortcuts. Without the same ID on the running program the pinned icon
+// and the open window show as two icons. The Store package has its own ID from its manifest.
+if (process.platform === 'win32' && app.isPackaged && !process.windowsStore) app.setAppUserModelId('io.github.fxwfcvwqny-source.layr');
 
 // Everything that belongs to one window, keyed by its webContents (created in createWindow)
 const CTX = new Map();
