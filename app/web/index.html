@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-RkifQAXCqCVIctBUDlL4EXpO1t4Mj0LItXfXM3Tp+fQ=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-YXmUeEa3ceaa+QfXFZzSyxyC1TXuPJhgfTAFMGRz0GA=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; child-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layr</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -8854,6 +8854,10 @@ async function tabRemove_(t,k){
   if(n.kind==='md'){TABS.splice(k,1);TAB=n;await tabMainDrop(t);mdParkS();mdShow(n);return}   // the closed PDF tab is gone: the Markdown neighbour becomes active, S is parked
   tabFrozen=saveLock;if(S.bytes)t.snap=tabCapture();TAB=n;await tabMain(n.id);if(!await tabEnter(n,t))return false;   // t stays when its neighbour cannot be loaded
   TABS.splice(TABS.indexOf(t),1);tabMainClose(t.id)}
+// The blank sheet made at start goes when a handed over Markdown or Word file gets its own tab, unless it was used (a PDF replaces it in tabOpen_)
+let startSheet=null;   // its bytes: any other document, or a page change, brings other bytes
+async function tabDropStart(){const t=startSheet&&TABS.find(x=>x.snap&&x.snap.bytes===startSheet),s=t&&t.snap;
+  if(s&&s.isNew&&!s.dirty&&!s.savedName&&s.objs.every(o=>!o.length)&&!s.notes.trim()&&!s.tasks.length&&!s.hu.length&&!s.hr.length)await tabRemove_(t,TABS.indexOf(t))}
 // only a saved, unchanged tab can move into its own window: the new window reads the file again
 const tabSaved=t=>{const m=t.md;if(t.kind==='md')return !!m&&!tabDirty(t)&&!(m.paused||m.force||m.hasDraft||m.disc!=null||m.busy||m.saving);   // disc: discarded recovered text that "undo" can still bring back
   const s=t===TAB?S:t.snap;return !!s&&!s.sample&&(!s.isNew||!!s.savedName)&&!tabDirty(t)};
@@ -9718,6 +9722,7 @@ async function mdOpenFile(f,kind,h){
       const k=TABS.findIndex(x=>x.id===id);if(k>=0){mdDrop(TABS.splice(k,1)[0]);await tabSwitch_(from)}   // take the half-built tab out again
       if(!e||e.message!=='move ended')toast(mdErrText(),1);return false}
     if(dx){const h=$('.toast');if(h&&h.textContent===tr('Word-Datei wird gelesen…'))animHide(h)}
+    if(h)await tabDropStart();   // handed over by the program (double click, command line, moved tab)
     try{dxRead(t.md).focus({preventScroll:true})}catch(e){}return true})}
 // "+" menu: an empty Word document in a new tab, directly in edit mode
 async function mdNewWord(){if(await mdOpenFile(null,'new'))mdView(TAB,'edit',true)}
@@ -13088,7 +13093,7 @@ async function openBlank(){
 }
 (async()=>{
   try{let f=null,bad=false;if(window.werkbank){try{f=await werkbank.initial()}catch(e){bad=true}}
-    let ok=false;if(f)ok=await tabGate(()=>tabOpenWith(()=>tabLoad(new Uint8Array(f.data),f.name)));if(!ok)await openBlank();if(bad)toast(tr('Diese Datei lässt sich nicht öffnen.'),1);await mdRestoreDrafts()}
+    let ok=false;if(f)ok=await tabGate(()=>tabOpenWith(()=>tabLoad(new Uint8Array(f.data),f.name)));if(!ok){await openBlank();startSheet=S.bytes}if(bad)toast(tr('Diese Datei lässt sich nicht öffnen.'),1);await mdRestoreDrafts()}
   catch(e){console.error(e);pagesEl.innerHTML='<div class="empty"><p>Die PDF-Bibliotheken konnten nicht geladen werden.<br>Bitte Internetverbindung prüfen und neu laden.</p></div>'}
   startDone();
   document.fonts&&document.fonts.ready.then(()=>{redrawAll();buildCats()});

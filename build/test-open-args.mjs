@@ -61,6 +61,9 @@ try {
   if ((await ev('werkbank.mdState()'))?.testHook !== true) { console.log('SKIP Open with: needs the main-process test hooks (unpackaged only)'); await kill(); fs.rmSync(profile, { recursive: true, force: true }); fs.rmSync(dir, { recursive: true, force: true }); process.exit(77); }
   const f1 = await front('first.md');
   ok('First start: a Markdown file (relative path) opens in front', !!f1 && f1.text === 'Erste' && f1.val === '# Erste\n', f1);
+  // what the tab bar holds: the name of a Markdown / Word tab, 'sheet' for a PDF tab
+  const tabs = () => ev(`TABS.map(t=>t.md?t.md.name:'sheet')`);
+  ok('First start: no blank start sheet beside the Markdown file', J(await tabs()) === J(['first.md']), await tabs());
   await spy();
 
   // the ticket of a Markdown file is no ticket for a PDF tab: a PDF save must never get its path
@@ -90,6 +93,23 @@ try {
   await start(D('x.docx'));
   const f4 = await front('x.docx');
   ok('First start: a .docx opens read only in front', !!f4 && f4.ro && f4.text === 'Hallo Word', f4);
+  ok('First start: no blank start sheet beside the Word file', J(await tabs()) === J(['x.docx']), await tabs());
+
+  // the start sheet goes only for a document that really opens, and only while nobody has used it
+  const ready = () => until('typeof S==="object"&&!!S.bytes&&!tabBusy&&!!TAB');
+  await start(); await ready(); await spy();
+  const bad = await refused(D('old.doc'), '/\\.docx/');
+  ok('Start sheet: stays when the file cannot be opened', bad[0] && J(await tabs()) === J(['sheet']), [bad, await tabs()]);
+  await second(D('first.md')); await front('first.md');
+  ok('Start sheet: an untouched one gives way to a Markdown file of a second start', J(await tabs()) === J(['first.md']), await tabs());
+  for (const [what, touch] of [['a note', `S.notes='keep'`], ['a task', `S.tasks=[{t:'keep',d:false}]`], ['an undone step', `(pushHist(),S.notes='',undo())`]]) {
+    await start(); await ready(); await ev(touch + ';0'); await second(D('first.md')); await front('first.md');
+    ok(`Start sheet: stays with ${what}`, J(await tabs()) === J(['sheet', 'first.md']), await tabs());
+  }
+  await start(); await ready();
+  await ev(`openNewDlg('doc');document.getElementById('nOk').click();0`); await sleep(1500); await until('!tabBusy');
+  await second(D('first.md')); await front('first.md');
+  ok('Start sheet: a sheet made with "Neues Blatt" stays', J(await tabs()) === J(['sheet', 'first.md']), await tabs());
 
   // unsaved text of an earlier run: it comes back, in the tab of the file that was asked for
   await start(D('first.md')); await front('first.md');

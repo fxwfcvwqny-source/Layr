@@ -367,6 +367,8 @@ try {
   pick('w.docx'); const dxHeld = await d1.ev(`werkbank.mdOpen(tabNewId(),null,'docx')`);
   const dx = await d4.run(`const t=md('w.docx');return [t.md.ro,t.md.doc.textContent.includes('Moved text')]`);
   ok('Drag out: a Word tab moves and belongs to the new window only', OUT.test(dxOut.label) && J(await all(d1)) === J(['two.md']) && J(dx) === J([true, true]) && !!dxHeld?.dup && (await count(4)) === 4, [dxOut, await all(d1), dx, dxHeld]);
+  const only = [await d3.run('return TABS.map(t=>t.md?t.md.name:"sheet")'), await d4.run('return TABS.map(t=>t.md?t.md.name:"sheet")')];
+  ok('Move: the new window of a Markdown or Word tab holds that tab only, no blank start sheet', J(only) === J([['one.md'], ['w.docx']]), only);
   for (const w of [d3, d4]) await w.ev(`setTimeout(()=>werkbank.winTest('close'),100)`);
   const closed = await count(2);
   pick('w.docx');
